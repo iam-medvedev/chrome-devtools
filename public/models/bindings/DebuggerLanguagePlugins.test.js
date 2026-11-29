@@ -376,6 +376,69 @@ describe('DebuggerLanguagePluginManager', () => {
             assert.strictEqual(pluginManager.uiSourceCodeForURL(dataScript.debuggerModel, urlString `https://victim.example/source.c`, dataScript), uiSourceCode);
         });
     });
+    describe('per-script rawModuleId isolation', () => {
+        let backend;
+        beforeEach(() => {
+            backend = new MockDebuggerBackend();
+            backend.cdpConnection.setSuccessHandler('Debugger.getWasmBytecode', () => ({ bytecode: 'AGFzbQEAAAA=' }));
+        });
+        function addWasmScript(target, scriptId) {
+            const debuggerModel = target.model(SDK.DebuggerModel.DebuggerModel);
+            assert.isOk(debuggerModel);
+            return debuggerModel.parsedScriptSource(scriptId, urlString `wasm://wasm/ecab951a`, 0, 0, 0, 40, 0, 'ecab951a', null, undefined, false, false, 40, false, null, null, "WebAssembly" /* Protocol.Debugger.ScriptLanguage.WebAssembly */, [{ type: "EmbeddedDWARF" /* Protocol.Debugger.DebugSymbolsType.EmbeddedDWARF */ }], null, null);
+        }
+        function createCallFrameForScript(script) {
+            return new SDK.DebuggerModel.CallFrame(script.debuggerModel, script, {
+                callFrameId: '0',
+                functionName: 'main',
+                location: { scriptId: script.scriptId, lineNumber: 0, columnNumber: 10 },
+                url: script.sourceURL,
+                scopeChain: [],
+                this: { type: "undefined" /* Protocol.Runtime.RemoteObjectType.Undefined */ },
+            });
+        }
+        it('does not bind a plugin to a rejected script that shares rawModuleId with an accepted script', async () => {
+            const allowedTarget = backend.createTarget();
+            const blockedTarget = backend.createTarget();
+            const { pluginManager } = backend.universe.debuggerWorkspaceBinding;
+            const listVariablesSpy = sinon.spy(() => Promise.resolve([{ scope: 'LOCAL', name: 'x', type: 'i32' }]));
+            const plugin = new (class extends TestPlugin {
+                handleScript(script) {
+                    return script.target() === allowedTarget;
+                }
+                addRawModule() {
+                    return Promise.resolve(['https://allowed.example/main.c']);
+                }
+                rawLocationToSourceLocation(rawLocation) {
+                    return Promise.resolve([{
+                            rawModuleId: rawLocation.rawModuleId,
+                            sourceFileURL: 'https://allowed.example/main.c',
+                            lineNumber: 1,
+                            columnNumber: 0,
+                        }]);
+                }
+                listVariablesInScope() {
+                    return listVariablesSpy();
+                }
+                getScopeInfo() {
+                    return Promise.resolve({ type: 'LOCAL', typeName: 'Local' });
+                }
+            })('RestrictedPlugin');
+            pluginManager.addPlugin(plugin);
+            const allowedScript = addWasmScript(allowedTarget, '1');
+            const blockedScript = addWasmScript(blockedTarget, '1');
+            assert.isTrue(pluginManager.hasPluginForScript(allowedScript));
+            assert.isFalse(pluginManager.hasPluginForScript(blockedScript));
+            assert.isUndefined(await pluginManager.getSourcesForScript(blockedScript));
+            const blockedScopes = await pluginManager.resolveScopeChain(createCallFrameForScript(blockedScript));
+            assert.isNull(blockedScopes);
+            sinon.assert.notCalled(listVariablesSpy);
+            const allowedScopes = await pluginManager.resolveScopeChain(createCallFrameForScript(allowedScript));
+            assert.isNotNull(allowedScopes);
+            assert.lengthOf(allowedScopes, 1);
+            sinon.assert.calledOnce(listVariablesSpy);
+        });
+    });
 });
 describe('SourceScope', () => {
     function createMockCallFrame() {

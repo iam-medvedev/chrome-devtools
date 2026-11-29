@@ -3,17 +3,26 @@
 // found in the LICENSE file.
 /* eslint-disable @devtools/no-imperative-dom-api */
 /* eslint-disable @devtools/no-lit-render-outside-of-view */
+import '../../ui/kit/kit.js';
 import * as Common from '../../core/common/common.js';
 import * as i18n from '../../core/i18n/i18n.js';
+import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
-import * as uiI18n from '../../ui/i18n/i18n.js';
+import objectValueStyles from '../../ui/legacy/components/object_ui/objectValue.css.js';
 import * as UI from '../../ui/legacy/legacy.js';
-import { render } from '../../ui/lit/lit.js';
+import { Directives, html, i18nTemplate, nothing, render } from '../../ui/lit/lit.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
 import * as PanelsCommon from '../common/common.js';
 import accessibilityNodeStyles from './accessibilityNode.css.js';
+import accessibilityPropertiesStyles from './accessibilityProperties.css.js';
 import { AXAttributes, AXNativeSourceTypes, AXSourceTypes } from './AccessibilityStrings.js';
 import { AccessibilitySubPane } from './AccessibilitySubPane.js';
+const { classMap, ifDefined, repeat } = Directives;
+const { widget } = UI.Widget;
+const MAX_CONTENT_LENGTH = 10000;
+const DOM_NODE_LINK_OPTIONS = {
+    preventKeyboardFocus: true,
+};
 const UIStrings = {
     /**
      * @description Text in the computed properties view under the Accessibility tab in the Elements panel.
@@ -118,11 +127,285 @@ const UIStrings = {
 };
 const str_ = i18n.i18n.registerUIStrings('panels/accessibility/AccessibilityNodeView.ts', UIStrings);
 const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
+function createSimpleValueElement(type, value) {
+    const isMonospace = Boolean(type && type !== "valueUndefined" /* Protocol.Accessibility.AXValueType.ValueUndefined */ &&
+        type !== "computedString" /* Protocol.Accessibility.AXValueType.ComputedString */);
+    const isStringProperty = Boolean(type && StringProperties.has(type));
+    // Render \n as a nice unicode cr symbol.
+    const valueText = isStringProperty ? '"' + value.replace(/\n/g, '\u21B5') + '"' : String(value);
+    const typeStyle = type && type in TypeStyles ? TypeStyles[type] : '';
+    const classes = {
+        monospace: isMonospace,
+        ...(typeStyle ? { [typeStyle]: true } : {}),
+    };
+    return html `<span class=${classMap(classes)} title=${ifDefined(value || undefined)}>${Platform.StringUtilities.trimMiddle(valueText || '', MAX_CONTENT_LENGTH)}</span>`;
+}
+function createExclamationMark(tooltip) {
+    return html `<devtools-icon name="warning-filled" class="small" title=${tooltip}></devtools-icon>`;
+}
+function renderNameElement(name) {
+    if (name in AXAttributes) {
+        const attribute = AXAttributes[name];
+        return html `<span class="ax-readable-name" title=${attribute.description()}>${attribute.name()}</span>`;
+    }
+    return html `<span class="ax-name monospace">${name}</span>`;
+}
+function renderRelatedNode(node, resolvedNodes) {
+    if (node.backendDOMNodeId !== undefined) {
+        const resolvedNode = resolvedNodes.get(node.backendDOMNodeId);
+        return html `<span><span>${resolvedNode ? widget(PanelsCommon.DOMLinkifier.DOMNodeLink, {
+            node: resolvedNode,
+            options: DOM_NODE_LINK_OPTIONS,
+        }) :
+            nothing}</span></span>`;
+    }
+    if (node.idref) {
+        return html `<span class="invalid">${createExclamationMark(i18nString(UIStrings.noNodeWithThisId))}${node.idref}</span>`;
+    }
+    return html `<span></span>`;
+}
+function createReasonElement(reason, roleName) {
+    let content = null;
+    switch (reason) {
+        case 'activeModalDialog':
+            content = i18nString(UIStrings.elementIsHiddenBy);
+            break;
+        case 'hiddenByChildTree':
+            content = i18nString(UIStrings.elementIsHiddenByChildTree);
+            break;
+        case 'ancestorIsLeafNode':
+            content = i18nString(UIStrings.ancestorChildrenAreAll);
+            break;
+        case 'ariaHiddenElement':
+            content =
+                i18nTemplate(str_, UIStrings.elementIsPlaceholder, { PH1: html `<span class="source-code">aria-hidden</span>` });
+            break;
+        case 'ariaHiddenSubtree':
+            content = i18nTemplate(str_, UIStrings.placeholderIsPlaceholderOnAncestor, {
+                PH1: html `<span class="source-code">aria-hidden</span>`,
+                PH2: html `<span class="source-code">true</span>`,
+            });
+            break;
+        case 'emptyAlt':
+            content = i18nString(UIStrings.elementHasEmptyAltText);
+            break;
+        case 'emptyText':
+            content = i18nString(UIStrings.noTextContent);
+            break;
+        case 'inertElement':
+            content = i18nString(UIStrings.elementIsInert);
+            break;
+        case 'inertSubtree':
+            content = i18nString(UIStrings.elementIsInAnInertSubTree);
+            break;
+        case 'inheritsPresentation':
+            content = i18nString(UIStrings.elementsInheritsPresentational);
+            break;
+        case 'labelContainer':
+            content = i18nString(UIStrings.partOfLabelElement);
+            break;
+        case 'labelFor':
+            content = i18nString(UIStrings.labelFor);
+            break;
+        case 'notRendered':
+            content = i18nString(UIStrings.elementIsNotRendered);
+            break;
+        case 'notVisible':
+            content = i18nString(UIStrings.elementIsNotVisible);
+            break;
+        case 'presentationalRole':
+            content = i18nTemplate(str_, UIStrings.elementHasPlaceholder, { PH1: html `<span class="source-code">role=${roleName}</span>` });
+            break;
+        case 'probablyPresentational':
+            content = i18nString(UIStrings.elementIsPresentational);
+            break;
+        case 'uninteresting':
+            content = i18nString(UIStrings.elementNotInteresting);
+            break;
+    }
+    return content ? html `<span class="ax-reason">${content}</span>` : nothing;
+}
+function renderSourceNameElement(source) {
+    const type = source.type;
+    switch (type) {
+        case "attribute" /* Protocol.Accessibility.AXValueSourceType.Attribute */:
+        case "placeholder" /* Protocol.Accessibility.AXValueSourceType.Placeholder */:
+        case "relatedElement" /* Protocol.Accessibility.AXValueSourceType.RelatedElement */:
+            if (source.nativeSource) {
+                const nativeSource = source.nativeSource;
+                return html `<span class="ax-readable-name" title=${AXNativeSourceTypes[nativeSource].description()}>${AXNativeSourceTypes[nativeSource].name()}</span>`;
+            }
+            return html `<span class="ax-name monospace">${source.attribute || ''}</span>`;
+        default:
+            if (type in AXSourceTypes) {
+                return html `<span class="ax-readable-name" title=${AXSourceTypes[type].description()}>${AXSourceTypes[type].name()}</span>`;
+            }
+            console.warn(type, 'not in AXSourceTypes');
+            return html `<span>${type}</span>`;
+    }
+}
+function renderRelatedNodeSourceTreeElement(node, value, resolvedNodes, onRevealNode) {
+    const onEnter = () => {
+        if (node.backendDOMNodeId !== undefined) {
+            onRevealNode(node.backendDOMNodeId);
+        }
+    };
+    return html `<li role="treeitem" @enter=${onEnter}>${renderRelatedNode(node, resolvedNodes)}${value?.text ? createSimpleValueElement("computedString" /* Protocol.Accessibility.AXValueType.ComputedString */, value.text) :
+        nothing}</li>`;
+}
+function renderIDRefValueElement(value, resolvedNodes, onRevealNode) {
+    const relatedNodes = value.relatedNodes || [];
+    const expanded = relatedNodes.length <= 3;
+    if (value.value === null || value.value === undefined) {
+        return { inline: nothing, children: [], expanded };
+    }
+    if (value.value === '') {
+        const children = relatedNodes.map(node => renderRelatedNodeSourceTreeElement({ backendDOMNodeId: node.backendDOMNodeId, idref: node.idref || '' }, node, resolvedNodes, onRevealNode));
+        return { inline: nothing, children, expanded };
+    }
+    const idrefs = String(value.value).trim().split(/\s+/);
+    const inlineParts = [];
+    const children = [];
+    for (const idref of idrefs) {
+        const matchingNode = relatedNodes.find(node => node.idref === idref);
+        if (matchingNode) {
+            children.push(renderRelatedNodeSourceTreeElement({ backendDOMNodeId: matchingNode.backendDOMNodeId, idref }, matchingNode, resolvedNodes, onRevealNode));
+        }
+        else if (idrefs.length === 1) {
+            inlineParts.push(renderRelatedNode({ idref }, resolvedNodes));
+        }
+        else {
+            children.push(renderRelatedNodeSourceTreeElement({ idref }, undefined, resolvedNodes, onRevealNode));
+        }
+    }
+    return { inline: inlineParts.length > 0 ? html `${inlineParts}` : nothing, children, expanded };
+}
+function renderRelatedNodeListValueElement(value, isValueSource, resolvedNodes, onRevealNode) {
+    if (isValueSource &&
+        (value.type === "idrefList" /* Protocol.Accessibility.AXValueType.IdrefList */ ||
+            value.type === "idref" /* Protocol.Accessibility.AXValueType.Idref */)) {
+        return renderIDRefValueElement(value, resolvedNodes, onRevealNode);
+    }
+    const relatedNodes = value.relatedNodes;
+    const expanded = Boolean(relatedNodes && relatedNodes.length <= 3);
+    if (relatedNodes?.length === 1 && !value.value) {
+        return {
+            inline: renderRelatedNode({ backendDOMNodeId: relatedNodes[0].backendDOMNodeId }, resolvedNodes),
+            children: [],
+            expanded,
+        };
+    }
+    const children = (relatedNodes || [])
+        .map(relatedNode => renderRelatedNodeSourceTreeElement({ backendDOMNodeId: relatedNode.backendDOMNodeId }, relatedNode, resolvedNodes, onRevealNode));
+    return { inline: nothing, children, expanded };
+}
+function renderValueElement(value, isValueSource, resolvedNodes, onRevealNode) {
+    if (value.type === "idref" /* Protocol.Accessibility.AXValueType.Idref */ ||
+        value.type === "node" /* Protocol.Accessibility.AXValueType.Node */ ||
+        value.type === "idrefList" /* Protocol.Accessibility.AXValueType.IdrefList */ ||
+        value.type === "nodeList" /* Protocol.Accessibility.AXValueType.NodeList */) {
+        return renderRelatedNodeListValueElement(value, isValueSource, resolvedNodes, onRevealNode);
+    }
+    const children = (value.sources || []).map(source => renderValueSourceTreeElement(source, resolvedNodes, onRevealNode));
+    const expanded = Boolean(value.sources && value.sources.length > 0);
+    const inline = createSimpleValueElement(value.type, String(value.value));
+    return { inline, children, expanded };
+}
+function renderValueSourceTreeElement(source, resolvedNodes, onRevealNode) {
+    let valueInline = nothing;
+    let children = [];
+    let expanded = false;
+    if (source.attributeValue) {
+        const res = renderValueElement(source.attributeValue, /* isValueSource= */ true, resolvedNodes, onRevealNode);
+        valueInline = html `${res.inline}${'\xA0'}`;
+        children = res.children;
+        expanded = res.expanded;
+    }
+    else if (source.nativeSourceValue) {
+        const nativeRes = renderValueElement(source.nativeSourceValue, /* isValueSource= */ true, resolvedNodes, onRevealNode);
+        if (source.value) {
+            const valRes = renderValueElement(source.value, /* isValueSource= */ true, resolvedNodes, onRevealNode);
+            valueInline = html `${nativeRes.inline}${'\xA0'}${valRes.inline}`;
+            children = [...nativeRes.children, ...valRes.children];
+            expanded = valRes.children.length > 0 ? valRes.expanded : nativeRes.expanded;
+        }
+        else {
+            valueInline = html `${nativeRes.inline}${'\xA0'}`;
+            children = nativeRes.children;
+            expanded = nativeRes.expanded;
+        }
+    }
+    else if (source.value) {
+        const res = renderValueElement(source.value, /* isValueSource= */ true, resolvedNodes, onRevealNode);
+        valueInline = res.inline;
+        children = res.children;
+        expanded = res.expanded;
+    }
+    else {
+        valueInline =
+            createSimpleValueElement("valueUndefined" /* Protocol.Accessibility.AXValueType.ValueUndefined */, i18nString(UIStrings.notSpecified));
+    }
+    const hasNoValue = !source.attributeValue && !source.nativeSourceValue && !source.value;
+    const classes = {
+        'ax-value-source-invalid': Boolean(source.invalid),
+        'ax-value-source-unused': (!source.invalid && Boolean(source.superseded)) || hasNoValue,
+        'ax-value-source-superseded': Boolean(source.value && source.superseded),
+    };
+    return html `<li role="treeitem" class=${classMap(classes)} ?open=${expanded && children.length > 0}>${source.invalid ? createExclamationMark(i18nString(UIStrings.invalidSource)) :
+        nothing}${renderSourceNameElement(source)}<span class="separator">${':\xA0'}</span>${valueInline}${children.length > 0 ? html `<ul role="group">${children}</ul>` : nothing}</li>`;
+}
+function renderPropertyTreeElement(property, index, resolvedNodes, onRevealNode) {
+    const { inline, children, expanded } = renderValueElement(property.value, /* isValueSource= */ false, resolvedNodes, onRevealNode);
+    return html `<li role="treeitem" class="property" ?toggle-on-click=${true} ?selected=${index === 0}
+      ?open=${expanded && children.length > 0}>${renderNameElement(property.name)}<span class="separator">${':\xA0'}</span>${inline}${children.length > 0 ? html `<ul role="group">${children}</ul>` : nothing}</li>`;
+}
+function renderIgnoredReasonTreeElement(property, roleName, resolvedNodes, onRevealNode) {
+    const reasonTemplate = createReasonElement(property.name, roleName);
+    const value = property.value;
+    const { inline, children, expanded } = value.type === "idref" /* Protocol.Accessibility.AXValueType.Idref */ ?
+        renderRelatedNodeListValueElement(value, /* isValueSource= */ false, resolvedNodes, onRevealNode) :
+        { inline: nothing, children: [], expanded: false };
+    return html `<li role="treeitem" ?toggle-on-click=${true} selectable="false"
+      ?open=${expanded && children.length > 0}>${reasonTemplate}${inline}${children.length > 0 ? html `<ul role="group">${children}</ul>` : nothing}</li>`;
+}
+export function renderIgnoredView(input) {
+    // clang-format off
+    return html `
+    <devtools-widget
+      ${widget(UI.EmptyWidget.EmptyWidget, { text: i18nString(UIStrings.accessibilityNodeNotExposed) })}
+      class="ax-ignored-info info-message-overflow"></devtools-widget>
+    ${input.ignoredReasons.length > 0 ? html `
+      <devtools-tree
+        hide-overflow
+        .template=${html `
+          <style>${accessibilityNodeStyles}</style>
+          <style>${accessibilityPropertiesStyles}</style>
+          <style>${objectValueStyles}</style>
+          <ul role="tree">
+            ${repeat(input.ignoredReasons, (property, index) => `${property.name}:${index}`, property => renderIgnoredReasonTreeElement(property, input.roleName, input.resolvedNodes, input.onRevealNode))}
+          </ul>
+        `}></devtools-tree>` : nothing}`;
+    // clang-format on
+}
+export function renderExposedView(input) {
+    // clang-format off
+    return html `
+    <devtools-tree
+      hide-overflow
+      .template=${html `
+        <style>${accessibilityNodeStyles}</style>
+        <style>${accessibilityPropertiesStyles}</style>
+        <style>${objectValueStyles}</style>
+        <ul role="tree">
+          ${repeat(input.properties, property => property.name, (property, index) => renderPropertyTreeElement(property, index, input.resolvedNodes, input.onRevealNode))}
+        </ul>
+      `}></devtools-tree>`;
+    // clang-format on
+}
 export class AXNodeSubPane extends AccessibilitySubPane {
     noNodeInfo;
-    ignoredInfo;
-    treeOutline;
-    ignoredReasonsTree;
+    #declarativeContainer = document.createElement('div');
+    #resolvedNodes = new Map();
     constructor(element) {
         super(element, {
             title: i18nString(UIStrings.computedProperties),
@@ -132,176 +415,115 @@ export class AXNodeSubPane extends AccessibilitySubPane {
         this.registerRequiredCSS(accessibilityNodeStyles);
         this.contentElement.classList.add('ax-subpane');
         this.noNodeInfo = this.createInfo(i18nString(UIStrings.noAccessibilityNode));
-        this.ignoredInfo = this.createInfo(i18nString(UIStrings.accessibilityNodeNotExposed), 'ax-ignored-info', 'hidden');
-        this.treeOutline = this.createTreeOutline();
-        this.ignoredReasonsTree = this.createTreeOutline();
+        this.#declarativeContainer.style.display = 'contents';
+        this.contentElement.appendChild(this.#declarativeContainer);
         this.element.classList.add('accessibility-computed');
-        this.treeOutline.setFocusable(true);
     }
     setAXNode(axNode) {
         if (this.axNode === axNode) {
             return;
         }
         super.setAXNode(axNode);
-        const treeOutline = this.treeOutline;
-        treeOutline.removeChildren();
-        const ignoredReasons = this.ignoredReasonsTree;
-        ignoredReasons.removeChildren();
-        if (!axNode) {
-            treeOutline.element.classList.add('hidden');
-            this.ignoredInfo.element.classList.add('hidden');
-            ignoredReasons.element.classList.add('hidden');
-            this.noNodeInfo.element.classList.remove('hidden');
-            this.element.classList.add('ax-ignored-node-pane');
-            return;
+        this.#resolvedNodes.clear();
+        if (axNode) {
+            this.#resolveRelatedNodes(axNode);
         }
-        if (axNode.ignored()) {
-            this.noNodeInfo.element.classList.add('hidden');
-            treeOutline.element.classList.add('hidden');
-            this.element.classList.add('ax-ignored-node-pane');
-            this.ignoredInfo.element.classList.remove('hidden');
-            ignoredReasons.element.classList.remove('hidden');
-            function addIgnoredReason(property) {
-                ignoredReasons.appendChild(new AXNodeIgnoredReasonTreeElement(property, axNode));
-            }
-            const ignoredReasonsArray = axNode.ignoredReasons();
-            for (const reason of ignoredReasonsArray) {
-                addIgnoredReason(reason);
-            }
-            if (!ignoredReasons.firstChild()) {
-                ignoredReasons.element.classList.add('hidden');
-            }
-            return;
-        }
-        this.element.classList.remove('ax-ignored-node-pane');
-        this.ignoredInfo.element.classList.add('hidden');
-        ignoredReasons.element.classList.add('hidden');
-        this.noNodeInfo.element.classList.add('hidden');
-        treeOutline.element.classList.remove('hidden');
-        function addProperty(property) {
-            treeOutline.appendChild(new AXNodePropertyTreePropertyElement(property, axNode));
-        }
-        for (const property of axNode.coreProperties()) {
-            addProperty(property);
-        }
-        const role = axNode.role();
-        if (role) {
-            const roleProperty = {
-                name: "role" /* SDK.AccessibilityModel.CoreAxPropertyName.ROLE */,
-                value: role,
-            };
-            addProperty(roleProperty);
-        }
-        for (const property of axNode.properties()) {
-            addProperty(property);
-        }
-        const firstNode = treeOutline.firstChild();
-        if (firstNode) {
-            firstNode.select(/* omitFocus= */ true, /* selectedByUser= */ false);
-        }
+        this.element.classList.toggle('ax-ignored-node-pane', !axNode || axNode.ignored());
+        this.noNodeInfo.element.classList.toggle('hidden', Boolean(axNode));
+        this.requestUpdate();
     }
     setNode(node) {
+        if (this.node === node) {
+            return;
+        }
         super.setNode(node);
         this.setAXNode(null);
     }
-}
-export class AXNodePropertyTreeElement extends UI.TreeOutline.TreeElement {
-    axNode;
-    constructor(axNode) {
-        // Pass an empty title, the title gets made later in onattach.
-        super('');
-        this.axNode = axNode;
-    }
-    static createSimpleValueElement(type, value) {
-        let valueElement;
-        if (!type || type === "valueUndefined" /* Protocol.Accessibility.AXValueType.ValueUndefined */ ||
-            type === "computedString" /* Protocol.Accessibility.AXValueType.ComputedString */) {
-            valueElement = document.createElement('span');
-        }
-        else {
-            valueElement = document.createElement('span');
-            valueElement.classList.add('monospace');
-        }
-        let valueText;
-        const isStringProperty = type && StringProperties.has(type);
-        if (isStringProperty) {
-            // Render \n as a nice unicode cr symbol.
-            valueText = '"' + value.replace(/\n/g, '\u21B5') + '"';
-        }
-        else {
-            valueText = String(value);
-        }
-        if (type && type in TypeStyles) {
-            valueElement.classList.add(TypeStyles[type]);
-        }
-        valueElement.setTextContentTruncatedIfNeeded(valueText || '');
-        UI.Tooltip.Tooltip.install(valueElement, String(value) || '');
-        return valueElement;
-    }
-    static createExclamationMark(tooltip) {
-        const exclamationElement = UI.UIUtils.createIconLabel({ iconName: 'warning-filled', color: 'var(--icon-warning)' });
-        UI.Tooltip.Tooltip.install(exclamationElement, tooltip);
-        return exclamationElement;
-    }
-    appendNameElement(name) {
-        const nameElement = document.createElement('span');
-        if (name in AXAttributes) {
-            const attribute = AXAttributes[name];
-            nameElement.textContent = attribute.name();
-            UI.Tooltip.Tooltip.install(nameElement, attribute.description());
-            nameElement.classList.add('ax-readable-name');
-        }
-        else {
-            nameElement.textContent = name;
-            nameElement.classList.add('ax-name');
-            nameElement.classList.add('monospace');
-        }
-        this.listItemElement.appendChild(nameElement);
-    }
-    appendValueElement(value) {
-        if (value.type === "idref" /* Protocol.Accessibility.AXValueType.Idref */ ||
-            value.type === "node" /* Protocol.Accessibility.AXValueType.Node */ ||
-            value.type === "idrefList" /* Protocol.Accessibility.AXValueType.IdrefList */ ||
-            value.type === "nodeList" /* Protocol.Accessibility.AXValueType.NodeList */) {
-            this.appendRelatedNodeListValueElement(value);
-            return;
-        }
-        if (value.sources) {
-            const sources = value.sources;
-            for (let i = 0; i < sources.length; i++) {
-                const source = sources[i];
-                const child = new AXValueSourceTreeElement(source, this.axNode);
-                this.appendChild(child);
+    #resolveRelatedNodes(axNode) {
+        const backendNodeIds = new Set();
+        const collectFromValue = (value) => {
+            for (const relatedNode of value?.relatedNodes ?? []) {
+                backendNodeIds.add(relatedNode.backendDOMNodeId);
             }
-            this.expand();
+            for (const source of value?.sources ?? []) {
+                collectFromValue(source.attributeValue);
+                collectFromValue(source.nativeSourceValue);
+                collectFromValue(source.value);
+            }
+        };
+        const items = axNode.ignored() ?
+            axNode.ignoredReasons() ?? [] :
+            [...axNode.coreProperties(), ...axNode.properties() ?? []];
+        for (const property of items) {
+            collectFromValue(property.value);
         }
-        const element = AXNodePropertyTreeElement.createSimpleValueElement(value.type, String(value.value));
-        this.listItemElement.appendChild(element);
+        if (!axNode.ignored()) {
+            collectFromValue(axNode.role() ?? undefined);
+        }
+        const domModel = axNode.accessibilityModel().target().model(SDK.DOMModel.DOMModel);
+        if (domModel && backendNodeIds.size > 0) {
+            void domModel.pushNodesByBackendIdsToFrontend(backendNodeIds).then(resolvedMap => {
+                if (this.axNode !== axNode || !resolvedMap) {
+                    return;
+                }
+                for (const [id, node] of resolvedMap) {
+                    if (node) {
+                        this.#resolvedNodes.set(id, node);
+                    }
+                }
+                this.requestUpdate();
+            });
+        }
     }
-    appendRelatedNode(relatedNode, _index) {
-        const deferredNode = new SDK.DOMModel.DeferredDOMNode(this.axNode.accessibilityModel().target(), relatedNode.backendDOMNodeId);
-        const nodeTreeElement = new AXRelatedNodeSourceTreeElement({ deferredNode }, relatedNode);
-        this.appendChild(nodeTreeElement);
-    }
-    appendRelatedNodeInline(relatedNode) {
-        const deferredNode = new SDK.DOMModel.DeferredDOMNode(this.axNode.accessibilityModel().target(), relatedNode.backendDOMNodeId);
-        const linkedNode = new AXRelatedNodeElement({ deferredNode });
-        this.listItemElement.appendChild(linkedNode.render());
-    }
-    appendRelatedNodeListValueElement(value) {
-        if (value.relatedNodes?.length === 1 && !value.value) {
-            this.appendRelatedNodeInline(value.relatedNodes[0]);
+    #onRevealNode = (backendDOMNodeId) => {
+        const node = this.#resolvedNodes.get(backendDOMNodeId);
+        if (node) {
+            void Common.Revealer.reveal(node);
             return;
         }
-        if (value.relatedNodes) {
-            value.relatedNodes.forEach(this.appendRelatedNode, this);
+        const currentAxNode = this.axNode;
+        if (currentAxNode) {
+            const deferredNode = new SDK.DOMModel.DeferredDOMNode(currentAxNode.accessibilityModel().target(), backendDOMNodeId);
+            void deferredNode.resolvePromise().then(resolved => {
+                if (resolved) {
+                    if (this.axNode === currentAxNode) {
+                        this.#resolvedNodes.set(backendDOMNodeId, resolved);
+                        this.requestUpdate();
+                    }
+                    void Common.Revealer.reveal(resolved);
+                }
+            });
         }
-        if (value.relatedNodes && value.relatedNodes.length <= 3) {
-            this.expand();
+    };
+    performUpdate() {
+        const axNode = this.axNode;
+        if (!axNode) {
+            render(nothing, this.#declarativeContainer);
+            return;
         }
-        else {
-            this.collapse();
+        if (axNode.ignored()) {
+            const ignoredReasons = axNode.ignoredReasons() ?? [];
+            render(renderIgnoredView({
+                roleName: String(axNode.role()?.value || ''),
+                ignoredReasons,
+                resolvedNodes: new Map(this.#resolvedNodes),
+                onRevealNode: this.#onRevealNode,
+            }), this.#declarativeContainer);
+            return;
         }
+        const properties = [...axNode.coreProperties()];
+        const role = axNode.role();
+        if (role) {
+            properties.push({ name: "role" /* SDK.AccessibilityModel.CoreAxPropertyName.ROLE */, value: role });
+        }
+        for (const property of axNode.properties() ?? []) {
+            properties.push(property);
+        }
+        render(renderExposedView({
+            properties,
+            resolvedNodes: new Map(this.#resolvedNodes),
+            onRevealNode: this.#onRevealNode,
+        }), this.#declarativeContainer);
     }
 }
 export const TypeStyles = {
@@ -325,306 +547,4 @@ export const StringProperties = new Set([
     "idrefList" /* Protocol.Accessibility.AXValueType.IdrefList */,
     "idref" /* Protocol.Accessibility.AXValueType.Idref */,
 ]);
-export class AXNodePropertyTreePropertyElement extends AXNodePropertyTreeElement {
-    property;
-    toggleOnClick;
-    constructor(property, axNode) {
-        super(axNode);
-        this.property = property;
-        this.toggleOnClick = true;
-        this.listItemElement.classList.add('property');
-    }
-    onattach() {
-        this.update();
-    }
-    update() {
-        this.listItemElement.removeChildren();
-        this.appendNameElement(this.property.name);
-        this.listItemElement.createChild('span', 'separator').textContent = ':\xA0';
-        this.appendValueElement(this.property.value);
-    }
-}
-export class AXValueSourceTreeElement extends AXNodePropertyTreeElement {
-    source;
-    constructor(source, axNode) {
-        super(axNode);
-        this.source = source;
-    }
-    onattach() {
-        this.update();
-    }
-    appendRelatedNodeWithIdref(relatedNode, idref) {
-        const deferredNode = new SDK.DOMModel.DeferredDOMNode(this.axNode.accessibilityModel().target(), relatedNode.backendDOMNodeId);
-        const nodeTreeElement = new AXRelatedNodeSourceTreeElement({ deferredNode, idref }, relatedNode);
-        this.appendChild(nodeTreeElement);
-    }
-    appendIDRefValueElement(value) {
-        if (value.value === null) {
-            return;
-        }
-        const relatedNodes = value.relatedNodes || [];
-        // Content attribute is empty, but if the relationship was set via the IDL
-        // then there may be related nodes.
-        if (value.value === '') {
-            for (const node of relatedNodes) {
-                const idref = node.idref || '';
-                this.appendRelatedNodeWithIdref(node, idref);
-            }
-            return;
-        }
-        const idrefs = value.value.trim().split(/\s+/);
-        for (const idref of idrefs) {
-            const matchingNode = relatedNodes.find(node => node.idref === idref);
-            // If there is exactly one related node, it is rendered on the same line
-            // of the label. If there are more, they are each rendered on their own
-            // line below the label.
-            // TODO(aboxhall): exclamation mark if not idreflist type
-            if (matchingNode) {
-                this.appendRelatedNodeWithIdref(matchingNode, idref);
-            }
-            else if (idrefs.length === 1) {
-                this.listItemElement.appendChild(new AXRelatedNodeElement({ idref }).render());
-            }
-            else {
-                this.appendChild(new AXRelatedNodeSourceTreeElement({ idref }));
-            }
-        }
-    }
-    appendRelatedNodeListValueElement(value) {
-        const relatedNodes = value.relatedNodes;
-        const numNodes = relatedNodes ? relatedNodes.length : 0;
-        if (value.type === "idrefList" /* Protocol.Accessibility.AXValueType.IdrefList */ ||
-            value.type === "idref" /* Protocol.Accessibility.AXValueType.Idref */) {
-            this.appendIDRefValueElement(value);
-        }
-        else {
-            super.appendRelatedNodeListValueElement(value);
-        }
-        if (numNodes <= 3) {
-            this.expand();
-        }
-        else {
-            this.collapse();
-        }
-    }
-    appendSourceNameElement(source) {
-        const nameElement = document.createElement('span');
-        const type = source.type;
-        switch (type) {
-            case "attribute" /* Protocol.Accessibility.AXValueSourceType.Attribute */:
-            case "placeholder" /* Protocol.Accessibility.AXValueSourceType.Placeholder */:
-            case "relatedElement" /* Protocol.Accessibility.AXValueSourceType.RelatedElement */:
-                if (source.nativeSource) {
-                    const nativeSource = source.nativeSource;
-                    nameElement.textContent = AXNativeSourceTypes[nativeSource].name();
-                    UI.Tooltip.Tooltip.install(nameElement, AXNativeSourceTypes[nativeSource].description());
-                    nameElement.classList.add('ax-readable-name');
-                    break;
-                }
-                nameElement.textContent = source.attribute || null;
-                nameElement.classList.add('ax-name');
-                nameElement.classList.add('monospace');
-                break;
-            default:
-                if (type in AXSourceTypes) {
-                    nameElement.textContent = AXSourceTypes[type].name();
-                    UI.Tooltip.Tooltip.install(nameElement, AXSourceTypes[type].description());
-                    nameElement.classList.add('ax-readable-name');
-                }
-                else {
-                    console.warn(type, 'not in AXSourceTypes');
-                    nameElement.textContent = type;
-                }
-        }
-        this.listItemElement.appendChild(nameElement);
-    }
-    update() {
-        this.listItemElement.removeChildren();
-        if (this.source.invalid) {
-            const exclamationMark = AXNodePropertyTreeElement.createExclamationMark(i18nString(UIStrings.invalidSource));
-            this.listItemElement.appendChild(exclamationMark);
-            this.listItemElement.classList.add('ax-value-source-invalid');
-        }
-        else if (this.source.superseded) {
-            this.listItemElement.classList.add('ax-value-source-unused');
-        }
-        this.appendSourceNameElement(this.source);
-        this.listItemElement.createChild('span', 'separator').textContent = ':\xA0';
-        if (this.source.attributeValue) {
-            this.appendValueElement(this.source.attributeValue);
-            UI.UIUtils.createTextChild(this.listItemElement, '\xA0');
-        }
-        else if (this.source.nativeSourceValue) {
-            this.appendValueElement(this.source.nativeSourceValue);
-            UI.UIUtils.createTextChild(this.listItemElement, '\xA0');
-            if (this.source.value) {
-                this.appendValueElement(this.source.value);
-            }
-        }
-        else if (this.source.value) {
-            this.appendValueElement(this.source.value);
-        }
-        else {
-            const valueElement = AXNodePropertyTreeElement.createSimpleValueElement("valueUndefined" /* Protocol.Accessibility.AXValueType.ValueUndefined */, i18nString(UIStrings.notSpecified));
-            this.listItemElement.appendChild(valueElement);
-            this.listItemElement.classList.add('ax-value-source-unused');
-        }
-        if (this.source.value && this.source.superseded) {
-            this.listItemElement.classList.add('ax-value-source-superseded');
-        }
-    }
-}
-export class AXRelatedNodeSourceTreeElement extends UI.TreeOutline.TreeElement {
-    value;
-    axRelatedNodeElement;
-    constructor(node, value) {
-        super('');
-        this.value = value;
-        this.axRelatedNodeElement = new AXRelatedNodeElement(node);
-        this.selectable = true;
-    }
-    onattach() {
-        this.listItemElement.appendChild(this.axRelatedNodeElement.render());
-        if (!this.value) {
-            return;
-        }
-        if (this.value.text) {
-            this.listItemElement.appendChild(AXNodePropertyTreeElement.createSimpleValueElement("computedString" /* Protocol.Accessibility.AXValueType.ComputedString */, this.value.text));
-        }
-    }
-    onenter() {
-        this.axRelatedNodeElement.revealNode();
-        return true;
-    }
-}
-export class AXRelatedNodeElement {
-    deferredNode;
-    idref;
-    constructor(node) {
-        this.deferredNode = node.deferredNode;
-        this.idref = node.idref;
-    }
-    render() {
-        const element = document.createElement('span');
-        if (this.deferredNode) {
-            const valueElement = document.createElement('span');
-            element.appendChild(valueElement);
-            void this.deferredNode.resolvePromise().then(node => {
-                if (!node) {
-                    return;
-                }
-                render(PanelsCommon.DOMLinkifier.Linkifier.instance().linkify(node, {
-                    preventKeyboardFocus: true,
-                }), valueElement);
-            });
-        }
-        else if (this.idref) {
-            element.classList.add('invalid');
-            const valueElement = AXNodePropertyTreeElement.createExclamationMark(i18nString(UIStrings.noNodeWithThisId));
-            UI.UIUtils.createTextChild(valueElement, this.idref);
-            element.appendChild(valueElement);
-        }
-        return element;
-    }
-    /**
-     * Attempts to cause the node referred to by the related node to be selected in the tree.
-     */
-    revealNode() {
-        if (this.deferredNode) {
-            void this.deferredNode.resolvePromise().then(node => Common.Revealer.reveal(node));
-        }
-    }
-}
-export class AXNodeIgnoredReasonTreeElement extends AXNodePropertyTreeElement {
-    property;
-    toggleOnClick;
-    reasonElement;
-    constructor(property, axNode) {
-        super(axNode);
-        this.property = property;
-        this.axNode = axNode;
-        this.toggleOnClick = true;
-        this.selectable = false;
-    }
-    static createReasonElement(reason, axNode) {
-        let reasonElement = null;
-        switch (reason) {
-            case 'activeModalDialog':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.elementIsHiddenBy, {});
-                break;
-            case 'hiddenByChildTree':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.elementIsHiddenByChildTree, {});
-                break;
-            case 'ancestorIsLeafNode':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.ancestorChildrenAreAll, {});
-                break;
-            case 'ariaHiddenElement': {
-                const ariaHiddenSpan = document.createElement('span', { is: 'source-code' }).textContent = 'aria-hidden';
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.elementIsPlaceholder, { PH1: ariaHiddenSpan });
-                break;
-            }
-            case 'ariaHiddenSubtree': {
-                const ariaHiddenSpan = document.createElement('span', { is: 'source-code' }).textContent = 'aria-hidden';
-                const trueSpan = document.createElement('span', { is: 'source-code' }).textContent = 'true';
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.placeholderIsPlaceholderOnAncestor, { PH1: ariaHiddenSpan, PH2: trueSpan });
-                break;
-            }
-            case 'emptyAlt':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.elementHasEmptyAltText, {});
-                break;
-            case 'emptyText':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.noTextContent, {});
-                break;
-            case 'inertElement':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.elementIsInert, {});
-                break;
-            case 'inertSubtree':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.elementIsInAnInertSubTree, {});
-                break;
-            case 'inheritsPresentation':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.elementsInheritsPresentational, {});
-                break;
-            case 'labelContainer':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.partOfLabelElement, {});
-                break;
-            case 'labelFor':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.labelFor, {});
-                break;
-            case 'notRendered':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.elementIsNotRendered, {});
-                break;
-            case 'notVisible':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.elementIsNotVisible, {});
-                break;
-            case 'presentationalRole': {
-                const role = axNode?.role()?.value || '';
-                const rolePresentationSpan = document.createElement('span', { is: 'source-code' }).textContent = 'role=' + role;
-                reasonElement =
-                    uiI18n.getFormatLocalizedString(str_, UIStrings.elementHasPlaceholder, { PH1: rolePresentationSpan });
-                break;
-            }
-            case 'probablyPresentational':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.elementIsPresentational, {});
-                break;
-            case 'uninteresting':
-                reasonElement = uiI18n.getFormatLocalizedString(str_, UIStrings.elementNotInteresting, {});
-                break;
-        }
-        if (reasonElement) {
-            reasonElement.classList.add('ax-reason');
-        }
-        return reasonElement;
-    }
-    onattach() {
-        this.listItemElement.removeChildren();
-        this.reasonElement = AXNodeIgnoredReasonTreeElement.createReasonElement(this.property.name, this.axNode);
-        if (this.reasonElement) {
-            this.listItemElement.appendChild(this.reasonElement);
-        }
-        const value = this.property.value;
-        if (value.type === "idref" /* Protocol.Accessibility.AXValueType.Idref */) {
-            this.appendRelatedNodeListValueElement(value);
-        }
-    }
-}
 //# sourceMappingURL=AccessibilityNodeView.js.map

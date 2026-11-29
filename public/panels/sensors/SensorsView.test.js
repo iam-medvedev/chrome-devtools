@@ -5,6 +5,7 @@ import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
+import * as i18n from '../../core/i18n/i18n.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
@@ -22,9 +23,61 @@ function createSensorsView() {
         CPUThrottlingManager.instance(),
     ]);
 }
+function option(value, label) {
+    return {
+        value,
+        title: i18n.i18n.lockedLazyString(label),
+        text: i18n.i18n.lockedLazyString(label),
+    };
+}
+const SENSORS_UI_DESCRIPTORS = [
+    {
+        descriptor: SDK.SDKSettings.touchSettingDescriptor,
+        options: [['none', 'Device-based'], ['force', 'Force enabled']],
+    },
+    {
+        descriptor: SDK.SDKSettings.idleDetectionSettingDescriptor,
+        options: [
+            ['none', 'No idle emulation'],
+            ['{"isUserActive":true,"isScreenUnlocked":true}', 'User active, screen unlocked'],
+            ['{"isUserActive":true,"isScreenUnlocked":false}', 'User active, screen locked'],
+            ['{"isUserActive":false,"isScreenUnlocked":true}', 'User idle, screen unlocked'],
+            ['{"isUserActive":false,"isScreenUnlocked":false}', 'User idle, screen locked'],
+        ],
+    },
+    {
+        descriptor: SDK.SDKSettings.cpuPressureSettingDescriptor,
+        options: [
+            ['none', 'No override'],
+            ['nominal', 'Nominal'],
+            ['fair', 'Fair'],
+            ['serious', 'Serious'],
+            ['critical', 'Critical'],
+        ],
+    },
+    {
+        descriptor: SDK.SDKSettings.cpuPerformanceSettingDescriptor,
+        options: [
+            ['no-override', 'No override'],
+            ['unknown', 'Tier 0: UNKNOWN'],
+            ['low', 'Tier 1: LOW'],
+            ['mid', 'Tier 2: MID'],
+            ['high', 'Tier 3: HIGH'],
+            ['ultra', 'Tier 4: ULTRA'],
+        ],
+    },
+];
+function registerSensorsUIRegistrations() {
+    for (const { descriptor, options } of SENSORS_UI_DESCRIPTORS) {
+        SettingsUI.SettingUIRegistration.register(descriptor, {
+            options: options.map(([value, label]) => option(value, label)),
+        });
+    }
+}
 describeWithEnvironment('SensorsView', () => {
     let view;
     beforeEach(async () => {
+        registerSensorsUIRegistrations();
         view = createSensorsView();
         renderElementIntoDOM(view);
         await UI.Widget.Widget.allUpdatesComplete;
@@ -974,6 +1027,7 @@ describeWithEnvironment('SensorsView presenter', () => {
 describeWithEnvironment('SensorsView screenshots', () => {
     let view;
     beforeEach(async () => {
+        registerSensorsUIRegistrations();
         Common.Settings.Settings.instance().resolve(SettingsUI.EmulationSettings.emulationLocationsSettingDescriptor).set([{
                 title: 'Berlin',
                 lat: 52.52,

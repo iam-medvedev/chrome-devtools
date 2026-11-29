@@ -15,7 +15,7 @@ describeWithEnvironment('RequestDeviceBoundSessionsView', () => {
     setupLocaleHooks();
     it('renders device bound sessions', async () => {
         const container = document.createElement('div');
-        renderElementIntoDOM(container);
+        renderElementIntoDOM(container, { includeCommonStyles: true });
         RequestDeviceBoundSessionsView.DEFAULT_VIEW({
             deviceBoundSessionUsages: [
                 {
@@ -52,6 +52,7 @@ describeWithEnvironment('RequestDeviceBoundSessionsView', () => {
         const component = new RequestDeviceBoundSessionsView.RequestDeviceBoundSessionsView(request, view);
         renderElementIntoDOM(component);
         component.wasShown();
+        await component.updateComplete;
         assert.deepEqual(view.input.deviceBoundSessionUsages, []);
         request.addExtraRequestInfo({
             deviceBoundSessionUsages: [
@@ -66,6 +67,7 @@ describeWithEnvironment('RequestDeviceBoundSessionsView', () => {
             requestHeaders: [],
         });
         request.dispatchEventToListeners(SDK.NetworkRequest.Events.RESPONSE_HEADERS_CHANGED);
+        await component.updateComplete;
         assert.deepEqual(view.input.deviceBoundSessionUsages, [
             {
                 sessionKey: { site: 'https://example.com', id: 'session-1' },

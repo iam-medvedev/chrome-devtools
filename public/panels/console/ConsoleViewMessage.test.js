@@ -14,18 +14,21 @@ import * as IssuesManager from '../../models/issues_manager/issues_manager.js';
 import * as Logs from '../../models/logs/logs.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { createConsoleViewMessageWithStubDeps, createStackTrace, } from '../../testing/ConsoleHelpers.js';
-import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import { raf, renderElementIntoDOM, stripLitHtmlCommentNodes } from '../../testing/DOMHelpers.js';
 import { createTarget, describeWithEnvironment, } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { dispatchEvent } from '../../testing/MockConnection.js';
 import { mockResourceTree } from '../../testing/ResourceTreeHelpers.js';
+import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
+import * as Lit from '../../ui/lit/lit.js';
 import * as Elements from '../elements/elements.js';
 import * as Console from './console.js';
 // The css files aren't exported by the bundle, so we need to import it directly.
 import consoleViewStyles from './consoleView.css.js';
+const { html } = Lit;
 describeWithEnvironment('ConsoleViewMessage', () => {
     describe('anchor rendering', () => {
         it('links to the top frame for normal console message', () => {
@@ -259,6 +262,7 @@ describeWithEnvironment('ConsoleViewMessage', () => {
             const { message, pushObjectAsNodeToFrontend } = createDOMNodeMessage();
             const messageElement = message.toMessageElement();
             await pushObjectAsNodeToFrontend.firstCall.returnValue;
+            await UI.Widget.Widget.allUpdatesComplete;
             const tree = messageElement.querySelector('devtools-tree');
             assert.exists(tree);
             const domTree = getDOMTreeWidgetFor(tree);
@@ -280,16 +284,37 @@ describeWithEnvironment('ConsoleViewMessage', () => {
             assert.strictEqual(activeHighlightListeners(), 1);
             message.willHide();
         });
+        it('only shows the current DOM tree after the node resolves', async () => {
+            const targetManager = SDK.TargetManager.TargetManager.instance();
+            const addModelListener = sinon.spy(targetManager, 'addModelListener');
+            const removeModelListener = sinon.spy(targetManager, 'removeModelListener');
+            const { node, message, pushObjectAsNodeToFrontend } = createDOMNodeMessage();
+            const { promise, resolve } = Promise.withResolvers();
+            pushObjectAsNodeToFrontend.returns(promise);
+            const messageElement = message.toMessageElement();
+            renderElementIntoDOM(messageElement);
+            message.wasShown();
+            const isHighlightListener = (call) => call.args[0] === SDK.OverlayModel.OverlayModel &&
+                call.args[1] === "HighlightNodeRequested" /* SDK.OverlayModel.Events.HIGHLIGHT_NODE_REQUESTED */;
+            assert.strictEqual(addModelListener.getCalls().filter(isHighlightListener).length -
+                removeModelListener.getCalls().filter(isHighlightListener).length, 0);
+            resolve(node);
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.strictEqual(addModelListener.getCalls().filter(isHighlightListener).length -
+                removeModelListener.getCalls().filter(isHighlightListener).length, 1);
+            message.willHide();
+        });
         it('falls back to an object section when the DOM node cannot be resolved', async () => {
             const { message, pushObjectAsNodeToFrontend } = createDOMNodeMessage();
             pushObjectAsNodeToFrontend.resolves(null);
             const messageElement = message.toMessageElement();
             await pushObjectAsNodeToFrontend.firstCall.returnValue;
+            await UI.Widget.Widget.allUpdatesComplete;
             assert.notExists(messageElement.querySelector('.elements-tree-outline'));
             const section = messageElement.querySelector('.console-view-object-properties-section');
             assert.exists(section);
-            // The object template is appended without an extra wrapper element.
-            assert.isTrue(section.parentElement?.parentElement?.classList.contains('object-value-node'));
+            // The object is rendered in place of the DOM tree, inside the node parameter.
+            assert.isTrue(section.closest('.console-node-param')?.classList.contains('object-value-node'));
         });
         it('holds stack trace preview listeners only while the message is visible', () => {
             const target = createTarget();
@@ -1588,6 +1613,32 @@ describeWithEnvironment('ConsoleViewMessage', () => {
             ]);
             assert.strictEqual(element.deepTextContent(), 'Message format number 1, 2 and 3.5');
         });
+        it('renders pure inline string tokens without wrapper elements', async () => {
+            const element = await createMessageElement('hello', [SDK.RemoteObject.RemoteObject.fromLocalObject('world')]);
+            const messageText = element.querySelector('.console-message-text');
+            assert.exists(messageText);
+            assert.strictEqual(messageText.childElementCount, 0);
+            assert.strictEqual(messageText.textContent, 'hello world');
+        });
+        it('linkifies URLs in formatted strings and makes them keyboard-selectable', async () => {
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, 'Visit %s now', {
+                type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
+                parameters: [
+                    SDK.RemoteObject.RemoteObject.fromLocalObject('Visit %s now'),
+                    SDK.RemoteObject.RemoteObject.fromLocalObject('https://example.com/page.js:10:5'),
+                ],
+            });
+            const { message } = createConsoleViewMessageWithStubDeps(rawMessage);
+            const element = message.toMessageElement();
+            renderElementIntoDOM(element);
+            await UI.Widget.Widget.allUpdatesComplete;
+            await raf();
+            const link = element.querySelector('.console-message-text .devtools-link');
+            assert.exists(link);
+            assert.strictEqual(link.tabIndex, -1);
+            assert.isTrue(message.maybeHandleOnKeyDown(new KeyboardEvent('keydown', { key: 'ArrowDown' })));
+            assert.isTrue(link.hasFocus());
+        });
         it('formats strings correctly', async () => {
             const element = await createMessageElement('Message %s for %s', [
                 SDK.RemoteObject.RemoteObject.fromLocalObject('format'),
@@ -1783,6 +1834,43 @@ describeWithEnvironment('ConsoleViewMessage', () => {
             assert.isTrue(sections[1].hasFocus());
             host.detach();
         });
+        it('navigates past a TrustedType object parameter containing a URL on ArrowDown', async () => {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const trustedObj = runtimeModel.createRemoteObject({
+                type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                subtype: "trustedtype" /* Protocol.Runtime.RemoteObjectSubtype.Trustedtype */,
+                className: 'TrustedScriptURL',
+                description: 'https://example.com/script.js',
+                objectId: 'trusted-1',
+            });
+            const objB = runtimeModel.createRemoteObject({
+                type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                className: 'Object',
+                description: 'ObjectB',
+                objectId: 'obj-b',
+            });
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, '', {
+                type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
+                parameters: [trustedObj, objB],
+            });
+            const { message } = createConsoleViewMessageWithStubDeps(rawMessage);
+            const host = new UI.Widget.Widget();
+            host.markAsRoot();
+            renderElementIntoDOM(host);
+            const wrapper = message.toMessageElement();
+            host.contentElement.appendChild(wrapper);
+            await UI.Widget.Widget.allUpdatesComplete;
+            await raf();
+            const sections = [...wrapper.querySelectorAll('.console-view-object-properties-section')];
+            assert.lengthOf(sections, 2);
+            wrapper.focus();
+            assert.isTrue(message.maybeHandleOnKeyDown(new KeyboardEvent('keydown', { key: 'ArrowDown' })));
+            assert.isTrue(sections[0].hasFocus());
+            assert.isTrue(message.maybeHandleOnKeyDown(new KeyboardEvent('keydown', { key: 'ArrowDown' })));
+            assert.isTrue(sections[1].hasFocus(), 'ArrowDown should move focus past the TrustedType parameter to the next object');
+            host.detach();
+        });
         it('shows object context menu on right-click for non-expandable objects', () => {
             const target = createTarget();
             const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
@@ -1803,6 +1891,218 @@ describeWithEnvironment('ConsoleViewMessage', () => {
             assert.exists(objSpan);
             objSpan.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
             sinon.assert.calledOnce(showStub);
+        });
+        it('renders pure-inline formatted console message text without wrapper elements', () => {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const substRawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, '--%s--', {
+                type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
+                parameters: [
+                    SDK.RemoteObject.RemoteObject.fromLocalObject('--%s--'),
+                    SDK.RemoteObject.RemoteObject.fromLocalObject('text'),
+                ],
+            });
+            const substElement = createConsoleViewMessageWithStubDeps(substRawMessage).message.toMessageElement();
+            const substTextEl = substElement.querySelector('.console-message-text');
+            assert.isNotNull(substTextEl);
+            assert.strictEqual(stripLitHtmlCommentNodes(substTextEl.innerHTML), '--text--');
+        });
+        it('renders sanitized %c style substitutions without wrapper elements', () => {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const sanitizedStyleRawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, 'PRE%cBG', {
+                type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
+                parameters: [
+                    SDK.RemoteObject.RemoteObject.fromLocalObject('PRE%cBG'),
+                    SDK.RemoteObject.RemoteObject.fromLocalObject('background-image: url(http://localhost/image.png)'),
+                ],
+            });
+            const sanitizedElement = createConsoleViewMessageWithStubDeps(sanitizedStyleRawMessage).message.toMessageElement();
+            const sanitizedTextEl = sanitizedElement.querySelector('.console-message-text');
+            assert.isNotNull(sanitizedTextEl);
+            assert.strictEqual(stripLitHtmlCommentNodes(sanitizedTextEl.innerHTML), 'PREBG');
+        });
+        it('renders allowed %c styles, !important priorities, and multiline <br> splits', () => {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const styledRawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, '%cfirst\nsecond', {
+                type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
+                parameters: [
+                    SDK.RemoteObject.RemoteObject.fromLocalObject('%cfirst\nsecond'),
+                    SDK.RemoteObject.RemoteObject.fromLocalObject('color: red !important; font-weight: bold'),
+                ],
+            });
+            const styledElement = createConsoleViewMessageWithStubDeps(styledRawMessage).message.toMessageElement();
+            const styledTextEl = styledElement.querySelector('.console-message-text');
+            assert.isNotNull(styledTextEl);
+            const spans = styledTextEl.querySelectorAll(':scope > span');
+            assert.lengthOf(spans, 2);
+            assert.lengthOf(styledTextEl.querySelectorAll(':scope > br'), 1);
+            for (const [index, expectedText] of ['first', 'second'].entries()) {
+                const span = spans[index];
+                assert.strictEqual(span.textContent, expectedText);
+                assert.strictEqual(span.style.getPropertyValue('color'), 'red');
+                assert.strictEqual(span.style.getPropertyPriority('color'), 'important');
+                assert.strictEqual(span.style.getPropertyValue('font-weight'), 'bold');
+                assert.strictEqual(span.style.getPropertyValue('contain'), 'paint');
+                assert.strictEqual(span.style.getPropertyValue('display'), 'inline-block');
+            }
+        });
+    });
+    describe('ConsoleAccessorParam', () => {
+        it('renders the getter result once the getter is invoked', async () => {
+            const view = createViewFunctionStub(Console.ConsoleViewMessage.ConsoleAccessorParam);
+            const accessorParam = new Console.ConsoleViewMessage.ConsoleAccessorParam(undefined, view);
+            const object = SDK.RemoteObject.RemoteObject.fromLocalObject({});
+            const callResult = { object: SDK.RemoteObject.RemoteObject.fromLocalObject(42), wasThrown: false };
+            const callFunction = sinon.stub(object, 'callFunction').resolves(callResult);
+            const template = html `42`;
+            const renderResult = sinon.stub().returns(template);
+            accessorParam.object = object;
+            accessorParam.propertyPath = ['a', 'b'];
+            accessorParam.renderResult = renderResult;
+            let input = await view.nextInput;
+            assert.isNull(input.result);
+            assert.exists(input.onInvoke);
+            input.onInvoke();
+            input = await view.nextInput;
+            sinon.assert.calledOnceWithExactly(callFunction, sinon.match.func, [{ value: '["a","b"]' }]);
+            sinon.assert.calledOnceWithExactly(renderResult, callResult);
+            assert.strictEqual(input.result, template);
+        });
+        it('resets the result when the object changes', async () => {
+            const view = createViewFunctionStub(Console.ConsoleViewMessage.ConsoleAccessorParam);
+            const accessorParam = new Console.ConsoleViewMessage.ConsoleAccessorParam(undefined, view);
+            const object = SDK.RemoteObject.RemoteObject.fromLocalObject({});
+            sinon.stub(object, 'callFunction')
+                .resolves({ object: SDK.RemoteObject.RemoteObject.fromLocalObject(42), wasThrown: false });
+            accessorParam.renderResult = () => html `42`;
+            accessorParam.object = object;
+            (await view.nextInput).onInvoke?.();
+            assert.exists((await view.nextInput).result);
+            accessorParam.object = SDK.RemoteObject.RemoteObject.fromLocalObject({});
+            assert.isNull((await view.nextInput).result);
+        });
+        it('ignores in-flight getter result when propertyPath changes on the same object', async () => {
+            const view = createViewFunctionStub(Console.ConsoleViewMessage.ConsoleAccessorParam);
+            const accessorParam = new Console.ConsoleViewMessage.ConsoleAccessorParam(undefined, view);
+            const object = SDK.RemoteObject.RemoteObject.fromLocalObject({});
+            const { promise, resolve } = Promise.withResolvers();
+            sinon.stub(object, 'callFunction').returns(promise);
+            const renderResult = sinon.stub().returns(html `42`);
+            accessorParam.object = object;
+            accessorParam.propertyPath = ['a'];
+            accessorParam.renderResult = renderResult;
+            (await view.nextInput).onInvoke?.();
+            accessorParam.propertyPath = ['b'];
+            assert.isNull((await view.nextInput).result);
+            resolve({ object: SDK.RemoteObject.RemoteObject.fromLocalObject(42), wasThrown: false });
+            await promise;
+            await UI.Widget.Widget.allUpdatesComplete;
+            sinon.assert.notCalled(renderResult);
+            assert.isNull(view.input.result);
+        });
+        it('has nothing to invoke without an object', async () => {
+            const view = createViewFunctionStub(Console.ConsoleViewMessage.ConsoleAccessorParam);
+            const accessorParam = new Console.ConsoleViewMessage.ConsoleAccessorParam(undefined, view);
+            accessorParam.requestUpdate();
+            assert.isNull((await view.nextInput).onInvoke);
+        });
+    });
+    describe('migrated Lit message paths', () => {
+        it('formats network error messages with method, revealable request link, failure, and status', () => {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const url = Platform.DevToolsPath.urlString `https://example.com/api`;
+            const request = SDK.NetworkRequest.NetworkRequest.create('req-1', url, Platform.DevToolsPath.EmptyUrlString, null, null, null);
+            request.requestMethod = 'GET';
+            request.failed = true;
+            request.localizedFailDescription = 'net::ERR_FAILED';
+            request.statusCode = 404;
+            request.statusText = 'Not Found';
+            sinon.stub(Logs.NetworkLog.NetworkLog, 'requestForConsoleMessage').returns(request);
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, "network" /* Protocol.Log.LogEntrySource.Network */, "error" /* Protocol.Log.LogEntryLevel.Error */, 'Failed to load resource');
+            const { message } = createConsoleViewMessageWithStubDeps(rawMessage);
+            const element = message.toMessageElement();
+            const textElement = element.querySelector('.console-message-text');
+            assert.exists(textElement);
+            assert.strictEqual(textElement.textContent, 'GET https://example.com/api net::ERR_FAILED 404 (Not Found)');
+            const link = textElement.querySelector('.devtools-link');
+            assert.exists(link);
+            assert.strictEqual(Components.Linkifier.Linkifier.linkInfo(link)?.revealable, request);
+        });
+        it('formats non-error network messages by linking the request revealable and other URLs', () => {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const requestUrl = Platform.DevToolsPath.urlString `https://example.com/api`;
+            const otherUrl = Platform.DevToolsPath.urlString `https://other.test/page`;
+            const request = SDK.NetworkRequest.NetworkRequest.create('req-2', requestUrl, Platform.DevToolsPath.EmptyUrlString, null, null, null);
+            sinon.stub(Logs.NetworkLog.NetworkLog, 'requestForConsoleMessage').returns(request);
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, "network" /* Protocol.Log.LogEntrySource.Network */, "warning" /* Protocol.Log.LogEntryLevel.Warning */, `Redirected ${requestUrl} to ${otherUrl}`);
+            const { message } = createConsoleViewMessageWithStubDeps(rawMessage);
+            const element = message.toMessageElement();
+            const links = [...element.querySelectorAll('.console-message-text .devtools-link')];
+            assert.lengthOf(links, 2);
+            assert.strictEqual(Components.Linkifier.Linkifier.linkInfo(links[0])?.revealable, request);
+            assert.isUndefined(Components.Linkifier.Linkifier.linkInfo(links[1])?.revealable);
+            assert.strictEqual(Components.Linkifier.Linkifier.linkInfo(links[1])?.url, otherUrl);
+        });
+        it('renders affected request and issue link icons without a source anchor', () => {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "warning" /* Protocol.Log.LogEntryLevel.Warning */, 'Affected resources only', {
+                affectedResources: {
+                    requestId: 'req-3',
+                    issueId: 'issue-3',
+                },
+            });
+            const { message } = createConsoleViewMessageWithStubDeps(rawMessage);
+            const element = message.toMessageElement();
+            const anchor = element.querySelector('.console-message-anchor');
+            assert.exists(anchor);
+            assert.exists(anchor.querySelector('devtools-request-link-icon.resource-links'));
+            assert.exists(anchor.querySelector('devtools-issue-link-icon.resource-links'));
+        });
+        it('renders affected request and issue link icons alongside a source anchor', () => {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "warning" /* Protocol.Log.LogEntryLevel.Warning */, 'With source anchor', {
+                url: Platform.DevToolsPath.urlString `https://example.com/app.js`,
+                line: 10,
+                affectedResources: {
+                    requestId: 'req-4',
+                    issueId: 'issue-4',
+                },
+            });
+            const { message, linkifier } = createConsoleViewMessageWithStubDeps(rawMessage);
+            const sourceLink = document.createElement('button');
+            sourceLink.textContent = 'app.js:11';
+            linkifier.linkifyScriptLocation.returns(sourceLink);
+            const element = message.toMessageElement();
+            const anchor = element.querySelector('.console-message-anchor');
+            assert.exists(anchor);
+            assert.strictEqual(anchor.firstElementChild, sourceLink);
+            assert.strictEqual(sourceLink.tabIndex, -1);
+            assert.exists(anchor.querySelector('devtools-request-link-icon.resource-links'));
+            assert.exists(anchor.querySelector('devtools-issue-link-icon.resource-links'));
+        });
+        it('renders ConsoleAPICalledEventType.Clear messages for both preserve-log settings', () => {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const preserveSetting = Common.Settings.Settings.instance().resolve(SDK.SDKSettings.preserveConsoleLogSettingDescriptor);
+            preserveSetting.set(false);
+            const clearedRaw = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, '', { type: "clear" /* Protocol.Runtime.ConsoleAPICalledEventType.Clear */ });
+            const clearedElement = createConsoleViewMessageWithStubDeps(clearedRaw).message.toMessageElement();
+            const clearedText = clearedElement.querySelector('.console-message-text.console-info');
+            assert.exists(clearedText);
+            assert.strictEqual(clearedText.textContent, 'Console was cleared');
+            assert.include(clearedText.title, 'Clear all messages');
+            preserveSetting.set(true);
+            const preventedRaw = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, '', { type: "clear" /* Protocol.Runtime.ConsoleAPICalledEventType.Clear */ });
+            const preventedElement = createConsoleViewMessageWithStubDeps(preventedRaw).message.toMessageElement();
+            const preventedText = preventedElement.querySelector('.console-message-text.console-info');
+            assert.exists(preventedText);
+            assert.strictEqual(preventedText.textContent, 'console.clear() was prevented due to \'Keep log\'');
         });
     });
 });

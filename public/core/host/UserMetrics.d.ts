@@ -22,9 +22,6 @@ export declare class UserMetrics {
     developerResourceScheme(developerResourceScheme: DeveloperResourceScheme): void;
     language(language: Intl.UnicodeBCP47LocaleIdentifier): void;
     syncSetting(devtoolsSyncSettingEnabled: boolean): void;
-    recordingToggled(value: RecordingToggled): void;
-    recordingReplayFinished(value: RecordingReplayFinished): void;
-    recordingReplayStarted(value: RecordingReplayStarted): void;
     lighthouseModeRun(type: LighthouseModeRun): void;
     lighthouseCategoryUsed(type: LighthouseCategoryUsed): void;
     swatchActivated(swatch: SwatchType): void;
@@ -53,6 +50,10 @@ export declare class UserMetrics {
      * Records the outcome of an AI request to the aggregate histogram and optionally to a surface-specific slice.
      */
     aiClientRequestResult(result: AiClientRequestResult, surfaceHistogram?: AiClientSurfaceHistogram): void;
+    /**
+     * Records the surface from which the user opted in to AI assistance.
+     */
+    aiAssistanceOptIn(source: AiAssistanceOptIn): void;
 }
 export type Action = Enums.Action;
 export declare const Action: typeof Enums.Action;
@@ -82,24 +83,6 @@ export type Language = Enums.Language;
 export declare const Language: typeof Enums.Language;
 export type SyncSetting = Enums.SyncSetting;
 export declare const SyncSetting: typeof Enums.SyncSetting;
-export type RecordingToggled = Enums.RecordingToggled;
-export declare const RecordingToggled: typeof Enums.RecordingToggled;
-export type RecordingAssertion = Enums.RecordingAssertion;
-export declare const RecordingAssertion: typeof Enums.RecordingAssertion;
-export type RecordingReplayFinished = Enums.RecordingReplayFinished;
-export declare const RecordingReplayFinished: typeof Enums.RecordingReplayFinished;
-export type RecordingReplaySpeed = Enums.RecordingReplaySpeed;
-export declare const RecordingReplaySpeed: typeof Enums.RecordingReplaySpeed;
-export type RecordingReplayStarted = Enums.RecordingReplayStarted;
-export declare const RecordingReplayStarted: typeof Enums.RecordingReplayStarted;
-export type RecordingEdited = Enums.RecordingEdited;
-export declare const RecordingEdited: typeof Enums.RecordingEdited;
-export type RecordingExported = Enums.RecordingExported;
-export declare const RecordingExported: typeof Enums.RecordingExported;
-export type RecordingCodeToggled = Enums.RecordingCodeToggled;
-export declare const RecordingCodeToggled: typeof Enums.RecordingCodeToggled;
-export type RecordingCopiedToClipboard = Enums.RecordingCopiedToClipboard;
-export declare const RecordingCopiedToClipboard: typeof Enums.RecordingCopiedToClipboard;
 export type ManifestSectionCodes = Enums.ManifestSectionCodes;
 export declare const ManifestSectionCodes: typeof Enums.ManifestSectionCodes;
 export type LighthouseModeRun = Enums.LighthouseModeRun;
@@ -120,6 +103,8 @@ export type ResendRequestType = Enums.ResendRequestType;
 export declare const ResendRequestType: typeof Enums.ResendRequestType;
 export type AiClientRequestResult = Enums.AiClientRequestResult;
 export declare const AiClientRequestResult: typeof Enums.AiClientRequestResult;
+export type AiAssistanceOptIn = Enums.AiAssistanceOptIn;
+export declare const AiAssistanceOptIn: typeof Enums.AiAssistanceOptIn;
 export type AiClientSurfaceHistogram = EnumeratedHistogram.AiClientRequestResultAiAssistance | EnumeratedHistogram.AiClientRequestResultCodeComplete | EnumeratedHistogram.AiClientRequestResultCodeGenerate | EnumeratedHistogram.AiClientRequestResultConsoleInsights | EnumeratedHistogram.AiClientRequestResultConversationSummary | EnumeratedHistogram.AiClientRequestResultPerformanceAnnotations;
 export declare const userMetrics: UserMetrics;
 export declare function resendRequestType(resourceType: Common.ResourceType.ResourceType): ResendRequestType;

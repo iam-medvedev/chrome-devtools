@@ -140,8 +140,8 @@ import * as Trace37 from "../../models/trace/trace.js";
 import * as SourceMapsResolver9 from "../../models/trace_source_maps_resolver/trace_source_maps_resolver.js";
 import * as Workspace8 from "../../models/workspace/workspace.js";
 import * as ThemeSupport25 from "../../ui/legacy/theme_support/theme_support.js";
-import { html as html14, render as render12 } from "../../ui/lit/lit.js";
-import * as SettingsUI7 from "../../ui/settings/settings.js";
+import { html as html17, render as render15 } from "../../ui/lit/lit.js";
+import * as SettingsUI5 from "../../ui/settings/settings.js";
 import * as TimelineComponents7 from "./components/components.js";
 
 // ../../front_end/panels/timeline/ExtensionTrackAppender.ts
@@ -916,8 +916,8 @@ function ariaAnnouncementForModifiedEvent(event) {
   if (event.muteAriaNotifications) {
     return null;
   }
-  const { overlay, action: action2 } = event;
-  switch (action2) {
+  const { overlay, action: action3 } = event;
+  switch (action3) {
     case "Remove": {
       const text = ariaDescriptionForOverlay(overlay);
       if (text) {
@@ -972,7 +972,7 @@ function ariaAnnouncementForModifiedEvent(event) {
       break;
     }
     default:
-      Platform.assertNever(action2, "Unsupported action for AnnotationModifiedEvent");
+      Platform.assertNever(action3, "Unsupported action for AnnotationModifiedEvent");
   }
   return null;
 }
@@ -1071,12 +1071,12 @@ var EntriesFilter = class {
    * Applies an action to hide entries or removes entries
    * from hidden entries array depending on the action.
    */
-  applyFilterAction(action2) {
+  applyFilterAction(action3) {
     const entriesToHide = /* @__PURE__ */ new Set();
-    switch (action2.type) {
+    switch (action3.type) {
       case PerfUI6.FlameChart.FilterAction.MERGE_FUNCTION: {
-        entriesToHide.add(action2.entry);
-        const actionNode = this.#getEntryNode(action2.entry) || null;
+        entriesToHide.add(action3.entry);
+        const actionNode = this.#getEntryNode(action3.entry) || null;
         const parentNode = actionNode && this.#firstVisibleParentNodeForEntryNode(actionNode);
         if (parentNode) {
           this.#addExpandableEntry(parentNode.entry);
@@ -1084,24 +1084,24 @@ var EntriesFilter = class {
         break;
       }
       case PerfUI6.FlameChart.FilterAction.COLLAPSE_FUNCTION: {
-        const entryNode = this.#getEntryNode(action2.entry);
+        const entryNode = this.#getEntryNode(action3.entry);
         if (!entryNode) {
           break;
         }
         const allDescendants = this.#findAllDescendantsOfNode(entryNode);
         allDescendants.forEach((descendant) => entriesToHide.add(descendant));
-        this.#addExpandableEntry(action2.entry);
+        this.#addExpandableEntry(action3.entry);
         break;
       }
       case PerfUI6.FlameChart.FilterAction.COLLAPSE_REPEATING_DESCENDANTS: {
-        const entryNode = this.#getEntryNode(action2.entry);
+        const entryNode = this.#getEntryNode(action3.entry);
         if (!entryNode) {
           break;
         }
         const allRepeatingDescendants = this.#findAllRepeatingDescendantsOfNext(entryNode);
         allRepeatingDescendants.forEach((descendant) => entriesToHide.add(descendant));
         if (entriesToHide.size > 0) {
-          this.#addExpandableEntry(action2.entry);
+          this.#addExpandableEntry(action3.entry);
         }
         break;
       }
@@ -1111,11 +1111,11 @@ var EntriesFilter = class {
         break;
       }
       case PerfUI6.FlameChart.FilterAction.RESET_CHILDREN: {
-        this.#makeEntryChildrenVisible(action2.entry);
+        this.#makeEntryChildrenVisible(action3.entry);
         break;
       }
       default:
-        Platform2.assertNever(action2.type, `Unknown EntriesFilter action: ${action2.type}`);
+        Platform2.assertNever(action3.type, `Unknown EntriesFilter action: ${action3.type}`);
     }
     this.#invisibleEntries.push(...entriesToHide);
     return this.#invisibleEntries;
@@ -1255,10 +1255,10 @@ var EntriesFilter = class {
 var modificationsManagerByTraceIndex = [];
 var activeManager;
 var AnnotationModifiedEvent = class _AnnotationModifiedEvent extends Event {
-  constructor(overlay, action2, muteAriaNotifications = false) {
+  constructor(overlay, action3, muteAriaNotifications = false) {
     super(_AnnotationModifiedEvent.eventName);
     this.overlay = overlay;
-    this.action = action2;
+    this.action = action3;
     this.muteAriaNotifications = muteAriaNotifications;
   }
   overlay;
@@ -2026,7 +2026,7 @@ import * as Workspace6 from "../../models/workspace/workspace.js";
 import * as PerfUI16 from "../../ui/legacy/components/perf_ui/perf_ui.js";
 import * as UI19 from "../../ui/legacy/legacy.js";
 import * as ThemeSupport23 from "../../ui/legacy/theme_support/theme_support.js";
-import { html as html13 } from "../../ui/lit/lit.js";
+import { html as html16 } from "../../ui/lit/lit.js";
 
 // ../../front_end/panels/timeline/Initiators.ts
 var Initiators_exports = {};
@@ -2111,62 +2111,65 @@ var timelineFlamechartPopover_css_default = `/*
  * found in the LICENSE file.
  */
 
-.timeline-flamechart-popover {
-  overflow: hidden;
-  /* extend padding into the parent element to avoid clipping the focus-visible outline. */
-  padding: var(--sys-size-3);
-  margin: calc(-1 * var(--sys-size-3));
-}
+@scope to (devtools-widget > *) {
+  .timeline-flamechart-popover {
+    overflow: hidden;
+    /* extend padding into the parent element to avoid clipping the focus-visible outline. */
+    padding: var(--sys-size-3);
+    margin: calc(-1 * var(--sys-size-3));
+  }
 
-.timeline-flamechart-popover devtools-widget {
-  margin-top: var(--sys-size-5);
-}
+  .timeline-flamechart-popover devtools-widget {
+    margin-top: var(--sys-size-5);
+  }
 
-.timeline-flamechart-popover span {
-  margin-right: var(--sys-size-3);
-}
+  .timeline-flamechart-popover span {
+    margin-right: var(--sys-size-3);
+  }
 
-.timeline-flamechart-popover span.popoverinfo-time {
-  color: var(--sys-color-green);
-}
+  .timeline-flamechart-popover span.popoverinfo-time {
+    color: var(--sys-color-green);
+  }
 
-.timeline-flamechart-popover span.popoverinfo-warning {
-  color: var(--sys-color-error);
-}
+  .timeline-flamechart-popover span.popoverinfo-warning {
+    color: var(--sys-color-error);
+  }
 
-.timeline-flamechart-popover span.popoverinfo-url-path,
-.timeline-flamechart-popover span.popoverinfo-url-origin {
-  color: var(--sys-color-token-subtle);
-  font-size: var(--sys-typescale-body5-size);
-  white-space: normal;
-  word-break: break-all;
-}
+  .timeline-flamechart-popover span.popoverinfo-url-path,
+  .timeline-flamechart-popover span.popoverinfo-url-origin {
+    color: var(--sys-color-token-subtle);
+    font-size: var(--sys-typescale-body5-size);
+    white-space: normal;
+    word-break: break-all;
+  }
 
-.timeline-flamechart-popover span.popoverinfo-url-origin {
-  font-style: italic;
-}
+  .timeline-flamechart-popover span.popoverinfo-url-origin {
+    font-style: italic;
+  }
 
-.timeline-flamechart-popover span.popoverinfo-warning * {
-  color: inherit;
-}
+  .timeline-flamechart-popover span.popoverinfo-warning * {
+    color: inherit;
+  }
 
-.layout-shift-viz {
-  position: relative;
-  margin: var(--sys-size-8) var(--sys-size-5);
-  outline: var(--sys-size-1) solid var(--sys-color-divider);
-}
+  .layout-shift-viz {
+    position: relative;
+    margin: var(--sys-size-8) var(--sys-size-5);
+    outline: var(--sys-size-1) solid var(--sys-color-divider);
+  }
 
-.layout-shift-viz-rect {
-  outline: var(--sys-size-1) solid color-mix(in srgb, var(--sys-color-inverse-surface) 20%, var(--app-color-rendering));
-  background-color: color-mix(in srgb, transparent 50%, var(--app-color-rendering-children));
-  position: absolute;
-  z-index: 100;
-}
+  .layout-shift-viz-rect {
+    outline:
+      var(--sys-size-1) solid color-mix(in srgb, var(--sys-color-inverse-surface) 20%, var(--app-color-rendering));
+    background-color: color-mix(in srgb, transparent 50%, var(--app-color-rendering-children));
+    position: absolute;
+    z-index: 100;
+  }
 
-.layout-shift-viz > img {
-  position: absolute;
-  top: 0;
-  left: 0;
+  .layout-shift-viz > img {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
 }
 
 /*# sourceURL=${import.meta.resolve("./timelineFlamechartPopover.css")} */`;
@@ -2175,6 +2178,7 @@ var timelineFlamechartPopover_css_default = `/*
 var TimelineFlameChartView_exports = {};
 __export(TimelineFlameChartView_exports, {
   ColorBy: () => ColorBy,
+  DEFAULT_VIEW: () => DEFAULT_VIEW8,
   Events: () => Events2,
   FlameChartStyle: () => FlameChartStyle,
   SORT_ORDER_PAGE_LOAD_MARKERS: () => SORT_ORDER_PAGE_LOAD_MARKERS,
@@ -2194,6 +2198,7 @@ import * as Workspace5 from "../../models/workspace/workspace.js";
 import * as TraceBounds15 from "../../services/trace_bounds/trace_bounds.js";
 import * as PerfUI15 from "../../ui/legacy/components/perf_ui/perf_ui.js";
 import * as UI18 from "../../ui/legacy/legacy.js";
+import { Directives as Directives9, html as html15, render as render14 } from "../../ui/lit/lit.js";
 import * as VisualLogging12 from "../../ui/visual_logging/visual_logging.js";
 import * as TimelineInsights2 from "./components/insights/insights.js";
 
@@ -2213,7 +2218,10 @@ import * as Trace11 from "../../models/trace/trace.js";
 import * as TraceBounds3 from "../../services/trace_bounds/trace_bounds.js";
 import * as PerfUI8 from "../../ui/legacy/components/perf_ui/perf_ui.js";
 import * as UI2 from "../../ui/legacy/legacy.js";
+import { Directives, html, render } from "../../ui/lit/lit.js";
 import * as SettingUIRegistration from "../../ui/settings/settings.js";
+var { bindToSetting } = UI2.UIUtils;
+var { ref, styleMap } = Directives;
 var UIStrings8 = {
   /**
    * @description Label for the JS heap counter in the counters graph of the Performance panel.
@@ -2255,60 +2263,34 @@ var UIStrings8 = {
 };
 var str_8 = i18n15.i18n.registerUIStrings("panels/timeline/CountersGraph.ts", UIStrings8);
 var i18nString8 = i18n15.i18n.getLocalizedString.bind(void 0, str_8);
+var DEFAULT_CANVAS_WIDTH = 300;
+var DEFAULT_CANVAS_HEIGHT = 150;
 var CountersGraph = class extends UI2.Widget.VBox {
   delegate;
+  #headerElement;
+  #canvas;
   calculator;
-  header;
-  toolbar;
-  graphsContainer;
-  canvasContainer;
-  canvas;
-  timelineGrid;
   counters;
   counterUI;
   countersByName;
-  gpuMemoryCounter;
+  #parsedTrace = null;
   #events = null;
-  currentValuesBar;
   markerXPosition;
   #onTraceBoundsChangeBound = this.#onTraceBoundsChange.bind(this);
-  #noEventsFoundMessage = document.createElement("div");
   #showNoEventsMessage = false;
+  #needsResize = false;
+  #needsCanvasRedraw = true;
+  #dividerPositions = [];
   #defaultNumberFormatter;
-  constructor(delegate) {
-    super();
+  constructor(delegateOrElement) {
+    super(delegateOrElement instanceof HTMLElement ? delegateOrElement : void 0);
     this.#defaultNumberFormatter = new Intl.NumberFormat(
       i18n15.DevToolsLocale.DevToolsLocale.instance().locale
     );
-    this.element.id = "memory-graphs-container";
-    this.delegate = delegate;
+    if (delegateOrElement && !(delegateOrElement instanceof HTMLElement)) {
+      this.delegate = delegateOrElement;
+    }
     this.calculator = new Calculator();
-    this.header = new UI2.Widget.HBox();
-    this.header.element.classList.add("timeline-memory-header");
-    this.header.show(this.element);
-    this.toolbar = this.header.element.createChild("devtools-toolbar", "timeline-memory-toolbar");
-    this.graphsContainer = new UI2.Widget.VBox();
-    this.graphsContainer.show(this.element);
-    const canvasWidget = new UI2.Widget.VBoxWithResizeCallback(this.resize.bind(this));
-    canvasWidget.show(this.graphsContainer.element);
-    this.createCurrentValuesBar();
-    this.canvasContainer = canvasWidget.element;
-    this.canvasContainer.id = "memory-graphs-canvas-container";
-    this.canvas = document.createElement("canvas");
-    this.canvasContainer.appendChild(this.canvas);
-    this.canvas.id = "memory-counters-graph";
-    const noEventsFound = document.createElement("p");
-    noEventsFound.innerText = i18nString8(UIStrings8.noEventsFound);
-    this.#noEventsFoundMessage.classList.add("no-events-found");
-    this.#noEventsFoundMessage.setAttribute("hidden", "hidden");
-    this.#noEventsFoundMessage.appendChild(noEventsFound);
-    this.canvasContainer.appendChild(this.#noEventsFoundMessage);
-    this.canvasContainer.addEventListener("mouseover", this.onMouseMove.bind(this), true);
-    this.canvasContainer.addEventListener("mousemove", this.onMouseMove.bind(this), true);
-    this.canvasContainer.addEventListener("mouseleave", this.onMouseLeave.bind(this), true);
-    this.canvasContainer.addEventListener("click", this.onClick.bind(this), true);
-    this.timelineGrid = new PerfUI8.TimelineGrid.TimelineGrid();
-    this.canvasContainer.appendChild(this.timelineGrid.dividersElement);
     this.counters = [];
     this.counterUI = [];
     this.countersByName = /* @__PURE__ */ new Map();
@@ -2353,25 +2335,42 @@ var CountersGraph = class extends UI2.Widget.VBox {
         "hsl(38, 90%, 43%)"
       )
     );
-    this.gpuMemoryCounter = this.createCounter(
-      i18nString8(UIStrings8.gpuMemory),
-      Common4.Settings.Settings.instance().resolve(
-        SettingUIRegistration.TimelineSettings.timelineCountersGraphGpuMemoryUsedKbSettingDescriptor
-      ),
-      "hsl(300, 90%, 43%)",
-      i18n15.ByteUtilities.bytesToString
+    this.countersByName.set(
+      "gpuMemoryUsedKB",
+      this.createCounter(
+        i18nString8(UIStrings8.gpuMemory),
+        Common4.Settings.Settings.instance().resolve(
+          SettingUIRegistration.TimelineSettings.timelineCountersGraphGpuMemoryUsedKbSettingDescriptor
+        ),
+        "hsl(300, 90%, 43%)",
+        i18n15.ByteUtilities.bytesToString
+      )
     );
-    this.countersByName.set("gpuMemoryUsedKB", this.gpuMemoryCounter);
     TraceBounds3.TraceBounds.onChange(this.#onTraceBoundsChangeBound);
+  }
+  wasShown() {
+    super.wasShown();
+    this.#needsCanvasRedraw = true;
+    this.requestUpdate();
+  }
+  onResize() {
+    this.#resize();
   }
   #onTraceBoundsChange(event) {
     if (event.updateType === "RESET" || event.updateType === "VISIBLE_WINDOW") {
       const newWindow = event.state.milli.timelineTraceWindow;
       this.calculator.setWindow(newWindow.min, newWindow.max);
-      this.requestUpdate();
+      this.refresh();
     }
   }
+  set model(data) {
+    if (this.#parsedTrace === data.parsedTrace && this.#events === data.events) {
+      return;
+    }
+    this.setModel(data.parsedTrace, data.events);
+  }
   setModel(parsedTrace, events) {
+    this.#parsedTrace = parsedTrace;
     this.#events = events;
     if (!events || !parsedTrace) {
       return;
@@ -2382,7 +2381,7 @@ var CountersGraph = class extends UI2.Widget.VBox {
       this.counters[i].reset();
       this.counterUI[i].reset();
     }
-    this.requestUpdate();
+    this.refresh();
     let counterEventsFound = 0;
     for (let i = 0; i < events.length; ++i) {
       const event = events[i];
@@ -2405,50 +2404,142 @@ var CountersGraph = class extends UI2.Widget.VBox {
       }
     }
     this.#showNoEventsMessage = counterEventsFound === 0;
-    this.requestUpdate();
-  }
-  createCurrentValuesBar() {
-    this.currentValuesBar = this.graphsContainer.element.createChild("div");
-    this.currentValuesBar.id = "counter-values-bar";
+    this.refresh();
   }
   createCounter(uiName, setting, color, formatter) {
     const counter = new Counter();
     this.counters.push(counter);
     this.counterUI.push(
-      new CounterUI(this, uiName, setting, color, counter, formatter ?? this.#defaultNumberFormatter.format)
+      new CounterUI(uiName, setting, color, counter, formatter ?? this.#defaultNumberFormatter.format)
     );
     return counter;
   }
   resizerElement() {
-    return this.header.element;
-  }
-  resize() {
-    const parentElement = this.canvas.parentElement;
-    this.canvas.width = parentElement.clientWidth * window.devicePixelRatio;
-    this.canvas.height = parentElement.clientHeight * window.devicePixelRatio;
-    this.calculator.setDisplayWidth(this.canvas.width);
-    this.refresh();
-  }
-  performUpdate() {
-    this.refresh();
-  }
-  draw() {
-    this.clear();
-    if (this.#showNoEventsMessage) {
-      this.#noEventsFoundMessage.removeAttribute("hidden");
-    } else {
-      this.#noEventsFoundMessage.setAttribute("hidden", "hidden");
+    if (!this.#headerElement) {
+      this.performUpdate();
     }
+    return this.#headerElement;
+  }
+  #updateCanvasSize() {
+    const canvas = this.#canvas;
+    const parentElement = canvas?.parentElement;
+    if (!canvas || !parentElement) {
+      return;
+    }
+    canvas.width = parentElement.clientWidth * window.devicePixelRatio;
+    canvas.height = parentElement.clientHeight * window.devicePixelRatio;
+    this.calculator.setDisplayWidth(canvas.width);
+    this.#needsResize = false;
+    this.#needsCanvasRedraw = true;
+  }
+  #resize() {
+    if (!this.#canvas) {
+      this.#needsResize = true;
+      return;
+    }
+    this.#updateCanvasSize();
+    this.refresh();
+  }
+  #calculateDividerPositions() {
+    const clientWidth = this.calculator.computePosition(this.calculator.maximumBoundary());
+    if (!clientWidth || !Number.isFinite(clientWidth)) {
+      return [];
+    }
+    const { offsets } = PerfUI8.TimelineGrid.TimelineGrid.calculateGridOffsets(this.calculator);
+    return offsets.map((offset) => 100 * offset.position / clientWidth);
+  }
+  #recalculateGraphData() {
+    const canvasWidth = this.#canvas?.width || DEFAULT_CANVAS_WIDTH * window.devicePixelRatio;
+    const canvasHeight = this.#canvas?.height || DEFAULT_CANVAS_HEIGHT * window.devicePixelRatio;
     for (const counter of this.counters) {
       counter.calculateVisibleIndexes(this.calculator);
-      counter.calculateXValues(this.canvas.width);
+      counter.calculateXValues(canvasWidth);
     }
     for (const counterUI of this.counterUI) {
-      counterUI.drawGraph(this.canvas);
+      counterUI.calculateYValues(canvasHeight);
+    }
+    this.#dividerPositions = this.#calculateDividerPositions();
+  }
+  #renderContent() {
+    const handleMouseMove = (e) => this.onMouseMove(e.x - e.currentTarget.getBoundingClientRect().left);
+    const handleClick = (e) => this.onClick(e.x - e.currentTarget.getBoundingClientRect().left);
+    render(html`
+      <div class="hbox timeline-memory-header"
+          ${ref((el) => {
+      this.#headerElement = el instanceof HTMLElement ? el : void 0;
+    })}>
+        <devtools-toolbar class="timeline-memory-toolbar">
+          ${this.counterUI.map((c) => html`
+            <devtools-checkbox title=${c.label} aria-label=${c.label}
+                style=${styleMap({ backgroundColor: c.filterColor ?? void 0, borderColor: c.filterColor ? "transparent" : void 0 })}
+                ${bindToSetting(c.setting)} @change=${() => this.refresh()}>${c.label}</devtools-checkbox>`)}
+        </devtools-toolbar>
+      </div>
+      <div class="vbox flex-auto">
+        <div id="memory-graphs-canvas-container" class="vbox flex-auto"
+            @mouseover=${handleMouseMove} @mousemove=${handleMouseMove}
+            @mouseleave=${() => this.onMouseLeave()} @click=${handleClick}>
+          <canvas id="memory-counters-graph"
+              ${ref((el) => {
+      this.#canvas = el instanceof HTMLCanvasElement ? el : void 0;
+    })}></canvas>
+          <div class="no-events-found" ?hidden=${!this.#showNoEventsMessage}>
+            <p>${i18nString8(UIStrings8.noEventsFound)}</p>
+          </div>
+          <div class="resources-dividers">
+            ${this.#dividerPositions.map((pos) => html`
+              <div class="resources-divider" style=${styleMap({ left: `${pos}%` })}></div>`)}
+          </div>
+          ${this.counterUI.map((c) => html`
+            <div class="memory-counter-marker" ?hidden=${!c.markerPosition}
+                style=${styleMap({
+      backgroundColor: c.graphColor,
+      left: c.markerPosition ? `${c.markerPosition.x}px` : void 0,
+      top: c.markerPosition ? `${c.markerPosition.y}px` : void 0
+    })}></div>`)}
+        </div>
+        <div id="counter-values-bar">
+          ${this.counterUI.map((c) => html`
+            <span class="memory-counter-value" ?hidden=${!c.visible()}
+                style=${styleMap({ color: c.graphColor })}>${c.currentValueText}</span>`)}
+        </div>
+      </div>`, this.contentElement, { container: { attributes: { id: "memory-graphs-container" } } });
+  }
+  performUpdate() {
+    if (this.#needsResize && this.#canvas) {
+      this.#updateCanvasSize();
+    }
+    const shouldRedraw = this.#needsCanvasRedraw;
+    if (shouldRedraw) {
+      this.#needsCanvasRedraw = false;
+      this.#recalculateGraphData();
+    }
+    this.refreshCurrentValues();
+    this.#renderContent();
+    if (this.#needsResize && this.#canvas) {
+      this.#updateCanvasSize();
+      this.#needsCanvasRedraw = false;
+      this.#recalculateGraphData();
+      this.refreshCurrentValues();
+      this.#renderContent();
+      this.draw();
+      return;
+    }
+    if (shouldRedraw) {
+      this.draw();
     }
   }
-  onClick(event) {
-    const x = event.x - this.canvasContainer.getBoundingClientRect().left;
+  draw() {
+    const canvas = this.#canvas;
+    if (!canvas) {
+      return;
+    }
+    this.clear();
+    for (const counterUI of this.counterUI) {
+      counterUI.drawGraph(canvas);
+    }
+  }
+  onClick(x) {
     let minDistance = Infinity;
     let bestTime;
     for (const counterUI of this.counterUI) {
@@ -2463,22 +2554,22 @@ var CountersGraph = class extends UI2.Widget.VBox {
       }
     }
     if (bestTime !== void 0 && this.#events) {
-      this.delegate.selectEntryAtTime(this.#events, bestTime);
+      this.delegate?.selectEntryAtTime(this.#events, bestTime);
     }
   }
-  onMouseLeave(_event) {
-    delete this.markerXPosition;
+  onMouseLeave() {
+    this.markerXPosition = void 0;
     this.clearCurrentValueAndMarker();
+    this.requestUpdate();
   }
   clearCurrentValueAndMarker() {
     for (let i = 0; i < this.counterUI.length; i++) {
       this.counterUI[i].clearCurrentValueAndMarker();
     }
   }
-  onMouseMove(event) {
-    const x = event.x - this.canvasContainer.getBoundingClientRect().left;
+  onMouseMove(x) {
     this.markerXPosition = x;
-    this.refreshCurrentValues();
+    this.requestUpdate();
   }
   refreshCurrentValues() {
     if (this.markerXPosition === void 0) {
@@ -2489,12 +2580,15 @@ var CountersGraph = class extends UI2.Widget.VBox {
     }
   }
   refresh() {
-    this.timelineGrid.updateDividers(this.calculator);
-    this.draw();
-    this.refreshCurrentValues();
+    this.#needsCanvasRedraw = true;
+    this.requestUpdate();
   }
   clear() {
-    const ctx = this.canvas.getContext("2d");
+    const canvas = this.#canvas;
+    if (!canvas) {
+      return;
+    }
+    const ctx = canvas.getContext("2d");
     if (!ctx) {
       throw new Error("Unable to get canvas context");
     }
@@ -2583,97 +2677,85 @@ var Counter = class {
   }
 };
 var CounterUI = class {
-  countersPane;
   counter;
   formatter;
   setting;
-  filter;
-  value;
   graphColor;
   limitColor;
+  filterColor;
   graphYValues;
+  #scale = null;
   verticalPadding;
   counterName;
-  marker;
-  constructor(countersPane, title, setting, graphColor, counter, formatter) {
-    this.countersPane = countersPane;
+  label;
+  currentValueText = "";
+  markerPosition = null;
+  constructor(title, setting, graphColor, counter, formatter) {
     this.counter = counter;
     this.formatter = formatter;
     this.setting = setting;
-    this.filter = new UI2.Toolbar.ToolbarSettingCheckbox(this.setting, title);
     const parsedColor = Common4.Color.parse(graphColor);
     if (parsedColor) {
-      const colorWithAlpha = parsedColor.setAlpha(0.5).asString(Common4.Color.Format.RGBA);
-      const htmlElement = this.filter.element;
-      if (colorWithAlpha) {
-        htmlElement.style.backgroundColor = colorWithAlpha;
-      }
-      htmlElement.style.borderColor = "transparent";
-    }
-    this.filter.element.addEventListener("click", this.toggleCounterGraph.bind(this));
-    countersPane.toolbar.appendToolbarItem(this.filter);
-    this.value = countersPane.currentValuesBar.createChild("span", "memory-counter-value");
-    this.value.style.color = graphColor;
-    this.graphColor = graphColor;
-    if (parsedColor) {
+      this.filterColor = parsedColor.setAlpha(0.5).asString(Common4.Color.Format.RGBA);
       this.limitColor = parsedColor.setAlpha(0.3).asString(Common4.Color.Format.RGBA);
     }
+    this.graphColor = graphColor;
     this.graphYValues = [];
     this.verticalPadding = 10;
     this.counterName = title;
-    this.marker = countersPane.canvasContainer.createChild("div", "memory-counter-marker");
-    this.marker.style.backgroundColor = graphColor;
+    this.label = title;
     this.clearCurrentValueAndMarker();
   }
-  /**
-   * Updates both the user visible text and the title & aria-label for the
-   * checkbox label shown in the toolbar
-   */
-  #updateFilterLabel(text) {
-    this.filter.setLabelText(text);
-    this.filter.setTitle(text);
-  }
   reset() {
-    this.#updateFilterLabel(this.counterName);
+    this.label = this.counterName;
+    this.graphYValues = [];
+    this.#scale = null;
+    this.clearCurrentValueAndMarker();
   }
   setRange(minValue, maxValue) {
     const min = this.formatter(minValue);
     const max = this.formatter(maxValue);
-    this.#updateFilterLabel(i18nString8(UIStrings8.counterRange, { PH1: this.counterName, PH2: min, PH3: max }));
+    this.label = i18nString8(UIStrings8.counterRange, { PH1: this.counterName, PH2: min, PH3: max });
   }
   calculateYValues(canvasHeight) {
     const height = canvasHeight - 2 * this.verticalPadding;
     if (height <= 0) {
       this.graphYValues = [];
+      this.#scale = null;
       return null;
     }
     const counter = this.counter;
     const values = counter.values;
     if (!values.length) {
+      this.graphYValues = [];
+      this.#scale = null;
       return null;
     }
-    const { min: minValue, max: maxValue } = counter.calculateBounds();
+    const bounds = counter.calculateBounds();
+    const minValue = bounds.min;
+    const maxValue = bounds.max;
     this.setRange(minValue, maxValue);
     if (!this.visible()) {
+      this.graphYValues = [];
+      this.#scale = null;
       return null;
     }
     const originY = this.verticalPadding;
     const yValues = this.graphYValues;
-    const yFactor = maxValue - minValue ? height / (maxValue - minValue) : 1;
+    const maxYRange = maxValue - minValue;
+    const yFactor = maxYRange ? height / maxYRange : 1;
     let value = values[counter.minimumIndex];
     let i = counter.minimumIndex;
     for (; i <= counter.maximumIndex; i++) {
-      if (typeof values[i] !== "undefined") {
-        value = values[i];
+      const currentValue = values[i];
+      if (typeof currentValue !== "undefined") {
+        value = currentValue;
       }
       yValues[i] = Math.round(originY + height - (value - minValue) * yFactor);
     }
     yValues.length = i;
-    return { minValue, yFactor };
-  }
-  toggleCounterGraph() {
-    this.value.classList.toggle("hidden", !this.filter.checked());
-    this.countersPane.refresh();
+    this.#scale = { minValue, yFactor };
+    return this.#scale;
   }
   recordIndexAt(x) {
     return Platform5.ArrayUtilities.upperBound(
@@ -2686,26 +2768,25 @@ var CounterUI = class {
   }
   updateCurrentValue(x) {
     if (!this.visible() || !this.counter.values.length || !this.counter.x) {
+      this.clearCurrentValueAndMarker();
       return;
     }
     const index = this.recordIndexAt(x);
     const value = this.formatter(this.counter.values[index]);
-    this.value.textContent = i18nString8(UIStrings8.counterCurrentValue, { PH1: this.counterName, PH2: value });
+    this.currentValueText = i18nString8(UIStrings8.counterCurrentValue, { PH1: this.counterName, PH2: value });
     const y = this.graphYValues[index] / window.devicePixelRatio;
-    this.marker.style.left = x + "px";
-    this.marker.style.top = y + "px";
-    this.marker.classList.remove("hidden");
+    this.markerPosition = { x, y };
   }
   clearCurrentValueAndMarker() {
-    this.value.textContent = "";
-    this.marker.classList.add("hidden");
+    this.currentValueText = "";
+    this.markerPosition = null;
   }
   drawGraph(canvas) {
     const ctx = canvas.getContext("2d");
     if (!ctx) {
       throw new Error("Unable to get canvas context");
     }
-    const scale = this.calculateYValues(canvas.height);
+    const scale = this.#scale;
     const counter = this.counter;
     const yValues = this.graphYValues;
     if (!scale || !yValues.length) {
@@ -2745,7 +2826,7 @@ var CounterUI = class {
     ctx.restore();
   }
   visible() {
-    return this.filter.checked();
+    return this.setting.get();
   }
 };
 var Calculator = class {
@@ -2793,11 +2874,35 @@ __export(TargetForEvent_exports, {
   targetForEvent: () => targetForEvent
 });
 import * as SDK2 from "../../core/sdk/sdk.js";
+var WORKER_TARGET_TYPES = /* @__PURE__ */ new Set([
+  SDK2.Target.Type.Worker,
+  SDK2.Target.Type.SHARED_WORKER,
+  SDK2.Target.Type.ServiceWorker,
+  SDK2.Target.Type.WORKLET,
+  SDK2.Target.Type.AUCTION_WORKLET,
+  SDK2.Target.Type.NODE_WORKER
+]);
+function isWorkerTargetOfInspectedPage(target, targetManager) {
+  if (!WORKER_TARGET_TYPES.has(target.type())) {
+    return false;
+  }
+  const primaryPage = targetManager.primaryPageTarget();
+  for (let t = target; t; t = t.parentTarget()) {
+    if (t === primaryPage || t === targetManager.rootTarget()) {
+      return true;
+    }
+  }
+  return false;
+}
 function targetForEvent(parsedTrace, event) {
   const targetManager = SDK2.TargetManager.TargetManager.instance();
   const workerId = parsedTrace.data.Workers.workerIdByThread.get(event.tid);
   if (workerId) {
-    return targetManager.targetById(workerId);
+    const target = targetManager.targetById(workerId);
+    if (target && isWorkerTargetOfInspectedPage(target, targetManager)) {
+      return target;
+    }
+    return null;
   }
   return targetManager.primaryPageTarget();
 }
@@ -3269,8 +3374,8 @@ import * as TraceBounds13 from "../../services/trace_bounds/trace_bounds.js";
 import * as Tracing6 from "../../services/tracing/tracing.js";
 import * as Components3 from "../../ui/legacy/components/utils/utils.js";
 import * as UI16 from "../../ui/legacy/legacy.js";
-import { Directive, Directives as Directives5, html as html11, noChange, nothing as nothing6, render as render11 } from "../../ui/lit/lit.js";
-import * as SettingsUI6 from "../../ui/settings/settings.js";
+import { Directive, Directives as Directives8, html as html13, noChange, nothing as nothing8, render as render13 } from "../../ui/lit/lit.js";
+import * as SettingsUI4 from "../../ui/settings/settings.js";
 import * as VisualLogging11 from "../../ui/visual_logging/visual_logging.js";
 import * as TimelineComponents5 from "./components/components.js";
 
@@ -3285,7 +3390,7 @@ import * as i18n39 from "../../core/i18n/i18n.js";
 import * as Trace27 from "../../models/trace/trace.js";
 import * as DataGrid3 from "../../ui/legacy/components/data_grid/data_grid.js";
 import * as UI12 from "../../ui/legacy/legacy.js";
-import { html as html7, nothing as nothing5, render as render7 } from "../../ui/lit/lit.js";
+import { html as html9, nothing as nothing7, render as render9 } from "../../ui/lit/lit.js";
 import * as VisualLogging8 from "../../ui/visual_logging/visual_logging.js";
 
 // ../../front_end/panels/timeline/TimelineFilters.ts
@@ -3300,6 +3405,7 @@ import * as Trace25 from "../../models/trace/trace.js";
 // ../../front_end/panels/timeline/TimelineUIUtils.ts
 var TimelineUIUtils_exports = {};
 __export(TimelineUIUtils_exports, {
+  DEFAULT_VIEW: () => DEFAULT_VIEW4,
   EventDispatchTypeDescriptor: () => EventDispatchTypeDescriptor,
   TimelineDetailsContentHelper: () => TimelineDetailsContentHelper,
   TimelineUIUtils: () => TimelineUIUtils,
@@ -3322,7 +3428,6 @@ import * as Workspace3 from "../../models/workspace/workspace.js";
 import * as TraceBounds11 from "../../services/trace_bounds/trace_bounds.js";
 import * as Tracing4 from "../../services/tracing/tracing.js";
 import * as CodeHighlighter from "../../ui/components/code_highlighter/code_highlighter.js";
-import * as uiI18n from "../../ui/i18n/i18n.js";
 import * as PerfUI12 from "../../ui/legacy/components/perf_ui/perf_ui.js";
 
 // gen/front_end/ui/legacy/components/utils/imagePreview.css.js
@@ -3406,7 +3511,13 @@ var imagePreview_css_default = `/*
 import * as LegacyComponents from "../../ui/legacy/components/utils/utils.js";
 import * as UI10 from "../../ui/legacy/legacy.js";
 import * as ThemeSupport15 from "../../ui/legacy/theme_support/theme_support.js";
-import { html as html5, render as render5 } from "../../ui/lit/lit.js";
+import {
+  Directives as Directives5,
+  html as html7,
+  i18nTemplate,
+  nothing as nothing5,
+  render as render7
+} from "../../ui/lit/lit.js";
 import * as SettingUIRegistration4 from "../../ui/settings/settings.js";
 import * as VisualLogging6 from "../../ui/visual_logging/visual_logging.js";
 import * as PanelsCommon from "../common/common.js";
@@ -3418,7 +3529,10 @@ var TimelinePanel_exports = {};
 __export(TimelinePanel_exports, {
   ActionDelegate: () => ActionDelegate,
   BottomUpProfileRevealer: () => BottomUpProfileRevealer,
+  CPUThrottlingRevealer: () => CPUThrottlingRevealer,
   CoreVitalsRevealer: () => CoreVitalsRevealer,
+  DEFAULT_RIGHT_TOOLBAR_VIEW: () => DEFAULT_RIGHT_TOOLBAR_VIEW,
+  DEFAULT_SETTINGS_PANE_VIEW: () => DEFAULT_SETTINGS_PANE_VIEW,
   EventRevealer: () => EventRevealer,
   Events: () => Events3,
   InsightRevealer: () => InsightRevealer,
@@ -3434,7 +3548,9 @@ __export(TimelinePanel_exports, {
   headerHeight: () => headerHeight,
   rowHeight: () => rowHeight
 });
+import "../../ui/components/dialogs/dialogs.js";
 import "../../ui/legacy/legacy.js";
+import "../../ui/kit/kit.js";
 import * as Common10 from "../../core/common/common.js";
 import * as Host2 from "../../core/host/host.js";
 import * as i18n33 from "../../core/i18n/i18n.js";
@@ -4009,6 +4125,7 @@ var Audits;
     InspectorIssueCode2["EmailVerificationRequestIssue"] = "EmailVerificationRequestIssue";
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
+    InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -4638,6 +4755,7 @@ var Network;
     ResourceType2["CSPViolationReport"] = "CSPViolationReport";
     ResourceType2["Preflight"] = "Preflight";
     ResourceType2["FedCM"] = "FedCM";
+    ResourceType2["EmailVerification"] = "EmailVerification";
     ResourceType2["Other"] = "Other";
   })(ResourceType = Network2.ResourceType || (Network2.ResourceType = {}));
   let ErrorReason;
@@ -4815,6 +4933,7 @@ var Network;
     InitiatorType2["SignedExchange"] = "SignedExchange";
     InitiatorType2["Preflight"] = "preflight";
     InitiatorType2["FedCM"] = "FedCM";
+    InitiatorType2["EmailVerification"] = "EmailVerification";
     InitiatorType2["Other"] = "other";
   })(InitiatorType = Network2.InitiatorType || (Network2.InitiatorType = {}));
   let SetCookieBlockedReason;
@@ -5719,6 +5838,7 @@ var Preload;
     PrerenderFinalStatus2["CrossDocumentRestart"] = "CrossDocumentRestart";
     PrerenderFinalStatus2["PrefetchFailedCrossOriginSubframe"] = "PrefetchFailedCrossOriginSubframe";
     PrerenderFinalStatus2["UnexpectedMainFrameNavigation"] = "UnexpectedMainFrameNavigation";
+    PrerenderFinalStatus2["AudioOutput"] = "AudioOutput";
   })(PrerenderFinalStatus = Preload2.PrerenderFinalStatus || (Preload2.PrerenderFinalStatus = {}));
   let PreloadingStatus;
   ((PreloadingStatus2) => {
@@ -5929,16 +6049,16 @@ var SystemInfo;
     ImageType2["Unknown"] = "unknown";
   })(ImageType = SystemInfo2.ImageType || (SystemInfo2.ImageType = {}));
 })(SystemInfo || (SystemInfo = {}));
-var Target;
-((Target3) => {
+var Target2;
+((Target4) => {
   let WindowState;
   ((WindowState2) => {
     WindowState2["Normal"] = "normal";
     WindowState2["Minimized"] = "minimized";
     WindowState2["Maximized"] = "maximized";
     WindowState2["Fullscreen"] = "fullscreen";
-  })(WindowState = Target3.WindowState || (Target3.WindowState = {}));
-})(Target || (Target = {}));
+  })(WindowState = Target4.WindowState || (Target4.WindowState = {}));
+})(Target2 || (Target2 = {}));
 var Tracing;
 ((Tracing7) => {
   let TraceConfigRecordMode;
@@ -6296,15 +6416,15 @@ import * as SourceMapsResolver3 from "../../models/trace_source_maps_resolver/tr
 import * as Workspace2 from "../../models/workspace/workspace.js";
 import * as TraceBounds9 from "../../services/trace_bounds/trace_bounds.js";
 import * as Tracing3 from "../../services/tracing/tracing.js";
-import * as Dialogs from "../../ui/components/dialogs/dialogs.js";
-import { Link } from "../../ui/kit/kit.js";
+import * as Buttons3 from "../../ui/components/buttons/buttons.js";
 import * as PerfUI11 from "../../ui/legacy/components/perf_ui/perf_ui.js";
-import * as SettingsUI4 from "../../ui/legacy/components/settings_ui/settings_ui.js";
 import * as UI9 from "../../ui/legacy/legacy.js";
 import * as ThemeSupport13 from "../../ui/legacy/theme_support/theme_support.js";
+import { Directives as Directives4, html as html6, nothing as nothing4, render as render6 } from "../../ui/lit/lit.js";
 import * as SettingUIRegistration2 from "../../ui/settings/settings.js";
 import * as VisualLogging5 from "../../ui/visual_logging/visual_logging.js";
 import * as MobileThrottling2 from "../mobile_throttling/mobile_throttling.js";
+import * as PanelUtils from "../utils/utils.js";
 
 // ../../front_end/panels/timeline/ActiveFilters.ts
 var instance = null;
@@ -6468,9 +6588,9 @@ function* arrayOfObjectsJsonGenerator(arrayOfObjects) {
     yield `  ${JSON.stringify(firstItem)}`;
     let itemsRemaining = ITEMS_PER_ITERATION;
     let itemsJSON = "";
-    for (const item4 of itemsIterator) {
+    for (const item5 of itemsIterator) {
       itemsJSON += `,
-  ${JSON.stringify(item4)}`;
+  ${JSON.stringify(item5)}`;
       itemsRemaining--;
       if (itemsRemaining === 0) {
         yield itemsJSON;
@@ -6508,7 +6628,7 @@ import * as TextUtils from "../../core/text_utils/text_utils.js";
 import * as Workspace from "../../models/workspace/workspace.js";
 import * as Buttons from "../../ui/components/buttons/buttons.js";
 import * as UI4 from "../../ui/legacy/legacy.js";
-import { html, nothing, render } from "../../ui/lit/lit.js";
+import { html as html2, nothing, render as render2 } from "../../ui/lit/lit.js";
 import * as VisualLogging2 from "../../ui/visual_logging/visual_logging.js";
 
 // gen/front_end/panels/timeline/timelineStatusDialog.css.js
@@ -6636,20 +6756,20 @@ var UIStrings10 = {
 var str_10 = i18n19.i18n.registerUIStrings("panels/timeline/StatusDialog.ts", UIStrings10);
 var i18nString10 = i18n19.i18n.getLocalizedString.bind(void 0, str_10);
 var DEFAULT_VIEW = (input, output, target) => {
-  render(html`
+  render2(html2`
     <style>${timelineStatusDialog_css_default}</style>
     <div class="timeline-status-dialog">
       <div class="status-dialog-line status">
         <div class="label">${i18nString10(UIStrings10.status)}</div>
         <div class="content" role="status">${input.statusText}</div>
       </div>
-      ${input.showTimer ? html`
+      ${input.showTimer ? html2`
         <div class="status-dialog-line time">
           <div class="label">${i18nString10(UIStrings10.time)}</div>
           <div class="content">${input.timeText}</div>
         </div>
       ` : nothing}
-      ${input.showProgress ? html`
+      ${input.showProgress ? html2`
         <div class="status-dialog-line progress">
           <div class="label">${input.progressActivity}</div>
           <div class="indicator-container">
@@ -6663,14 +6783,14 @@ var DEFAULT_VIEW = (input, output, target) => {
           </div>
         </div>
       ` : nothing}
-      ${input.descriptionText !== void 0 ? html`
+      ${input.descriptionText !== void 0 ? html2`
         <div class="status-dialog-line description">
           <div class="label">${i18nString10(UIStrings10.description)}</div>
           <div class="content">${input.descriptionText}</div>
         </div>
       ` : nothing}
       <div class="stop-button">
-        ${input.showDownloadButton ? html`
+        ${input.showDownloadButton ? html2`
           <devtools-button
             .variant=${Buttons.Button.Variant.OUTLINED}
             .disabled=${input.downloadButtonDisabled}
@@ -6678,7 +6798,7 @@ var DEFAULT_VIEW = (input, output, target) => {
             .jslogContext=${"timeline.download-after-error"}
           >${i18nString10(UIStrings10.downloadAfterError)}</devtools-button>
         ` : nothing}
-        ${!input.hideStopButton ? html`
+        ${!input.hideStopButton ? html2`
           <devtools-button
             .variant=${Buttons.Button.Variant.PRIMARY}
             @click=${input.onStopClick}
@@ -6935,10 +7055,10 @@ var StatusChecker = class {
   #listener = null;
   #currentStatus = null;
   add(title, promise) {
-    const item4 = { title, complete: false };
-    this.#checkers.push(item4);
+    const item5 = { title, complete: false };
+    this.#checkers.push(item5);
     void promise.finally(() => {
-      item4.complete = true;
+      item5.complete = true;
       this.#evaluate();
     });
   }
@@ -7266,7 +7386,7 @@ import * as i18n25 from "../../core/i18n/i18n.js";
 import * as Platform8 from "../../core/platform/platform.js";
 import * as Trace17 from "../../models/trace/trace.js";
 import * as UI6 from "../../ui/legacy/legacy.js";
-import { Directives as Directives2, html as html3, nothing as nothing3, render as render3 } from "../../ui/lit/lit.js";
+import { Directives as Directives3, html as html4, nothing as nothing3, render as render4 } from "../../ui/lit/lit.js";
 import * as VisualLogging4 from "../../ui/visual_logging/visual_logging.js";
 
 // ../../front_end/panels/timeline/TimelineEventOverview.ts
@@ -7286,21 +7406,21 @@ import * as TraceBounds5 from "../../services/trace_bounds/trace_bounds.js";
 import * as PerfUI9 from "../../ui/legacy/components/perf_ui/perf_ui.js";
 import * as UI5 from "../../ui/legacy/legacy.js";
 import * as ThemeSupport11 from "../../ui/legacy/theme_support/theme_support.js";
-import { Directives, html as html2, nothing as nothing2, render as render2 } from "../../ui/lit/lit.js";
+import { Directives as Directives2, html as html3, nothing as nothing2, render as render3 } from "../../ui/lit/lit.js";
 import * as VisualLogging3 from "../../ui/visual_logging/visual_logging.js";
-var { ifDefined, ref } = Directives;
+var { ifDefined, ref: ref2 } = Directives2;
 var OVERVIEW_STRIP_VIEW = (input, output, target) => {
-  render2(html2`
-    ${input.title ? html2`<div class="timeline-overview-strip-title">${input.title}</div>` : nothing2}
-    ${input.hasBackgroundCanvas ? html2`
+  render3(html3`
+    ${input.title ? html3`<div class="timeline-overview-strip-title">${input.title}</div>` : nothing2}
+    ${input.hasBackgroundCanvas ? html3`
       <canvas
         class="fill background"
-        ${ref((el) => {
+        ${ref2((el) => {
     output.backgroundCanvas = el instanceof HTMLCanvasElement ? el : void 0;
   })}
       ></canvas>
     ` : nothing2}
-    ${input.heapSizeText !== void 0 ? html2`
+    ${input.heapSizeText !== void 0 ? html3`
       <div class="memory-graph-label">${input.heapSizeText}</div>
     ` : nothing2}
   `, target, {
@@ -7314,9 +7434,9 @@ var OVERVIEW_STRIP_VIEW = (input, output, target) => {
   });
 };
 var FILM_STRIP_INFO_VIEW = (input, _output, target) => {
-  render2(html2`
+  render3(html3`
     <div class="frame">
-      ${input.hasThumbnail ? html2`
+      ${input.hasThumbnail ? html3`
         <div class="thumbnail">
           <img
             src=${ifDefined(input.imageSrc)}
@@ -7992,7 +8112,7 @@ var timelineHistoryManager_css_default = `/*
 /*# sourceURL=${import.meta.resolve("./timelineHistoryManager.css")} */`;
 
 // ../../front_end/panels/timeline/TimelineHistoryManager.ts
-var { classMap, ifDefined: ifDefined2, ref: ref2, styleMap } = Directives2;
+var { classMap, ifDefined: ifDefined2, ref: ref3, styleMap: styleMap2 } = Directives3;
 var LANDING_PAGE_INDEX_DROPDOWN_CHOICE = Infinity;
 var UIStrings13 = {
   /**
@@ -8202,15 +8322,15 @@ var TimelineHistoryManager = class _TimelineHistoryManager {
   navigateToLandingPage() {
     this.#setActiveTrace({ type: "LANDING_PAGE" });
   }
-  #setActiveTrace(item4) {
-    if (item4.type === "TRACE_INDEX") {
-      const data = _TimelineHistoryManager.#dataForTraceIndex(item4.parsedTraceIndex);
+  #setActiveTrace(item5) {
+    if (item5.type === "TRACE_INDEX") {
+      const data = _TimelineHistoryManager.#dataForTraceIndex(item5.parsedTraceIndex);
       if (!data) {
         throw new Error("Unable to find data for model");
       }
       data.lastUsed = Date.now();
     }
-    this.#lastActiveTrace = item4;
+    this.#lastActiveTrace = item5;
     this.#updateButton();
   }
   #updateButton() {
@@ -8227,11 +8347,11 @@ var TimelineHistoryManager = class _TimelineHistoryManager {
   #updateState() {
     this.#action.setEnabled(this.#recordings.length >= 1 && this.#enabled);
   }
-  #title(item4) {
-    if (item4.type === "LANDING_PAGE") {
+  #title(item5) {
+    if (item5.type === "LANDING_PAGE") {
       return this.#landingPageTitle;
     }
-    const data = _TimelineHistoryManager.#dataForTraceIndex(item4.parsedTraceIndex);
+    const data = _TimelineHistoryManager.#dataForTraceIndex(item5.parsedTraceIndex);
     if (!data) {
       throw new Error("Unable to find data for model");
     }
@@ -8292,24 +8412,24 @@ var TimelineHistoryManager = class _TimelineHistoryManager {
     return parsedTraceIndexToPerformancePreviewData.get(index) || null;
   }
 };
-function itemId(item4) {
-  if (item4.type === "LANDING_PAGE") {
+function itemId(item5) {
+  if (item5.type === "LANDING_PAGE") {
     return "history-dropdown-item-landing-page";
   }
-  return `history-dropdown-item-${item4.parsedTraceIndex}`;
+  return `history-dropdown-item-${item5.parsedTraceIndex}`;
 }
 var thumbnailAspectRatio = 3 / 2;
 function renderScreenshotThumbnail(screenshotEvent, height) {
-  return html3`
-    <div class="screenshot-thumb" style=${styleMap({ width: `${height * thumbnailAspectRatio}px`, height: `${height}px` })}>
-      ${screenshotEvent ? html3`<img src=${Trace17.Handlers.ModelHandlers.Screenshots.screenshotImageDataUri(screenshotEvent)}>` : nothing3}
+  return html4`
+    <div class="screenshot-thumb" style=${styleMap2({ width: `${height * thumbnailAspectRatio}px`, height: `${height}px` })}>
+      ${screenshotEvent ? html4`<img src=${Trace17.Handlers.ModelHandlers.Screenshots.screenshotImageDataUri(screenshotEvent)}>` : nothing3}
     </div>
   `;
 }
 function renderOverview(overview, height) {
-  return html3`
-    <div style=${styleMap({ width: `${previewWidth}px`, height: `${height}px` })}>
-      <canvas width=${overview.width} height=${overview.height} ${ref2((el) => {
+  return html4`
+    <div style=${styleMap2({ width: `${previewWidth}px`, height: `${height}px` })}>
+      <canvas width=${overview.width} height=${overview.height} ${ref3((el) => {
     if (el instanceof HTMLCanvasElement) {
       const ctx = el.getContext("2d");
       if (ctx) {
@@ -8321,17 +8441,17 @@ function renderOverview(overview, height) {
     </div>
   `;
 }
-function renderLandingPageContent(item4) {
-  return html3`
+function renderLandingPageContent(item5) {
+  return html4`
     <devtools-icon class="back-arrow" title=${i18nString13(UIStrings13.backButtonTooltip)} name="arrow-back"></devtools-icon>
-    <span>${item4.title}</span>
+    <span>${item5.title}</span>
   `;
 }
 function renderRecordingContent(data) {
-  return html3`
+  return html4`
     <div class="text-details hbox">
       <span class="name">${data.title}</span>
-      ${data.metadataText ? html3`<span class="metadata">${data.metadataText}</span>` : nothing3}
+      ${data.metadataText ? html4`<span class="metadata">${data.metadataText}</span>` : nothing3}
     </div>
     <div class="hbox">
       ${renderScreenshotThumbnail(data.screenshotEvent, data.overviewHeight)}
@@ -8339,33 +8459,33 @@ function renderRecordingContent(data) {
     </div>
   `;
 }
-function renderEntry(item4, isSelected, posInSet, setSize, onHover, onActivate) {
+function renderEntry(item5, isSelected, posInSet, setSize, onHover, onActivate) {
   const classes = { "preview-item": true, selected: isSelected };
   let jslog;
   let content;
-  switch (item4.type) {
+  switch (item5.type) {
     case "LANDING_PAGE":
       jslog = VisualLogging4.item().track({ click: true, resize: true, keydown: "ArrowUp|ArrowDown|PageUp|PageDown|Home|End" });
-      content = renderLandingPageContent(item4);
+      content = renderLandingPageContent(item5);
       classes["landing-page-item"] = true;
       break;
     case "RECORDING":
       jslog = VisualLogging4.dropDown("timeline.history-item").track({ click: true });
-      content = renderRecordingContent(item4.preview);
+      content = renderRecordingContent(item5.preview);
       classes["vbox"] = true;
       break;
     default:
-      Platform8.assertNever(item4, "Unknown history dropdown item");
+      Platform8.assertNever(item5, "Unknown history dropdown item");
   }
-  return html3`
+  return html4`
     <div class=${classMap(classes)}
         role="menuitem"
-        id=${itemId(item4)}
+        id=${itemId(item5)}
         aria-posinset=${posInSet}
         aria-setsize=${setSize}
         aria-selected=${ifDefined2(isSelected ? "true" : void 0)}
         jslog=${jslog}
-        style=${styleMap({ width: `${previewWidth}px` })}
+        style=${styleMap2({ width: `${previewWidth}px` })}
         @mousemove=${onHover}
         @click=${onActivate}>
       ${content}
@@ -8400,8 +8520,8 @@ var DEFAULT_VIEW2 = (input, _output, target) => {
     }
     event.consume(true);
   };
-  render3(
-    html3`
+  render4(
+    html4`
         <style>${timelineHistoryManager_css_default}</style>
         <div class="drop-down">
           <div role="menu"
@@ -8411,15 +8531,15 @@ var DEFAULT_VIEW2 = (input, _output, target) => {
               style="overflow-y: auto"
               aria-activedescendant=${activeDescendantId}
               @keydown=${onKeyDown}>
-            ${input.items.map((item4, index) => {
-      const isSelected = item4 === input.selectedItem;
+            ${input.items.map((item5, index) => {
+      const isSelected = item5 === input.selectedItem;
       return renderEntry(
-        item4,
+        item5,
         isSelected,
         index + 1,
         input.items.length,
-        () => input.onHover(item4),
-        () => input.onActivate(item4)
+        () => input.onHover(item5),
+        () => input.onActivate(item5)
       );
     })}
           </div>
@@ -8455,11 +8575,11 @@ var DropDown = class _DropDown extends UI6.Widget.Widget {
   get selectedItem() {
     return this.#selectedItem;
   }
-  set selectedItem(item4) {
-    if (this.#selectedItem === item4) {
+  set selectedItem(item5) {
+    if (this.#selectedItem === item5) {
       return;
     }
-    this.#selectedItem = item4;
+    this.#selectedItem = item5;
     this.requestUpdate();
   }
   wasShown() {
@@ -8470,8 +8590,8 @@ var DropDown = class _DropDown extends UI6.Widget.Widget {
     const input = {
       items: this.#items,
       selectedItem: this.#selectedItem,
-      onHover: (item4) => this.#hover(item4),
-      onActivate: (item4) => this.#activate(item4),
+      onHover: (item5) => this.#hover(item5),
+      onActivate: (item5) => this.#activate(item5),
       onNavigate: (target) => this.#navigate(target),
       onActivateSelected: () => this.#activateSelected(),
       onCancel: () => this.#close(null)
@@ -8508,11 +8628,11 @@ var DropDown = class _DropDown extends UI6.Widget.Widget {
     _DropDown.instance.#close(null);
   }
   #show(anchor, activeparsedTraceIndex) {
-    const activeItem = this.#items.find((item4) => {
-      if (item4.type === "LANDING_PAGE") {
+    const activeItem = this.#items.find((item5) => {
+      if (item5.type === "LANDING_PAGE") {
         return activeparsedTraceIndex === LANDING_PAGE_INDEX_DROPDOWN_CHOICE;
       }
-      return item4.parsedTraceIndex === activeparsedTraceIndex;
+      return item5.parsedTraceIndex === activeparsedTraceIndex;
     });
     this.selectedItem = activeItem ?? null;
     this.#previousFocus = UI6.DOMUtilities.deepActiveElement(document);
@@ -8560,11 +8680,11 @@ var DropDown = class _DropDown extends UI6.Widget.Widget {
   #selectAt(index) {
     this.selectedItem = this.#items[index];
   }
-  #hover(item4) {
-    this.selectedItem = item4;
+  #hover(item5) {
+    this.selectedItem = item5;
   }
-  #activate(item4) {
-    const choice = item4.type === "LANDING_PAGE" ? LANDING_PAGE_INDEX_DROPDOWN_CHOICE : item4.parsedTraceIndex;
+  #activate(item5) {
+    const choice = item5.type === "LANDING_PAGE" ? LANDING_PAGE_INDEX_DROPDOWN_CHOICE : item5.parsedTraceIndex;
     this.#close(choice);
   }
   #activateSelected() {
@@ -8595,8 +8715,8 @@ var DropDown = class _DropDown extends UI6.Widget.Widget {
   static instance = null;
 };
 var BUTTON_VIEW = (input, _output, target) => {
-  render3(
-    html3`<span class="content">${input.title}</span>`,
+  render4(
+    html4`<span class="content">${input.title}</span>`,
     target,
     {
       container: {
@@ -8852,7 +8972,7 @@ import * as Trace19 from "../../models/trace/trace.js";
 import * as TraceBounds7 from "../../services/trace_bounds/trace_bounds.js";
 import * as PerfUI10 from "../../ui/legacy/components/perf_ui/perf_ui.js";
 import * as UI7 from "../../ui/legacy/legacy.js";
-import { html as html4, render as render4 } from "../../ui/lit/lit.js";
+import { html as html5, render as render5 } from "../../ui/lit/lit.js";
 import * as TimelineComponents2 from "./components/components.js";
 
 // gen/front_end/panels/timeline/timelineMiniMap.css.js
@@ -9114,7 +9234,7 @@ var MiniMapOverviewPane = class extends PerfUI10.TimelineOverviewPane.TimelineOv
   }
 };
 var DEFAULT_VIEW3 = (input, output, target) => {
-  render4(html4`
+  render5(html5`
     <style>${timelineMiniMap_css_default}</style>
     ${widget(TimelineComponents2.BreadcrumbsUI.BreadcrumbsUI, {
     initialBreadcrumb: input.initialBreadcrumb,
@@ -9410,6 +9530,11 @@ var timelinePanel_css_default = `/*
   }
 }
 
+.timeline-settings-toggle {
+  --dot-toggle-top: 16px;
+  --dot-toggle-left: 15px;
+}
+
 .timeline-settings-pane {
   display: grid;
   grid-template-columns: 50% 50%;
@@ -9448,10 +9573,6 @@ var timelinePanel_css_default = `/*
 
 #timeline-overview-grid .resources-divider-label {
   top: var(--sys-size-1);
-}
-
-.timeline-details-split {
-  flex: auto;
 }
 
 .timeline.panel .status-pane-container {
@@ -9538,10 +9659,6 @@ var timelinePanel_css_default = `/*
   line-height: 18px;
 }
 
-.timeline-flamechart {
-  overflow: hidden;
-}
-
 .timeline-layers-view-properties table {
   width: 100%;
   border-collapse: collapse;
@@ -9550,6 +9667,16 @@ var timelinePanel_css_default = `/*
 .timeline-layers-view-properties td {
   border: var(--sys-size-1) solid var(--sys-color-divider);
   line-height: var(--sys-size-10);
+}
+
+button.timeline-filmstrip-preview {
+  background: none;
+  border: none;
+  padding: 0;
+
+  &:focus-visible {
+    outline: var(--sys-size-2) solid var(--sys-color-state-focus-ring);
+  }
 }
 
 .timeline-filmstrip-preview > img {
@@ -9680,6 +9807,23 @@ devtools-toolbar {
 
     .history-dropdown-button[disabled] > .content::after {
       background-color: GrayText;
+    }
+  }
+
+  .nav-radio-buttons {
+    display: flex;
+    flex-direction: column;
+    border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
+    padding-bottom: var(--sys-size-5);
+
+    & label {
+      display: flex;
+      font: var(--sys-typescale-body3-regular);
+      gap: var(--sys-size-2);
+    }
+
+    input[type="radio"] {
+      margin-left: 0;
     }
   }
 }
@@ -10001,6 +10145,9 @@ var UIDevtoolsController = class extends TimelineController {
 };
 
 // ../../front_end/panels/timeline/TimelinePanel.ts
+var { bindToSetting: bindToSetting2 } = UI9.UIUtils;
+var { widget: widget2 } = UI9.Widget;
+var { ref: ref4 } = Directives4;
 var UIStrings17 = {
   /**
    * @description Text shown on the drag-and-drop overlay in the Performance panel.
@@ -10238,6 +10385,145 @@ var SOURCE_MAP_LOAD_TIMEOUT_MS = 5e3;
 var TimelinePanelBase = Common10.ObjectWrapper.eventMixin(
   UI9.Panel.Panel
 );
+function renderRightToolbar(input) {
+  const { settingsToggle } = input;
+  return html6`
+    <devtools-toolbar class="timeline-right-toolbar" role="presentation">
+      ${!input.isNode && input.canRecord && settingsToggle ? html6`
+        <div class="toolbar-divider"></div>
+        <devtools-button class="toolbar-button timeline-settings-toggle"
+            jslog=${VisualLogging5.toggle().track({ click: true }).context("timeline-settings-toggle")}
+            .data=${{
+    variant: Buttons3.Button.Variant.ICON_TOGGLE,
+    iconName: "gear",
+    toggledIconName: "gear-filled",
+    toggleType: Buttons3.Button.ToggleType.PRIMARY,
+    toggleOnClick: false,
+    toggled: settingsToggle.toggled,
+    checked: settingsToggle.checked,
+    disabled: input.isLoading,
+    title: settingsToggle.title,
+    accessibleLabel: settingsToggle.title
+  }}
+            @click=${settingsToggle.onToggle}></devtools-button>` : nothing4}
+      ${input.navigationSettingInitialized ? html6`
+        <devtools-shortcut-dialog class="toolbar-item"
+            jslog=${VisualLogging5.action().track({ click: true }).context("timeline.shortcuts-dialog-toggle")}
+            .data=${{
+    customTitle: input.shortcutsDialogTitle,
+    shortcuts: input.shortcuts,
+    open: input.shortcutsDialogOpen,
+    disabled: input.isLoading
+  }}>
+          <form class="nav-radio-buttons" role="radiogroup">
+            <label>
+              <input type="radio" name="flamechart-selected-navigation"
+                  jslog=${VisualLogging5.toggle().track({ change: true }).context("timeline.select-modern-navigation")}
+                  .checked=${!input.isNavClassic}
+                  @change=${() => input.onNavRadioChange("modern")}>
+              Modern - normal scrolling
+            </label>
+            <label>
+              <input type="radio" name="flamechart-selected-navigation"
+                  jslog=${VisualLogging5.toggle().track({ change: true }).context("timeline.select-classic-navigation")}
+                  .checked=${input.isNavClassic}
+                  @change=${() => input.onNavRadioChange("classic")}>
+              Classic - scroll to zoom
+            </label>
+          </form>
+        </devtools-shortcut-dialog>` : nothing4}
+    </devtools-toolbar>`;
+}
+var DEFAULT_RIGHT_TOOLBAR_VIEW = (input, _output, target) => {
+  render6(renderRightToolbar(input), target);
+};
+var GlobalNetworkThrottlingSelect = class extends MobileThrottling2.NetworkThrottlingSelector.NetworkThrottlingSelect {
+  constructor(element) {
+    super(element, {
+      title: i18nString17(UIStrings17.network),
+      jslogContext: SDK7.NetworkManager.activeNetworkThrottlingKeySetting(Common10.Settings.Settings.instance()).name
+    });
+    this.bindToGlobalConditions = true;
+  }
+};
+function renderSettingsPane(input, output) {
+  return html6`
+    ${!input.isNode && input.canRecord ? html6`
+      <div class="timeline-settings-pane" ?hidden=${!input.showSettingsPane}
+          jslog=${VisualLogging5.pane("timeline-settings-pane").track({ resize: true })}>
+        <div>
+          ${i18nString17(UIStrings17.cpu)}
+          <select ${widget2(MobileThrottling2.CPUThrottlingSelector.CPUThrottlingSelector)}
+              ${ref4((el) => {
+    output.focusAndHighlightCPUThrottling = el instanceof HTMLSelectElement ? () => {
+      el.focus();
+      PanelUtils.PanelUtils.highlightElement(el);
+    } : void 0;
+  })}></select>
+        </div>
+        <devtools-checkbox title=${i18nString17(UIStrings17.capturesSelectorStats)}
+            .ariaLabel=${input.captureSelectorStatsTitle || i18nString17(UIStrings17.capturesSelectorStats)}
+            ${bindToSetting2(input.captureSelectorStatsSetting)}>
+          ${input.captureSelectorStatsTitle}
+        </devtools-checkbox>
+        <div>
+          ${i18nString17(UIStrings17.network)}
+          <select ${widget2(GlobalNetworkThrottlingSelect)}></select>
+        </div>
+        <devtools-checkbox title=${i18nString17(UIStrings17.capturesAdvancedPaint)}
+            .ariaLabel=${input.captureLayersAndPicturesTitle || i18nString17(UIStrings17.capturesAdvancedPaint)}
+            ${bindToSetting2(input.captureLayersAndPicturesSetting)}>
+          ${input.captureLayersAndPicturesTitle}
+        </devtools-checkbox>
+        <devtools-checkbox title=${i18nString17(UIStrings17.disablesJavascriptSampling)}
+            .ariaLabel=${input.disableCaptureJSProfileTitle || i18nString17(UIStrings17.disablesJavascriptSampling)}
+            ${bindToSetting2(input.disableCaptureJSProfileSetting)}>
+          ${input.disableCaptureJSProfileTitle}
+        </devtools-checkbox>
+        <div ?hidden=${!input.showScreenshots}>
+          ${input.screenshotCaptureModeTitle}
+          <select title=${input.screenshotCaptureModeTitle} aria-label=${input.screenshotCaptureModeTitle}
+              jslog=${VisualLogging5.dropDown("screenshot-capture-mode").track({ change: true })}
+              @change=${(e) => input.onScreenshotPresetChange(e.target.value)}>
+            ${SCREENSHOT_CAPTURE_PRESETS.map((preset) => html6`
+              <option value=${preset.key} .selected=${preset.key === input.selectedScreenshotCaptureMode}
+                  jslog=${VisualLogging5.item(`tracing.screenshot-size.${preset.key}`).track({ click: true })}>
+                ${preset.label()}
+              </option>`)}
+          </select>
+        </div>
+        <span class="hbox" style="align-items: center;">
+          <devtools-checkbox title=${i18nString17(UIStrings17.showDataAddedByExtensions)}
+              .ariaLabel=${input.thirdPartyTracksTitle || i18nString17(UIStrings17.showDataAddedByExtensions)}
+              ?disabled=${!input.uiControlsEnabled}
+              ${bindToSetting2(input.thirdPartyTracksSetting)}>
+            ${input.thirdPartyTracksTitle}
+          </devtools-checkbox>
+          <devtools-link class="devtools-link"
+              href="https://developer.chrome.com/docs/devtools/performance/extension"
+              style="margin-left: 5px;">
+            ${i18nString17(UIStrings17.learnMore)}
+          </devtools-link>
+        </span>
+      </div>` : nothing4}
+    <input type="file" accept=".json,.gz,.gzip,.cpuprofile" hidden tabindex="-1"
+        ${ref4((el) => {
+    output.openFileSelector = el instanceof HTMLInputElement ? () => el.click() : void 0;
+  })}
+        @click=${(event) => {
+    if (event.target instanceof HTMLInputElement) {
+      event.target.value = "";
+    }
+  }}
+        @change=${(event) => {
+    if (event.target instanceof HTMLInputElement && event.target.files?.length) {
+      input.onLoadFromFile(event.target.files[0]);
+    }
+  }}>`;
+}
+var DEFAULT_SETTINGS_PANE_VIEW = (input, output, target) => {
+  render6(renderSettingsPane(input, output), target);
+};
 var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
   dropTarget;
   recordingOptionUIControls;
@@ -10254,7 +10540,9 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
   showScreenshotsSetting;
   showMemorySetting;
   panelToolbar;
-  panelRightToolbar;
+  #rightToolbarContainer = document.createElement("div");
+  #isolateSelector;
+  #thirdPartyCheckboxDisabled = false;
   timelinePane;
   #minimapComponent = new TimelineMiniMap();
   #viewMode = { mode: "LANDING_PAGE" };
@@ -10285,9 +10573,14 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
   statusPaneContainer;
   flameChart;
   #searchableView;
-  showSettingsPaneButton;
+  #hasSettingsToggle = false;
+  /** Warnings shown in the settings toggle tooltip, e.g. enabled throttling or capture overhead. */
+  #settingsToggleWarnings = [];
   showSettingsPaneSetting;
-  settingsPane;
+  #showSettingsPane = false;
+  #uiControlsEnabled = true;
+  #settingsPaneContainer = document.createElement("div");
+  #settingsPaneOutput = {};
   controller;
   cpuProfiler;
   clearButton;
@@ -10300,8 +10593,6 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
   loader;
   showScreenshotsToolbarCheckbox;
   showMemoryToolbarCheckbox;
-  cpuThrottlingSelect;
-  fileSelectorElement;
   selection = null;
   traceLoadStart;
   #traceEngineModel;
@@ -10319,7 +10610,6 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
   );
   #sideBar = new TimelineComponents3.Sidebar.SidebarWidget();
   #eventToRelatedInsights = /* @__PURE__ */ new Map();
-  #shortcutsDialog = new Dialogs.ShortcutDialog.ShortcutDialog();
   /**
    * Track if the user has opened the shortcuts dialog before. We do this so that the
    * very first time the performance panel is open after the shortcuts dialog ships, we can
@@ -10342,28 +10632,22 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
    * widgets, to avoid this complexity.
    */
   #restoreSidebarVisibilityOnTraceLoad = false;
-  /**
-   * Navigation radio buttons located in the shortcuts dialog.
-   */
-  #navigationRadioButtons = document.createElement("form");
-  #modernNavRadioButton = UI9.UIUtils.createRadioButton(
-    "flamechart-selected-navigation",
-    "Modern - normal scrolling",
-    "timeline.select-modern-navigation"
-  );
-  #classicNavRadioButton = UI9.UIUtils.createRadioButton(
-    "flamechart-selected-navigation",
-    "Classic - scroll to zoom",
-    "timeline.select-classic-navigation"
+  #navigationSetting = Common10.Settings.Settings.instance().resolve(
+    SettingUIRegistration2.TimelineSettings.flamechartSelectedNavigationSettingDescriptor
   );
   #navigationSettingInitialized = false;
+  #shortcutsDialogOpen = false;
   #onMainEntryHovered;
   #hiddenTracksInfoBarByParsedTrace = /* @__PURE__ */ new WeakMap();
   #resourceLoader;
   #targetManager;
   #isolateManager;
-  constructor(resourceLoader, targetManager, isolateManager, commentManager, traceModel) {
+  #rightToolbarView;
+  #settingsPaneView;
+  constructor(resourceLoader, targetManager, isolateManager, commentManager, traceModel, rightToolbarView = DEFAULT_RIGHT_TOOLBAR_VIEW, settingsPaneView = DEFAULT_SETTINGS_PANE_VIEW) {
     super("timeline");
+    this.#rightToolbarView = rightToolbarView;
+    this.#settingsPaneView = settingsPaneView;
     this.#resourceLoader = resourceLoader;
     this.#targetManager = targetManager;
     this.#isolateManager = isolateManager;
@@ -10382,6 +10666,9 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     this.toggleRecordAction = UI9.ActionRegistry.ActionRegistry.instance().getAction("timeline.toggle-recording");
     this.recordReloadAction = UI9.ActionRegistry.ActionRegistry.instance().getAction("timeline.record-reload");
     this.#historyManager = new TimelineHistoryManager(this.#minimapComponent, this.#isNode);
+    if (this.#isNode) {
+      this.#isolateSelector = new IsolateSelector(this.#targetManager, this.#isolateManager);
+    }
     this.traceLoadStart = null;
     this.disableCaptureJSProfileSetting = Common10.Settings.Settings.instance().resolve(
       SettingUIRegistration2.TimelineSettings.timelineDisableJsSamplingSettingDescriptor
@@ -10399,6 +10686,7 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
       SettingUIRegistration2.TimelineSettings.timelineShowScreenshotsSettingDescriptor
     );
     this.showScreenshotsSetting.addChangeListener(this.updateMiniMap, this);
+    this.showScreenshotsSetting.addChangeListener(this.requestUpdate, this);
     this.showMemorySetting = Common10.Settings.Settings.instance().resolve(
       SettingUIRegistration2.TimelineSettings.timelineShowMemorySettingDescriptor
     );
@@ -10416,12 +10704,14 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     this.panelToolbar = timelineToolbarContainer.createChild("devtools-toolbar", "timeline-main-toolbar");
     this.panelToolbar.role = "presentation";
     this.panelToolbar.wrappable = true;
-    this.panelRightToolbar = timelineToolbarContainer.createChild("devtools-toolbar");
-    this.panelRightToolbar.role = "presentation";
+    this.#rightToolbarContainer.style.display = "contents";
+    timelineToolbarContainer.appendChild(this.#rightToolbarContainer);
     if (!this.#isNode && this.canRecord()) {
       this.createSettingsPane();
       this.updateShowSettingsToolbarButton();
     }
+    this.#settingsPaneContainer.style.display = "contents";
+    this.element.appendChild(this.#settingsPaneContainer);
     this.timelinePane = new UI9.Widget.VBox();
     const topPaneElement = this.timelinePane.element.createChild("div", "hbox");
     topPaneElement.id = "timeline-overview-panel";
@@ -10433,17 +10723,13 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
       await this.flameChart.removeTimestampMarkerOverlay();
     });
     this.statusPaneContainer = this.timelinePane.element.createChild("div", "status-pane-container fill");
-    this.createFileSelector();
     this.flameChart = new TimelineFlameChartView(this, commentManager);
     this.element.addEventListener(
       "toggle-popover",
       (event) => this.flameChart.togglePopover(event.detail)
     );
     this.#onMainEntryHovered = this.#onEntryHovered.bind(this, this.flameChart.getMainDataProvider());
-    this.flameChart.getMainFlameChart().addEventListener(
-      PerfUI11.FlameChart.Events.ENTRY_HOVERED,
-      this.#onMainEntryHovered
-    );
+    this.flameChart.addEventListener("MainEntryHovered" /* MAIN_ENTRY_HOVERED */, this.#onMainEntryHovered);
     this.flameChart.addEventListener("EntryLabelAnnotationClicked" /* ENTRY_LABEL_ANNOTATION_CLICKED */, (event) => {
       const selection = selectionFromEvent(event.data.entry);
       this.select(selection);
@@ -10460,9 +10746,8 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     this.#splitWidget.setSidebarWidget(this.#sideBar);
     this.#splitWidget.enableShowModeSaving();
     this.#splitWidget.show(this.element);
-    this.flameChart.overlays().addEventListener(Overlays3.Overlays.TimeRangeMouseOverEvent.eventName, (event) => {
-      const { overlay } = event;
-      const overlayBounds = Overlays3.Overlays.traceWindowContainingOverlays([overlay]);
+    this.flameChart.addEventListener("TimeRangeMouseOver" /* TIME_RANGE_MOUSE_OVER */, (event) => {
+      const overlayBounds = Overlays3.Overlays.traceWindowContainingOverlays([event.data]);
       if (!overlayBounds) {
         return;
       }
@@ -10472,7 +10757,7 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
         false
       );
     });
-    this.flameChart.overlays().addEventListener(Overlays3.Overlays.TimeRangeMouseOutEvent.eventName, () => {
+    this.flameChart.addEventListener("TimeRangeMouseOut" /* TIME_RANGE_MOUSE_OUT */, () => {
       this.#minimapComponent.clearBoundsHighlight();
     });
     this.#sideBar.element.addEventListener(TimelineInsights.SidebarInsight.InsightDeactivated.eventName, () => {
@@ -10545,6 +10830,70 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
       this.onSuspendStateChanged,
       this
     );
+    this.performUpdate();
+  }
+  // Accessed in web_tests.
+  get panelRightToolbar() {
+    return this.element.querySelector(".timeline-right-toolbar");
+  }
+  // Accessed in web_tests.
+  get showSettingsPaneButton() {
+    const element = this.element.querySelector(".timeline-settings-toggle");
+    return element ? { element } : null;
+  }
+  // Accessed in web_tests.
+  get settingsPane() {
+    return this.element.querySelector(".timeline-settings-pane");
+  }
+  performUpdate() {
+    const isNavClassic = this.#navigationSetting.get() === "classic";
+    const shortcutsDialogOpen = this.#shortcutsDialogOpen;
+    this.#shortcutsDialogOpen = false;
+    this.#rightToolbarView(
+      {
+        isNode: this.#isNode,
+        canRecord: this.canRecord(),
+        isLoading: this.state === "Loading" /* LOADING */,
+        settingsToggle: this.#settingsToggleViewInput(),
+        navigationSettingInitialized: this.#navigationSettingInitialized,
+        isNavClassic,
+        shortcutsDialogTitle: i18nString17(UIStrings17.shortcutsDialogTitle),
+        shortcuts: this.#getShortcutsInfo(isNavClassic),
+        shortcutsDialogOpen,
+        onNavRadioChange: (mode) => {
+          this.#shortcutsDialogOpen = false;
+          this.#navigationSetting.set(mode);
+          this.#updateNavigationSettingSelection();
+        }
+      },
+      void 0,
+      this.#rightToolbarContainer
+    );
+    this.#settingsPaneView(
+      {
+        isNode: this.#isNode,
+        canRecord: this.canRecord(),
+        uiControlsEnabled: this.#uiControlsEnabled,
+        showSettingsPane: this.#showSettingsPane,
+        showScreenshots: this.showScreenshotsSetting.get(),
+        captureSelectorStatsSetting: this.captureSelectorStatsSetting,
+        captureSelectorStatsTitle: SettingUIRegistration2.SettingUIRegistration.resolve(this.captureSelectorStatsSetting.descriptor()).title,
+        captureLayersAndPicturesSetting: this.captureLayersAndPicturesSetting,
+        captureLayersAndPicturesTitle: SettingUIRegistration2.SettingUIRegistration.resolve(this.captureLayersAndPicturesSetting.descriptor()).title,
+        disableCaptureJSProfileSetting: this.disableCaptureJSProfileSetting,
+        disableCaptureJSProfileTitle: SettingUIRegistration2.SettingUIRegistration.resolve(this.disableCaptureJSProfileSetting.descriptor()).title,
+        screenshotCaptureModeTitle: SettingUIRegistration2.SettingUIRegistration.resolve(this.screenshotCaptureModeSetting.descriptor()).title,
+        selectedScreenshotCaptureMode: this.screenshotCaptureModeSetting.get(),
+        thirdPartyTracksSetting: this.#thirdPartyTracksSetting,
+        thirdPartyTracksTitle: SettingUIRegistration2.SettingUIRegistration.resolve(this.#thirdPartyTracksSetting.descriptor()).title,
+        onScreenshotPresetChange: (value) => this.screenshotCaptureModeSetting.set(value),
+        onLoadFromFile: (file) => {
+          void this.loadFromFile(file);
+        }
+      },
+      this.#settingsPaneOutput,
+      this.#settingsPaneContainer
+    );
   }
   zoomEvent(event) {
     this.flameChart.zoomEvent(event);
@@ -10571,6 +10920,10 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
    * If the checkbox was checked, we flip it to indeterminiate to communicate it doesn't currently apply.
    */
   set3PCheckboxDisabled(disabled) {
+    if (this.#thirdPartyCheckboxDisabled === disabled) {
+      return;
+    }
+    this.#thirdPartyCheckboxDisabled = disabled;
     this.#thirdPartyCheckbox?.applyEnabledState(!disabled);
     if (this.#dimThirdPartiesSetting?.get()) {
       this.#thirdPartyCheckbox?.setIndeterminate(disabled);
@@ -10636,9 +10989,12 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
   wasShown() {
     super.wasShown();
     UI9.Context.Context.instance().setFlavor(_TimelinePanel, this);
+    this.#navigationSetting.addChangeListener(this.requestUpdate, this);
+    this.requestUpdate();
     UI9.UIUserMetrics.UIUserMetrics.instance().panelLoaded("timeline", "DevTools.Launch.Timeline");
   }
   willHide() {
+    this.#navigationSetting.removeChangeListener(this.requestUpdate, this);
     super.willHide();
     UI9.Context.Context.instance().setFlavor(_TimelinePanel, null);
     this.#historyManager.cancelIfShowing();
@@ -10901,67 +11257,26 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
       this.#thirdPartyCheckbox = dimThirdPartiesCheckbox;
       this.panelToolbar.appendToolbarItem(dimThirdPartiesCheckbox);
     }
-    if (this.#isNode) {
-      const isolateSelector = new IsolateSelector(this.#targetManager, this.#isolateManager);
+    if (this.#isolateSelector) {
       this.panelToolbar.appendSeparator();
-      this.panelToolbar.appendToolbarItem(isolateSelector);
-    }
-    if (!this.#isNode && canRecord) {
-      this.panelRightToolbar.appendSeparator();
-      this.panelRightToolbar.appendToolbarItem(this.showSettingsPaneButton);
+      this.panelToolbar.appendToolbarItem(this.#isolateSelector);
     }
   }
   #setupNavigationSetting() {
-    const navSetting = Common10.Settings.Settings.instance().resolve(
-      SettingUIRegistration2.TimelineSettings.flamechartSelectedNavigationSettingDescriptor
-    );
-    const currentNavSetting = navSetting.get();
     const hideTheDialogForTests = localStorage.getItem("hide-shortcuts-dialog-for-test");
     const userHadShortcutsDialogOpenedOnce = this.#userHadShortcutsDialogOpenedOnce.get();
-    this.#shortcutsDialog.prependElement(this.#navigationRadioButtons);
-    const dialogToolbarItem = new UI9.Toolbar.ToolbarItem(this.#shortcutsDialog);
-    dialogToolbarItem.element.setAttribute(
-      "jslog",
-      `${VisualLogging5.action().track({ click: true }).context("timeline.shortcuts-dialog-toggle")}`
-    );
-    this.panelRightToolbar.appendToolbarItem(dialogToolbarItem);
     this.#updateNavigationSettingSelection();
-    this.#shortcutsDialog.addEventListener("click", this.#updateNavigationSettingSelection.bind(this));
-    this.#shortcutsDialog.data = {
-      customTitle: i18nString17(UIStrings17.shortcutsDialogTitle),
-      shortcuts: this.#getShortcutsInfo(currentNavSetting === "classic"),
-      open: !userHadShortcutsDialogOpenedOnce && hideTheDialogForTests !== "true" && !Host2.InspectorFrontendHost.isUnderTest()
-    };
-    this.#navigationRadioButtons.classList.add("nav-radio-buttons");
-    UI9.ARIAUtils.markAsRadioGroup(this.#navigationRadioButtons);
-    this.#modernNavRadioButton.radio.addEventListener("change", () => {
-      this.#shortcutsDialog.data = { shortcuts: this.#getShortcutsInfo(
-        /* isNavClassic */
-        false
-      ) };
-      navSetting.set("modern");
-    });
-    this.#classicNavRadioButton.radio.addEventListener("change", () => {
-      this.#shortcutsDialog.data = { shortcuts: this.#getShortcutsInfo(
-        /* isNavClassic */
-        true
-      ) };
-      navSetting.set("classic");
-    });
-    this.#navigationRadioButtons.appendChild(this.#modernNavRadioButton.label);
-    this.#navigationRadioButtons.appendChild(this.#classicNavRadioButton.label);
+    this.#shortcutsDialogOpen = !userHadShortcutsDialogOpenedOnce && hideTheDialogForTests !== "true" && !Host2.InspectorFrontendHost.isUnderTest();
     this.#userHadShortcutsDialogOpenedOnce.set(true);
-    return this.#navigationRadioButtons;
+    this.requestUpdate();
   }
   #updateNavigationSettingSelection() {
-    const currentNavSetting = Common10.Settings.Settings.instance().resolve(SettingUIRegistration2.TimelineSettings.flamechartSelectedNavigationSettingDescriptor).get();
+    const currentNavSetting = this.#navigationSetting.get();
     if (currentNavSetting === "classic") {
-      this.#classicNavRadioButton.radio.checked = true;
       Host2.userMetrics.navigationSettingAtFirstTimelineLoad(
         Host2.UserMetrics.TimelineNavigationSetting.SWITCHED_TO_CLASSIC
       );
     } else if (currentNavSetting === "modern") {
-      this.#modernNavRadioButton.radio.checked = true;
       Host2.userMetrics.navigationSettingAtFirstTimelineLoad(
         Host2.UserMetrics.TimelineNavigationSetting.SWITCHED_TO_MODERN
       );
@@ -11037,13 +11352,7 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
   }
   createSettingsPane() {
     this.showSettingsPaneSetting = Common10.Settings.Settings.instance().createSetting("timeline-show-settings-toolbar", false);
-    this.showSettingsPaneButton = new UI9.Toolbar.ToolbarSettingToggle(
-      this.showSettingsPaneSetting,
-      "gear",
-      i18nString17(UIStrings17.captureSettings),
-      "gear-filled",
-      "timeline-settings-toggle"
-    );
+    this.#hasSettingsToggle = true;
     SDK7.NetworkManager.MultitargetNetworkManager.instance().addEventListener(
       SDK7.NetworkManager.MultitargetNetworkManager.Events.CONDITIONS_CHANGED,
       this.updateShowSettingsToolbarButton,
@@ -11057,80 +11366,29 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     this.disableCaptureJSProfileSetting.addChangeListener(this.updateShowSettingsToolbarButton, this);
     this.captureLayersAndPicturesSetting.addChangeListener(this.updateShowSettingsToolbarButton, this);
     this.captureSelectorStatsSetting.addChangeListener(this.updateShowSettingsToolbarButton, this);
-    this.settingsPane = this.element.createChild("div", "timeline-settings-pane");
-    this.settingsPane.setAttribute("jslog", `${VisualLogging5.pane("timeline-settings-pane").track({ resize: true })}`);
-    const cpuThrottlingPane = this.settingsPane.createChild("div");
-    cpuThrottlingPane.append(i18nString17(UIStrings17.cpu));
-    this.cpuThrottlingSelect = MobileThrottling2.CPUThrottlingSelector.CPUThrottlingSelector.createForGlobalConditions(cpuThrottlingPane);
-    this.settingsPane.append(SettingsUI4.SettingsUI.createSettingCheckbox(
-      SettingUIRegistration2.SettingUIRegistration.resolve(this.captureSelectorStatsSetting.descriptor()).title,
-      this.captureSelectorStatsSetting,
-      i18nString17(UIStrings17.capturesSelectorStats)
-    ));
-    const networkThrottlingPane = this.settingsPane.createChild("div");
-    networkThrottlingPane.append(i18nString17(UIStrings17.network));
-    MobileThrottling2.NetworkThrottlingSelector.NetworkThrottlingSelect.createForGlobalConditions(
-      networkThrottlingPane,
-      i18nString17(UIStrings17.network)
-    );
-    this.settingsPane.append(SettingsUI4.SettingsUI.createSettingCheckbox(
-      SettingUIRegistration2.SettingUIRegistration.resolve(this.captureLayersAndPicturesSetting.descriptor()).title,
-      this.captureLayersAndPicturesSetting,
-      i18nString17(UIStrings17.capturesAdvancedPaint)
-    ));
-    this.settingsPane.append(SettingsUI4.SettingsUI.createSettingCheckbox(
-      SettingUIRegistration2.SettingUIRegistration.resolve(this.disableCaptureJSProfileSetting.descriptor()).title,
-      this.disableCaptureJSProfileSetting,
-      i18nString17(UIStrings17.disablesJavascriptSampling)
-    ));
-    const screenshotPresetSelect = new UI9.Toolbar.ToolbarComboBox(
-      () => this.screenshotCaptureModeSetting.set(screenshotPresetSelect.selectedOption().value),
-      SettingUIRegistration2.SettingUIRegistration.resolve(this.screenshotCaptureModeSetting.descriptor()).title,
-      "",
-      "screenshot-capture-mode"
-    );
-    let selectedScreenshotPresetIndex = 0;
-    for (let i = 0; i < SCREENSHOT_CAPTURE_PRESETS.length; ++i) {
-      const preset = SCREENSHOT_CAPTURE_PRESETS[i];
-      screenshotPresetSelect.addOption(
-        screenshotPresetSelect.createOption(preset.label(), preset.key, `tracing.screenshot-size.${preset.key}`)
-      );
-      if (preset.key === this.screenshotCaptureModeSetting.get()) {
-        selectedScreenshotPresetIndex = i;
-      }
+    this.showSettingsPaneSetting.addChangeListener(this.updateSettingsPaneVisibility, this);
+    this.#showSettingsPane = this.showSettingsPaneSetting.get();
+  }
+  #toggleSettingsPane = () => {
+    this.#showSettingsPane = !this.#showSettingsPane;
+    this.showSettingsPaneSetting.set(this.#showSettingsPane);
+    this.requestUpdate();
+  };
+  #settingsToggleViewInput() {
+    if (!this.#hasSettingsToggle) {
+      return null;
     }
-    screenshotPresetSelect.setSelectedIndex(selectedScreenshotPresetIndex);
-    const screenshotPresetPane = this.settingsPane.createChild("div");
-    screenshotPresetPane.append(
-      SettingUIRegistration2.SettingUIRegistration.resolve(this.screenshotCaptureModeSetting.descriptor()).title
-    );
-    screenshotPresetPane.append(screenshotPresetSelect.element);
-    const updateScreenshotPresetVisibility = () => {
-      screenshotPresetPane.hidden = !this.showScreenshotsSetting.get();
+    const warnings = this.#settingsToggleWarnings;
+    return {
+      toggled: this.#showSettingsPane,
+      checked: warnings.length > 0,
+      title: warnings.length ? warnings.join("\n") : i18nString17(UIStrings17.captureSettings),
+      onToggle: this.#toggleSettingsPane
     };
-    this.showScreenshotsSetting.addChangeListener(updateScreenshotPresetVisibility);
-    updateScreenshotPresetVisibility();
-    const thirdPartyCheckbox = this.createSettingCheckbox(this.#thirdPartyTracksSetting, i18nString17(UIStrings17.showDataAddedByExtensions));
-    const localLink = Link.create(
-      "https://developer.chrome.com/docs/devtools/performance/extension",
-      i18nString17(UIStrings17.learnMore)
-    );
-    localLink.style.marginLeft = "5px";
-    thirdPartyCheckbox.element.shadowRoot?.appendChild(localLink);
-    this.settingsPane.append(thirdPartyCheckbox.element);
-    this.showSettingsPaneSetting.addChangeListener(this.updateSettingsPaneVisibility.bind(this));
-    this.updateSettingsPaneVisibility();
   }
   prepareToLoadTimeline() {
     console.assert(this.state === "Idle" /* IDLE */);
     this.setState("Loading" /* LOADING */);
-  }
-  createFileSelector() {
-    if (this.fileSelectorElement) {
-      this.fileSelectorElement.remove();
-    }
-    this.fileSelectorElement = UI9.UIUtils.createFileSelectorElement(this.loadFromFile.bind(this), ".json,.gz,.gzip,.cpuprofile");
-    this.timelinePane.element.appendChild(this.fileSelectorElement);
   }
   contextMenu(event) {
     if (this.state === "StartPending" /* START_PENDING */ || this.state === "Recording" /* RECORDING */ || this.state === "StopPending" /* STOP_PENDING */) {
@@ -11139,7 +11397,7 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
       return;
     }
     const mouseEvent = event;
-    if (this.flameChart.getMainFlameChart().coordinatesToEntryIndex(mouseEvent.offsetX, mouseEvent.offsetY) !== -1) {
+    if (this.flameChart.hasMainEntryAt(mouseEvent.offsetX, mouseEvent.offsetY)) {
       return;
     }
     const contextMenu = new UI9.ContextMenu.ContextMenu(event);
@@ -11358,6 +11616,15 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
       }
     }
   }
+  async revealCPUThrottling() {
+    if (this.#isNode || !this.canRecord()) {
+      return;
+    }
+    this.showSettingsPaneSetting.set(true);
+    this.updateSettingsPaneVisibility();
+    await this.updateComplete;
+    this.#settingsPaneOutput.focusAndHighlightCPUThrottling?.();
+  }
   revealParsedTrace(revealable) {
     const index = this.model.indexForTrace(revealable.parsedTrace);
     if (index === -1) {
@@ -11391,9 +11658,7 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     }
   }
   selectFileToLoad() {
-    if (this.fileSelectorElement) {
-      this.fileSelectorElement.click();
-    }
+    this.#settingsPaneOutput.openFileSelector?.();
   }
   async loadFromFile(file) {
     if (this.state !== "Idle" /* IDLE */) {
@@ -11406,7 +11671,6 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
       this.loader = TimelineLoader.loadFromParsedJsonFile(JSON.parse(content), this);
       this.prepareToLoadTimeline();
     }
-    this.createFileSelector();
   }
   #launchRehydratedSession(traceJson) {
     let pathToLaunch = null;
@@ -11487,15 +11751,17 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     if (this.#isNode || !this.canRecord()) {
       return;
     }
-    if (this.showSettingsPaneSetting.get()) {
-      this.showSettingsPaneButton.setToggled(true);
-      this.settingsPane?.classList.remove("hidden");
-    } else {
-      this.showSettingsPaneButton.setToggled(false);
-      this.settingsPane?.classList.add("hidden");
+    const showSettingsPane = this.showSettingsPaneSetting.get();
+    if (this.#showSettingsPane === showSettingsPane) {
+      return;
     }
+    this.#showSettingsPane = showSettingsPane;
+    this.requestUpdate();
   }
   updateShowSettingsToolbarButton() {
+    if (!this.#hasSettingsToggle) {
+      return;
+    }
     const messages = [];
     if (SDK7.CPUThrottlingManager.CPUThrottlingManager.instance().cpuThrottlingRate() !== 1) {
       messages.push(i18nString17(UIStrings17.CpuThrottlingIsEnabled));
@@ -11512,21 +11778,13 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     if (this.disableCaptureJSProfileSetting.get()) {
       messages.push(i18nString17(UIStrings17.JavascriptSamplingIsDisabled));
     }
-    this.showSettingsPaneButton.setChecked(messages.length > 0);
-    this.showSettingsPaneButton.element.style.setProperty("--dot-toggle-top", "16px");
-    this.showSettingsPaneButton.element.style.setProperty("--dot-toggle-left", "15px");
-    if (messages.length) {
-      const tooltipElement = document.createElement("div");
-      messages.forEach((message) => {
-        tooltipElement.createChild("div").textContent = message;
-      });
-      this.showSettingsPaneButton.setTitle(tooltipElement.textContent || "");
-    } else {
-      this.showSettingsPaneButton.setTitle(i18nString17(UIStrings17.captureSettings));
-    }
+    this.#settingsToggleWarnings = messages;
+    this.requestUpdate();
   }
   setUIControlsEnabled(enabled) {
+    this.#uiControlsEnabled = enabled;
     this.recordingOptionUIControls.forEach((control) => control.setEnabled(enabled));
+    this.requestUpdate();
   }
   async #evaluateInspectedURL() {
     if (!this.controller) {
@@ -11693,7 +11951,7 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     this.toggleRecordAction.setEnabled(this.state === "Recording" /* RECORDING */ || this.state === "Idle" /* IDLE */);
     this.askAiButton?.setEnabled(this.state === "Idle" /* IDLE */ && this.#hasActiveTrace());
     this.panelToolbar.setEnabled(this.state !== "Loading" /* LOADING */);
-    this.panelRightToolbar.setEnabled(this.state !== "Loading" /* LOADING */);
+    this.requestUpdate();
     if (!this.canRecord()) {
       return;
     }
@@ -11722,9 +11980,7 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     this.#instantiateNewModel();
     ModificationsManager.reset();
     this.#uninstallSourceMapsResolver();
-    this.flameChart.getMainDataProvider().reset();
-    this.flameChart.getNetworkDataProvider().reset();
-    this.flameChart.reset();
+    this.flameChart.setModel(null);
     this.#changeView({ mode: "LANDING_PAGE" });
     UI9.Context.Context.instance().setFlavor(AiAssistanceModel.AIContext.AgentFocus, null);
   }
@@ -11774,7 +12030,7 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
       console.error("ModificationsManager could not be created or activated.");
     }
     this.statusDialog?.updateProgressBar(i18nString17(UIStrings17.processed), 70);
-    this.flameChart.setModel(parsedTrace, this.#eventToRelatedInsights);
+    this.flameChart.setModel({ parsedTrace, eventToRelatedInsightsMap: this.#eventToRelatedInsights });
     this.flameChart.resizeToPreferredHeights();
     void this.flameChart.setSelectionAndReveal(null);
     this.#sideBar.setParsedTrace(parsedTrace);
@@ -11782,7 +12038,7 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     const exclusiveFilter = this.#exclusiveFilterPerTrace.get(traceIndex) ?? null;
     this.#applyActiveFilters(parsedTrace.data.Meta.traceIsGeneric, exclusiveFilter);
     this.saveButton.element.updateContentVisibility({
-      annotationsExist: currentManager ? currentManager.getAnnotations()?.length > 0 : false
+      annotationsExist: Boolean(currentManager && currentManager.getAnnotations().length > 0)
     });
     currentManager?.addEventListener(AnnotationModifiedEvent.eventName, this.#onAnnotationModifiedEventBound);
     const breadcrumbs = currentManager?.getTimelineBreadcrumbs();
@@ -11873,22 +12129,22 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     if (announcementText) {
       UI9.ARIAUtils.LiveAnnouncer.alert(announcementText);
     }
-    const { overlay, action: action2 } = event;
-    if (action2 === "Add") {
+    const { overlay, action: action3 } = event;
+    if (action3 === "Add") {
       this.flameChart.addOverlay(overlay);
-    } else if (action2 === "Remove") {
+    } else if (action3 === "Remove") {
       this.flameChart.removeOverlay(overlay);
-    } else if (action2 === "UpdateTimeRange" && isTimeRangeLabel(overlay)) {
+    } else if (action3 === "UpdateTimeRange" && isTimeRangeLabel(overlay)) {
       this.flameChart.updateExistingOverlay(overlay, {
         bounds: overlay.bounds
       });
-    } else if (action2 === "UpdateLinkToEntry" && isEntriesLink(overlay)) {
+    } else if (action3 === "UpdateLinkToEntry" && isEntriesLink(overlay)) {
       this.flameChart.updateExistingOverlay(overlay, {
         entryTo: overlay.entryTo
       });
-    } else if (action2 === "EnterLabelEditState" && isEntryLabel(overlay)) {
+    } else if (action3 === "EnterLabelEditState" && isEntryLabel(overlay)) {
       this.flameChart.enterLabelEditMode(overlay);
-    } else if (action2 === "LabelBringForward" && isEntryLabel(overlay)) {
+    } else if (action3 === "LabelBringForward" && isEntryLabel(overlay)) {
       this.flameChart.bringLabelForward(overlay);
     }
     const currentManager = ModificationsManager.activeManager();
@@ -11896,7 +12152,7 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     const annotationEntryToColorMap = this.buildColorsAnnotationsMap(annotations);
     this.#sideBar.setAnnotations(annotations, annotationEntryToColorMap);
     this.saveButton.element.updateContentVisibility({
-      annotationsExist: currentManager ? currentManager.getAnnotations()?.length > 0 : false
+      annotationsExist: Boolean(currentManager && currentManager.getAnnotations().length > 0)
     });
   }
   /**
@@ -11950,7 +12206,7 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     }
     const maybeOverlay = createHiddenTracksOverlay(parsedTrace, {
       onClose: () => {
-        this.flameChart.overlays().removeOverlaysOfType("BOTTOM_INFO_BAR");
+        this.flameChart.removeOverlaysOfType("BOTTOM_INFO_BAR");
         this.#hiddenTracksInfoBarByParsedTrace.set(parsedTrace, "DISMISSED");
       },
       onShowAllTracks: () => {
@@ -12025,8 +12281,8 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
   }
   #hideLandingPage() {
     this.landingPage.detach();
-    this.showSettingsPaneButton?.setToggled(false);
-    this.settingsPane?.classList.add("hidden");
+    this.#showSettingsPane = false;
+    this.requestUpdate();
   }
   async loadingStarted() {
     this.#changeView({ mode: "STATUS_PANE_OVERLAY" });
@@ -12061,7 +12317,7 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
   }
   #onSourceMapsNodeNamesResolved() {
     this.flameChart.getMainDataProvider().timelineData(true);
-    this.flameChart.getMainFlameChart().update();
+    this.flameChart.refreshMainFlameChart();
   }
   /**
    * This is called with we are done loading a trace from a file, or after we
@@ -12497,14 +12753,14 @@ var TimelinePanel = class _TimelinePanel extends TimelinePanelBase {
     if (!items.length) {
       return;
     }
-    const item4 = items[0];
+    const item5 = items[0];
     Host2.userMetrics.actionTaken(Host2.UserMetrics.Action.PerfPanelTraceImported);
-    if (item4.kind === "string") {
+    if (item5.kind === "string") {
       const url = dataTransfer.getData("text/uri-list");
       if (new Common10.ParsedURL.ParsedURL(url).isValid) {
         void this.loadFromURL(url);
       }
-    } else if (item4.kind === "file") {
+    } else if (item5.kind === "file") {
       const file = items[0].getAsFile();
       if (!file) {
         return;
@@ -12670,6 +12926,12 @@ var ProfileFinishedRevealer = class _ProfileFinishedRevealer {
     return await taskPromise;
   }
 };
+var CPUThrottlingRevealer = class {
+  async reveal() {
+    await UI9.ViewManager.ViewManager.instance().showView("timeline");
+    await TimelinePanel.instance().revealCPUThrottling();
+  }
+};
 var ActionDelegate = class {
   handleAction(context, actionId) {
     const panel = context.flavor(TimelinePanel);
@@ -12729,12 +12991,6 @@ function calculateAutoZoomWindow(traceBounds, topMostMainThreadAppenderEntries) 
 // ../../front_end/panels/timeline/TimelineUIUtils.ts
 import * as Utils3 from "./utils/utils.js";
 var UIStrings18 = {
-  /**
-   * @description Format string that only contains a single placeholder value.
-   * @example {100ms (at 200ms)} PH1
-   */
-  emptyPlaceholder: "{PH1}",
-  // eslint-disable-line @devtools/l10n-uistrings-text-style
   /**
    * @description Label for the timestamp field in the details view of the Performance panel.
    */
@@ -13156,6 +13412,8 @@ var UIStrings18 = {
 };
 var str_18 = i18n35.i18n.registerUIStrings("panels/timeline/TimelineUIUtils.ts", UIStrings18);
 var i18nString18 = i18n35.i18n.getLocalizedString.bind(void 0, str_18);
+var { classMap: classMap2, styleMap: styleMap3, until } = Directives5;
+var { widget: widget3 } = UI10.Widget;
 var URL_REGEX = /(?:[a-zA-Z][a-zA-Z0-9+.-]{2,}:\/\/)[^\s"]{2,}[^\s"'\)\}\],:;.!?]/u;
 var ALWAYS_LINKIFIED_SCHEMES = /* @__PURE__ */ new Set(["http", "https"]);
 var eventDispatchDesciptors;
@@ -13293,6 +13551,7 @@ var TimelineUIUtils = class _TimelineUIUtils {
     let detailsText;
     const unsafeEventArgs = event.args;
     const unsafeEventData = unsafeEventArgs?.data;
+    const linkifiedTemplate = (element) => element ? html7`${element}` : null;
     switch (event.name) {
       case Trace24.Types.Events.Name.PAINT_IMAGE:
       case Trace24.Types.Events.Name.DECODE_IMAGE:
@@ -13310,21 +13569,15 @@ var TimelineUIUtils = class _TimelineUIUtils {
             tabStop: true,
             showColumnNumber: false
           };
-          details = LegacyComponents.Linkifier.Linkifier.linkifyURL(url, options);
+          details = linkifiedTemplate(LegacyComponents.Linkifier.Linkifier.linkifyURL(url, options));
         }
         break;
       }
       case Trace24.Types.Events.Name.FUNCTION_CALL: {
-        details = document.createElement("span");
         const callFrame = Trace24.Helpers.Trace.getZeroIndexedStackTraceInEventPayload(event)?.at(0);
-        if (Trace24.Types.Events.isFunctionCall(event) && callFrame) {
-          UI10.UIUtils.createTextChild(
-            details,
-            _TimelineUIUtils.frameDisplayName(
-              { ...callFrame, scriptId: String(callFrame.scriptId) }
-            )
-          );
-        }
+        const functionName = Trace24.Types.Events.isFunctionCall(event) && callFrame ? _TimelineUIUtils.frameDisplayName(
+          { ...callFrame, scriptId: String(callFrame.scriptId) }
+        ) : nothing5;
         const location = this.linkifyLocation({
           scriptId: unsafeEventData["scriptId"],
           url: unsafeEventData["url"],
@@ -13335,15 +13588,12 @@ var TimelineUIUtils = class _TimelineUIUtils {
           linkifier,
           omitOrigin: true
         });
-        if (location) {
-          UI10.UIUtils.createTextChild(details, " @ ");
-          details.appendChild(location);
-        }
+        details = html7`<span>${functionName}${location ? html7` @ ${location}` : nothing5}</span>`;
         break;
       }
       case Trace24.Types.Events.Name.COMPILE_MODULE:
       case Trace24.Types.Events.Name.CACHE_MODULE: {
-        details = this.linkifyLocation({
+        details = linkifiedTemplate(this.linkifyLocation({
           scriptId: null,
           url: unsafeEventArgs["fileName"],
           lineNumber: 0,
@@ -13351,14 +13601,14 @@ var TimelineUIUtils = class _TimelineUIUtils {
           target,
           isFreshOrEnhanced,
           linkifier
-        });
+        }));
         break;
       }
       case Trace24.Types.Events.Name.BACKGROUND_DESERIALIZE:
       case Trace24.Types.Events.Name.STREAMING_COMPILE_SCRIPT: {
         const url = unsafeEventData["url"];
         if (url) {
-          details = this.linkifyLocation({
+          details = linkifiedTemplate(this.linkifyLocation({
             scriptId: null,
             url,
             lineNumber: 0,
@@ -13367,7 +13617,7 @@ var TimelineUIUtils = class _TimelineUIUtils {
             isFreshOrEnhanced,
             linkifier,
             omitOrigin: true
-          });
+          }));
         }
         break;
       }
@@ -13375,13 +13625,13 @@ var TimelineUIUtils = class _TimelineUIUtils {
         if (Trace24.Helpers.Trace.eventHasCategory(event, Trace24.Types.Events.Categories.Console) || Trace24.Types.Events.isUserTiming(event) || Trace24.Types.Extensions.isSyntheticExtensionEntry(event) || Trace24.Types.Events.isProfileCall(event)) {
           detailsText = null;
         } else {
-          details = this.linkifyTopCallFrame(event, target, linkifier, isFreshOrEnhanced) ?? null;
+          details = linkifiedTemplate(this.linkifyTopCallFrame(event, target, linkifier, isFreshOrEnhanced));
         }
         break;
       }
     }
     if (!details && detailsText) {
-      details = document.createTextNode(detailsText);
+      details = html7`${detailsText}`;
     }
     return details;
   }
@@ -13428,35 +13678,33 @@ var TimelineUIUtils = class _TimelineUIUtils {
     return LegacyComponents.Linkifier.Linkifier.linkifyURL(frame.url, options);
   }
   static buildDetailsNodeForMarkerEvents(event) {
-    let link = "https://web.dev/user-centric-performance-metrics/";
+    let link2 = "https://web.dev/user-centric-performance-metrics/";
     let name = "page performance metrics";
     switch (event.name) {
       case Trace24.Types.Events.Name.MARK_LCP_CANDIDATE:
-        link = "https://web.dev/lcp/";
+        link2 = "https://web.dev/lcp/";
         name = "Largest Contentful Paint";
         break;
       case Trace24.Types.Events.Name.MARK_LCP_CANDIDATE_FOR_SOFT_NAVIGATION:
-        link = "https://developer.chrome.com/docs/web-platform/soft-navigations";
+        link2 = "https://developer.chrome.com/docs/web-platform/soft-navigations";
         name = "Soft Largest Contentful Paint";
         break;
       case Trace24.Types.Events.Name.SOFT_NAVIGATION_START:
-        link = "https://developer.chrome.com/docs/web-platform/soft-navigations";
+        link2 = "https://developer.chrome.com/docs/web-platform/soft-navigations";
         name = "Soft Navigations";
         break;
       case Trace24.Types.Events.Name.MARK_FCP:
-        link = "https://web.dev/first-contentful-paint/";
+        link2 = "https://web.dev/first-contentful-paint/";
         name = "First Contentful Paint";
         break;
       case Trace24.Types.Events.Name.MARK_SOFT_FCP:
-        link = "https://developer.chrome.com/docs/web-platform/soft-navigations";
+        link2 = "https://developer.chrome.com/docs/web-platform/soft-navigations";
         name = "Soft First Contentful Paint";
         break;
       default:
         break;
     }
-    const div = document.createElement("div");
-    render5(html5`<devtools-link href=${link}>${i18nString18(UIStrings18.learnMore)}</devtools-link> about ${name}.`, div);
-    return div;
+    return html7`<div><devtools-link href=${link2}>${i18nString18(UIStrings18.learnMore)}</devtools-link> about ${name}.</div>`;
   }
   static buildConsumeCacheDetails(eventData, contentHelper) {
     if (typeof eventData.consumedCacheSize === "number") {
@@ -13516,7 +13764,7 @@ var TimelineUIUtils = class _TimelineUIUtils {
   }
   /**
    * Takes an input string and parses it to look for links. It does this by
-   * looking for URLs in the input string. The returned fragment will contain
+   * looking for URLs in the input string. The returned template will contain
    * the same string but with any links wrapped in clickable links. The text
    * of the link is the URL, so the visible string to the user is unchanged.
    */
@@ -13528,9 +13776,7 @@ var TimelineUIUtils = class _TimelineUIUtils {
       }
       return _TimelineUIUtils.maybeCreateLinkElement(result.value) ?? result.value;
     });
-    const frag = document.createDocumentFragment();
-    frag.append(...nodes);
-    return frag;
+    return html7`${nodes}`;
   }
   static async buildTraceEventDetails(parsedTrace, event, linkifier, canShowPieChart, entityMapper) {
     const maybeTarget = targetForEvent(parsedTrace, event);
@@ -13543,17 +13789,18 @@ var TimelineUIUtils = class _TimelineUIUtils {
     let entityAppended = false;
     if (maybeTarget) {
       if (!previewElementCache.has(event)) {
-        let previewElement2 = null;
+        let preview2 = null;
         const url2 = Trace24.Handlers.Helpers.getNonResolvedURL(event, parsedTrace.data);
         if (url2) {
-          previewElement2 = await LegacyComponents.ImagePreview.ImagePreview.build(url2, false, {
+          const previewElement = await LegacyComponents.ImagePreview.ImagePreview.build(url2, false, {
             imageAltText: LegacyComponents.ImagePreview.ImagePreview.defaultAltTextForImageURL(url2),
             align: LegacyComponents.ImagePreview.Align.START
           });
+          preview2 = previewElement ? html7`${previewElement}` : null;
         } else if (Trace24.Types.Events.isPaint(event)) {
-          previewElement2 = await _TimelineUIUtils.buildPicturePreviewContent(parsedTrace, event, maybeTarget);
+          preview2 = await _TimelineUIUtils.buildPicturePreviewContent(parsedTrace, event, maybeTarget);
         }
-        previewElementCache.set(event, previewElement2);
+        previewElementCache.set(event, preview2);
       }
     }
     let relatedNodeLabel;
@@ -13878,11 +14125,10 @@ var TimelineUIUtils = class _TimelineUIUtils {
           SettingUIRegistration4.TimelineSettings.timelineCaptureSelectorStatsSettingDescriptor
         );
         if (!selectorStatsSetting.get()) {
-          const note = document.createElement("span");
-          note.textContent = i18nString18(UIStrings18.sSelectorStatsInfo, {
+          const note = i18nString18(UIStrings18.sSelectorStatsInfo, {
             PH1: SettingUIRegistration4.SettingUIRegistration.resolve(selectorStatsSetting.descriptor()).title
           });
-          contentHelper.appendElementRow(i18nString18(UIStrings18.selectorStatsTitle), note);
+          contentHelper.appendElementRow(i18nString18(UIStrings18.selectorStatsTitle), html7`<span>${note}</span>`);
         }
         break;
       }
@@ -14108,15 +14354,17 @@ var TimelineUIUtils = class _TimelineUIUtils {
     const relatedNodes = relatedNodesMap?.values() || [];
     for (const relatedNode of relatedNodes) {
       if (relatedNode) {
-        const nodeSpan = document.createElement("span");
-        render5(PanelsCommon.DOMLinkifier.Linkifier.instance().linkify(relatedNode), nodeSpan);
-        contentHelper.appendElementRow(relatedNodeLabel || i18nString18(UIStrings18.relatedNode), nodeSpan);
+        const nodeLink = PanelsCommon.DOMLinkifier.Linkifier.instance().linkify(relatedNode);
+        contentHelper.appendElementRow(
+          relatedNodeLabel || i18nString18(UIStrings18.relatedNode),
+          html7`<span>${nodeLink}</span>`
+        );
       }
     }
-    const previewElement = previewElementCache.get(event);
-    if (previewElement) {
+    const preview = previewElementCache.get(event);
+    if (preview) {
       contentHelper.addSection(i18nString18(UIStrings18.preview));
-      contentHelper.appendElementRow("", previewElement);
+      contentHelper.appendElementRow("", preview);
     }
     if (!entityAppended) {
       const originWithEntity = this.getOriginWithEntity(entityMapper, parsedTrace, event);
@@ -14147,30 +14395,23 @@ var TimelineUIUtils = class _TimelineUIUtils {
       ...{ args: event.args },
       ...event
     };
-    const highlightContainer = _TimelineUIUtils.renderObjectJson(eventWithArgsFirst);
-    contentHelper.appendElementRow("", highlightContainer);
+    const highlightedJson = _TimelineUIUtils.renderObjectJson(eventWithArgsFirst);
+    contentHelper.appendElementRow("", highlightedJson);
   }
   static renderObjectJson(obj) {
     const indentLength = Common11.Settings.Settings.instance().resolve(SDK8.SDKSettings.textEditorIndentSettingDescriptor).get().length;
     const eventStr = JSON.stringify(obj, null, indentLength).slice(0, 1e4).replace(/{\n  /, "{ ");
-    const highlightContainer = document.createElement("div");
-    const shadowRoot = UI10.UIUtils.createShadowRootWithCoreStyles(highlightContainer, { cssFile: CodeHighlighter.codeHighlighterStyles });
-    const elem = shadowRoot.createChild("div");
-    elem.classList.add("monospace", "source-code");
-    elem.textContent = eventStr;
-    void CodeHighlighter.CodeHighlighter.highlightNode(elem, "text/javascript").then(() => {
-      function* iterateTreeWalker(walker2) {
-        while (walker2.nextNode()) {
-          yield walker2.currentNode;
-        }
-      }
-      const walker = document.createTreeWalker(elem, NodeFilter.SHOW_TEXT);
-      for (const node of Array.from(iterateTreeWalker(walker))) {
-        const frag = _TimelineUIUtils.parseStringForLinks(node.textContent || "");
-        node.parentNode?.replaceChild(frag, node);
-      }
+    const highlightedTokens = CodeHighlighter.CodeHighlighter.create(eventStr, "text/javascript").then((highlighter) => {
+      const tokens = [];
+      highlighter.highlight((text, style) => {
+        const linkified = _TimelineUIUtils.parseStringForLinks(text);
+        tokens.push(style ? html7`<span class=${style}>${linkified}</span>` : linkified);
+      });
+      return tokens;
     });
-    return highlightContainer;
+    return html7`
+      <style>@scope to (devtools-widget > *) { ${CodeHighlighter.codeHighlighterStyles} }</style>
+      <div class="monospace source-code">${until(highlightedTokens, eventStr)}</div>`;
   }
   static stackTraceFromCallFrames(callFrames) {
     return { callFrames };
@@ -14210,20 +14451,16 @@ var TimelineUIUtils = class _TimelineUIUtils {
         );
         contentHelper.appendSectionWithBodyIfExists(initiatorStackLabel, { body: traceElement });
       }
-      const link = this.createEntryLink(initiator);
-      contentHelper.appendElementRow(i18nString18(UIStrings18.initiatedBy), link);
+      const link2 = this.createEntryLink(initiator);
+      contentHelper.appendElementRow(i18nString18(UIStrings18.initiatedBy), link2);
       const { startTime: initiatorStartTime } = Trace24.Helpers.Timing.eventTimingsMilliSeconds(initiator);
       const delay = startTime - initiatorStartTime;
       contentHelper.appendTextRow(i18nString18(UIStrings18.pendingFor), i18n35.TimeUtilities.preciseMillisToString(delay, 1));
     }
     if (initiatorFor) {
-      const links = document.createElement("div");
-      initiatorFor.map((initiator2, i) => {
-        links.appendChild(this.createEntryLink(initiator2));
-        if (i < initiatorFor.length - 1) {
-          links.append(" ");
-        }
-      });
+      const links = html7`<div>${initiatorFor.map(
+        (initiator2, i) => html7`${this.createEntryLink(initiator2)}${i < initiatorFor.length - 1 ? " " : nothing5}`
+      )}</div>`;
       contentHelper.appendElementRow(UIStrings18.initiatorFor, links);
     }
     if (invalidations?.length) {
@@ -14233,36 +14470,35 @@ var TimelineUIUtils = class _TimelineUIUtils {
     }
   }
   static createEntryLink(entry) {
-    const link = document.createElement("span");
     const traceBoundsState = TraceBounds11.TraceBounds.BoundsManager.instance().state();
     if (!traceBoundsState) {
       console.error("Tried to link to an entry without any traceBoundsState. This should never happen.");
-      return link;
+      return html7`<span></span>`;
     }
     const isEntryOutsideBreadcrumb = traceBoundsState.micro.minimapTraceBounds.min > entry.ts + (entry.dur || 0) || traceBoundsState.micro.minimapTraceBounds.max < entry.ts;
     const isEntryHidden = ModificationsManager.activeManager()?.getEntriesFilter().entryIsInvisible(entry);
-    if (!isEntryOutsideBreadcrumb) {
-      link.classList.add("timeline-link");
-      UI10.ARIAUtils.markAsLink(link);
-      link.tabIndex = 0;
-      link.addEventListener("click", () => {
-        TimelinePanel.instance().select(selectionFromEvent(entry));
-      });
-      link.addEventListener("keydown", (event) => {
-        if (event.key === Platform12.KeyboardUtilities.ENTER_KEY) {
-          TimelinePanel.instance().select(selectionFromEvent(entry));
-          event.consume(true);
-        }
-      });
-    }
+    let text;
     if (isEntryHidden) {
-      link.textContent = this.eventTitle(entry) + " " + i18nString18(UIStrings18.entryIsHidden);
+      text = this.eventTitle(entry) + " " + i18nString18(UIStrings18.entryIsHidden);
     } else if (isEntryOutsideBreadcrumb) {
-      link.textContent = this.eventTitle(entry) + " " + i18nString18(UIStrings18.outsideBreadcrumbRange);
+      text = this.eventTitle(entry) + " " + i18nString18(UIStrings18.outsideBreadcrumbRange);
     } else {
-      link.textContent = this.eventTitle(entry);
+      text = this.eventTitle(entry);
     }
-    return link;
+    if (isEntryOutsideBreadcrumb) {
+      return html7`<span>${text}</span>`;
+    }
+    const selectEntry = () => {
+      TimelinePanel.instance().select(selectionFromEvent(entry));
+    };
+    return html7`<button
+        type="button"
+        class="timeline-link link-style"
+        role="link"
+        jslog=${VisualLogging6.link("reveal").track({
+      click: true
+    })}
+        @click=${selectEntry}>${text}</button>`;
   }
   static async generateInvalidationsList(invalidations, contentHelper) {
     const { groupedByReason, backendNodeIds } = TimelineComponents4.DetailsView.generateInvalidationsList(invalidations);
@@ -14277,21 +14513,18 @@ var TimelineUIUtils = class _TimelineUIUtils {
     });
   }
   static generateInvalidationsForReason(reason, invalidations, relatedNodesMap, contentHelper) {
+    function nodeForInvalidation(invalidation) {
+      return invalidation.args.data.nodeId && relatedNodesMap ? relatedNodesMap.get(invalidation.args.data.nodeId) ?? null : null;
+    }
     function createLinkForInvalidationNode(invalidation) {
-      const node = invalidation.args.data.nodeId && relatedNodesMap ? relatedNodesMap.get(invalidation.args.data.nodeId) : null;
+      const node = nodeForInvalidation(invalidation);
       if (node) {
-        const nodeSpan2 = document.createElement("span");
-        render5(PanelsCommon.DOMLinkifier.Linkifier.instance().linkify(node), nodeSpan2);
-        return nodeSpan2;
+        return html7`<span>${PanelsCommon.DOMLinkifier.Linkifier.instance().linkify(node)}</span>`;
       }
       if (invalidation.args.data.nodeName) {
-        const nodeSpan2 = document.createElement("span");
-        nodeSpan2.textContent = invalidation.args.data.nodeName;
-        return nodeSpan2;
+        return html7`<span>${invalidation.args.data.nodeName}</span>`;
       }
-      const nodeSpan = document.createElement("span");
-      UI10.UIUtils.createTextChild(nodeSpan, i18nString18(UIStrings18.UnknownNode));
-      return nodeSpan;
+      return html7`<span>${i18nString18(UIStrings18.UnknownNode)}</span>`;
     }
     const generatedItems = /* @__PURE__ */ new Set();
     for (const invalidation of invalidations) {
@@ -14307,16 +14540,15 @@ var TimelineUIUtils = class _TimelineUIUtils {
         ) || null;
       }
       const niceNodeLink = createLinkForInvalidationNode(invalidation);
-      const text = scriptLink ? uiI18n.getFormatLocalizedString(
-        str_18,
-        UIStrings18.invalidationWithCallFrame,
-        { PH1: niceNodeLink, PH2: scriptLink }
-      ) : niceNodeLink;
-      const generatedText = typeof text === "string" ? text : text.innerText;
-      if (generatedItems.has(generatedText)) {
+      const text = scriptLink ? i18nTemplate(str_18, UIStrings18.invalidationWithCallFrame, { PH1: niceNodeLink, PH2: html7`${scriptLink}` }) : niceNodeLink;
+      const node = nodeForInvalidation(invalidation);
+      const nodeKey = node ? `node:${node.backendNodeId()}` : `name:${invalidation.args.data.nodeName ?? ""}`;
+      const locationKey = scriptLink && callFrame ? `${callFrame.url}:${callFrame.lineNumber}` : "";
+      const generatedKey = `${nodeKey} ${locationKey}`;
+      if (generatedItems.has(generatedKey)) {
         continue;
       }
-      generatedItems.add(generatedText);
+      generatedItems.add(generatedKey);
       contentHelper.appendElementRow(reason, text);
     }
   }
@@ -14384,27 +14616,24 @@ var TimelineUIUtils = class _TimelineUIUtils {
     if (!imageURL) {
       return null;
     }
-    const stylesContainer = document.createElement("div");
-    const shadowRoot = stylesContainer.attachShadow({ mode: "open" });
-    shadowRoot.createChild("style").textContent = imagePreview_css_default;
-    const container = shadowRoot.createChild("div");
-    container.classList.add("image-preview-container", "vbox", "link");
-    const img = container.createChild("img");
-    img.src = imageURL;
-    img.alt = LegacyComponents.ImagePreview.ImagePreview.defaultAltTextForImageURL(imageURL);
-    const paintProfilerButton = container.createChild("a");
-    paintProfilerButton.textContent = i18nString18(UIStrings18.paintProfiler);
-    UI10.ARIAUtils.markAsLink(container);
-    container.tabIndex = 0;
-    container.addEventListener("click", () => TimelinePanel.instance().select(selectionFromEvent(event)), false);
-    container.addEventListener("keydown", (keyEvent) => {
-      if (keyEvent.key === Platform12.KeyboardUtilities.ENTER_KEY) {
-        TimelinePanel.instance().select(selectionFromEvent(event));
-        keyEvent.consume(true);
-      }
-    });
-    return stylesContainer;
+    const selectPaintEvent = () => {
+      TimelinePanel.instance().select(selectionFromEvent(event));
+    };
+    return html7`
+      <div>
+        <style>@scope to (devtools-widget > *) { ${imagePreview_css_default} }</style>
+        <button type="button" class="image-preview-container vbox link link-style"
+            jslog=${VisualLogging6.action("paint-profiler").track({ click: true })}
+            @click=${selectPaintEvent}>
+          <img src=${imageURL} alt=${LegacyComponents.ImagePreview.ImagePreview.defaultAltTextForImageURL(imageURL)}>
+          <span>${i18nString18(UIStrings18.paintProfiler)}</span>
+        </button>
+      </div>`;
   }
+  /**
+   * PerfUI.TimelineOverviewPane positions and dims the markers imperatively,
+   * so this still returns a DOM element instead of a template.
+   */
   static createEventDivider(event, zeroTime) {
     const eventDivider = document.createElement("div");
     eventDivider.classList.add("resources-event-divider");
@@ -14428,10 +14657,6 @@ var TimelineUIUtils = class _TimelineUIUtils {
     for (const categoryName in aggregatedStats) {
       total += aggregatedStats[categoryName];
     }
-    const element = document.createElement("div");
-    element.classList.add("timeline-details-view-pie-chart-wrapper");
-    element.classList.add("hbox");
-    const pieChart = new PerfUI12.PieChart.PieChart();
     const slices = [];
     function appendLegendRow(title, value, color) {
       if (!value) {
@@ -14465,7 +14690,7 @@ var TimelineUIUtils = class _TimelineUIUtils {
       }
       appendLegendRow(category.title, aggregatedStats[category.name], category.getCSSValue());
     }
-    pieChart.data = {
+    const pieChartData = {
       chartName: i18nString18(UIStrings18.timeSpentInRendering),
       size: 110,
       formatter: (value) => i18n35.TimeUtilities.preciseMillisToString(value),
@@ -14473,9 +14698,12 @@ var TimelineUIUtils = class _TimelineUIUtils {
       total,
       slices
     };
-    const pieChartContainer = element.createChild("div", "vbox");
-    pieChartContainer.appendChild(pieChart);
-    return element;
+    return html7`
+      <div class="timeline-details-view-pie-chart-wrapper hbox">
+        <div class="vbox">
+          <devtools-perf-piechart .data=${pieChartData}></devtools-perf-piechart>
+        </div>
+      </div>`;
   }
   static generateDetailsContentForFrame(frame, filmStrip, filmStripFrame) {
     const contentHelper = new TimelineDetailsContentHelper(null, null);
@@ -14483,12 +14711,14 @@ var TimelineUIUtils = class _TimelineUIUtils {
     const duration = _TimelineUIUtils.frameDuration(frame);
     contentHelper.appendElementRow(i18nString18(UIStrings18.duration), duration);
     if (filmStrip && filmStripFrame) {
-      const filmStripPreview = document.createElement("div");
-      filmStripPreview.classList.add("timeline-filmstrip-preview");
       const uri = Trace24.Handlers.ModelHandlers.Screenshots.screenshotImageDataUri(filmStripFrame.screenshotEvent);
-      void UI10.UIUtils.loadImage(uri).then((image) => image && filmStripPreview.appendChild(image));
+      const screenshot = UI10.UIUtils.loadImage(uri).then((image) => image ? html7`<img src=${uri} alt="">` : nothing5);
+      const filmStripPreview = html7`
+        <button type="button" class="timeline-filmstrip-preview"
+            aria-label=${i18nString18(UIStrings18.preview)}
+            jslog=${VisualLogging6.action("preview").track({ click: true })}
+            @click=${frameClicked.bind(null, filmStrip, filmStripFrame)}>${until(screenshot, nothing5)}</button>`;
       contentHelper.appendElementRow("", filmStripPreview);
-      filmStripPreview.addEventListener("click", frameClicked.bind(null, filmStrip, filmStripFrame), false);
     }
     function frameClicked(filmStrip2, filmStripFrame2) {
       PerfUI12.FilmStripView.Dialog.fromFilmStrip(filmStrip2, filmStripFrame2.index);
@@ -14502,7 +14732,7 @@ var TimelineUIUtils = class _TimelineUIUtils {
       PH1: i18n35.TimeUtilities.millisToString(durationMilli, true),
       PH2: i18n35.TimeUtilities.millisToString(offsetMilli, true)
     });
-    return uiI18n.getFormatLocalizedString(str_18, UIStrings18.emptyPlaceholder, { PH1: durationText });
+    return html7`<span>${durationText}</span>`;
   }
   static quadWidth(quad) {
     return Math.round(Math.sqrt(Math.pow(quad[0] - quad[2], 2) + Math.pow(quad[1] - quad[3], 2)));
@@ -14670,50 +14900,85 @@ function stripScriptIds(stackTrace) {
     parent
   };
 }
+function renderDetailsRow(row) {
+  switch (row.type) {
+    case "text":
+      return html7`
+        <div class="timeline-details-view-row" jslog=${VisualLogging6.item("detail-row")}>
+          <div class="timeline-details-view-row-title">${row.title}</div>
+          <div class="timeline-details-view-row-value">${row.value}</div>
+        </div>`;
+    // clang-format on
+    case "element": {
+      const classes = {
+        "timeline-details-view-row": true,
+        "timeline-details-warning": row.isWarning,
+        "timeline-details-stack-values": row.isStacked
+      };
+      return html7`
+        <div class=${classMap2(classes)} jslog=${VisualLogging6.item("detail-row")} data-row-title=${row.title}>
+          <div class="timeline-details-view-row-title">${row.title}</div>
+          <div class="timeline-details-view-row-value">${row.value}</div>
+        </div>`;
+    }
+    case "body":
+      return row.body;
+    default:
+      Platform12.assertNever(row, `Unknown details row: ${JSON.stringify(row)}`);
+  }
+}
+var DEFAULT_VIEW4 = (input, _output, target) => {
+  render7(html7`${input.sections.map((section4) => html7`
+    <div class="timeline-details-view-block" jslog=${VisualLogging6.section("timeline.event-details")}>
+      ${section4.title ? html7`
+        <div class="timeline-details-chip-title">
+          ${section4.swatchColor ? html7`
+            <div style=${styleMap3({ "background-color": section4.swatchColor })}></div>` : nothing5}
+          ${section4.onRevealEntry ? html7`
+            <button type="button" class="timeline-details-chip-title-reveal-entry"
+                jslog=${VisualLogging6.action("reveal").track({ click: true })}
+                @click=${section4.onRevealEntry}>${section4.title}</button>` : html7`<span>${section4.title}</span>`}
+        </div>` : nothing5}
+      <div class="vbox timeline-details-chip-body">${section4.rows.map(renderDetailsRow)}</div>
+    </div>`)}`, target);
+};
+var STACK_TRACE_PREVIEW_OPTIONS = {
+  tabStops: true,
+  showColumnNumber: true
+};
 var TimelineDetailsContentHelper = class {
-  fragment;
+  #view;
   #linkifier;
-  target;
-  element;
-  tableElement;
-  constructor(target, linkifier) {
-    this.fragment = document.createDocumentFragment();
+  #target;
+  #sections = [];
+  #currentSection = { title: "", rows: [] };
+  constructor(target, linkifier, view = DEFAULT_VIEW4) {
     this.#linkifier = linkifier;
-    this.target = target;
-    this.element = document.createElement("div");
-    this.element.classList.add("timeline-details-view-block");
-    this.element.setAttribute("jslog", `${VisualLogging6.section("timeline.event-details")}`);
-    this.tableElement = this.element.createChild("div", "vbox timeline-details-chip-body");
-    this.fragment.appendChild(this.element);
+    this.#target = target;
+    this.#view = view;
+    this.#sections.push(this.#currentSection);
+  }
+  get fragment() {
+    const fragment = document.createDocumentFragment();
+    this.#view({ sections: this.#sections }, void 0, fragment);
+    return fragment;
   }
   addSection(title, swatchColor, event) {
-    if (!this.tableElement.hasChildNodes()) {
-      this.element.removeChildren();
+    const section4 = {
+      title,
+      swatchColor,
+      onRevealEntry: event ? () => TimelinePanel.instance().zoomEvent(event) : void 0,
+      rows: []
+    };
+    if (this.#currentSection.rows.length) {
+      this.#sections.push(section4);
     } else {
-      this.element = document.createElement("div");
-      this.element.classList.add("timeline-details-view-block");
-      this.element.setAttribute("jslog", `${VisualLogging6.section("timeline.event-details")}`);
-      this.fragment.appendChild(this.element);
+      this.#sections[this.#sections.length - 1] = section4;
     }
-    if (title) {
-      const titleElement = this.element.createChild("div", "timeline-details-chip-title");
-      if (swatchColor) {
-        titleElement.createChild("div").style.backgroundColor = swatchColor;
-      }
-      const textChild = titleElement.createChild("span");
-      textChild.textContent = title;
-      if (event) {
-        textChild.classList.add("timeline-details-chip-title-reveal-entry");
-        textChild.addEventListener("click", function() {
-          TimelinePanel.instance().zoomEvent(event);
-        });
-      }
-    }
-    this.tableElement = this.element.createChild("div", "vbox timeline-details-chip-body");
-    this.fragment.appendChild(this.element);
+    this.#currentSection = section4;
   }
   /**
-   * Creates a new section, but only if the provided `body` element is present,
+   * Creates a new section, but only if the provided `body` template is present,
    * otherwise it does nothing.
    */
   appendSectionWithBodyIfExists(title, options) {
@@ -14721,7 +14986,7 @@ var TimelineDetailsContentHelper = class {
       return;
     }
     this.addSection(title, options.swatchColor, options.event);
-    this.tableElement.appendChild(options.body);
+    this.#currentSection.rows.push({ type: "body", body: options.body });
   }
   /**
    * Generates a stack trace for the given event. If there is no stack data,
@@ -14741,29 +15006,15 @@ var TimelineDetailsContentHelper = class {
     return this.#linkifier;
   }
   appendTextRow(title, value) {
-    const rowElement = this.tableElement.createChild("div", "timeline-details-view-row");
-    rowElement.setAttribute("jslog", `${VisualLogging6.item("detail-row")}`);
-    rowElement.createChild("div", "timeline-details-view-row-title").textContent = title;
-    rowElement.createChild("div", "timeline-details-view-row-value").textContent = value.toString();
+    this.#currentSection.rows.push({ type: "text", title, value: value.toString() });
   }
-  appendElementRow(title, content, isWarning, isStacked) {
-    const rowElement = this.tableElement.createChild("div", "timeline-details-view-row");
-    rowElement.setAttribute("jslog", `${VisualLogging6.item("detail-row")}`);
-    rowElement.setAttribute("data-row-title", title);
-    if (isWarning) {
-      rowElement.classList.add("timeline-details-warning");
-    }
-    if (isStacked) {
-      rowElement.classList.add("timeline-details-stack-values");
-    }
-    const titleElement = rowElement.createChild("div", "timeline-details-view-row-title");
-    titleElement.textContent = title;
-    const valueElement = rowElement.createChild("div", "timeline-details-view-row-value");
-    if (content instanceof Node) {
-      valueElement.appendChild(content);
-    } else {
-      UI10.UIUtils.createTextChild(valueElement, content || "");
-    }
+  /**
+   * `content` can be a DOM node created by a legacy rendering engine (such as
+   * the Linkifier or ImagePreview); it is embedded into the row as-is.
+   */
+  appendElementRow(title, content, isWarning = false, isStacked = false) {
+    const value = content instanceof Node ? html7`${content}` : content || "";
+    this.#currentSection.rows.push({ type: "element", title, value, isWarning, isStacked });
   }
   appendLocationRow(title, url, startLine, startColumn, text, omitOrigin) {
     if (!this.#linkifier) {
@@ -14776,41 +15027,36 @@ var TimelineDetailsContentHelper = class {
       text,
       omitOrigin
     };
-    const link = this.#linkifier.maybeLinkifyScriptLocation(
-      this.target,
+    const link2 = this.#linkifier.maybeLinkifyScriptLocation(
+      this.#target,
       null,
       url,
       startLine,
       options
     );
-    if (!link) {
+    if (!link2) {
       return;
     }
-    this.appendElementRow(title, link);
+    this.appendElementRow(title, link2);
   }
   appendLocationRange(title, url, startLine, endLine) {
-    if (!this.#linkifier || !this.target) {
+    if (!this.#linkifier || !this.#target) {
       return;
     }
-    const locationContent = document.createElement("span");
-    const link = this.#linkifier.maybeLinkifyScriptLocation(this.target, null, url, startLine, { tabStop: true });
-    if (!link) {
+    const link2 = this.#linkifier.maybeLinkifyScriptLocation(this.#target, null, url, startLine, { tabStop: true });
+    if (!link2) {
       return;
     }
-    locationContent.appendChild(link);
-    UI10.UIUtils.createTextChild(
-      locationContent,
-      Platform12.StringUtilities.sprintf(" [%s\u2026%s]", startLine + 1, (endLine || 0) + 1 || "")
-    );
-    this.appendElementRow(title, locationContent);
+    const range = Platform12.StringUtilities.sprintf(" [%s\u2026%s]", startLine + 1, (endLine || 0) + 1 || "");
+    this.appendElementRow(title, html7`<span>${link2}${range}</span>`);
   }
   /**
-   * Creates a stack trace element for the given trace, but checks if it
+   * Creates a stack trace template for the given trace, but checks if it
    * contains any entries, and discards it if it's empty.
    */
   async createChildStackTraceElement(runtimeStackTrace, isFreshOrEnhanced) {
     const targetManager = SDK8.TargetManager.TargetManager.instance();
-    const target = this.target ?? targetManager.primaryPageTarget() ?? targetManager.rootTarget();
+    const target = this.#target ?? targetManager.primaryPageTarget() ?? targetManager.rootTarget();
     if (!target) {
       return null;
     }
@@ -14819,30 +15065,17 @@ var TimelineDetailsContentHelper = class {
       stackTraceToUse,
       target
     );
-    const callFrameContents = new LegacyComponents.JSPresentationUtils.StackTracePreviewContent();
-    callFrameContents.options = { tabStops: true, showColumnNumber: true };
-    callFrameContents.stackTrace = stackTrace;
-    await callFrameContents.updateComplete;
-    if (!callFrameContents.hasContent()) {
+    const { syncFragment, asyncFragments } = stackTrace;
+    if (!syncFragment.frames.length && !asyncFragments.some((fragment) => fragment.frames.length)) {
       return null;
     }
-    const stackTraceElement = document.createElement("div");
-    stackTraceElement.classList.add("timeline-details-view-row", "timeline-details-stack-values");
-    stackTraceElement.setAttribute("jslog", `${VisualLogging6.item("detail-row")}`);
-    callFrameContents.markAsRoot();
-    callFrameContents.markAsExternallyManaged();
-    callFrameContents.show(stackTraceElement);
-    callFrameContents.willHide();
-    const tracker = document.createElement("devtools-widget");
-    tracker.style.display = "none";
-    tracker.onConnect = () => {
-      callFrameContents.wasShown();
-    };
-    tracker.onDisconnect = () => {
-      callFrameContents.willHide();
-    };
-    stackTraceElement.appendChild(tracker);
-    return stackTraceElement;
+    return html7`
+      <div class="timeline-details-view-row timeline-details-stack-values" jslog=${VisualLogging6.item("detail-row")}>
+        ${widget3(LegacyComponents.JSPresentationUtils.StackTracePreviewContent, {
+      options: STACK_TRACE_PREVIEW_OPTIONS,
+      stackTrace
+    })}
+      </div>`;
   }
 };
 function timeStampForEventAdjustedForClosestNavigationIfPossible(event, parsedTrace) {
@@ -14925,11 +15158,13 @@ __export(TimelineTreeView_exports, {
   BottomUpTimelineTreeView: () => BottomUpTimelineTreeView,
   CallTreeTimelineTreeView: () => CallTreeTimelineTreeView,
   CellKind: () => CellKind,
+  GRID_ROW_VIEW: () => GRID_ROW_VIEW,
   GridNode: () => GridNode,
   TimelineStackView: () => TimelineStackView,
   TimelineTreeView: () => TimelineTreeView,
   TreeGridNode: () => TreeGridNode,
-  nameCellViewInput: () => nameCellViewInput
+  nameCellViewInput: () => nameCellViewInput,
+  valueCellViewInput: () => valueCellViewInput
 });
 import "../../ui/legacy/legacy.js";
 import * as Common12 from "../../core/common/common.js";
@@ -14937,12 +15172,12 @@ import * as i18n37 from "../../core/i18n/i18n.js";
 import * as Platform13 from "../../core/platform/platform.js";
 import * as Trace26 from "../../models/trace/trace.js";
 import * as Tracing5 from "../../services/tracing/tracing.js";
-import * as Buttons3 from "../../ui/components/buttons/buttons.js";
+import * as Buttons4 from "../../ui/components/buttons/buttons.js";
 import * as DataGrid from "../../ui/legacy/components/data_grid/data_grid.js";
 import * as Components2 from "../../ui/legacy/components/utils/utils.js";
 import * as UI11 from "../../ui/legacy/legacy.js";
 import * as ThemeSupport17 from "../../ui/legacy/theme_support/theme_support.js";
-import { Directives as Directives3, html as html6, nothing as nothing4, render as render6 } from "../../ui/lit/lit.js";
+import { Directives as Directives6, html as html8, nothing as nothing6, render as render8 } from "../../ui/lit/lit.js";
 import * as VisualLogging7 from "../../ui/visual_logging/visual_logging.js";
 import * as Extensions4 from "./extensions/extensions.js";
 
@@ -14994,6 +15229,14 @@ var timelineDetailsView_css_default = `/*
     padding: var(--sys-size-5);
     display: flex;
     align-items: center;
+  }
+
+  button.timeline-details-chip-title-reveal-entry {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
   }
 
   .timeline-details-chip-title-reveal-entry:hover {
@@ -15360,7 +15603,12 @@ var UIStrings19 = {
   /**
    * @description Badge text for an extension entity in timeline tree views.
    */
-  extension: "Extension"
+  extension: "Extension",
+  /**
+   * @description Accessible text indicating the depth level of a row in a hierarchical datagrid.
+   * @example {1} PH1
+   */
+  levelS: "Level {PH1}"
 };
 var str_19 = i18n37.i18n.registerUIStrings("panels/timeline/TimelineTreeView.ts", UIStrings19);
 var i18nString19 = i18n37.i18n.getLocalizedString.bind(void 0, str_19);
@@ -15368,18 +15616,19 @@ var TimelineTreeViewBase = Common12.ObjectWrapper.eventMixin(
   UI11.Widget.VBox
 );
 function renderDetailsPlaceholder(input, _output, target) {
-  render6(
-    input.showPlaceholder ? html6`<div class="empty-state">${i18nString19(UIStrings19.selectItemForDetails)}</div>` : nothing4,
+  render8(
+    input.showPlaceholder ? html8`<div class="empty-state">${i18nString19(UIStrings19.selectItemForDetails)}</div>` : nothing6,
     target
   );
 }
-var { ifDefined: ifDefined3, styleMap: styleMap2 } = Directives3;
+var { classMap: classMap3, ifDefined: ifDefined3, repeat, styleMap: styleMap4 } = Directives6;
 var CellKind = /* @__PURE__ */ ((CellKind2) => {
   CellKind2["NAME"] = "name";
+  CellKind2["VALUE"] = "value";
   return CellKind2;
 })(CellKind || {});
 function renderNameCell(input, output) {
-  const link = input.topCallFrameLink ? TimelineUIUtils.linkifyTopCallFrame(
+  const link2 = input.topCallFrameLink ? TimelineUIUtils.linkifyTopCallFrame(
     input.topCallFrameLink.event,
     input.topCallFrameLink.target,
     input.topCallFrameLink.linkifier,
@@ -15387,25 +15636,77 @@ function renderNameCell(input, output) {
     input.topCallFrameLink.maxLength
   ) : null;
   if (output) {
-    output.appendContextMenuItems = link ? (contextMenu) => contextMenu.appendApplicableItems(link) : void 0;
+    output.appendContextMenuItems = link2 ? (contextMenu) => contextMenu.appendApplicableItems(link2) : void 0;
   }
-  return html6`
+  return html8`
     <div class="name-container">
       <div class="activity-icon-container">
         <div class="activity-icon"
             aria-label=${ifDefined3(input.iconLabel)}
-            style=${styleMap2({ backgroundColor: input.iconColor })}></div>
+            style=${styleMap4({ backgroundColor: input.iconColor })}></div>
       </div>
       <div class="activity-name">${input.name}</div>
-      ${input.badge ? html6`
-        <div class="entity-badge" aria-label=${input.badge}>${input.badge}</div>` : nothing4}
-      ${link ? html6`<div class="activity-link">${link}</div>` : nothing4}
+      ${input.badge ? html8`
+        <div class="entity-badge" aria-label=${input.badge}>${input.badge}</div>` : nothing6}
+      ${link2 ? html8`<div class="activity-link">${link2}</div>` : nothing6}
     </div>`;
 }
-function renderNameCellIntoTd(input, output, target) {
-  render6(renderNameCell(input, output), target);
+function renderBottomUpButton(onClick) {
+  return html8`<devtools-button
+      .data=${{
+    variant: Buttons4.Button.Variant.ICON,
+    iconName: "account-tree",
+    size: Buttons4.Button.Size.SMALL,
+    title: i18nString19(UIStrings19.bottomUp),
+    accessibleLabel: i18nString19(UIStrings19.viewBottomUp),
+    jslogContext: "bottom-up"
+  }}
+      @click=${onClick}></devtools-button>`;
 }
-function nameCellViewInput(treeView, profileNode, columnId) {
+function renderValueCell(input) {
+  return html8`
+    <div class=${classMap3({ "background-bar-text": Boolean(input.barWidth) })}>
+      <span>${input.text}</span>
+      ${input.percent ? html8`<span class="percent-column">${input.percent}</span>` : nothing6}
+      ${input.onBottomUpButtonClick ? renderBottomUpButton(input.onBottomUpButtonClick) : nothing6}
+    </div>
+    ${input.barWidth ? html8`
+      <div class="background-bar-container">
+        <div class="background-bar" style=${styleMap4({ width: input.barWidth })}></div>
+      </div>` : nothing6}`;
+}
+function renderCell(cell, output) {
+  const classes = {
+    [`${cell.columnId}-column`]: true,
+    disclosure: Boolean(cell.disclosure),
+    "numeric-column": cell.kind === "value" /* VALUE */
+  };
+  const style = cell.leftPadding ? styleMap4({ "padding-left": `${cell.leftPadding}px` }) : nothing6;
+  const jslog = VisualLogging7.tableCell().track({ click: true }).context(Platform13.StringUtilities.toKebabCase(cell.columnId));
+  switch (cell.kind) {
+    case "name" /* NAME */:
+      return html8`<td class=${classMap3(classes)} style=${style} jslog=${jslog}>
+        ${renderNameCell(cell, output)}
+      </td>`;
+    // clang-format on
+    case "value" /* VALUE */:
+      return html8`<td class=${classMap3(classes)} style=${style} title=${cell.title} jslog=${jslog}>
+        ${renderValueCell(cell)}
+      </td>`;
+    // clang-format on
+    default:
+      Platform13.assertNever(cell, `Unknown cell kind: ${JSON.stringify(cell)}`);
+  }
+}
+var GRID_ROW_VIEW = (input, output, target) => {
+  render8(
+    html8`
+    ${repeat(input.cells, (cell) => cell.columnId, (cell) => renderCell(cell, output))}
+    <td class="corner" aria-hidden="true"></td>`,
+    target
+  );
+};
+function nameCellViewInput(treeView, profileNode, columnId, disclosure, leftPadding) {
   const event = profileNode.event;
   if (profileNode.isGroupNode()) {
     const info = treeView.displayInfoForGroupNode(profileNode);
@@ -15419,6 +15720,8 @@ function nameCellViewInput(treeView, profileNode, columnId) {
     }
     return {
       columnId,
+      disclosure,
+      leftPadding,
       kind: "name" /* NAME */,
       name: info.name,
       iconColor: info.color,
@@ -15426,7 +15729,7 @@ function nameCellViewInput(treeView, profileNode, columnId) {
     };
   }
   if (!event) {
-    return { columnId, kind: "name" /* NAME */, name: "" };
+    return { columnId, disclosure, leftPadding, kind: "name" /* NAME */, name: "" };
   }
   const parsedTrace = treeView.parsedTrace;
   const target = parsedTrace ? targetForEvent(parsedTrace, event) : null;
@@ -15434,6 +15737,8 @@ function nameCellViewInput(treeView, profileNode, columnId) {
   const iconColor = Trace26.Types.Extensions.isSyntheticExtensionEntry(event) ? Extensions4.ExtensionUI.extensionEntryColor(event) : TimelineUIUtils.eventColor(event);
   return {
     columnId,
+    disclosure,
+    leftPadding,
     kind: "name" /* NAME */,
     name: TimelineUIUtils.eventTitle(event),
     iconColor,
@@ -15445,6 +15750,59 @@ function nameCellViewInput(treeView, profileNode, columnId) {
       isFreshOrEnhanced,
       maxLength: treeView.maxLinkLength
     }
+  };
+}
+function valueCellViewInput(treeView, profileNode, columnId, scale, onBottomUpButtonClick, disclosure, leftPadding) {
+  if (columnId === "transfer-size") {
+    const formattedSize = i18n37.ByteUtilities.formatBytesToKb(profileNode.transferSize);
+    return {
+      columnId,
+      disclosure,
+      leftPadding,
+      kind: "value" /* VALUE */,
+      text: formattedSize,
+      title: formattedSize
+    };
+  }
+  let showPercents = false;
+  let value;
+  let maxTime;
+  let showBottomUpButton = false;
+  switch (columnId) {
+    case "start-time": {
+      const parsedTrace = treeView.parsedTrace;
+      if (!parsedTrace) {
+        throw new Error("Unable to load trace data for tree view");
+      }
+      const startTime = profileNode.event?.ts ?? Trace26.Types.Timing.Micro(0);
+      value = Trace26.Types.Timing.Micro(startTime - parsedTrace.data.Meta.traceBounds.min);
+      break;
+    }
+    case "self":
+      value = profileNode.selfTime;
+      maxTime = scale.maxSelfTime;
+      showPercents = true;
+      showBottomUpButton = treeView.isThirdPartyTreeView();
+      break;
+    case "total":
+      value = profileNode.totalTime;
+      maxTime = scale.maxTotalTime;
+      showPercents = true;
+      break;
+    default:
+      return null;
+  }
+  const valueMs = Trace26.Helpers.Timing.microToMilli(value);
+  return {
+    columnId,
+    disclosure,
+    leftPadding,
+    kind: "value" /* VALUE */,
+    text: i18n37.TimeUtilities.preciseMillisToString(valueMs, 1),
+    title: i18n37.TimeUtilities.preciseMillisToString(valueMs, 4),
+    percent: showPercents && treeView.exposePercentages() ? i18nString19(UIStrings19.percentPlaceholder, { PH1: (value / scale.grandTotalTime * 100).toFixed(1) }) : void 0,
+    barWidth: maxTime ? (value * 100 / maxTime).toFixed(1) + "%" : void 0,
+    onBottomUpButtonClick: showBottomUpButton ? onBottomUpButtonClick : void 0
   };
 }
 var TimelineTreeView = class _TimelineTreeView extends TimelineTreeViewBase {
@@ -16107,8 +16465,9 @@ var GridNode = class extends DataGrid.SortableDataGrid.SortableDataGridNode {
   grandTotalTime;
   maxSelfTime;
   maxTotalTime;
+  rowView;
   #viewOutput = {};
-  constructor(profileNode, grandTotalTime, maxSelfTime, maxTotalTime, treeView) {
+  constructor(profileNode, grandTotalTime, maxSelfTime, maxTotalTime, treeView, rowView = GRID_ROW_VIEW) {
     super(null, false);
     this.populated = false;
     this.profileNode = profileNode;
@@ -16116,89 +16475,56 @@ var GridNode = class extends DataGrid.SortableDataGrid.SortableDataGridNode {
     this.grandTotalTime = grandTotalTime;
     this.maxSelfTime = maxSelfTime;
     this.maxTotalTime = maxTotalTime;
+    this.rowView = rowView;
   }
   appendLinkContextMenuItems(contextMenu) {
     this.#viewOutput.appendContextMenuItems?.(contextMenu);
   }
-  createCell(columnId) {
-    if (columnId === "activity" || columnId === "site") {
-      return this.createNameCell(columnId);
+  createCells(element) {
+    if (!this.dataGrid || !this.parent) {
+      return;
     }
-    return this.createValueCell(columnId) || super.createCell(columnId);
-  }
-  createNameCell(columnId) {
-    const cell = this.createTD(columnId);
-    renderNameCellIntoTd(nameCellViewInput(this.treeView, this.profileNode, columnId), this.#viewOutput, cell);
-    return cell;
-  }
-  createValueCell(columnId) {
-    if (columnId !== "self" && columnId !== "total" && columnId !== "start-time" && columnId !== "transfer-size") {
-      return null;
-    }
-    const cell = this.createTD(columnId);
-    cell.className = "numeric-column";
-    if (columnId === "transfer-size") {
-      const formattedSize = i18n37.ByteUtilities.formatBytesToKb(this.profileNode.transferSize);
-      cell.setAttribute("title", formattedSize);
-      cell.createChild("div").createChild("span").textContent = formattedSize;
-      return cell;
-    }
-    let showPercents = false;
-    let value;
-    let maxTime;
-    let showBottomUpButton = false;
-    switch (columnId) {
-      case "start-time": {
-        const parsedTrace = this.treeView.parsedTrace;
-        if (!parsedTrace) {
-          throw new Error("Unable to load trace data for tree view");
+    const columnsArray = this.dataGrid.visibleColumnsArray;
+    const cells = [];
+    for (const column of columnsArray) {
+      const disclosure = column.id === this.dataGrid.disclosureColumnId;
+      const leftPadding = disclosure && this.leftPadding ? this.leftPadding : void 0;
+      if (column.id === "activity" || column.id === "site") {
+        cells.push(nameCellViewInput(this.treeView, this.profileNode, column.id, disclosure, leftPadding));
+      } else {
+        const input = valueCellViewInput(
+          this.treeView,
+          this.profileNode,
+          column.id,
+          {
+            grandTotalTime: this.grandTotalTime,
+            maxSelfTime: this.maxSelfTime,
+            maxTotalTime: this.maxTotalTime
+          },
+          () => this.#bottomUpButtonClicked(),
+          disclosure,
+          leftPadding
+        );
+        if (input) {
+          cells.push(input);
         }
-        const startTime = this.profileNode.event?.ts ?? Trace26.Types.Timing.Micro(0);
-        value = Trace26.Types.Timing.Micro(startTime - parsedTrace.data.Meta.traceBounds.min);
-        break;
       }
-      case "self":
-        value = this.profileNode.selfTime;
-        maxTime = this.maxSelfTime;
-        showPercents = true;
-        showBottomUpButton = this.treeView.isThirdPartyTreeView();
-        break;
-      case "total":
-        value = this.profileNode.totalTime;
-        maxTime = this.maxTotalTime;
-        showPercents = true;
-        break;
     }
-    const valueMs = Trace26.Helpers.Timing.microToMilli(value);
-    cell.setAttribute("title", i18n37.TimeUtilities.preciseMillisToString(valueMs, 4));
-    const textDiv = cell.createChild("div");
-    textDiv.createChild("span").textContent = i18n37.TimeUtilities.preciseMillisToString(valueMs, 1);
-    if (showPercents && this.treeView.exposePercentages()) {
-      textDiv.createChild("span", "percent-column").textContent = i18nString19(UIStrings19.percentPlaceholder, { PH1: (value / this.grandTotalTime * 100).toFixed(1) });
+    this.#viewOutput.appendContextMenuItems = void 0;
+    this.rowView({ cells }, this.#viewOutput, element);
+    const accessibleTextArray = [];
+    if (this.hasChildren() || !this.parent.isRoot) {
+      accessibleTextArray.push(i18nString19(UIStrings19.levelS, { PH1: this.depth + 1 }));
     }
-    if (maxTime) {
-      textDiv.classList.add("background-bar-text");
-      cell.createChild("div", "background-bar-container").createChild("div", "background-bar").style.width = (value * 100 / maxTime).toFixed(1) + "%";
+    const tdElements = element.querySelectorAll(":scope > td:not(.corner)");
+    for (let i = 0; i < columnsArray.length; ++i) {
+      const column = columnsArray[i];
+      const cell = tdElements[i];
+      if (cell) {
+        accessibleTextArray.push(`${column.title}: ${this.cellAccessibleTextMap.get(column.id) || cell.textContent}`);
+      }
     }
-    if (showBottomUpButton) {
-      this.generateBottomUpButton(textDiv);
-    }
-    return cell;
-  }
-  // Generates bottom up tree hover button and appends it to the provided cell
-  // element.
-  generateBottomUpButton(textDiv) {
-    const button = new Buttons3.Button.Button();
-    button.data = {
-      variant: Buttons3.Button.Variant.ICON,
-      iconName: "account-tree",
-      size: Buttons3.Button.Size.SMALL,
-      toggledIconName: i18nString19(UIStrings19.bottomUp)
-    };
-    UI11.ARIAUtils.setLabel(button, i18nString19(UIStrings19.viewBottomUp));
-    button.addEventListener("click", () => this.#bottomUpButtonClicked());
-    UI11.Tooltip.Tooltip.install(button, i18nString19(UIStrings19.bottomUp));
-    textDiv.appendChild(button);
+    this.nodeAccessibleText = accessibleTextArray.join(", ");
   }
   #bottomUpButtonClicked() {
     this.treeView.dispatchEventToListeners("TreeRowHovered" /* TREE_ROW_HOVERED */, { node: null });
@@ -16206,8 +16532,8 @@ var GridNode = class extends DataGrid.SortableDataGrid.SortableDataGridNode {
   }
 };
 var TreeGridNode = class _TreeGridNode extends GridNode {
-  constructor(profileNode, grandTotalTime, maxSelfTime, maxTotalTime, treeView) {
-    super(profileNode, grandTotalTime, maxSelfTime, maxTotalTime, treeView);
+  constructor(profileNode, grandTotalTime, maxSelfTime, maxTotalTime, treeView, rowView = GRID_ROW_VIEW) {
+    super(profileNode, grandTotalTime, maxSelfTime, maxTotalTime, treeView, rowView);
     this.setHasChildren(this.profileNode.hasChildren());
     treeNodeToGridNode.set(profileNode, this);
     treeView.indexTreeNode(profileNode);
@@ -16221,7 +16547,7 @@ var TreeGridNode = class _TreeGridNode extends GridNode {
       return;
     }
     for (const node of this.profileNode.children().values()) {
-      const gridNode = new _TreeGridNode(node, this.grandTotalTime, this.maxSelfTime, this.maxTotalTime, this.treeView);
+      const gridNode = new _TreeGridNode(node, this.grandTotalTime, this.maxSelfTime, this.maxTotalTime, this.treeView, this.rowView);
       this.insertChildOrdered(gridNode);
     }
   }
@@ -16640,10 +16966,10 @@ var TimelineStackView = class _TimelineStackView extends TimelineStackViewBase {
 
 // ../../front_end/panels/timeline/EventsTimelineTreeView.ts
 function renderNodeDetails(input, _output, target) {
-  render7(html7`${input}`, target);
+  render9(html9`${input}`, target);
 }
 function renderFilterToolbar(input, _output, target) {
-  render7(html7`
+  render9(html9`
     <select title=${i18nString20(UIStrings20.durationFilter)}
         aria-label=${i18nString20(UIStrings20.durationFilter)}
         jslog=${VisualLogging8.dropDown("duration").track({ change: true })}
@@ -16651,14 +16977,14 @@ function renderFilterToolbar(input, _output, target) {
     const duration = event.target.value;
     input.onDurationChange(parseInt(duration, 10));
   }}>
-      ${input.durationPresetsMs.map((durationMs) => html7`
+      ${input.durationPresetsMs.map((durationMs) => html9`
         <option value=${String(durationMs)}
             jslog=${VisualLogging8.item(String(durationMs)).track({ click: true })}>
           ${durationMs ? `\u2265 ${i18n39.TimeUtilities.millisToString(durationMs)}` : i18nString20(UIStrings20.all)}
         </option>
       `)}
     </select>
-    ${Object.entries(input.categories).map(([categoryName, category]) => category.visible ? html7`
+    ${Object.entries(input.categories).map(([categoryName, category]) => category.visible ? html9`
       <devtools-checkbox
           checked
           jslog=${VisualLogging8.toggle().track({ change: true }).context(categoryName)}
@@ -16668,7 +16994,7 @@ function renderFilterToolbar(input, _output, target) {
   }}>
         ${category.title}
       </devtools-checkbox>
-    ` : nothing5)}
+    ` : nothing7)}
   `, target);
 }
 var UIStrings20 = {
@@ -17222,15 +17548,15 @@ var ThirdPartyTreeViewWidget = class extends TimelineTreeView {
 // ../../front_end/panels/timeline/TimelineLayersView.ts
 var TimelineLayersView_exports = {};
 __export(TimelineLayersView_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW4,
+  DEFAULT_VIEW: () => DEFAULT_VIEW5,
   TimelineLayersView: () => TimelineLayersView
 });
 import * as UI13 from "../../ui/legacy/legacy.js";
-import { html as html8, render as render8 } from "../../ui/lit/lit.js";
+import { html as html10, render as render10 } from "../../ui/lit/lit.js";
 import * as LayerViewer from "../layer_viewer/layer_viewer.js";
-var { widget: widget2, widgetRef: widgetRef2 } = UI13.Widget;
-var DEFAULT_VIEW4 = (input, output, target) => {
-  render8(html8`
+var { widget: widget4, widgetRef: widgetRef2 } = UI13.Widget;
+var DEFAULT_VIEW5 = (input, output, target) => {
+  render10(html10`
     <devtools-split-view
         class="timeline-layers-view"
         direction="column"
@@ -17244,7 +17570,7 @@ var DEFAULT_VIEW4 = (input, output, target) => {
           name="timeline-layers-view-details">
         <devtools-widget
             slot="main"
-            ${widget2(LayerViewer.Layers3DView.Layers3DView, { layerViewHost: input.layerViewHost })}
+            ${widget4(LayerViewer.Layers3DView.Layers3DView, { layerViewHost: input.layerViewHost })}
             ${widgetRef2(LayerViewer.Layers3DView.Layers3DView, (view) => {
     output.snapshotForSelection = (selection) => view.snapshotForSelection(selection);
   })}
@@ -17254,7 +17580,7 @@ var DEFAULT_VIEW4 = (input, output, target) => {
         </devtools-widget>
         <devtools-widget
             slot="sidebar"
-            ${widget2(LayerViewer.LayerDetailsView.LayerDetailsView, { layerViewHost: input.layerViewHost })}
+            ${widget4(LayerViewer.LayerDetailsView.LayerDetailsView, { layerViewHost: input.layerViewHost })}
             @PaintProfilerRequested=${(event) => {
     input.onPaintProfilerRequested(event.detail);
   }}>
@@ -17262,7 +17588,7 @@ var DEFAULT_VIEW4 = (input, output, target) => {
       </devtools-split-view>
       <devtools-widget
           slot="sidebar"
-          ${widget2(LayerViewer.LayerTreeOutline.LayerTreeOutline, { layerViewHost: input.layerViewHost })}>
+          ${widget4(LayerViewer.LayerTreeOutline.LayerTreeOutline, { layerViewHost: input.layerViewHost })}>
       </devtools-widget>
     </devtools-split-view>
   `, target);
@@ -17275,7 +17601,7 @@ var TimelineLayersView = class extends UI13.Widget.VBox {
   #onPaintProfilerRequestedBound = this.#onPaintProfilerRequested.bind(this);
   #frameLayerTree;
   #updateWhenVisible;
-  constructor(showPaintProfilerCallback, view = DEFAULT_VIEW4) {
+  constructor(showPaintProfilerCallback, view = DEFAULT_VIEW5) {
     super(showPaintProfilerCallback instanceof HTMLElement ? showPaintProfilerCallback : void 0);
     this.#view = view;
     if (typeof showPaintProfilerCallback === "function") {
@@ -17331,7 +17657,7 @@ var TimelineLayersView = class extends UI13.Widget.VBox {
 // ../../front_end/panels/timeline/TimelinePaintProfilerView.ts
 var TimelinePaintProfilerView_exports = {};
 __export(TimelinePaintProfilerView_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW5,
+  DEFAULT_VIEW: () => DEFAULT_VIEW6,
   IMAGE_VIEW_DEFAULT_VIEW: () => IMAGE_VIEW_DEFAULT_VIEW,
   TimelinePaintImageView: () => TimelinePaintImageView,
   TimelinePaintProfilerView: () => TimelinePaintProfilerView
@@ -17340,7 +17666,7 @@ import * as SDK10 from "../../core/sdk/sdk.js";
 import * as Trace29 from "../../models/trace/trace.js";
 import * as Geometry2 from "../../ui/geometry/geometry.js";
 import * as UI14 from "../../ui/legacy/legacy.js";
-import { Directives as Directives4, html as html9, render as render9 } from "../../ui/lit/lit.js";
+import { Directives as Directives7, html as html11, render as render11 } from "../../ui/lit/lit.js";
 import * as LayerViewer2 from "../layer_viewer/layer_viewer.js";
 
 // gen/front_end/panels/timeline/timelinePaintProfiler.css.js
@@ -17665,8 +17991,8 @@ var TracingLayer = class {
       if (!fragments.length || !this.paintProfilerModel) {
         return null;
       }
-      const x0 = fragments.reduce((min, item4) => Math.min(min, item4.x), Infinity);
-      const y0 = fragments.reduce((min, item4) => Math.min(min, item4.y), Infinity);
+      const x0 = fragments.reduce((min, item5) => Math.min(min, item5.x), Infinity);
+      const y0 = fragments.reduce((min, item5) => Math.min(min, item5.y), Infinity);
       const rect = { x: targetRect[0] - x0, y: targetRect[1] - y0, width: targetRect[2], height: targetRect[3] };
       return this.paintProfilerModel.loadSnapshotFromFragments(fragments).then(
         (snapshot) => snapshot ? { rect, snapshot } : null
@@ -17734,15 +18060,15 @@ async function getPaintProfilerSnapshot(paintProfilerModel, paint) {
 }
 
 // ../../front_end/panels/timeline/TimelinePaintProfilerView.ts
-var { ifDefined: ifDefined4, styleMap: styleMap3 } = Directives4;
-var { widget: widget3 } = UI14.Widget;
-var DEFAULT_VIEW5 = (input, _output, target) => {
-  render9(
-    html9`
+var { ifDefined: ifDefined4, styleMap: styleMap5 } = Directives7;
+var { widget: widget5 } = UI14.Widget;
+var DEFAULT_VIEW6 = (input, _output, target) => {
+  render11(
+    html11`
     <style>${timelinePaintProfiler_css_default}</style>
     <div class="timeline-paint-profiler-view vbox flex-auto">
       <devtools-widget class="timeline-paint-profiler-bar"
-          ${widget3(LayerViewer2.PaintProfilerView.PaintProfilerView, {
+          ${widget5(LayerViewer2.PaintProfilerView.PaintProfilerView, {
       showImageCallback: input.onShowImage,
       snapshotAndLog: { snapshot: input.snapshot, log: input.log, clipRect: input.clipRect }
     })}
@@ -17750,13 +18076,13 @@ var DEFAULT_VIEW5 = (input, _output, target) => {
       </devtools-widget>
       <devtools-split-view direction="column" sidebar-position="first" name="timeline-paint-profiler-log-split">
         <devtools-widget slot="sidebar"
-            ${widget3(LayerViewer2.PaintProfilerView.PaintProfilerCommandLogView, {
+            ${widget5(LayerViewer2.PaintProfilerView.PaintProfilerCommandLogView, {
       commandLog: input.log,
       selectionWindow: input.selectionWindow
     })}>
         </devtools-widget>
         <devtools-widget slot="main"
-            ${widget3(TimelinePaintImageView, {
+            ${widget5(TimelinePaintImageView, {
       imageURL: input.imageURL,
       maskRectangle: input.clipRect
     })}>
@@ -17779,7 +18105,7 @@ var TimelinePaintProfilerView = class extends UI14.Widget.VBox {
   #clipRect = null;
   #selectionWindow = null;
   #imageURL = void 0;
-  constructor(element, parsedTrace, view = DEFAULT_VIEW5) {
+  constructor(element, parsedTrace, view = DEFAULT_VIEW6) {
     super(element);
     this.#parsedTrace = parsedTrace;
     this.#view = view;
@@ -17857,6 +18183,7 @@ var TimelinePaintProfilerView = class extends UI14.Widget.VBox {
   #updateSnapshot() {
     this.#snapshot = null;
     this.#log = [];
+    this.#selectionWindow = null;
     this.requestUpdate();
     let snapshotPromise;
     if (this.#pendingSnapshot) {
@@ -17894,6 +18221,7 @@ var TimelinePaintProfilerView = class extends UI14.Widget.VBox {
       this.#snapshot = snapshot;
       this.#log = log || [];
       this.#clipRect = clipRect;
+      this.#selectionWindow = null;
       this.requestUpdate();
     }
   }
@@ -17931,15 +18259,15 @@ var IMAGE_VIEW_DEFAULT_VIEW = (input, _output, target) => {
       input.onImageLoaded(event.target.naturalWidth, event.target.naturalHeight);
     }
   };
-  render9(
-    html9`
+  render11(
+    html11`
         <style>${timelinePaintProfiler_css_default}</style>
         <div class="paint-profiler-image-view fill">
           <div class="paint-profiler-image-container"
               ?hidden=${input.imageContainerHidden}
-              style=${styleMap3({ "-webkit-transform": input.imageContainerWebKitTransform })}>
+              style=${styleMap5({ "-webkit-transform": input.imageContainerWebKitTransform })}>
             <img src=${ifDefined4(input.imageURL || void 0)} @load=${onLoad}>
-            <div style=${styleMap3({
+            <div style=${styleMap5({
       display: input.maskElementHidden ? "none" : "block",
       ...input.maskElementStyle
     })}>
@@ -18066,7 +18394,7 @@ import * as i18n43 from "../../core/i18n/i18n.js";
 import * as SDK11 from "../../core/sdk/sdk.js";
 import * as Trace30 from "../../models/trace/trace.js";
 import * as UI15 from "../../ui/legacy/legacy.js";
-import { html as html10, render as render10 } from "../../ui/lit/lit.js";
+import { html as html12, render as render12 } from "../../ui/lit/lit.js";
 import * as VisualLogging10 from "../../ui/visual_logging/visual_logging.js";
 
 // gen/front_end/panels/timeline/timelineSelectorStatsView.css.js
@@ -18076,8 +18404,10 @@ var timelineSelectorStatsView_css_default = `/*
  * found in the LICENSE file.
  */
 
-devtools-data-grid {
-  flex: auto;
+@scope to (devtools-widget > *) {
+  devtools-data-grid {
+    flex: auto;
+  }
 }
 
 /*# sourceURL=${import.meta.resolve("./timelineSelectorStatsView.css")} */`;
@@ -18176,9 +18506,9 @@ var UIStrings22 = {
 var str_22 = i18n43.i18n.registerUIStrings("panels/timeline/TimelineSelectorStatsView.ts", UIStrings22);
 var i18nString22 = i18n43.i18n.getLocalizedString.bind(void 0, str_22);
 var SelectorTimingsKey = Trace30.Types.Events.SelectorTimingsKey;
-var DEFAULT_VIEW6 = (input, _output, target) => {
-  render10(
-    html10`
+var DEFAULT_VIEW7 = (input, _output, target) => {
+  render12(
+    html12`
       <style>${timelineSelectorStatsView_css_default}</style>
       <devtools-data-grid striped name=${i18nString22(UIStrings22.selectorStats)}
           @contextmenu=${input.onContextMenu.bind(input)}>
@@ -18217,7 +18547,7 @@ var DEFAULT_VIEW6 = (input, _output, target) => {
       const styleSheetId = timing[SelectorTimingsKey.StyleSheetId];
       const locations = timing.locations;
       const locationMessage = locations ? null : locations === null ? "" : i18nString22(UIStrings22.unableToLinkViaStyleSheetId, { PH1: styleSheetId });
-      return html10`<tr>
+      return html12`<tr>
             <td data-value=${timing[SelectorTimingsKey.Elapsed]}>
               ${(timing[SelectorTimingsKey.Elapsed] / 1e3).toFixed(3)}
             </td>
@@ -18232,7 +18562,7 @@ var DEFAULT_VIEW6 = (input, _output, target) => {
             <td title=${timing[SelectorTimingsKey.Selector]}>
              ${timing[SelectorTimingsKey.Selector]}
             </td>
-            <td data-value=${styleSheetId}>${locations ? html10`${locations.map((location, itemIndex) => html10`
+            <td data-value=${styleSheetId}>${locations ? html12`${locations.map((location, itemIndex) => html12`
                 <devtools-linkifier .data=${location}></devtools-linkifier
                 >${itemIndex !== locations.length - 1 ? "," : ""}`)}` : locationMessage}
             </td>
@@ -18258,7 +18588,7 @@ var TimelineSelectorStatsView = class extends UI15.Widget.VBox {
   #lastStatsSourceEventOrEvents = null;
   #view;
   #timings = [];
-  constructor(element, parsedTrace = null, view = DEFAULT_VIEW6) {
+  constructor(element, parsedTrace = null, view = DEFAULT_VIEW7) {
     super(element);
     this.#view = view;
     this.#selectorLocations = /* @__PURE__ */ new Map();
@@ -18557,7 +18887,7 @@ var UIStrings23 = {
 };
 var str_23 = i18n45.i18n.registerUIStrings("panels/timeline/TimelineDetailsView.ts", UIStrings23);
 var i18nString23 = i18n45.i18n.getLocalizedString.bind(void 0, str_23);
-var { widget: widget4 } = UI16.Widget;
+var { widget: widget6 } = UI16.Widget;
 var Tab = /* @__PURE__ */ ((Tab2) => {
   Tab2["Details"] = "details";
   Tab2["EventLog"] = "event-log";
@@ -18611,11 +18941,11 @@ var SUMMARY_TAB_VIEW = (input, _output, target) => {
       onBottomUpButtonClicked: input.onBottomUpButtonClicked,
       onTreeRowClicked: input.onTreeRowClicked
     };
-    return html11`
+    return html13`
           <style>${timelineDetailsView_css_default}</style>
-          ${Directives5.until(renderSelectedEventDetails(summaryInput))}
-          ${input.summary.selectedRange ? generateRangeSummaryDetails(summaryInput) : nothing6}
-          <devtools-widget data-related-insight-chips ${widget4(
+          ${Directives8.until(renderSelectedEventDetails(summaryInput))}
+          ${input.summary.selectedRange ? generateRangeSummaryDetails(summaryInput) : nothing8}
+          <devtools-widget data-related-insight-chips ${widget6(
       TimelineComponents5.RelatedInsightChips.RelatedInsightChips,
       {
         activeEvent: input.summary.selectedEvent,
@@ -18623,7 +18953,7 @@ var SUMMARY_TAB_VIEW = (input, _output, target) => {
       }
     )}></devtools-widget>`;
   };
-  render11(html11`
+  render13(html13`
         <div
             id=${"details" /* Details */}
             label=${i18nString23(UIStrings23.summary)}
@@ -18642,6 +18972,7 @@ var TimelineDetailsPaneBase = Common15.ObjectWrapper.eventMixin(
   UI16.Widget.VBox
 );
 var TimelineDetailsPane = class _TimelineDetailsPane extends TimelineDetailsPaneBase {
+  delegate;
   #summaryTabView;
   #detailsLinkifier = new Components3.Linkifier.Linkifier();
   tabbedPane;
@@ -18674,6 +19005,7 @@ var TimelineDetailsPane = class _TimelineDetailsPane extends TimelineDetailsPane
   #debouncedUpdateContentsFromWindow = Common15.Debouncer.debounce(() => this.updateContentsFromWindow(), 100);
   lazySelectorStatsView;
   #parsedTrace = null;
+  #modelInput;
   #eventToRelatedInsightsMap = null;
   #onTraceBoundsChangeBound = this.#onTraceBoundsChange.bind(this);
   #boundsStateWhenHidden;
@@ -18695,8 +19027,11 @@ var TimelineDetailsPane = class _TimelineDetailsPane extends TimelineDetailsPane
     });
     return pane7;
   }
-  constructor(delegate, summaryTabView = SUMMARY_TAB_VIEW) {
-    super();
+  constructor(delegateOrElement, summaryTabView = SUMMARY_TAB_VIEW) {
+    super(delegateOrElement instanceof HTMLElement ? delegateOrElement : void 0);
+    if (delegateOrElement && !(delegateOrElement instanceof HTMLElement)) {
+      this.delegate = delegateOrElement;
+    }
     this.#summaryTabView = summaryTabView;
     this.registerRequiredCSS(timelineDetailsView_css_default);
     this.element.classList.add("timeline-details");
@@ -18715,7 +19050,9 @@ var TimelineDetailsPane = class _TimelineDetailsPane extends TimelineDetailsPane
     const callTreeView = new CallTreeTimelineTreeView();
     this.appendTab("call-tree" /* CallTree */, i18nString23(UIStrings23.callTree), callTreeView);
     this.rangeDetailViews.set("call-tree" /* CallTree */, callTreeView);
-    const eventsView = new EventsTimelineTreeView(delegate);
+    const eventsView = new EventsTimelineTreeView({
+      highlightEvent: (event) => this.delegate?.highlightEvent(event)
+    });
     this.appendTab("event-log" /* EventLog */, i18nString23(UIStrings23.eventLog), eventsView);
     this.rangeDetailViews.set("event-log" /* EventLog */, eventsView);
     this.rangeDetailViews.values().forEach((view) => {
@@ -18875,7 +19212,14 @@ var TimelineDetailsPane = class _TimelineDetailsPane extends TimelineDetailsPane
       }
     }
   }
+  set model(data) {
+    if (this.#modelInput && this.#modelInput.parsedTrace === data.parsedTrace && this.#modelInput.selectedEvents === data.selectedEvents && this.#modelInput.eventToRelatedInsightsMap === data.eventToRelatedInsightsMap && this.#modelInput.entityMapper === data.entityMapper) {
+      return;
+    }
+    void this.setModel(data);
+  }
   async setModel(data) {
+    this.#modelInput = data;
     if (this.#parsedTrace !== data.parsedTrace) {
       this.lazySelectorStatsView = null;
       this.#parsedTrace = data.parsedTrace;
@@ -18904,23 +19248,27 @@ var TimelineDetailsPane = class _TimelineDetailsPane extends TimelineDetailsPane
     };
     this.requestUpdate();
     if (!this.#parsedTrace || !this.#selectedEvents || !TraceBounds13.TraceBounds.BoundsManager.instance().state()) {
+      this.#closeExtraTabs();
       void this.updateSummaryPane();
     }
     this.lazyPaintProfilerView = null;
     this.lazyLayersView = null;
     await this.setSelection(null);
   }
-  /**
-   * Updates the UI shown in the Summary tab. If the summary tab is not
-   * currently selected, the update is deferred until the tab becomes active.
-   */
-  async updateSummaryPane() {
+  #closeExtraTabs() {
+    this.#summaryNeedsUpdate = false;
     const allTabs = this.tabbedPane.otherTabs("details" /* Details */);
     for (let i = 0; i < allTabs.length; ++i) {
       if (!this.rangeDetailViews.has(allTabs[i])) {
         this.tabbedPane.closeTab(allTabs[i]);
       }
     }
+  }
+  /**
+   * Updates the UI shown in the Summary tab. If the summary tab is not
+   * currently selected, the update is deferred until the tab becomes active.
+   */
+  async updateSummaryPane() {
     if (this.#selectedTab() !== "details" /* Details */) {
       this.#summaryNeedsUpdate = true;
       return;
@@ -18971,6 +19319,7 @@ var TimelineDetailsPane = class _TimelineDetailsPane extends TimelineDetailsPane
   scheduleUpdateContentsFromWindow(forceImmediateUpdate = false) {
     if (!this.#parsedTrace) {
       this.#hasPendingWindowUpdate = false;
+      this.#closeExtraTabs();
       void this.updateSummaryPane();
       return;
     }
@@ -19013,8 +19362,12 @@ var TimelineDetailsPane = class _TimelineDetailsPane extends TimelineDetailsPane
     this.#summary.eventToRelatedInsightsMap = this.#eventToRelatedInsightsMap;
     this.#summary.linkifier = this.#detailsLinkifier;
     this.#summary.target = targetForEvent(this.#parsedTrace, event);
-    await this.updateSummaryPane();
+    this.#closeExtraTabs();
+    if (Trace31.Types.Events.isLegacyTimelineFrame(event)) {
+      this.#addLayerTreeForSelectedFrame(event);
+    }
     this.appendExtraDetailsTabsForTraceEvent(event);
+    await this.updateSummaryPane();
   }
   async setSelection(selection) {
     if (!this.#parsedTrace) {
@@ -19033,9 +19386,6 @@ var TimelineDetailsPane = class _TimelineDetailsPane extends TimelineDetailsPane
     if (selectionIsEvent(selection)) {
       this.#debouncedUpdateContentsFromWindow.cancel();
       this.#hasPendingWindowUpdate = false;
-      if (Trace31.Types.Events.isLegacyTimelineFrame(selection.event)) {
-        this.#addLayerTreeForSelectedFrame(selection.event);
-      }
       await this.#setSelectionForTraceEvent(selection.event);
     } else if (selectionIsRange(selection)) {
       this.#debouncedUpdateContentsFromWindow.cancel();
@@ -19180,8 +19530,8 @@ var TimelineDetailsPane = class _TimelineDetailsPane extends TimelineDetailsPane
       endTime,
       selection: this.#selection
     };
-    await this.updateSummaryPane();
-    const isSelectorStatsEnabled = Common15.Settings.Settings.instance().resolve(SettingsUI6.TimelineSettings.timelineCaptureSelectorStatsSettingDescriptor).get();
+    this.#closeExtraTabs();
+    const isSelectorStatsEnabled = Common15.Settings.Settings.instance().resolve(SettingsUI4.TimelineSettings.timelineCaptureSelectorStatsSettingDescriptor).get();
     if (this.#selectedEvents && isSelectorStatsEnabled) {
       const eventsInRange = Trace31.Helpers.Trace.findRecalcStyleEvents(
         this.#selectedEvents,
@@ -19192,16 +19542,17 @@ var TimelineDetailsPane = class _TimelineDetailsPane extends TimelineDetailsPane
         this.showAggregatedSelectorStats(eventsInRange);
       }
     }
+    await this.updateSummaryPane();
   }
 };
 function generateRangeSummaryDetails(input) {
-  return html11`${widget4(TimelineComponents5.TimelineRangeSummaryView.TimelineRangeSummaryView, {
+  return html13`${widget6(TimelineComponents5.TimelineRangeSummaryView.TimelineRangeSummaryView, {
     data: {
       parsedTrace: input.parsedTrace,
       events: input.selectedRange?.events,
       startTime: input.selectedRange?.startTime,
       endTime: input.selectedRange?.endTime,
-      thirdPartyTreeTemplate: input.selectedRange ? html11`${widget4(ThirdPartyTreeViewWidget, {
+      thirdPartyTreeTemplate: input.selectedRange ? html13`${widget6(ThirdPartyTreeViewWidget, {
         model: {
           parsedTrace: input.parsedTrace,
           entityMapper: input.entityMapper,
@@ -19211,19 +19562,19 @@ function generateRangeSummaryDetails(input) {
         onRowHovered: input.onTreeRowHovered,
         onBottomUpButtonClicked: input.onBottomUpButtonClicked,
         onRowClicked: input.onTreeRowClicked
-      })}` : nothing6
+      })}` : nothing8
     }
   })}`;
 }
 async function renderSelectedEventDetails(input) {
   const { selectedEvent, parsedTrace, linkifier } = input;
   if (!selectedEvent || !parsedTrace || !linkifier) {
-    return nothing6;
+    return nothing8;
   }
   const traceRecordingIsFresh = parsedTrace ? Tracing6.FreshRecording.Tracker.instance().recordingIsFresh(parsedTrace) : false;
   if (Trace31.Types.Events.isSyntheticLayoutShift(selectedEvent) || Trace31.Types.Events.isSyntheticLayoutShiftCluster(selectedEvent)) {
-    return html11`
-      <devtools-widget data-layout-shift-details ${widget4(
+    return html13`
+      <devtools-widget data-layout-shift-details ${widget6(
       TimelineComponents5.LayoutShiftDetails.LayoutShiftDetails,
       {
         event: selectedEvent,
@@ -19234,8 +19585,8 @@ async function renderSelectedEventDetails(input) {
       ></devtools-widget>`;
   }
   if (Trace31.Types.Events.isSyntheticNetworkRequest(selectedEvent)) {
-    return html11`
-      <devtools-widget data-network-request-details ${widget4(
+    return html13`
+      <devtools-widget data-network-request-details ${widget6(
       TimelineComponents5.NetworkRequestDetails.NetworkRequestDetails,
       {
         request: selectedEvent,
@@ -19251,10 +19602,10 @@ async function renderSelectedEventDetails(input) {
   if (Trace31.Types.Events.isLegacyTimelineFrame(selectedEvent) && input.filmStrip) {
     const matchedFilmStripFrame = getFilmStripFrame(input.filmStrip, selectedEvent);
     const content = TimelineUIUtils.generateDetailsContentForFrame(selectedEvent, input.filmStrip, matchedFilmStripFrame);
-    return html11`${content}`;
+    return html13`${content}`;
   }
   const traceEventDetails = await TimelineUIUtils.buildTraceEventDetails(parsedTrace, selectedEvent, linkifier, true, input.entityMapper);
-  return html11`${traceEventDetails}`;
+  return html13`${traceEventDetails}`;
 }
 var filmStripFrameCache = /* @__PURE__ */ new WeakMap();
 function getFilmStripFrame(filmStrip, frame) {
@@ -19520,7 +19871,7 @@ function keyForTraceConfig(trace) {
 }
 
 // ../../front_end/panels/timeline/TimelineFlameChartNetworkDataProvider.ts
-var { html: html12 } = Lit;
+var { html: html14 } = Lit;
 var TimelineFlameChartNetworkDataProvider = class {
   #minimumBoundary = 0;
   #timeSpan = 0;
@@ -19786,7 +20137,7 @@ var TimelineFlameChartNetworkDataProvider = class {
     if (!event || !Trace33.Types.Events.isSyntheticNetworkRequest(event)) {
       return null;
     }
-    return html12`
+    return html14`
       <div class="timeline-flamechart-popover">
         ${TimelineComponents6.NetworkRequestTooltip.NetworkRequestTooltip.createWidgetElement(
       event,
@@ -19940,237 +20291,247 @@ var timelineFlameChartView_css_default = `/*
  * found in the LICENSE file.
  */
 
-.timeline-overlays-container {
-  position: absolute;
-  inset: 0;
-  /* Ensure it appears on top of everything */
-  z-index: 200;
-  pointer-events: none;
-}
-
-.overlay-item {
-  position: absolute;
-  /* The FlameChartView will move these as the FlameChart is drawn */
-  top: 0;
-  left: 0;
-}
-
-.overlay-type-ENTRY_LABEL {
-  /* keep these above the selected entry overline, else they can become hard to read */
-  z-index: 2;
-  transition: opacity 0.2s;
-
-  /* if an overlay is being edited, keep it above the rest so the user is not obstructed */
-  /* also bump the z-index if the label is being hovered, to ensure it appears above any other labels that might obstruct it */
-  &:has([data-user-editing-label]),
-  &:hover {
-    z-index: 4;
+@scope to (devtools-widget > *) {
+  :scope {
+    overflow: hidden;
   }
 
-  /* Added to the selected entry label to bring it forward. Hovered entry's label will still be on top */
-  &.bring-forward {
-    z-index: 3;
-  }
-}
-
-
-.overlay-type-COMMENT_PIN {
-  /* This element is an invisible anchor box. The shared comments overlay draws the highlight, pin and popup relative to it. */
-  pointer-events: none;
-  box-sizing: border-box;
-}
-
-.overlay-type-ENTRY_SELECTED,
-.overlay-type-ENTRY_OUTLINE {
-  pointer-events: none;
-  border: var(--sys-size-2) solid var(--sys-color-primary);
-  background-color: var(--sys-color-state-ripple-primary);
-
-  &.cut-off-top {
-    border-top: none;
+  devtools-split-view,
+  .timeline-details-split {
+    flex: auto;
   }
 
-  &.cut-off-bottom {
-    border-bottom: none;
+  .timeline-overlays-container {
+    position: absolute;
+    inset: 0;
+    /* Ensure it appears on top of everything */
+    z-index: 200;
+    pointer-events: none;
   }
 
-  &.cut-off-right {
-    border-right: none;
-  }
-
-  &.cut-off-left {
-    border-left: none;
-  }
-}
-
-.overlay-type-ENTRY_SELECTED {
-  /* Ensure ENTRY_SELECTED overlays are always displayed on top of ENTRY_OUTLINE overlays */
-  z-index: 1;
-}
-
-.overlay-type-ENTRY_OUTLINE {
-  background-color: transparent;
-  border-width: var(--sys-size-1);
-  /* Ensure ENTRY_SELECTED overlays are always displayed on top of ENTRY_OUTLINE overlays */
-  z-index: 0;
-
-  &.outline-reason-ERROR {
-    border-color: var(--sys-color-error-bright);
-  }
-
-  &.outline-reason-INFO {
-    border-color: var(--sys-color-primary);
-  }
-}
-
-.overlay-type-CANDY_STRIPED_TIME_RANGE {
-  --red-stripe-width: var(--sys-size-2);
-  --white-stripe-width: var(--sys-size-4);
-
-  background-image:
-    repeating-linear-gradient(
-      315deg,
-      var(--sys-color-error-bright),
-      var(--sys-color-error-bright) var(--red-stripe-width),
-      transparent var(--red-stripe-width),
-      transparent var(--white-stripe-width)
-    );
-  border: var(--sys-size-1) solid var(--sys-color-error-bright);
-
-  &.cut-off-bottom {
-    border-bottom: none;
-  }
-
-  &.cut-off-top {
-    border-top: none;
-  }
-
-  &.cut-off-right {
-    border-right: none;
-  }
-
-  &.cut-off-left {
-    border-left: none;
-  }
-}
-
-.overlay-type-ENTRIES_LINK {
-  height: 100%;
-  width: 100%;
-}
-
-.overlay-type-TIME_RANGE {
-  top: 0;
-  bottom: 0;
-
-  &.overlap-1 {
-    bottom: var(--sys-size-17);
-  }
-
-  &.overlap-2 {
-    bottom: var(--sys-size-20);
-  }
-}
-
-.overlay-type-TIMESTAMP_MARKER {
-  top: 0;
-  bottom: 0;
-  width: var(--sys-size-2);
-  background-color: var(--sys-color-primary);
-  pointer-events: none;
-}
-
-.timeline-entry-tooltip-element:not(:empty) {
-  z-index: 2000;
-  position: absolute;
-  contain: content;
-  background-color: var(--sys-color-cdt-base-container);
-  pointer-events: none;
-  padding: var(--sys-size-3) var(--sys-size-4);
-  border-radius: var(--sys-shape-corner-extra-small);
-  white-space: pre-wrap;
-  word-break: break-all;
-  max-width: 80%;
-  box-shadow: var(--sys-elevation-level2);
-}
-
-.overlay-type-TIMESPAN_BREAKDOWN {
-  /* This overlay by default is shown at the bottom of the UI, not the top */
-  top: unset;
-  bottom: 0;
-  height: var(--sys-size-19);
-
-  &.positioned-by-event {
+  .overlay-item {
+    position: absolute;
+    /* The FlameChartView will move these as the FlameChart is drawn */
     top: 0;
-    bottom: unset;
+    left: 0;
   }
-}
 
-.overlay-type-TIMINGS_MARKER {
-  bottom: 0;
-  width: var(--sys-size-1);
-  pointer-events: auto;
-  background-color: var(--marker-color); /* stylelint-disable-line plugin/use_theme_colors */
-}
+  .overlay-type-ENTRY_LABEL {
+    /* keep these above the selected entry overline, else they can become hard to read */
+    z-index: 2;
+    transition: opacity 0.2s;
 
-.overlay-type-BOTTOM_INFO_BAR {
-  top: unset;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: var(--sys-size-14);
-  /* Unlike other overlays, the user can click + interact with this one */
-  pointer-events: auto;
-  /* Ensure this one is always on top of any others */
-  z-index: 5;
-}
+    /* if an overlay is being edited, keep it above the rest so the user is not obstructed */
+    /* also bump the z-index if the label is being hovered, to ensure it appears above any other labels that might obstruct it */
+    &:has([data-user-editing-label]),
+    &:hover {
+      z-index: 4;
+    }
 
-.marker-title {
-  display: flex;
-  justify-content: center;
-  padding: 0 var(--sys-size-3);
-  font-size: var(--sys-typescale-body4-size);
-  color: var(--sys-color-base);
-
-  &:hover {
-    cursor: default;
-    transition: opacity 0.2s ease;
+    /* Added to the selected entry label to bring it forward. Hovered entry's label will still be on top */
+    &.bring-forward {
+      z-index: 3;
+    }
   }
-}
 
-.markers {
-  position: fixed;
-  display: flex;
-  bottom: 0;
-}
+  .overlay-type-COMMENT_PIN {
+    /* This element is an invisible anchor box. The shared comments overlay draws the highlight, pin and popup relative to it. */
+    pointer-events: none;
+    box-sizing: border-box;
+  }
 
-.overlay-popover span {
-  margin-right: var(--sys-size-3);
-}
+  .overlay-type-ENTRY_SELECTED,
+  .overlay-type-ENTRY_OUTLINE {
+    pointer-events: none;
+    border: var(--sys-size-2) solid var(--sys-color-primary);
+    background-color: var(--sys-color-state-ripple-primary);
 
-.overlay-popover span.overlay-popover-time {
-  color: var(--sys-color-green);
-}
+    &.cut-off-top {
+      border-top: none;
+    }
 
-.timeline-flamechart-resizer {
-  flex: var(--sys-size-5) 0 0;
-  background-color: var(--sys-color-surface2);
-  border: var(--sys-size-1) var(--sys-color-divider);
-  border-style: solid none;
-  display: flex;
-  flex-direction: row;
-  align-items: flex-end;
-  justify-content: center;
-}
+    &.cut-off-bottom {
+      border-bottom: none;
+    }
 
-.timeline-network-resizer-disabled > .timeline-flamechart-resizer {
-  display: none;
-}
+    &.cut-off-right {
+      border-right: none;
+    }
 
-.timeline-flamechart-resizer::after {
-  content: "...";
-  font-size: var(--sys-typescale-body2-size);
-  margin-bottom: calc(-1 * var(--sys-size-1));
+    &.cut-off-left {
+      border-left: none;
+    }
+  }
+
+  .overlay-type-ENTRY_SELECTED {
+    /* Ensure ENTRY_SELECTED overlays are always displayed on top of ENTRY_OUTLINE overlays */
+    z-index: 1;
+  }
+
+  .overlay-type-ENTRY_OUTLINE {
+    background-color: transparent;
+    border-width: var(--sys-size-1);
+    /* Ensure ENTRY_SELECTED overlays are always displayed on top of ENTRY_OUTLINE overlays */
+    z-index: 0;
+
+    &.outline-reason-ERROR {
+      border-color: var(--sys-color-error-bright);
+    }
+
+    &.outline-reason-INFO {
+      border-color: var(--sys-color-primary);
+    }
+  }
+
+  .overlay-type-CANDY_STRIPED_TIME_RANGE {
+    --red-stripe-width: var(--sys-size-2);
+    --white-stripe-width: var(--sys-size-4);
+
+    background-image:
+      repeating-linear-gradient(
+        315deg,
+        var(--sys-color-error-bright),
+        var(--sys-color-error-bright) var(--red-stripe-width),
+        transparent var(--red-stripe-width),
+        transparent var(--white-stripe-width)
+      );
+    border: var(--sys-size-1) solid var(--sys-color-error-bright);
+
+    &.cut-off-bottom {
+      border-bottom: none;
+    }
+
+    &.cut-off-top {
+      border-top: none;
+    }
+
+    &.cut-off-right {
+      border-right: none;
+    }
+
+    &.cut-off-left {
+      border-left: none;
+    }
+  }
+
+  .overlay-type-ENTRIES_LINK {
+    height: 100%;
+    width: 100%;
+  }
+
+  .overlay-type-TIME_RANGE {
+    top: 0;
+    bottom: 0;
+
+    &.overlap-1 {
+      bottom: var(--sys-size-17);
+    }
+
+    &.overlap-2 {
+      bottom: var(--sys-size-20);
+    }
+  }
+
+  .overlay-type-TIMESTAMP_MARKER {
+    top: 0;
+    bottom: 0;
+    width: var(--sys-size-2);
+    background-color: var(--sys-color-primary);
+    pointer-events: none;
+  }
+
+  .timeline-entry-tooltip-element:not(:empty) {
+    z-index: 2000;
+    position: absolute;
+    contain: content;
+    background-color: var(--sys-color-cdt-base-container);
+    pointer-events: none;
+    padding: var(--sys-size-3) var(--sys-size-4);
+    border-radius: var(--sys-shape-corner-extra-small);
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-width: 80%;
+    box-shadow: var(--sys-elevation-level2);
+  }
+
+  .overlay-type-TIMESPAN_BREAKDOWN {
+    /* This overlay by default is shown at the bottom of the UI, not the top */
+    top: unset;
+    bottom: 0;
+    height: var(--sys-size-19);
+
+    &.positioned-by-event {
+      top: 0;
+      bottom: unset;
+    }
+  }
+
+  .overlay-type-TIMINGS_MARKER {
+    bottom: 0;
+    width: var(--sys-size-1);
+    pointer-events: auto;
+    background-color: var(--marker-color); /* stylelint-disable-line plugin/use_theme_colors */
+  }
+
+  .overlay-type-BOTTOM_INFO_BAR {
+    top: unset;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: var(--sys-size-14);
+    /* Unlike other overlays, the user can click + interact with this one */
+    pointer-events: auto;
+    /* Ensure this one is always on top of any others */
+    z-index: 5;
+  }
+
+  .marker-title {
+    display: flex;
+    justify-content: center;
+    padding: 0 var(--sys-size-3);
+    font-size: var(--sys-typescale-body4-size);
+    color: var(--sys-color-base);
+
+    &:hover {
+      cursor: default;
+      transition: opacity 0.2s ease;
+    }
+  }
+
+  .markers {
+    position: fixed;
+    display: flex;
+    bottom: 0;
+  }
+
+  .overlay-popover span {
+    margin-right: var(--sys-size-3);
+  }
+
+  .overlay-popover span.overlay-popover-time {
+    color: var(--sys-color-green);
+  }
+
+  .timeline-flamechart-resizer {
+    flex: var(--sys-size-5) 0 0;
+    background-color: var(--sys-color-surface2);
+    border: var(--sys-size-1) var(--sys-color-divider);
+    border-style: solid none;
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .timeline-flamechart-resizer[hidden] {
+    display: none;
+  }
+
+  .timeline-flamechart-resizer::after {
+    content: "...";
+    font-size: var(--sys-typescale-body2-size);
+    margin-bottom: calc(-1 * var(--sys-size-1));
+  }
 }
 
 /*# sourceURL=${import.meta.resolve("./timelineFlameChartView.css")} */`;
@@ -20198,48 +20559,153 @@ var SORT_ORDER_PAGE_LOAD_MARKERS = {
   [Trace34.Types.Events.Name.MARK_LCP_CANDIDATE_FOR_SOFT_NAVIGATION]: 7
 };
 var TIMESTAMP_THRESHOLD_MS = Trace34.Types.Timing.Micro(10);
+var { widget: widget7, widgetRef: widgetRef3 } = UI18.Widget;
+function configureNetworkSplit(split, resizer, output) {
+  split.hideDefaultResizer(true);
+  split.installResizer(resizer);
+  output.setNetworkSidebarSize = (size) => {
+    if (!split.isShowing() || !split.sidebarIsShowing()) {
+      return false;
+    }
+    split.setSidebarSize(size + resizer.clientHeight);
+    return true;
+  };
+}
+var DEFAULT_VIEW8 = (input, output, target) => {
+  let detailsSplit;
+  let chartSplit;
+  let networkSplit;
+  let countersResizer;
+  const container = {
+    classes: ["timeline-flamechart"],
+    attributes: { jslog: VisualLogging12.section("timeline.flame-chart-view"), inert: input.inert },
+    listeners: {
+      keydown: (event) => {
+        const { key, altKey } = event;
+        const result = input.onKeyDown({ key, altKey });
+        if (result) {
+          event.stopPropagation();
+        }
+        if (result === "handled") {
+          event.preventDefault();
+        }
+      },
+      pointerdown: (event) => {
+        if (event.buttons === 2 && input.onSecondaryPointerDown()) {
+          event.stopPropagation();
+        }
+      },
+      [OverlayComponents.EntriesLinkOverlay.EntryLinkStartCreating.eventName]: input.onEntryLinkStartCreating,
+      [TimelineInsights2.EventRef.EventReferenceClick.eventName]: (event) => input.onEventReferenceClick(event.event)
+    }
+  };
+  render14(
+    html15`<style>${timelineFlameChartView_css_default}</style>
+    <devtools-split-view class="timeline-details-split" direction="row" sidebar-position="second"
+        name="timeline-panel-details-split-view-state"
+        ${widgetRef3(UI18.SplitWidget.SplitWidget, (split) => {
+      detailsSplit = split;
+    })}>
+      <devtools-split-view slot="main" direction="row" sidebar-position="second"
+          name="timeline-counters-split-view-state" show=${input.showMemoryGraph ? "both" : "main"}
+          ${widgetRef3(UI18.SplitWidget.SplitWidget, (split) => {
+      chartSplit = split;
+      split.hideDefaultResizer();
+    })}>
+        <div slot="main" class="flame-charts-container vbox flex-auto">
+          <devtools-split-view direction="row" sidebar-position="first"
+              name="timeline-flamechart-main-view" sidebar-initial-size="150"
+              show=${input.showNetworkChart ? "both" : "main"}
+              ${widgetRef3(UI18.SplitWidget.SplitWidget, (split) => {
+      networkSplit = split;
+    })}>
+            <div slot="main" ${widget7(UI18.Widget.WrapperWidget, { widget: input.mainFlameChart })}></div>
+            <div slot="sidebar" class="vbox flex-auto"
+                ${widgetRef3(UI18.Widget.Widget, (sidebar) => sidebar.setMinimumSize(23, 23))}>
+              <div ${widget7(UI18.Widget.WrapperWidget, { widget: input.networkFlameChart })}></div>
+              <div class="timeline-flamechart-resizer" ?hidden=${!input.isNetworkExpanded}
+                  ${Directives9.ref((el) => {
+      if (networkSplit && el instanceof HTMLElement) {
+        configureNetworkSplit(networkSplit, el, output);
+      }
+    })}></div>
+            </div>
+          </devtools-split-view>
+          ${input.overlaysContainer}
+          ${input.tooltipElement}
+        </div>
+        <devtools-widget slot="sidebar"
+            ${widget7(CountersGraph, { delegate: input.delegate, model: input.countersModel })}
+            ${widgetRef3(CountersGraph, (counters) => {
+      countersResizer = counters.resizerElement();
+    })}></devtools-widget>
+      </devtools-split-view>
+      <devtools-widget slot="sidebar"
+          ${widget7(TimelineDetailsPane, { delegate: input.delegate, model: input.detailsModel })}
+          ${widgetRef3(TimelineDetailsPane, (details) => {
+      detailsSplit?.installResizer(details.headerElement());
+      output.setDetailsSelection = (selection) => details.setSelection(selection);
+      output.selectDetailsTab = (tabName, node) => details.selectTab(tabName, node);
+      output.revealEventInTreeView = (event) => details.revealEventInTreeView(event);
+    })}
+          @TreeRowHovered=${(e) => input.onTreeRowHovered(e.detail)}
+          @TreeRowClicked=${(e) => input.onTreeRowClicked(e.detail)}></devtools-widget>
+    </devtools-split-view>`,
+    target,
+    { container }
+  );
+  if (chartSplit && countersResizer) {
+    chartSplit.installResizer(countersResizer);
+  }
+};
 var TimelineFlameChartViewBase = Common16.ObjectWrapper.eventMixin(
   UI18.Widget.VBox
 );
 var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
-  delegate;
+  #delegate;
   /**
    * Tracks the indexes of matched entries when the user searches the panel.
    * Defaults to undefined which indicates the user has not searched.
    */
-  searchResults = void 0;
-  eventListeners;
-  networkSplitWidget;
+  #searchResults = void 0;
+  // eslint-disable-next-line @devtools/prefer-private-class-members -- Accessed in legacy_test_runner.
   mainDataProvider;
+  // eslint-disable-next-line @devtools/prefer-private-class-members -- Accessed in legacy_test_runner.
   mainFlameChart;
-  networkDataProvider;
+  #networkDataProvider;
+  // eslint-disable-next-line @devtools/prefer-private-class-members -- Accessed in legacy_test_runner.
   networkFlameChart;
-  networkPane;
-  splitResizer;
-  chartSplitWidget;
-  countersView;
-  detailsSplitWidget;
-  detailsView;
-  onMainAddEntryLabelAnnotation;
-  onNetworkAddEntryLabelAnnotation;
+  #countersModel = { parsedTrace: null, events: null };
+  #detailsModel = {
+    parsedTrace: null,
+    selectedEvents: null,
+    eventToRelatedInsightsMap: null,
+    entityMapper: null
+  };
+  // eslint-disable-next-line @devtools/prefer-private-class-members -- Accessed in Chromium web_tests.
+  get detailsView() {
+    return this.contentElement.querySelector("devtools-widget.timeline-details")?.getWidget();
+  }
+  #onMainAddEntryLabelAnnotation;
+  #onNetworkAddEntryLabelAnnotation;
   #onMainEntriesLinkAnnotationCreated;
   #onNetworkEntriesLinkAnnotationCreated;
-  onMainEntrySelected;
-  onNetworkEntrySelected;
+  #onMainEntrySelected;
+  #onNetworkEntrySelected;
   #boundRefreshAfterIgnoreList;
   /** This is sorted by ts. */
   #selectedEvents;
-  groupBySetting;
-  searchableView;
-  needsResizeToPreferredHeights;
-  selectedSearchResult;
-  searchRegex;
+  #groupBySetting;
+  #searchableView;
+  #needsResizeToPreferredHeights;
+  #selectedSearchResult;
+  #searchRegex;
   #parsedTrace;
   #eventToRelatedInsightsMap = null;
   #selectedGroupName = null;
   #onTraceBoundsChangeBound = this.#onTraceBoundsChange.bind(this);
   #overlaysUpdateScheduled = false;
-  #debouncedUpdateSearchResults = Common16.Debouncer.debounce(() => this.updateSearchResults(false, false), 100);
+  #debouncedUpdateSearchResults = Common16.Debouncer.debounce(() => this.#updateSearchResults(false, false), 100);
   #overlaysContainer = document.createElement("div");
   #overlays;
   // Tracks the in-progress time range annotation when the user alt/option clicks + drags, or when the user uses the keyboard
@@ -20290,25 +20756,28 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
   #networkPersistedGroupConfigSetting;
   #mainPersistedGroupConfigSetting;
   #listenersAttached = false;
+  #showMemoryGraph = true;
+  #showNetworkChart = true;
+  #isNetworkExpanded = false;
+  #inert = false;
+  #view;
+  #viewOutput = {};
   #boundOnMainDataChanged = () => {
     this.mainFlameChart.scheduleUpdate();
   };
-  constructor(delegate, commentManager) {
-    super({ jslog: `${VisualLogging12.section("timeline.flame-chart-view")}` });
-    this.registerRequiredCSS(timelineFlameChartView_css_default);
-    this.element.classList.add("timeline-flamechart");
-    this.delegate = delegate;
-    this.eventListeners = [];
+  #onTreeRowHovered = (data) => {
+    this.#updateFlameChartDimmerWithEvents(this.#treeRowHoverDimmer, data.events ?? data.node?.events ?? null);
+  };
+  #onTreeRowClicked = (data) => {
+    this.#updateFlameChartDimmerWithEvents(this.#treeRowClickDimmer, data.events ?? data.node?.events ?? null);
+  };
+  constructor(delegate, commentManager, view = DEFAULT_VIEW8) {
+    super();
+    this.#view = view;
+    this.#delegate = delegate;
     this.#parsedTrace = null;
-    const flameChartsContainer = new UI18.Widget.VBox();
-    flameChartsContainer.element.classList.add("flame-charts-container");
-    this.networkSplitWidget = new UI18.SplitWidget.SplitWidget(false, false, "timeline-flamechart-main-view", 150);
-    this.networkSplitWidget.show(flameChartsContainer.element);
     this.#overlaysContainer.classList.add("timeline-overlays-container");
-    flameChartsContainer.element.appendChild(this.#overlaysContainer);
     this.#tooltipElement.classList.add("timeline-entry-tooltip-element");
-    flameChartsContainer.element.appendChild(this.#tooltipElement);
-    this.networkSplitWidget.sidebarElement().style.zIndex = "120";
     this.#mainPersistedGroupConfigSetting = Common16.Settings.Settings.instance().createSetting(
       "timeline-persisted-main-flamechart-track-config",
       null
@@ -20321,7 +20790,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     this.mainDataProvider.setPersistedGroupConfigSetting(this.#mainPersistedGroupConfigSetting);
     this.mainDataProvider.addEventListener(
       "FlameChartItemHovered" /* FLAME_CHART_ITEM_HOVERED */,
-      (e) => this.detailsView.revealEventInTreeView(e.data)
+      (e) => this.#viewOutput.revealEventInTreeView?.(e.data)
     );
     this.mainFlameChart = new PerfUI15.FlameChart.FlameChart(this.mainDataProvider, this, {
       // The TimelineOverlays are used for selected elements
@@ -20337,9 +20806,9 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
       this.#overlays.updateVisibleWindow(dimensions.data.traceWindow);
       this.#scheduleOverlaysUpdate();
     });
-    this.networkDataProvider = new TimelineFlameChartNetworkDataProvider();
-    this.networkDataProvider.setPersistedGroupConfigSetting(this.#networkPersistedGroupConfigSetting);
-    this.networkFlameChart = new PerfUI15.FlameChart.FlameChart(this.networkDataProvider, this, {
+    this.#networkDataProvider = new TimelineFlameChartNetworkDataProvider();
+    this.#networkDataProvider.setPersistedGroupConfigSetting(this.#networkPersistedGroupConfigSetting);
+    this.networkFlameChart = new PerfUI15.FlameChart.FlameChart(this.#networkDataProvider, this, {
       // The TimelineOverlays are used for selected elements
       selectedElementOutline: false,
       tooltipElement: this.#tooltipElement,
@@ -20369,7 +20838,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
         mainChart: this.mainFlameChart,
         mainProvider: this.mainDataProvider,
         networkChart: this.networkFlameChart,
-        networkProvider: this.networkDataProvider
+        networkProvider: this.#networkDataProvider
       },
       entryQueries: {
         parsedTrace: () => {
@@ -20384,12 +20853,12 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
       }
     });
     this.#overlays.addEventListener(Overlays5.Overlays.ConsentDialogVisibilityChange.eventName, (e) => {
-      const event = e;
-      if (event.isVisible) {
-        this.element.setAttribute("inert", "inert");
-      } else {
-        this.element.removeAttribute("inert");
+      const isVisible = e.isVisible;
+      if (this.#inert === isVisible) {
+        return;
       }
+      this.#inert = isVisible;
+      this.performUpdate();
     });
     this.#overlays.addEventListener(Overlays5.Overlays.EntryLabelMouseClick.eventName, (event) => {
       const { overlay } = event;
@@ -20400,53 +20869,38 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
         }
       );
     });
+    this.#overlays.addEventListener(Overlays5.Overlays.TimeRangeMouseOverEvent.eventName, (event) => {
+      this.dispatchEventToListeners(
+        "TimeRangeMouseOver" /* TIME_RANGE_MOUSE_OVER */,
+        event.overlay
+      );
+    });
+    this.#overlays.addEventListener(Overlays5.Overlays.TimeRangeMouseOutEvent.eventName, () => {
+      this.dispatchEventToListeners("TimeRangeMouseOut" /* TIME_RANGE_MOUSE_OUT */);
+    });
     this.#overlays.addEventListener(Overlays5.Overlays.AnnotationOverlayActionEvent.eventName, (event) => {
-      const { overlay, action: action2 } = event;
-      if (action2 === "Remove") {
+      const { overlay, action: action3 } = event;
+      if (action3 === "Remove") {
         if (ModificationsManager.activeManager()?.getAnnotationByOverlay(overlay) === this.#timeRangeSelectionAnnotation) {
           this.#timeRangeSelectionAnnotation = null;
         }
         ModificationsManager.activeManager()?.removeAnnotationOverlay(overlay);
-      } else if (action2 === "Update") {
+      } else if (action3 === "Update") {
         ModificationsManager.activeManager()?.updateAnnotationOverlay(overlay);
       }
     });
-    this.element.addEventListener(OverlayComponents.EntriesLinkOverlay.EntryLinkStartCreating.eventName, () => {
-      this.focus();
-    });
-    this.networkPane = new UI18.Widget.VBox();
-    this.networkPane.setMinimumSize(23, 23);
-    this.networkFlameChart.show(this.networkPane.element);
-    this.splitResizer = this.networkPane.element.createChild("div", "timeline-flamechart-resizer");
-    this.networkSplitWidget.hideDefaultResizer(true);
-    this.networkSplitWidget.installResizer(this.splitResizer);
-    this.networkSplitWidget.setMainWidget(this.mainFlameChart);
-    this.networkSplitWidget.setSidebarWidget(this.networkPane);
-    this.chartSplitWidget = new UI18.SplitWidget.SplitWidget(false, true, "timeline-counters-split-view-state");
-    this.countersView = new CountersGraph(this.delegate);
-    this.chartSplitWidget.setMainWidget(flameChartsContainer);
-    this.chartSplitWidget.setSidebarWidget(this.countersView);
-    this.chartSplitWidget.hideDefaultResizer();
-    this.chartSplitWidget.installResizer(this.countersView.resizerElement());
-    this.detailsSplitWidget = new UI18.SplitWidget.SplitWidget(false, true, "timeline-panel-details-split-view-state");
-    this.detailsSplitWidget.element.classList.add("timeline-details-split");
-    this.detailsView = new TimelineDetailsPane(delegate);
-    this.detailsSplitWidget.installResizer(this.detailsView.headerElement());
-    this.detailsSplitWidget.setMainWidget(this.chartSplitWidget);
-    this.detailsSplitWidget.setSidebarWidget(this.detailsView);
-    this.detailsSplitWidget.show(this.element);
-    this.onMainAddEntryLabelAnnotation = this.onAddEntryLabelAnnotation.bind(this, this.mainDataProvider);
-    this.onNetworkAddEntryLabelAnnotation = this.onAddEntryLabelAnnotation.bind(this, this.networkDataProvider);
+    this.#onMainAddEntryLabelAnnotation = this.#onAddEntryLabelAnnotation.bind(this, this.mainDataProvider);
+    this.#onNetworkAddEntryLabelAnnotation = this.#onAddEntryLabelAnnotation.bind(this, this.#networkDataProvider);
     this.#onMainEntriesLinkAnnotationCreated = (event) => this.onEntriesLinkAnnotationCreate(this.mainDataProvider, event.data.entryFromIndex);
-    this.#onNetworkEntriesLinkAnnotationCreated = (event) => this.onEntriesLinkAnnotationCreate(this.networkDataProvider, event.data.entryFromIndex);
+    this.#onNetworkEntriesLinkAnnotationCreated = (event) => this.onEntriesLinkAnnotationCreate(this.#networkDataProvider, event.data.entryFromIndex);
     this.mainFlameChart.addEventListener(
       PerfUI15.FlameChart.Events.ENTRY_LABEL_ANNOTATION_ADDED,
-      this.onMainAddEntryLabelAnnotation,
+      this.#onMainAddEntryLabelAnnotation,
       this
     );
     this.networkFlameChart.addEventListener(
       PerfUI15.FlameChart.Events.ENTRY_LABEL_ANNOTATION_ADDED,
-      this.onNetworkAddEntryLabelAnnotation,
+      this.#onNetworkAddEntryLabelAnnotation,
       this
     );
     this.mainFlameChart.addEventListener(
@@ -20462,50 +20916,34 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     this.mainFlameChart.addEventListener(PerfUI15.FlameChart.Events.TRACKS_REORDER_STATE_CHANGED, (event) => {
       this.#overlays.toggleAllOverlaysDisplayed(!event.data);
     });
-    this.detailsView.addEventListener(TimelineTreeView.Events.TREE_ROW_HOVERED, (e) => {
-      if (e.data.events) {
-        this.#updateFlameChartDimmerWithEvents(this.#treeRowHoverDimmer, e.data.events);
-        return;
-      }
-      const events = e?.data?.node?.events ?? null;
-      this.#updateFlameChartDimmerWithEvents(this.#treeRowHoverDimmer, events);
-    });
-    this.detailsView.addEventListener(TimelineTreeView.Events.TREE_ROW_CLICKED, (e) => {
-      if (e.data.events) {
-        this.#updateFlameChartDimmerWithEvents(this.#treeRowClickDimmer, e.data.events);
-        return;
-      }
-      const events = e?.data?.node?.events ?? null;
-      this.#updateFlameChartDimmerWithEvents(this.#treeRowClickDimmer, events);
-    });
-    this.onMainEntrySelected = this.onEntrySelected.bind(this, this.mainDataProvider);
-    this.onNetworkEntrySelected = this.onEntrySelected.bind(this, this.networkDataProvider);
-    this.mainFlameChart.addEventListener(PerfUI15.FlameChart.Events.ENTRY_SELECTED, this.onMainEntrySelected, this);
-    this.networkFlameChart.addEventListener(PerfUI15.FlameChart.Events.ENTRY_SELECTED, this.onNetworkEntrySelected, this);
+    this.#onMainEntrySelected = this.#onEntrySelected.bind(this, this.mainDataProvider);
+    this.#onNetworkEntrySelected = this.#onEntrySelected.bind(this, this.#networkDataProvider);
+    this.mainFlameChart.addEventListener(PerfUI15.FlameChart.Events.ENTRY_SELECTED, this.#onMainEntrySelected, this);
+    this.networkFlameChart.addEventListener(
+      PerfUI15.FlameChart.Events.ENTRY_SELECTED,
+      this.#onNetworkEntrySelected,
+      this
+    );
     this.#onMainEntryInvoked = this.#onEntryInvoked.bind(this, this.mainDataProvider);
-    this.#onNetworkEntryInvoked = this.#onEntryInvoked.bind(this, this.networkDataProvider);
+    this.#onNetworkEntryInvoked = this.#onEntryInvoked.bind(this, this.#networkDataProvider);
     this.mainFlameChart.addEventListener(PerfUI15.FlameChart.Events.ENTRY_INVOKED, this.#onMainEntryInvoked, this);
     this.networkFlameChart.addEventListener(PerfUI15.FlameChart.Events.ENTRY_INVOKED, this.#onNetworkEntryInvoked, this);
     this.mainFlameChart.addEventListener(PerfUI15.FlameChart.Events.ENTRY_HOVERED, (event) => {
-      this.onEntryHovered(event);
+      this.#onEntryHovered(event);
       this.updateLinkSelectionAnnotationWithToEntry(this.mainDataProvider, event.data);
+      this.dispatchEventToListeners("MainEntryHovered" /* MAIN_ENTRY_HOVERED */, event.data);
     }, this);
     this.networkFlameChart.addEventListener(PerfUI15.FlameChart.Events.ENTRY_HOVERED, (event) => {
-      this.updateLinkSelectionAnnotationWithToEntry(this.networkDataProvider, event.data);
+      this.updateLinkSelectionAnnotationWithToEntry(this.#networkDataProvider, event.data);
     }, this);
     this.#overlays.addEventListener(Overlays5.Overlays.EventReferenceClick.eventName, (event) => {
       const eventRef = event;
       const fromTraceEvent = selectionFromEvent(eventRef.event);
       void this.openSelectionDetailsView(fromTraceEvent);
     });
-    this.element.addEventListener(TimelineInsights2.EventRef.EventReferenceClick.eventName, (event) => {
-      void this.setSelectionAndReveal(selectionFromEvent(event.event));
-    });
-    this.element.addEventListener("keydown", this.#keydownHandler.bind(this));
-    this.element.addEventListener("pointerdown", this.#pointerDownHandler.bind(this));
     this.#boundRefreshAfterIgnoreList = this.#refreshAfterIgnoreList.bind(this);
     this.#selectedEvents = null;
-    this.groupBySetting = Common16.Settings.Settings.instance().createSetting(
+    this.#groupBySetting = Common16.Settings.Settings.instance().createSetting(
       "timeline-tree-group-by",
       AggregatedTimelineTreeView.GroupBy.None
     );
@@ -20515,12 +20953,13 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
         mainFlameChart: this.mainFlameChart,
         networkFlameChart: this.networkFlameChart,
         mainDataProvider: this.mainDataProvider,
-        networkDataProvider: this.networkDataProvider,
+        networkDataProvider: this.#networkDataProvider,
         overlays: this.#overlays,
         eventsSerializer: this.#eventsSerializer
       },
       commentManager
     );
+    this.requestUpdate();
   }
   #attachListeners() {
     if (this.#listenersAttached) {
@@ -20532,7 +20971,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
       this.#boundOnMainDataChanged
     );
     this.mainDataProvider.connectImageCache();
-    this.groupBySetting.addChangeListener(this.refreshMainFlameChart, this);
+    this.#groupBySetting.addChangeListener(this.refreshMainFlameChart, this);
     TraceBounds15.TraceBounds.onChange(this.#onTraceBoundsChangeBound);
   }
   #detachListeners() {
@@ -20546,7 +20985,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
       this.#boundOnMainDataChanged
     );
     this.mainDataProvider.disconnectImageCache();
-    this.groupBySetting.removeChangeListener(this.refreshMainFlameChart, this);
+    this.#groupBySetting.removeChangeListener(this.refreshMainFlameChart, this);
     TraceBounds15.TraceBounds.removeListener(this.#onTraceBoundsChangeBound);
   }
   containingElement() {
@@ -20580,7 +21019,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     if (events) {
       dimmer.active = true;
       dimmer.mainChartIndices = events.map((event) => this.mainDataProvider.indexForEvent(event) ?? -1);
-      dimmer.networkChartIndices = events.map((event) => this.networkDataProvider.indexForEvent(event) ?? -1);
+      dimmer.networkChartIndices = events.map((event) => this.#networkDataProvider.indexForEvent(event) ?? -1);
     } else {
       dimmer.active = false;
       dimmer.mainChartIndices = [];
@@ -20596,7 +21035,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
   }
   #refreshDimming() {
     const dimmer = this.#flameChartDimmers.find((dimmer2) => dimmer2.active);
-    this.delegate.set3PCheckboxDisabled(Boolean(dimmer && dimmer !== this.#thirdPartyCheckboxDimmer));
+    this.#delegate.set3PCheckboxDisabled(Boolean(dimmer && dimmer !== this.#thirdPartyCheckboxDimmer));
     if (!dimmer) {
       this.mainFlameChart.disableDimming();
       this.networkFlameChart.disableDimming();
@@ -20609,7 +21048,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
   }
   #dimInsightRelatedEvents(relatedEvents) {
     const relatedMainIndices = relatedEvents.map((event) => this.mainDataProvider.indexForEvent(event) ?? -1);
-    const relatedNetworkIndices = relatedEvents.map((event) => this.networkDataProvider.indexForEvent(event) ?? -1);
+    const relatedNetworkIndices = relatedEvents.map((event) => this.#networkDataProvider.indexForEvent(event) ?? -1);
     this.#activeInsightDimmer.outline = {
       main: [...relatedMainIndices],
       network: [...relatedNetworkIndices]
@@ -20634,8 +21073,8 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
         if (this.mainDataProvider.indexForEvent(overlayEvent) !== null) {
           provider = this.mainDataProvider;
           relevantEvents = relatedMainIndices;
-        } else if (this.networkDataProvider.indexForEvent(overlayEvent) !== null) {
-          provider = this.networkDataProvider;
+        } else if (this.#networkDataProvider.indexForEvent(overlayEvent) !== null) {
+          provider = this.#networkDataProvider;
           relevantEvents = relatedNetworkIndices;
         }
       } else if (overlay.type === "TIMESPAN_BREAKDOWN") {
@@ -20825,7 +21264,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     const mainGroupIndexes = /* @__PURE__ */ new Set();
     for (const entry of entries) {
       const chartName = Overlays5.Overlays.chartForEntry(entry);
-      const provider = chartName === "main" ? this.mainDataProvider : this.networkDataProvider;
+      const provider = chartName === "main" ? this.mainDataProvider : this.#networkDataProvider;
       const entryIndex = provider.indexForEvent?.(entry) ?? null;
       if (entryIndex === null) {
         continue;
@@ -20852,7 +21291,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
    */
   #expandEntryTrack(entry) {
     const chartName = Overlays5.Overlays.chartForEntry(entry);
-    const provider = chartName === "main" ? this.mainDataProvider : this.networkDataProvider;
+    const provider = chartName === "main" ? this.mainDataProvider : this.#networkDataProvider;
     const entryChart = chartName === "main" ? this.mainFlameChart : this.networkFlameChart;
     const entryIndex = provider.indexForEvent?.(entry) ?? null;
     if (entryIndex === null) {
@@ -20888,12 +21327,13 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
       this.addTimestampMarkerOverlay(timeInMicroSeconds);
     }
   }
-  #pointerDownHandler(event) {
-    if (event.buttons === 2 && this.#linkSelectionAnnotation) {
-      this.#clearLinkSelectionAnnotation(true);
-      event.stopPropagation();
+  #onSecondaryPointerDown = () => {
+    if (!this.#linkSelectionAnnotation) {
+      return false;
     }
-  }
+    this.#clearLinkSelectionAnnotation(true);
+    return true;
+  };
   #clearLinkSelectionAnnotation(deleteCurrentLink) {
     if (this.#linkSelectionAnnotation === null) {
       return;
@@ -20901,13 +21341,12 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     if (deleteCurrentLink || this.#linkSelectionAnnotation.state !== Trace34.Types.File.EntriesLinkState.CONNECTED) {
       ModificationsManager.activeManager()?.removeAnnotation(this.#linkSelectionAnnotation);
     }
-    this.mainFlameChart.setLinkSelectionAnnotationIsInProgress(false);
-    this.networkFlameChart.setLinkSelectionAnnotationIsInProgress(false);
-    this.#linkSelectionAnnotation = null;
+    this.#setLinkSelectionAnnotation(null);
   }
   #setLinkSelectionAnnotation(linkSelectionAnnotation) {
-    this.mainFlameChart.setLinkSelectionAnnotationIsInProgress(true);
-    this.networkFlameChart.setLinkSelectionAnnotationIsInProgress(true);
+    const inProgress = linkSelectionAnnotation !== null;
+    this.mainFlameChart.setLinkSelectionAnnotationIsInProgress(inProgress);
+    this.networkFlameChart.setLinkSelectionAnnotationIsInProgress(inProgress);
     this.#linkSelectionAnnotation = linkSelectionAnnotation;
   }
   #createNewTimeRangeFromKeyboard(startTime, endTime) {
@@ -21016,23 +21455,22 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
       }
     }
   }
-  #keydownHandler(event) {
+  #onKeyDown = (event) => {
+    let result;
     if (this.#linkSelectionAnnotation && this.#linkSelectionAnnotation.state === Trace34.Types.File.EntriesLinkState.CREATION_NOT_STARTED) {
       this.#clearLinkSelectionAnnotation(true);
-      event.stopPropagation();
+      result = "stop-propagation";
     }
     if (event.key === "Escape" && this.#linkSelectionAnnotation) {
       this.#clearLinkSelectionAnnotation(true);
-      event.stopPropagation();
-      event.preventDefault();
+      result = "handled";
     }
     const eventHandledByKeyboardTimeRange = this.#handleTimeRangeKeyboardCreation(event);
     if (eventHandledByKeyboardTimeRange) {
-      event.preventDefault();
-      event.stopPropagation();
-      return;
+      return "handled";
     }
-  }
+    return result;
+  };
   forceAnimationsForTest() {
     this.#checkReducedMotion = false;
   }
@@ -21044,7 +21482,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     const userHasReducedMotionSet = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const shouldAnimate = Boolean(event.options.shouldAnimate) && (this.#checkReducedMotion ? !userHasReducedMotionSet : true);
     this.mainFlameChart.setWindowTimes(visibleWindow.min, visibleWindow.max, shouldAnimate);
-    this.networkDataProvider.setWindowTimes(visibleWindow.min, visibleWindow.max);
+    this.#networkDataProvider.setWindowTimes(visibleWindow.min, visibleWindow.max);
     this.networkFlameChart.setWindowTimes(visibleWindow.min, visibleWindow.max, shouldAnimate);
     this.#debouncedUpdateSearchResults();
   }
@@ -21055,7 +21493,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     return this.mainDataProvider;
   }
   getNetworkDataProvider() {
-    return this.networkDataProvider;
+    return this.#networkDataProvider;
   }
   refreshMainFlameChart() {
     this.mainFlameChart.update();
@@ -21075,7 +21513,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
    * TODO(crbug.com/346312365): update the type definitions in ChartViewport.ts
    */
   updateRangeSelection(startTime, endTime) {
-    this.delegate.select(
+    this.#delegate.select(
       selectionFromRangeMilliSeconds(Trace34.Types.Timing.Milli(startTime), Trace34.Types.Timing.Milli(endTime))
     );
     const bounds = Trace34.Helpers.Timing.traceWindowFromMilliSeconds(
@@ -21106,25 +21544,73 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     return this.networkFlameChart;
   }
   updateSelectedGroup(flameChart, group) {
-    if (flameChart !== this.mainFlameChart || this.#selectedGroupName === group?.name) {
+    if (flameChart !== this.mainFlameChart || this.#selectedGroupName === (group?.name || null)) {
       return;
     }
     this.#selectedGroupName = group?.name || null;
     this.#selectedEvents = group ? this.mainDataProvider.groupTreeEvents(group) : null;
     this.#updateDetailViews();
   }
-  setModel(newParsedTrace, eventToRelatedInsightsMap) {
-    if (newParsedTrace === this.#parsedTrace) {
+  /**
+   * Sets the active trace and rebuilds the flame charts, or releases all
+   * trace-scoped references when `data` is `null`.
+   */
+  setModel(data) {
+    if (!data) {
+      this.#reset();
       return;
     }
-    this.#parsedTrace = newParsedTrace;
-    this.#eventToRelatedInsightsMap = eventToRelatedInsightsMap;
+    if (data.parsedTrace === this.#parsedTrace) {
+      return;
+    }
+    this.#resetTraceState();
+    this.#parsedTrace = data.parsedTrace;
+    this.#eventToRelatedInsightsMap = data.eventToRelatedInsightsMap;
+    this.rebuildDataForTrace({ updateType: "NEW_TRACE" });
+  }
+  /**
+   * Clears all trace-scoped fields and interaction state without calling
+   * `ModificationsManager.activeManager()?.removeAnnotation(...)`, because the
+   * active manager may already be reset to `null` on Clear or switched to the
+   * incoming trace on a direct trace switch.
+   */
+  #resetTraceState() {
+    this.#parsedTrace = null;
+    this.#eventToRelatedInsightsMap = null;
+    this.#entityMapper = null;
+    this.#selectedGroupName = null;
+    this.#selectedEvents = null;
+    this.#currentSelection = null;
+    this.#activeInsight = null;
+    this.#currentInsightOverlays = [];
+    this.#markers = [];
+    this.#timeRangeSelectionAnnotation = null;
+    this.#setLinkSelectionAnnotation(null);
     for (const dimmer of this.#flameChartDimmers) {
       dimmer.active = false;
       dimmer.mainChartIndices = [];
       dimmer.networkChartIndices = [];
     }
-    this.rebuildDataForTrace({ updateType: "NEW_TRACE" });
+    this.#delegate.set3PCheckboxDisabled(false);
+    this.#debouncedUpdateSearchResults.cancel();
+    this.#searchResults = void 0;
+    this.#selectedSearchResult = void 0;
+    if (this.#searchRegex) {
+      this.#searchableView?.updateSearchMatchesCount(0);
+    }
+  }
+  #reset() {
+    this.#resetTraceState();
+    this.mainDataProvider.reset();
+    this.#networkDataProvider.reset();
+    this.mainFlameChart.enableRuler(true);
+    this.#showNetworkChart = false;
+    this.requestUpdate();
+    this.#overlays.reset();
+    this.mainFlameChart.reset();
+    this.networkFlameChart.reset();
+    this.#updateDetailViews();
+    this.#commentController.setParsedTrace(null);
   }
   /**
    * Resets the state of the UI data and initializes it again with the
@@ -21140,12 +21626,19 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
       return;
     }
     this.#selectedGroupName = null;
-    Common16.EventTarget.removeEventListeners(this.eventListeners);
     this.#selectedEvents = null;
     this.#entityMapper = new Trace34.EntityMapper.EntityMapper(this.#parsedTrace);
     this.mainDataProvider.setModel(this.#parsedTrace, this.#entityMapper);
-    this.networkDataProvider.setModel(this.#parsedTrace, this.#entityMapper);
-    this.reset();
+    this.#networkDataProvider.setModel(this.#parsedTrace, this.#entityMapper);
+    this.#showNetworkChart = !this.#networkDataProvider.isEmpty();
+    this.mainFlameChart.enableRuler(!this.#showNetworkChart);
+    if (this.#showNetworkChart) {
+      this.resizeToPreferredHeights();
+    }
+    this.requestUpdate();
+    this.#overlays.reset();
+    this.mainFlameChart.reset();
+    this.networkFlameChart.reset();
     const mainChartConfig = this.#mainPersistedGroupConfigSetting.get();
     if (mainChartConfig) {
       this.mainFlameChart.setPersistedConfig(mainChartConfig);
@@ -21155,7 +21648,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
       this.networkFlameChart.setPersistedConfig(networkChartConfig);
     }
     this.setupWindowTimes();
-    this.updateSearchResults(false, false);
+    this.#updateSearchResults(false, false);
     this.#updateFlameCharts();
     this.resizeToPreferredHeights();
     this.setMarkers(this.#parsedTrace);
@@ -21174,20 +21667,6 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     const network = this.#networkPersistedGroupConfigSetting.get();
     return { main, network };
   }
-  reset() {
-    if (this.networkDataProvider.isEmpty()) {
-      this.mainFlameChart.enableRuler(true);
-      this.networkSplitWidget.hideSidebar();
-    } else {
-      this.mainFlameChart.enableRuler(false);
-      this.networkSplitWidget.showBoth();
-      this.resizeToPreferredHeights();
-    }
-    this.#overlays.reset();
-    this.mainFlameChart.reset();
-    this.networkFlameChart.reset();
-    this.updateSearchResults(false, false);
-  }
   // TODO(paulirish): It's possible this is being called more than necessary. Attempt to clean up the lifecycle.
   setupWindowTimes() {
     const traceBoundsState = TraceBounds15.TraceBounds.BoundsManager.instance().state();
@@ -21196,7 +21675,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     }
     const visibleWindow = traceBoundsState.milli.timelineTraceWindow;
     this.mainFlameChart.setWindowTimes(visibleWindow.min, visibleWindow.max);
-    this.networkDataProvider.setWindowTimes(visibleWindow.min, visibleWindow.max);
+    this.#networkDataProvider.setWindowTimes(visibleWindow.min, visibleWindow.max);
     this.networkFlameChart.setWindowTimes(visibleWindow.min, visibleWindow.max);
   }
   #refreshAfterIgnoreList() {
@@ -21204,13 +21683,18 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     this.mainFlameChart.scheduleUpdate();
   }
   #updateDetailViews() {
-    this.countersView.setModel(this.#parsedTrace, this.#selectedEvents);
-    void this.detailsView.setModel({
+    if (this.#countersModel.parsedTrace !== this.#parsedTrace || this.#countersModel.events !== this.#selectedEvents) {
+      this.#countersModel = { parsedTrace: this.#parsedTrace, events: this.#selectedEvents };
+    } else if (this.#detailsModel.eventToRelatedInsightsMap === this.#eventToRelatedInsightsMap && this.#detailsModel.entityMapper === this.#entityMapper) {
+      return;
+    }
+    this.#detailsModel = {
       parsedTrace: this.#parsedTrace,
       selectedEvents: this.#selectedEvents,
       eventToRelatedInsightsMap: this.#eventToRelatedInsightsMap,
       entityMapper: this.#entityMapper
-    });
+    };
+    this.requestUpdate();
   }
   #updateFlameCharts() {
     this.mainFlameChart.scheduleUpdate();
@@ -21239,7 +21723,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
         VisualLogging12.registerLoggable(
           loggable,
           `${VisualLogging12.section().context(`timeline.${group.jslogContext}`)}`,
-          this.delegate.element,
+          this.#delegate.element,
           new DOMRect(0, 0, 200, 100)
         );
       }
@@ -21270,7 +21754,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     }
     ModificationsManager.activeManager()?.updateAnnotation(this.#linkSelectionAnnotation);
   }
-  onEntryHovered(commonEvent) {
+  #onEntryHovered(commonEvent) {
     SDK14.OverlayModel.OverlayModel.hideDOMNodeHighlight(SDK14.TargetManager.TargetManager.instance());
     const entryIndex = commonEvent.data;
     const event = this.mainDataProvider.eventByIndex(entryIndex);
@@ -21314,21 +21798,50 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     this.#networkPersistedGroupConfigSetting.addChangeListener(this.resizeToPreferredHeights, this);
     Workspace5.IgnoreListManager.IgnoreListManager.instance().addChangeListener(this.#boundRefreshAfterIgnoreList);
     this.#commentController.wasShown();
-    if (this.needsResizeToPreferredHeights) {
+    if (this.#needsResizeToPreferredHeights) {
       this.resizeToPreferredHeights();
     }
     if (this.#parsedTrace && TraceBounds15.TraceBounds.BoundsManager.instance().state()) {
       this.setupWindowTimes();
-      this.updateSearchResults(false, false);
+      this.#updateSearchResults(false, false);
     }
     this.#updateFlameCharts();
   }
-  updateCountersGraphToggle(showMemoryGraph) {
-    if (showMemoryGraph) {
-      this.chartSplitWidget.showBoth();
-    } else {
-      this.chartSplitWidget.hideSidebar();
+  performUpdate() {
+    this.#view(
+      {
+        mainFlameChart: this.mainFlameChart,
+        networkFlameChart: this.networkFlameChart,
+        overlaysContainer: this.#overlaysContainer,
+        tooltipElement: this.#tooltipElement,
+        delegate: this.#delegate,
+        countersModel: this.#countersModel,
+        detailsModel: this.#detailsModel,
+        showMemoryGraph: this.#showMemoryGraph,
+        showNetworkChart: this.#showNetworkChart,
+        isNetworkExpanded: this.#isNetworkExpanded,
+        inert: this.#inert,
+        onKeyDown: this.#onKeyDown,
+        onSecondaryPointerDown: this.#onSecondaryPointerDown,
+        // Focus this view when link creation deletes the arrow so Escape cancels via keydown.
+        onEntryLinkStartCreating: () => this.focus(),
+        onEventReferenceClick: (event) => void this.setSelectionAndReveal(selectionFromEvent(event)),
+        onTreeRowHovered: this.#onTreeRowHovered,
+        onTreeRowClicked: this.#onTreeRowClicked
+      },
+      this.#viewOutput,
+      this.contentElement
+    );
+    if (this.#needsResizeToPreferredHeights) {
+      this.resizeToPreferredHeights();
     }
+  }
+  updateCountersGraphToggle(showMemoryGraph) {
+    if (this.#showMemoryGraph === showMemoryGraph) {
+      return;
+    }
+    this.#showMemoryGraph = showMemoryGraph;
+    this.requestUpdate();
   }
   zoomEvent(event) {
     const traceBounds = TraceBounds15.TraceBounds.BoundsManager.instance().state()?.micro.entireTraceBounds;
@@ -21349,7 +21862,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
   }
   revealEvent(event) {
     const mainIndex = this.mainDataProvider.indexForEvent(event);
-    const networkIndex = this.networkDataProvider.indexForEvent(event);
+    const networkIndex = this.#networkDataProvider.indexForEvent(event);
     if (mainIndex !== null) {
       this.mainFlameChart.revealEntry(mainIndex);
     } else if (networkIndex !== null) {
@@ -21359,7 +21872,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
   // Given an event, it reveals its position vertically
   revealEventVertically(event) {
     const mainIndex = this.mainDataProvider.indexForEvent(event);
-    const networkIndex = this.networkDataProvider.indexForEvent(event);
+    const networkIndex = this.#networkDataProvider.indexForEvent(event);
     if (mainIndex !== null) {
       this.mainFlameChart.revealEntryVertically(mainIndex);
     } else if (networkIndex !== null) {
@@ -21382,12 +21895,10 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     const mainIndex = this.mainDataProvider.entryIndexForSelection(selection);
     this.mainDataProvider.buildFlowForInitiator(mainIndex);
     this.mainFlameChart.setSelectedEntry(mainIndex);
-    const networkIndex = this.networkDataProvider.entryIndexForSelection(selection);
-    this.networkDataProvider.buildFlowForInitiator(networkIndex);
+    const networkIndex = this.#networkDataProvider.entryIndexForSelection(selection);
+    this.#networkDataProvider.buildFlowForInitiator(networkIndex);
     this.networkFlameChart.setSelectedEntry(networkIndex);
-    if (this.detailsView) {
-      await this.detailsView.setSelection(selection);
-    }
+    await this.#viewOutput.setDetailsSelection?.(selection);
     if (selectionIsEvent(selection)) {
       this.addOverlay({
         type: "ENTRY_SELECTED",
@@ -21417,9 +21928,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
   // their entry with a new UI. Because of that, their entries can no longer be "selected" in the timings track,
   // so if clicked, we only open their details view.
   async openSelectionDetailsView(selection) {
-    if (this.detailsView) {
-      await this.detailsView.setSelection(selection);
-    }
+    await this.#viewOutput.setDetailsSelection?.(selection);
   }
   /**
    * Schedules an update pass for the overlays via a microtask.
@@ -21467,6 +21976,12 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     this.#overlays.remove(removedOverlay);
     void this.#overlays.update();
   }
+  removeOverlaysOfType(type) {
+    return this.#overlays.removeOverlaysOfType(type);
+  }
+  hasMainEntryAt(x, y) {
+    return this.mainFlameChart.coordinatesToEntryIndex(x, y) !== -1;
+  }
   updateExistingOverlay(existingOverlay, newData) {
     this.#overlays.updateExisting(existingOverlay, newData);
     void this.#overlays.update();
@@ -21483,7 +21998,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
   showAllMainChartTracks() {
     this.mainFlameChart.showAllGroups();
   }
-  async onAddEntryLabelAnnotation(dataProvider, event) {
+  async #onAddEntryLabelAnnotation(dataProvider, event) {
     const selection = dataProvider.createSelection(event.data.entryIndex);
     if (selectionIsEvent(selection)) {
       await this.setSelectionAndReveal(selection);
@@ -21546,7 +22061,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
         VisualLogging12.logClick(loggable, new MouseEvent("click"));
       }
     }
-    this.delegate.select(dataProvider.createSelection(entryIndex));
+    this.#delegate.select(dataProvider.createSelection(entryIndex));
     const traceEventForSelection = dataProvider.eventByIndex(entryIndex);
     if (traceEventForSelection) {
       ModificationsManager.activeManager()?.bringEntryLabelForwardIfExists(traceEventForSelection);
@@ -21557,7 +22072,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
    * events.
    * It IS NOT called when the user uses the mouse. See `onEntryInvoked`.
    */
-  onEntrySelected(dataProvider, event) {
+  #onEntrySelected(dataProvider, event) {
     this.#updateSelectedEntryStatus(dataProvider, event);
     const entryIndex = event.data;
     const toSelectionObject = this.#selectionIfTraceEvent(entryIndex, dataProvider);
@@ -21578,36 +22093,37 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     this.#clearLinkSelectionAnnotation(false);
   }
   resizeToPreferredHeights() {
-    if (!this.isShowing()) {
-      this.needsResizeToPreferredHeights = true;
+    if (!this.isShowing() || this.#networkDataProvider.isEmpty()) {
+      this.#needsResizeToPreferredHeights = !this.#networkDataProvider.isEmpty();
       return;
     }
-    this.needsResizeToPreferredHeights = false;
-    this.networkPane.element.classList.toggle(
-      "timeline-network-resizer-disabled",
-      !this.networkDataProvider.isExpanded()
-    );
-    this.networkSplitWidget.setSidebarSize(
-      this.networkDataProvider.preferredHeight() + this.splitResizer.clientHeight + PerfUI15.FlameChart.RulerHeight + 2
-    );
+    const expanded = this.#networkDataProvider.isExpanded();
+    if (this.#isNetworkExpanded !== expanded) {
+      this.#isNetworkExpanded = expanded;
+      this.#needsResizeToPreferredHeights = true;
+      this.requestUpdate();
+      return;
+    }
+    const size = this.#networkDataProvider.preferredHeight() + PerfUI15.FlameChart.RulerHeight + 2;
+    this.#needsResizeToPreferredHeights = !this.#viewOutput.setNetworkSidebarSize?.(size);
   }
   setSearchableView(searchableView) {
-    this.searchableView = searchableView;
+    this.#searchableView = searchableView;
   }
   // UI.SearchableView.Searchable implementation
   jumpToNextSearchResult() {
-    if (!this.searchResults?.length) {
+    if (!this.#searchResults?.length) {
       return;
     }
-    const index = typeof this.selectedSearchResult !== "undefined" ? this.searchResults.indexOf(this.selectedSearchResult) : -1;
-    this.#selectSearchResult(Platform16.NumberUtilities.mod(index + 1, this.searchResults.length));
+    const index = typeof this.#selectedSearchResult !== "undefined" ? this.#searchResults.indexOf(this.#selectedSearchResult) : -1;
+    this.#selectSearchResult(Platform16.NumberUtilities.mod(index + 1, this.#searchResults.length));
   }
   jumpToPreviousSearchResult() {
-    if (!this.searchResults?.length) {
+    if (!this.#searchResults?.length) {
       return;
     }
-    const index = typeof this.selectedSearchResult !== "undefined" ? this.searchResults.indexOf(this.selectedSearchResult) : 0;
-    this.#selectSearchResult(Platform16.NumberUtilities.mod(index - 1, this.searchResults.length));
+    const index = typeof this.#selectedSearchResult !== "undefined" ? this.#searchResults.indexOf(this.#selectedSearchResult) : 0;
+    this.#selectSearchResult(Platform16.NumberUtilities.mod(index - 1, this.#searchResults.length));
   }
   supportsCaseSensitiveSearch() {
     return true;
@@ -21619,19 +22135,19 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     return true;
   }
   #selectSearchResult(searchResultIndex) {
-    this.searchableView.updateCurrentMatchIndex(searchResultIndex);
-    const matchedResult = this.searchResults?.at(searchResultIndex) ?? null;
+    this.#searchableView.updateCurrentMatchIndex(searchResultIndex);
+    const matchedResult = this.#searchResults?.at(searchResultIndex) ?? null;
     if (!matchedResult) {
       return;
     }
     switch (matchedResult.provider) {
       case "main": {
-        this.delegate.select(this.mainDataProvider.createSelection(matchedResult.index));
+        this.#delegate.select(this.mainDataProvider.createSelection(matchedResult.index));
         this.mainFlameChart.showPopoverForSearchResult(matchedResult.index);
         break;
       }
       case "network": {
-        this.delegate.select(this.networkDataProvider.createSelection(matchedResult.index));
+        this.#delegate.select(this.#networkDataProvider.createSelection(matchedResult.index));
         this.networkFlameChart.showPopoverForSearchResult(matchedResult.index);
         break;
       }
@@ -21640,38 +22156,38 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
       default:
         Platform16.assertNever(matchedResult.provider, `Unknown SearchResult[provider]: ${matchedResult.provider}`);
     }
-    this.selectedSearchResult = matchedResult;
+    this.#selectedSearchResult = matchedResult;
   }
-  updateSearchResults(shouldJump, jumpBackwards) {
+  #updateSearchResults(shouldJump, jumpBackwards) {
     const traceBoundsState = TraceBounds15.TraceBounds.BoundsManager.instance().state();
     if (!traceBoundsState) {
       return;
     }
-    const oldSelectedSearchResult = this.selectedSearchResult;
-    delete this.selectedSearchResult;
-    this.searchResults = [];
-    if (!this.searchRegex) {
+    const oldSelectedSearchResult = this.#selectedSearchResult;
+    this.#selectedSearchResult = void 0;
+    this.#searchResults = [];
+    if (!this.#searchRegex) {
       return;
     }
-    const regExpFilter = new TimelineRegExp(this.searchRegex);
+    const regExpFilter = new TimelineRegExp(this.#searchRegex);
     const visibleWindow = traceBoundsState.micro.timelineTraceWindow;
     const mainMatches = this.mainDataProvider.search(visibleWindow, regExpFilter);
-    const networkMatches = this.networkDataProvider.search(visibleWindow, regExpFilter);
-    this.searchResults = mainMatches.concat(networkMatches).sort((m1, m2) => {
+    const networkMatches = this.#networkDataProvider.search(visibleWindow, regExpFilter);
+    this.#searchResults = mainMatches.concat(networkMatches).sort((m1, m2) => {
       return m1.startTimeMilli - m2.startTimeMilli;
     });
-    this.searchableView.updateSearchMatchesCount(this.searchResults.length);
+    this.#searchableView.updateSearchMatchesCount(this.#searchResults.length);
     this.#updateFlameChartDimmerWithIndices(
       this.#searchDimmer,
       mainMatches.map((m) => m.index),
       networkMatches.map((m) => m.index)
     );
-    if (!shouldJump || !this.searchResults.length) {
+    if (!shouldJump || !this.#searchResults.length) {
       return;
     }
     let selectedIndex = this.#indexOfSearchResult(oldSelectedSearchResult);
     if (selectedIndex === -1) {
-      selectedIndex = jumpBackwards ? this.searchResults.length - 1 : 0;
+      selectedIndex = jumpBackwards ? this.#searchResults.length - 1 : 0;
     }
     this.#selectSearchResult(selectedIndex);
   }
@@ -21679,7 +22195,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     if (!target) {
       return -1;
     }
-    return this.searchResults?.findIndex((result) => {
+    return this.#searchResults?.findIndex((result) => {
       return result.provider === target.provider && result.index === target.index;
     }) ?? -1;
   }
@@ -21690,22 +22206,22 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
    * Public only for tests.
    */
   getSearchResults() {
-    return this.searchResults;
+    return this.#searchResults;
   }
   onSearchCanceled() {
-    if (typeof this.selectedSearchResult !== "undefined") {
-      this.delegate.select(null);
+    if (typeof this.#selectedSearchResult !== "undefined") {
+      this.#delegate.select(null);
     }
-    delete this.searchResults;
-    delete this.selectedSearchResult;
-    delete this.searchRegex;
+    this.#searchResults = void 0;
+    this.#selectedSearchResult = void 0;
+    this.#searchRegex = void 0;
     this.mainFlameChart.showPopoverForSearchResult(null);
     this.networkFlameChart.showPopoverForSearchResult(null);
     this.#updateFlameChartDimmerWithEvents(this.#searchDimmer, null);
   }
   performSearch(searchConfig, shouldJump, jumpBackwards) {
-    this.searchRegex = searchConfig.toSearchRegex().regex;
-    this.updateSearchResults(shouldJump, jumpBackwards);
+    this.#searchRegex = searchConfig.toSearchRegex().regex;
+    this.#updateSearchResults(shouldJump, jumpBackwards);
   }
   togglePopover({ event, show }) {
     const entryIndex = this.mainDataProvider.indexForEvent(event);
@@ -21720,7 +22236,7 @@ var TimelineFlameChartView = class extends TimelineFlameChartViewBase {
     return this.#overlays;
   }
   selectDetailsViewTab(tabName, node) {
-    this.detailsView.selectTab(tabName, node);
+    this.#viewOutput.selectDetailsTab?.(tabName, node);
   }
 };
 var Selection = class {
@@ -21736,41 +22252,41 @@ var FlameChartStyle = {
 };
 var TimelineFlameChartMarker = class {
   #startTime;
-  startOffset;
-  style;
+  #startOffset;
+  #style;
   constructor(startTime, startOffset, style) {
     this.#startTime = startTime;
-    this.startOffset = startOffset;
-    this.style = style;
+    this.#startOffset = startOffset;
+    this.#style = style;
   }
   startTime() {
     return this.#startTime;
   }
   color() {
-    return this.style.color;
+    return this.#style.color;
   }
   title() {
-    if (this.style.lowPriority) {
+    if (this.#style.lowPriority) {
       return null;
     }
-    const startTime = i18n50.TimeUtilities.millisToString(this.startOffset);
-    return i18nString25(UIStrings25.sAtS, { PH1: this.style.title, PH2: startTime });
+    const startTime = i18n50.TimeUtilities.millisToString(this.#startOffset);
+    return i18nString25(UIStrings25.sAtS, { PH1: this.#style.title, PH2: startTime });
   }
   draw(context, x, _height, pixelsPerMillisecond) {
     const lowPriorityVisibilityThresholdInPixelsPerMs = 4;
-    if (this.style.lowPriority && pixelsPerMillisecond < lowPriorityVisibilityThresholdInPixelsPerMs) {
+    if (this.#style.lowPriority && pixelsPerMillisecond < lowPriorityVisibilityThresholdInPixelsPerMs) {
       return;
     }
-    if (!this.style.tall) {
+    if (!this.#style.tall) {
       return;
     }
     context.save();
-    context.strokeStyle = this.style.color;
-    context.lineWidth = this.style.lineWidth;
-    context.translate(this.style.lineWidth < 1 || this.style.lineWidth & 1 ? 0.5 : 0, 0.5);
+    context.strokeStyle = this.#style.color;
+    context.lineWidth = this.#style.lineWidth;
+    context.translate(this.#style.lineWidth < 1 || this.#style.lineWidth & 1 ? 0.5 : 0, 0.5);
     context.beginPath();
     context.moveTo(x, 0);
-    context.setLineDash(this.style.dashStyle);
+    context.setLineDash(this.#style.dashStyle);
     context.lineTo(x, context.canvas.height);
     context.stroke();
     context.restore();
@@ -21790,6 +22306,9 @@ function groupForLevel(groups, level) {
 }
 var Events2 = /* @__PURE__ */ ((Events4) => {
   Events4["ENTRY_LABEL_ANNOTATION_CLICKED"] = "EntryLabelAnnotationClicked";
+  Events4["MAIN_ENTRY_HOVERED"] = "MainEntryHovered";
+  Events4["TIME_RANGE_MOUSE_OVER"] = "TimeRangeMouseOver";
+  Events4["TIME_RANGE_MOUSE_OUT"] = "TimeRangeMouseOut";
   return Events4;
 })(Events2 || {});
 
@@ -22048,9 +22567,9 @@ var TimelineFlameChartDataProvider = class extends Common17.ObjectWrapper.Object
     );
     this.dispatchEventToListeners("DataChanged" /* DATA_CHANGED */);
   }
-  modifyTree(action2, entryIndex) {
+  modifyTree(action3, entryIndex) {
     const entry = this.entryData[entryIndex];
-    ModificationsManager.activeManager()?.getEntriesFilter().applyFilterAction({ type: action2, entry });
+    ModificationsManager.activeManager()?.getEntriesFilter().applyFilterAction({ type: action3, entry });
     this.timelineData(true);
     this.buildFlowForInitiator(entryIndex);
     this.dispatchEventToListeners("DataChanged" /* DATA_CHANGED */);
@@ -22452,15 +22971,15 @@ var TimelineFlameChartDataProvider = class extends Common17.ObjectWrapper.Object
     for (const warningElement of warningElements) {
       warningElement.classList.add("popoverinfo-warning");
     }
-    return html13`
+    return html16`
       <style>${timelineFlamechartPopover_css_default}</style>
       <div class="timeline-flamechart-popover">
         <span class=${timeElementClassName}>${time}</span>
         <span class="popoverinfo-title">${title}</span>
         ${warningElements}
         ${additionalContent.map((elem) => {
-      const widget5 = UI19.Widget.Widget.get(elem);
-      return widget5 ? UI19.Widget.widget(UI19.Widget.WrapperWidget, { widget: widget5 }) : elem;
+      const widget8 = UI19.Widget.Widget.get(elem);
+      return widget8 ? html16`<div ${UI19.Widget.widget(UI19.Widget.WrapperWidget, { widget: widget8 })}></div>` : elem;
     })}
       </div>`;
   }
@@ -22470,7 +22989,7 @@ var TimelineFlameChartDataProvider = class extends Common17.ObjectWrapper.Object
     if (!hiddenEntriesAmount) {
       return null;
     }
-    return html13`
+    return html16`
       <style>${timelineFlamechartPopover_css_default}</style>
       <div class="timeline-flamechart-popover">
         <span class="popoverinfo-title">${hiddenEntriesAmount} hidden</span>
@@ -23024,8 +23543,8 @@ var TimingsTrackAppender = class {
 // ../../front_end/panels/timeline/CompatibilityTracksAppender.ts
 import * as TimelineUtils from "./utils/utils.js";
 function renderPopoverUrl(input, _output, target) {
-  render12(
-    html14`<div><span class="popoverinfo-url-path">${input.path}</span><span class="popoverinfo-url-origin">(${input.originWithEntity})</span></div>`,
+  render15(
+    html17`<div><span class="popoverinfo-url-path">${input.path}</span><span class="popoverinfo-url-origin">(${input.originWithEntity})</span></div>`,
     target
   );
 }
@@ -23202,7 +23721,7 @@ var CompatibilityTracksAppender = class {
       }
     };
     const threads = Trace37.Handlers.Threads.threadsInTrace(this.#parsedTrace.data);
-    const showAllEvents = Common18.Settings.Settings.instance().resolve(SettingsUI7.TimelineSettings.timelineShowAllEventsSettingDescriptor).get();
+    const showAllEvents = Common18.Settings.Settings.instance().resolve(SettingsUI5.TimelineSettings.timelineShowAllEventsSettingDescriptor).get();
     for (const { pid, tid, name, type, entries, tree } of threads) {
       if (this.#parsedTrace.data.Meta.traceIsGeneric) {
         this.#threadAppenders.push(new ThreadAppender(

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, beforeEach, describe, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from './common.js';
 const InMemoryStorage = Common.Settings.InMemoryStorage;
@@ -20,7 +20,6 @@ describe('VersionController', () => {
             syncedStorage,
             globalStorage,
             localStorage,
-            settingRegistrations: Common.SettingRegistration.getRegisteredSettings(),
             runSettingsMigration: false,
             console: new Common.Console.Console(),
         });
@@ -304,7 +303,6 @@ describe('updateVersionFrom37To38', () => {
             syncedStorage,
             globalStorage,
             localStorage,
-            settingRegistrations: Common.SettingRegistration.getRegisteredSettings(),
             runSettingsMigration: false,
             console: new Common.Console.Console(),
         });
@@ -357,7 +355,6 @@ describe('updateVersionFrom37To38', () => {
             syncedStorage,
             globalStorage,
             localStorage,
-            settingRegistrations: [],
             runSettingsMigration: true,
             console: new Common.Console.Console(),
         });
@@ -376,14 +373,10 @@ describe('updateVersionFrom38To39', () => {
             syncedStorage,
             globalStorage,
             localStorage,
-            settingRegistrations: Common.SettingRegistration.getRegisteredSettings(),
             runSettingsMigration: false,
             console: new Common.Console.Console(),
         });
         setting = settings.createSetting('preferred-network-condition', { title: 'Offline', i18nTitleKey: 'Offline' });
-    });
-    afterEach(() => {
-        Common.Settings.resetSettings(); // Clear SettingsRegistrations.
     });
     it('renames the preferred-network-condition for "Slow 3G"', async () => {
         setting.set({ title: 'Slow 3G', i18nTitleKey: 'Slow 3G' });
@@ -431,7 +424,6 @@ describe('updateVersionFrom38To39', () => {
                 syncedStorage,
                 globalStorage,
                 localStorage,
-                settingRegistrations: Common.SettingRegistration.getRegisteredSettings(),
                 runSettingsMigration: false,
                 console: new Common.Console.Console(),
             });
@@ -478,7 +470,6 @@ describe('updateVersionFrom38To39', () => {
                 syncedStorage,
                 globalStorage,
                 localStorage,
-                settingRegistrations: [],
                 runSettingsMigration: true,
                 console: new Common.Console.Console(),
             });
@@ -567,7 +558,6 @@ describe('updateVersionFrom40To41', () => {
             syncedStorage,
             globalStorage,
             localStorage,
-            settingRegistrations: Common.SettingRegistration.getRegisteredSettings(),
             runSettingsMigration: false,
             console: new Common.Console.Console(),
         });
@@ -621,7 +611,6 @@ describe('updateVersionFrom41To42', () => {
             syncedStorage,
             globalStorage,
             localStorage,
-            settingRegistrations: Common.SettingRegistration.getRegisteredSettings(),
             runSettingsMigration: false,
             console: new Common.Console.Console(),
         });
@@ -664,7 +653,6 @@ describe('access logging', () => {
             syncedStorage,
             globalStorage,
             localStorage,
-            settingRegistrations: Common.SettingRegistration.getRegisteredSettings(),
             logSettingAccess,
             console: new Common.Console.Console(),
         });

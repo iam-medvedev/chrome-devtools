@@ -1436,9 +1436,12 @@ export namespace ProtocolMapping {
       returnType: Protocol.Browser.GetBrowserCommandLineResponse;
     };
     /**
-     * Adds or updates a mock camera in the shared video capture device list for
+     * Adds a mock camera in the shared video capture device list for
      * test automation. The mock camera is not scoped to a particular page or
      * frame and is removed when the DevTools session that created it disconnects.
+     * Returns success after the video capture service confirms registration.
+     * Does not wait for device-list updates or devicechange events in pages.
+     * Registration failures are reported as errors.
      */
     'Browser.addMockCamera': {
       paramsType: [Protocol.Browser.AddMockCameraRequest];
@@ -2590,18 +2593,6 @@ export namespace ProtocolMapping {
      */
     'Emulation.setSafeAreaInsetsOverride': {
       paramsType: [Protocol.Emulation.SetSafeAreaInsetsOverrideRequest];
-      returnType: void;
-    };
-    /**
-     * Overrides virtual keyboard geometry in CSS pixels, relative to the top-level viewport. The
-     * provided rect is used for navigator.virtualKeyboard.boundingRect, geometrychange events, and
-     * env(keyboard-inset-*) values on the inspected frame. The override applies independently of
-     * navigator.virtualKeyboard.overlaysContent so clients can preview overlay geometry without
-     * mutating page state. Values are rounded to the nearest CSS pixel. Omitting the rect clears the
-     * override.
-     */
-    'Emulation.setVirtualKeyboardGeometryOverride': {
-      paramsType: [Protocol.Emulation.SetVirtualKeyboardGeometryOverrideRequest?];
       returnType: void;
     };
     /**

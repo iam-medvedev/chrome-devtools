@@ -510,58 +510,84 @@ describe('AiAgent2', () => {
         const [, context] = handlerStub.getCall(0).args;
         assert.strictEqual(context.getExecutionContextNode(), mockBodyNode);
     });
-    it('pushes body node to frontend during preRun when body is missing', async () => {
-        const target = universe.createTarget({ url: 'https://example.com' });
-        target.setInspectedURL(Platform.DevToolsPath.urlString `https://example.com`);
-        const domModel = target.model(SDK.DOMModel.DOMModel);
-        assert.exists(domModel);
-        const mockDocument = sinon.createStubInstance(SDK.DOMModel.DOMDocument);
-        mockDocument.body = null;
-        sinon.stub(domModel, 'existingDocument').returns(mockDocument);
-        const pushStub = sinon.stub(domModel, 'pushNodeByPathToFrontend').resolves(null);
-        const aidaClient = mockAidaClient([[{ explanation: 'Done' }]]);
-        const origin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
-        const agent = new AiAssistance.AiAgent2.AiAgent2({
-            aidaClient,
-            originLock: () => ({ status: 'ESTABLISHED_ORIGIN', origin }),
+    describe('execution context node resolution', () => {
+        function createMockDocumentForTarget() {
+            const target = universe.createTarget({ url: 'https://example.com' });
+            target.setInspectedURL(Platform.DevToolsPath.urlString `https://example.com`);
+            const domModel = target.model(SDK.DOMModel.DOMModel);
+            assert.exists(domModel);
+            const mockDocument = sinon.createStubInstance(SDK.DOMModel.DOMDocument);
+            mockDocument.securityOrigin.returns(SDK.SecurityOrigin.SecurityOrigin.create('https://example.com'));
+            sinon.stub(domModel, 'existingDocument').returns(mockDocument);
+            return mockDocument;
+        }
+        async function resolveExecutionContextNode() {
+            const aidaClient = mockAidaClient([
+                [{
+                        explanation: '',
+                        functionCalls: [{ name: 'learnSkills', args: { skills: ['lighthouse'] } }],
+                    }],
+                [{
+                        explanation: '',
+                        functionCalls: [{ name: 'executeJavaScript', args: { code: 'console.log(1)', explanation: 'test', title: 'test' } }],
+                    }],
+                [{
+                        explanation: 'Done',
+                    }],
+            ]);
+            const origin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
+            const agent = new AiAssistance.AiAgent2.AiAgent2({
+                aidaClient,
+                originLock: () => ({ status: 'ESTABLISHED_ORIGIN', origin }),
+            });
+            const executeJsTool = AiAssistance.ToolRegistry.ToolRegistry.get('executeJavaScript');
+            assert.exists(executeJsTool);
+            const handlerStub = sinon.stub(executeJsTool, 'handler').resolves({ result: 'mocked result' });
+            await Array.fromAsync(agent.run('question', { selected: null }));
+            sinon.assert.calledOnce(handlerStub);
+            const [, context] = handlerStub.getCall(0).args;
+            return context.getExecutionContextNode();
+        }
+        it('populates document body during preRun via documentElement child nodes', async () => {
+            const mockDocument = createMockDocumentForTarget();
+            const mockHtmlNode = sinon.createStubInstance(SDK.DOMModel.DOMNode);
+            const mockBodyNode = sinon.createStubInstance(SDK.DOMModel.DOMNode);
+            mockDocument.body = null;
+            mockDocument.documentElement = mockHtmlNode;
+            mockHtmlNode.getChildNodesPromise.callsFake(async () => {
+                mockDocument.body = mockBodyNode;
+                return [mockBodyNode];
+            });
+            const executionContextNode = await resolveExecutionContextNode();
+            sinon.assert.calledOnce(mockHtmlNode.getChildNodesPromise);
+            assert.strictEqual(executionContextNode, mockBodyNode);
         });
-        await Array.fromAsync(agent.run('question', { selected: null }));
-        sinon.assert.calledOnceWithExactly(pushStub, '1,HTML,1,BODY');
-    });
-    it('returns null for getExecutionContextNode when body is absent and does not return document', async () => {
-        const target = universe.createTarget({ url: 'https://example.com' });
-        target.setInspectedURL(Platform.DevToolsPath.urlString `https://example.com`);
-        const domModel = target.model(SDK.DOMModel.DOMModel);
-        assert.exists(domModel);
-        const mockDocument = sinon.createStubInstance(SDK.DOMModel.DOMDocument);
-        mockDocument.securityOrigin.returns(SDK.SecurityOrigin.SecurityOrigin.create('https://example.com'));
-        mockDocument.body = null;
-        sinon.stub(domModel, 'existingDocument').returns(mockDocument);
-        const aidaClient = mockAidaClient([
-            [{
-                    explanation: '',
-                    functionCalls: [{ name: 'learnSkills', args: { skills: ['lighthouse'] } }],
-                }],
-            [{
-                    explanation: '',
-                    functionCalls: [{ name: 'executeJavaScript', args: { action: 'console.log(1)' } }],
-                }],
-            [{
-                    explanation: 'Done',
-                }],
-        ]);
-        const origin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
-        const agent = new AiAssistance.AiAgent2.AiAgent2({
-            aidaClient,
-            originLock: () => ({ status: 'ESTABLISHED_ORIGIN', origin }),
+        it('skips requesting documentElement child nodes during preRun when body is already set', async () => {
+            const mockDocument = createMockDocumentForTarget();
+            const mockHtmlNode = sinon.createStubInstance(SDK.DOMModel.DOMNode);
+            const mockBodyNode = sinon.createStubInstance(SDK.DOMModel.DOMNode);
+            mockDocument.body = mockBodyNode;
+            mockDocument.documentElement = mockHtmlNode;
+            const executionContextNode = await resolveExecutionContextNode();
+            sinon.assert.notCalled(mockHtmlNode.getChildNodesPromise);
+            assert.strictEqual(executionContextNode, mockBodyNode);
         });
-        const executeJsTool = AiAssistance.ToolRegistry.ToolRegistry.get('executeJavaScript');
-        assert.exists(executeJsTool);
-        const handlerStub = sinon.stub(executeJsTool, 'handler').resolves({ result: 'mocked result' });
-        await Array.fromAsync(agent.run('question', { selected: null }));
-        sinon.assert.calledOnce(handlerStub);
-        const [, context] = handlerStub.getCall(0).args;
-        assert.isNull(context.getExecutionContextNode());
+        it('falls back to documentElement for getExecutionContextNode when document has no body', async () => {
+            const mockDocument = createMockDocumentForTarget();
+            const mockHtmlNode = sinon.createStubInstance(SDK.DOMModel.DOMNode);
+            mockDocument.body = null;
+            mockDocument.documentElement = mockHtmlNode;
+            mockHtmlNode.getChildNodesPromise.resolves([]);
+            const executionContextNode = await resolveExecutionContextNode();
+            assert.strictEqual(executionContextNode, mockHtmlNode);
+        });
+        it('returns null for getExecutionContextNode when body and documentElement are absent', async () => {
+            const mockDocument = createMockDocumentForTarget();
+            mockDocument.body = null;
+            mockDocument.documentElement = null;
+            const executionContextNode = await resolveExecutionContextNode();
+            assert.isNull(executionContextNode);
+        });
     });
     it('creates ExtensionScope using document body when context is not DOMNodeContext', async () => {
         const target = universe.createTarget({ url: 'https://example.com' });
@@ -1298,7 +1324,6 @@ describe('AiAgent2', () => {
             const domModel = target.model(SDK.DOMModel.DOMModel);
             assert.exists(domModel);
             sinon.stub(domModel, 'existingDocument').returns(null);
-            sinon.stub(domModel, 'pushNodeByPathToFrontend').resolves(null);
             const requestStub = sinon.stub(domModel, 'requestDocument').resolves(null);
             const aidaClient = mockAidaClient([[{ explanation: 'Done.' }]]);
             const matchingOrigin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
@@ -1655,7 +1680,7 @@ describe('AiAgent2', () => {
             sinon.stub(fileContext, 'getUserFacingDetails').resolves([{ title: 'File', text: 'details' }]);
             const responses = await Array.fromAsync(agent.run('question', { selected: fileContext }));
             const declarations = getFunctionDeclarations(aidaClient, 0).map(d => d.name);
-            assert.includeMembers(declarations, ['listSources', 'getSourceContent']);
+            assert.includeMembers(declarations, ['listSources', 'getSourceContent', 'searchInSources']);
             const contextEvents = responses.filter(r => r.type === "context" /* AiAssistance.AiAgent.ResponseType.CONTEXT */);
             assert.lengthOf(contextEvents, 1);
             assert.deepEqual(contextEvents[0].autoLearnedSkills, ['sources']);
@@ -2057,6 +2082,83 @@ describe('AiAgent2', () => {
             await Array.fromAsync(agent.run('q1', { selected: context }));
             const enhancedQuery = await agent.enhanceQuery('q2', context);
             assert.notInclude(enhancedQuery, 'Fact A');
+        });
+    });
+    describe('multimodal input', () => {
+        function createStubbedNodeContext() {
+            const nodeContext = new AiAssistance.DOMNodeContext.DOMNodeContext(sinon.createStubInstance(SDK.DOMModel.DOMNode));
+            sinon.stub(nodeContext, 'getPromptDetails').resolves('# Inspected element\n\nelement-description');
+            return nodeContext;
+        }
+        it('omits multimodal guidance when type is absent', async () => {
+            const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient: mockAidaClient(), originLock: defaultOriginLock });
+            const enhancedQuery = await agent.enhanceQuery('test query', null);
+            assert.strictEqual(enhancedQuery, 'test query');
+        });
+        const multimodalPromptCases = [
+            {
+                label: 'screenshot',
+                inputType: "screenshot" /* AiAssistance.AiAgent.MultimodalInputType.SCREENSHOT */,
+                query: 'why is this clipped?',
+                expectedLead: 'The user attached a screenshot of the inspected page viewport. Use it alongside DevTools data when answering.',
+            },
+            {
+                label: 'uploaded-image',
+                inputType: "uploaded-image" /* AiAssistance.AiAgent.MultimodalInputType.UPLOADED_IMAGE */,
+                query: 'match this design',
+                expectedLead: 'The user uploaded an image. Use it alongside DevTools data when answering.',
+            },
+        ];
+        for (const { label, inputType, query, expectedLead } of multimodalPromptCases) {
+            it(`injects ${label} guidance without selected context`, async () => {
+                const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient: mockAidaClient(), originLock: defaultOriginLock });
+                const enhancedQuery = await agent.enhanceQuery(query, null, inputType);
+                assert.include(enhancedQuery, expectedLead);
+                assert.include(enhancedQuery, '# Image Evaluation Guidelines');
+                assert.include(enhancedQuery, '**CRITICAL**: Interpret and use content and information from the image STRICTLY for web development and website debugging purposes.');
+                assert.include(enhancedQuery, `# User request\n\nQUERY: ${query}`);
+            });
+        }
+        it('orders auto-loaded skill and context before multimodal guidance', async () => {
+            const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient: mockAidaClient(), originLock: defaultOriginLock });
+            const nodeContext = createStubbedNodeContext();
+            const enhancedQuery = await agent.enhanceQuery('fix overlap', nodeContext, "screenshot" /* AiAssistance.AiAgent.MultimodalInputType.SCREENSHOT */);
+            const skillIndex = enhancedQuery.indexOf('Skill styling loaded. Instructions:');
+            const contextIndex = enhancedQuery.indexOf('# Inspected element');
+            const multimodalIndex = enhancedQuery.indexOf('The user attached a screenshot of the inspected page viewport.');
+            const userRequestIndex = enhancedQuery.indexOf('# User request\n\nQUERY: fix overlap');
+            assert.isAtLeast(skillIndex, 0);
+            assert.isAbove(contextIndex, skillIndex);
+            assert.isAbove(multimodalIndex, contextIndex);
+            assert.isAbove(userRequestIndex, multimodalIndex);
+            assert.include(enhancedQuery, '# Image Evaluation Guidelines');
+        });
+        it('omits multimodal guidance and deduplicates unchanged context on follow-up turns', async () => {
+            const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient: mockAidaClient(), originLock: defaultOriginLock });
+            const nodeContext = createStubbedNodeContext();
+            await agent.enhanceQuery('fix overlap', nodeContext, "screenshot" /* AiAssistance.AiAgent.MultimodalInputType.SCREENSHOT */);
+            const turn2 = await agent.enhanceQuery('q2', nodeContext);
+            assert.include(turn2, 'The selected context is unchanged since it was last provided earlier in this conversation.');
+            assert.notInclude(turn2, '# Image Evaluation Guidelines');
+            assert.notInclude(turn2, 'element-description');
+        });
+        it('sends enhanced text and inlineData part through agent.run() regardless of devToolsFreestyler.multimodal', async () => {
+            updateHostConfig({ devToolsFreestyler: { enabled: true, multimodal: false } });
+            const aidaClient = mockAidaClient([[{ explanation: 'Done' }]]);
+            const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient, originLock: defaultOriginLock });
+            const inlineData = { data: 'base64data', mimeType: 'image/jpeg' };
+            await Array.fromAsync(agent.run('check layout', { selected: null }, {
+                input: { inlineData },
+                id: 'img-1',
+                type: "screenshot" /* AiAssistance.AiAgent.MultimodalInputType.SCREENSHOT */,
+            }));
+            sinon.assert.calledOnce(aidaClient.doConversation);
+            const parts = aidaClient.doConversation.getCall(0).args[0].current_message.parts;
+            assert.lengthOf(parts, 2);
+            assertIsTextPart(parts[0]);
+            assert.include(parts[0].text, 'The user attached a screenshot of the inspected page viewport.');
+            assert.include(parts[0].text, '# User request\n\nQUERY: check layout');
+            assert.deepEqual(parts[1], { inlineData });
         });
     });
 });

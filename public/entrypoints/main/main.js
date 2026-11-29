@@ -442,6 +442,7 @@ var GlobalAiButtonToolbarProvider = class {
 var MainImpl_exports = {};
 __export(MainImpl_exports, {
   ConsoleProfileFinishedListener: () => ConsoleProfileFinishedListener,
+  DEFAULT_VIEW: () => DEFAULT_VIEW2,
   MainImpl: () => MainImpl,
   MainMenuItem: () => MainMenuItem,
   PauseListener: () => PauseListener,
@@ -605,7 +606,6 @@ var MainImpl = class _MainImpl {
     const creationOptions = {
       settingsCreationOptions: {
         ...this.createSettingsStorage(prefs),
-        settingRegistrations: Common2.SettingRegistration.getRegisteredSettings(),
         logSettingAccess: VisualLogging2.logSettingAccess,
         runSettingsMigration: !Host.InspectorFrontendHost.isUnderTest()
       },
@@ -1090,9 +1090,93 @@ var SearchActionDelegate = class {
     return false;
   }
 };
+var DEFAULT_VIEW2 = (input, _output, target) => {
+  const onKeyDown = (event) => {
+    if (!(event instanceof KeyboardEvent)) {
+      return;
+    }
+    let dir = 0;
+    if (event.key === "ArrowLeft") {
+      dir = -1;
+    } else if (event.key === "ArrowRight") {
+      dir = 1;
+    } else if (event.key === "ArrowDown") {
+      const contextMenuElement = target.closest(".soft-context-menu");
+      contextMenuElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" }));
+      return;
+    } else {
+      return;
+    }
+    const buttons = Array.from(target.querySelectorAll("devtools-button"));
+    let index = buttons.findIndex((button) => button.hasFocus());
+    index = Platform2.NumberUtilities.clamp(index + dir, 0, buttons.length - 1);
+    buttons[index]?.focus();
+    event.consume(true);
+  };
+  const dockOptions = [
+    {
+      side: UI2.DockController.DockState.UNDOCKED,
+      context: "current-dock-state-undock",
+      title: i18nString2(UIStrings2.undockIntoSeparateWindow),
+      iconName: "dock-window"
+    },
+    {
+      side: UI2.DockController.DockState.LEFT,
+      context: "current-dock-state-left",
+      title: i18nString2(UIStrings2.dockToLeft),
+      iconName: "dock-left"
+    },
+    {
+      side: UI2.DockController.DockState.BOTTOM,
+      context: "current-dock-state-bottom",
+      title: i18nString2(UIStrings2.dockToBottom),
+      iconName: "dock-bottom"
+    },
+    {
+      side: UI2.DockController.DockState.RIGHT,
+      context: "current-dock-state-right",
+      title: i18nString2(UIStrings2.dockToRight),
+      iconName: "dock-right"
+    }
+  ];
+  render2(html2`
+    <span class="dockside-title"
+          title=${i18nString2(UIStrings2.placementOfDevtoolsRelativeToThe, { PH1: input.toggleDockSideShortcutTitle })}>
+      ${i18nString2(UIStrings2.dockSide)}
+    </span>
+    <devtools-toolbar @mousedown=${(event) => event.consume()}>
+      ${dockOptions.map((option) => html2`
+        <devtools-button class="toolbar-button"
+                         jslog=${VisualLogging2.toggle().track({ click: true }).context(option.context)}
+                         title=${option.title}
+                         aria-label=${option.title}
+                         .iconName=${option.iconName}
+                         .toggled=${input.dockSide === option.side}
+                         .toggledIconName=${option.iconName}
+                         .toggleType=${Buttons.Button.ToggleType.PRIMARY}
+                         .variant=${Buttons.Button.Variant.ICON_TOGGLE}
+                         @click=${() => input.onSelectDockSide(option.side)}></devtools-button>
+      `)}
+    </devtools-toolbar>
+  `, target, {
+    container: {
+      classes: ["flex-auto", "flex-centered", "location-menu"],
+      attributes: {
+        jslog: `${VisualLogging2.item("dock-side").track({ keydown: "ArrowDown|ArrowLeft|ArrowRight" })}`,
+        tabindex: "-1",
+        "aria-label": `${i18nString2(UIStrings2.dockSide)} ${i18nString2(UIStrings2.dockSideNavigation)}`
+      },
+      listeners: {
+        keydown: onKeyDown
+      }
+    }
+  });
+};
 var MainMenuItem = class {
   #item;
-  constructor() {
+  #view;
+  constructor(view = DEFAULT_VIEW2) {
+    this.#view = view;
     this.#item = new UI2.Toolbar.ToolbarMenuButton(
       this.#handleContextMenu.bind(this),
       /* isIconDropdown */
@@ -1110,92 +1194,27 @@ var MainMenuItem = class {
   }
   #handleContextMenu(contextMenu) {
     const dockController = UI2.DockController.DockController.instance();
-    if (dockController.canDock()) {
-      const dockItemElement = document.createElement("div");
-      dockItemElement.classList.add("flex-auto", "flex-centered", "location-menu");
-      dockItemElement.setAttribute(
-        "jslog",
-        `${VisualLogging2.item("dock-side").track({ keydown: "ArrowDown|ArrowLeft|ArrowRight" })}`
-      );
-      dockItemElement.tabIndex = -1;
-      UI2.ARIAUtils.setLabel(dockItemElement, UIStrings2.dockSide + UIStrings2.dockSideNavigation);
-      const [toggleDockSideShortcut] = UI2.ShortcutRegistry.ShortcutRegistry.instance().shortcutsForAction("main.toggle-dock");
-      render2(html2`
-        <span class="dockside-title"
-              title=${i18nString2(UIStrings2.placementOfDevtoolsRelativeToThe, { PH1: toggleDockSideShortcut.title() })}>
-          ${i18nString2(UIStrings2.dockSide)}
-        </span>
-        <devtools-toolbar @mousedown=${(event) => event.consume()}>
-          <devtools-button class="toolbar-button"
-                           jslog=${VisualLogging2.toggle().track({ click: true }).context("current-dock-state-undock")}
-                           title=${i18nString2(UIStrings2.undockIntoSeparateWindow)}
-                           aria-label=${i18nString2(UIStrings2.undockIntoSeparateWindow)}
-                           .iconName=${"dock-window"}
-                           .toggled=${dockController.dockSide() === UI2.DockController.DockState.UNDOCKED}
-                           .toggledIconName=${"dock-window"}
-                           .toggleType=${Buttons.Button.ToggleType.PRIMARY}
-                           .variant=${Buttons.Button.Variant.ICON_TOGGLE}
-                           @click=${setDockSide.bind(null, UI2.DockController.DockState.UNDOCKED)}></devtools-button>
-          <devtools-button class="toolbar-button"
-                           jslog=${VisualLogging2.toggle().track({ click: true }).context("current-dock-state-left")}
-                           title=${i18nString2(UIStrings2.dockToLeft)}
-                           aria-label=${i18nString2(UIStrings2.dockToLeft)}
-                           .iconName=${"dock-left"}
-                           .toggled=${dockController.dockSide() === UI2.DockController.DockState.LEFT}
-                           .toggledIconName=${"dock-left"}
-                           .toggleType=${Buttons.Button.ToggleType.PRIMARY}
-                           .variant=${Buttons.Button.Variant.ICON_TOGGLE}
-                           @click=${setDockSide.bind(null, UI2.DockController.DockState.LEFT)}></devtools-button>
-          <devtools-button class="toolbar-button"
-                           jslog=${VisualLogging2.toggle().track({ click: true }).context("current-dock-state-bottom")}
-                           title=${i18nString2(UIStrings2.dockToBottom)}
-                           aria-label=${i18nString2(UIStrings2.dockToBottom)}
-                           .iconName=${"dock-bottom"}
-                           .toggled=${dockController.dockSide() === UI2.DockController.DockState.BOTTOM}
-                           .toggledIconName=${"dock-bottom"}
-                           .toggleType=${Buttons.Button.ToggleType.PRIMARY}
-                           .variant=${Buttons.Button.Variant.ICON_TOGGLE}
-                           @click=${setDockSide.bind(null, UI2.DockController.DockState.BOTTOM)}></devtools-button>
-          <devtools-button class="toolbar-button"
-                           jslog=${VisualLogging2.toggle().track({ click: true }).context("current-dock-state-right")}
-                           title=${i18nString2(UIStrings2.dockToRight)}
-                           aria-label=${i18nString2(UIStrings2.dockToRight)}
-                           .iconName=${"dock-right"}
-                           .toggled=${dockController.dockSide() === UI2.DockController.DockState.RIGHT}
-                           .toggledIconName=${"dock-right"}
-                           .toggleType=${Buttons.Button.ToggleType.PRIMARY}
-                           .variant=${Buttons.Button.Variant.ICON_TOGGLE}
-                           @click=${setDockSide.bind(null, UI2.DockController.DockState.RIGHT)}></devtools-button>
-        </devtools-toolbar>
-      `, dockItemElement, { host: this });
-      dockItemElement.addEventListener("keydown", (event) => {
-        let dir = 0;
-        if (event.key === "ArrowLeft") {
-          dir = -1;
-        } else if (event.key === "ArrowRight") {
-          dir = 1;
-        } else if (event.key === "ArrowDown") {
-          const contextMenuElement = dockItemElement.closest(".soft-context-menu");
-          contextMenuElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" }));
-          return;
-        } else {
-          return;
-        }
-        const buttons = Array.from(dockItemElement.querySelectorAll("devtools-button"));
-        let index = buttons.findIndex((button2) => button2.hasFocus());
-        index = Platform2.NumberUtilities.clamp(index + dir, 0, buttons.length - 1);
-        buttons[index].focus();
-        event.consume(true);
-      });
-      contextMenu.headerSection().appendCustomItem(dockItemElement, "dock-side");
-    }
     const button = this.#item.element;
-    function setDockSide(side) {
+    const setDockSide = (side) => {
       if (dockController.dockSide() !== UI2.DockController.DockState.UNDOCKED && side !== UI2.DockController.DockState.UNDOCKED) {
         void dockController.once(UI2.DockController.Events.AFTER_DOCK_SIDE_CHANGED).then(() => button.focus());
       }
       dockController.setDockSide(side);
       contextMenu.discard();
+    };
+    if (dockController.canDock()) {
+      const [toggleDockSideShortcut] = UI2.ShortcutRegistry.ShortcutRegistry.instance().shortcutsForAction("main.toggle-dock");
+      const dockItemElement = document.createElement("div");
+      this.#view(
+        {
+          dockSide: dockController.dockSide(),
+          toggleDockSideShortcutTitle: toggleDockSideShortcut?.title() ?? "",
+          onSelectDockSide: setDockSide
+        },
+        void 0,
+        dockItemElement
+      );
+      contextMenu.headerSection().appendCustomItem(dockItemElement, "dock-side");
     }
     contextMenu.defaultSection().appendAction(
       "freestyler.main-menu",

@@ -12,7 +12,6 @@ export declare class ProfilesPanel extends UI.Panel.PanelWithSidebar implements 
     profileViews: HTMLDivElement;
     readonly toolbarElement: HTMLDivElement;
     toggleRecordAction: UI.ActionRegistration.Action;
-    readonly toggleRecordButton: UI.Toolbar.ToolbarButton;
     readonly profileViewToolbar: UI.Toolbar.Toolbar;
     profileGroups: Record<string, ProfileGroup>;
     launcherView: ProfileLauncherView;
@@ -22,14 +21,14 @@ export declare class ProfilesPanel extends UI.Panel.PanelWithSidebar implements 
         view: UI.Widget.Widget;
     }>;
     typeIdToSidebarSection: Record<string, ProfileTypeSidebarSection>;
-    fileSelectorElement: HTMLInputElement;
     selectedProfileType?: ProfileType;
     static get registry(): ProfileTypeRegistry;
+    static resetRegistryForTest(): void;
     constructor(name: string, recordingActionId: string);
+    performUpdate(): void;
     get profileTypes(): ProfileType[];
     onKeyDown(event: KeyboardEvent): void;
     searchableView(): UI.SearchableView.SearchableView | null;
-    createFileSelectorElement(): void;
     findProfileTypeByExtension(fileName: string): ProfileType | null;
     loadFromFile(file: File): Promise<void>;
     toggleRecord(): boolean;

@@ -69,4 +69,21 @@ export function formatFailedTestsSummary(failedTestIds) {
     }
     return `\nFailed tests (${ids.length}):\n${ids.map(id => `  ${id}`).join('\n')}\n\nTo rerun:\n  scripts/tools/dt.py test ${ids.join(' ')}\n\n`;
 }
+export function checkForDuplicateTestIds(testIds) {
+    const seenTestIds = new Set();
+    for (const testId of testIds) {
+        if (seenTestIds.has(testId)) {
+            throw new Error(`Duplicate test ${testId}`);
+        }
+        seenTestIds.add(testId);
+    }
+}
+export function listContainsTestOrSuite(list, testId) {
+    for (const item of list) {
+        if (testId === item || testId.startsWith(`${item}:`)) {
+            return true;
+        }
+    }
+    return false;
+}
 //# sourceMappingURL=TestIdGeneration.js.map

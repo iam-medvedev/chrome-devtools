@@ -68,7 +68,6 @@ function createStubBreakpointManagerAndSettings() {
         syncedStorage: dummyStorage,
         globalStorage: dummyStorage,
         localStorage: dummyStorage,
-        settingRegistrations: Common.SettingRegistration.getRegisteredSettings(),
         console: Common.Console.Console.instance(),
     });
     return { breakpointManager, settings };

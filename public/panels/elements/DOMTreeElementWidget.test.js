@@ -1396,6 +1396,111 @@ describeWithEnvironment('DOMTreeElementWidget issue management', () => {
         assert.isTrue(tagElement.classList.contains('violating-element'));
         assert.deepEqual(domIssuesManager.issuesForNode(labelNode), [issue]);
     });
+    it('highlights the tag name of the parent element for an issue on an inlined text node', async () => {
+        const divNode = SDK.DOMModel.DOMNode.create(testDomModel, labelNode.ownerDocument, false, {
+            nodeId: 3,
+            backendNodeId: 3,
+            nodeType: Node.ELEMENT_NODE,
+            nodeName: 'DIV',
+            localName: 'div',
+            nodeValue: '',
+            childNodeCount: 1,
+            children: [{
+                    nodeId: 4,
+                    backendNodeId: 4,
+                    nodeType: Node.TEXT_NODE,
+                    nodeName: '#text',
+                    localName: '',
+                    nodeValue: 'bad element',
+                }],
+        });
+        const textNode = divNode.firstChild;
+        assert.exists(textNode);
+        SDK.DOMModel.DeferredDOMNode.prototype.resolvePromise.resolves(textNode);
+        widget.node = divNode;
+        widget.performUpdate();
+        const tagElement = widget.contentElement.querySelectorAll('.webkit-html-tag-name')[0];
+        assert.strictEqual(tagElement.textContent, 'div');
+        assert.isFalse(tagElement.classList.contains('violating-element'));
+        const inspectorIssue = {
+            code: "ElementAccessibilityIssue" /* Protocol.Audits.InspectorIssueCode.ElementAccessibilityIssue */,
+            details: {
+                elementAccessibilityIssueDetails: {
+                    nodeId: 4,
+                    elementAccessibilityIssueReason: "DisallowedSelectChild" /* Protocol.Audits.ElementAccessibilityIssueReason.DisallowedSelectChild */,
+                    hasDisallowedAttributes: false,
+                },
+            },
+        };
+        const issue = IssuesManager.ElementAccessibilityIssue.ElementAccessibilityIssue.fromInspectorIssue(mockModel, inspectorIssue)[0];
+        const issueAdded = domIssuesManager.once("DOMIssueAdded" /* IssuesManager.DOMIssuesManager.Events.DOM_ISSUE_ADDED */);
+        issuesManager.dispatchEventToListeners("IssueAdded" /* IssuesManager.IssuesManager.Events.ISSUE_ADDED */, { issuesModel: mockModel, issue });
+        assert.strictEqual((await issueAdded).node, textNode);
+        assert.isTrue(tagElement.classList.contains('violating-element'));
+        assert.deepEqual(domIssuesManager.issuesForNode(divNode), []);
+        assert.deepEqual(widget.issues, [issue]);
+    });
+    it('highlights a standalone text node row for an issue on that text node', async () => {
+        const selectNode = SDK.DOMModel.DOMNode.create(testDomModel, labelNode.ownerDocument, false, {
+            nodeId: 3,
+            backendNodeId: 3,
+            nodeType: Node.ELEMENT_NODE,
+            nodeName: 'SELECT',
+            localName: 'select',
+            nodeValue: '',
+            childNodeCount: 2,
+            children: [
+                {
+                    nodeId: 4,
+                    backendNodeId: 4,
+                    nodeType: Node.ELEMENT_NODE,
+                    nodeName: 'OPTION',
+                    localName: 'option',
+                    nodeValue: '',
+                    childNodeCount: 0,
+                },
+                {
+                    nodeId: 5,
+                    backendNodeId: 5,
+                    nodeType: Node.TEXT_NODE,
+                    nodeName: '#text',
+                    localName: '',
+                    nodeValue: 'Stray select text',
+                },
+            ],
+        });
+        const textNode = selectNode.children()?.[1];
+        assert.exists(textNode);
+        SDK.DOMModel.DeferredDOMNode.prototype.resolvePromise.resolves(textNode);
+        widget.node = textNode;
+        widget.performUpdate();
+        const textElement = widget.contentElement.querySelector('.webkit-html-text-node');
+        assert.exists(textElement);
+        assert.strictEqual(textElement.textContent, 'Stray select text');
+        assert.isFalse(textElement.classList.contains('violating-element'));
+        const inspectorIssue = {
+            code: "ElementAccessibilityIssue" /* Protocol.Audits.InspectorIssueCode.ElementAccessibilityIssue */,
+            details: {
+                elementAccessibilityIssueDetails: {
+                    nodeId: 5,
+                    elementAccessibilityIssueReason: "DisallowedSelectChild" /* Protocol.Audits.ElementAccessibilityIssueReason.DisallowedSelectChild */,
+                    hasDisallowedAttributes: false,
+                },
+            },
+        };
+        const issue = IssuesManager.ElementAccessibilityIssue.ElementAccessibilityIssue.fromInspectorIssue(mockModel, inspectorIssue)[0];
+        const issueAdded = domIssuesManager.once("DOMIssueAdded" /* IssuesManager.DOMIssuesManager.Events.DOM_ISSUE_ADDED */);
+        issuesManager.dispatchEventToListeners("IssueAdded" /* IssuesManager.IssuesManager.Events.ISSUE_ADDED */, { issuesModel: mockModel, issue });
+        assert.strictEqual((await issueAdded).node, textNode);
+        assert.isTrue(textElement.classList.contains('violating-element'));
+        assert.deepEqual(widget.issues, [issue]);
+        issue.setHidden(true);
+        const issueRemoved = domIssuesManager.once("DOMIssueRemoved" /* IssuesManager.DOMIssuesManager.Events.DOM_ISSUE_REMOVED */);
+        issuesManager.dispatchEventToListeners("IssueHiddenStatusUpdated" /* IssuesManager.IssuesManager.Events.ISSUE_HIDDEN_STATUS_UPDATED */, { issue });
+        assert.strictEqual((await issueRemoved).node, textNode);
+        assert.isFalse(textElement.classList.contains('violating-element'));
+        assert.deepEqual(widget.issues, []);
+    });
     it('adds attribute-specific issue to tree element and highlights attribute name', async () => {
         const inspectorIssue = {
             code: "GenericIssue" /* Protocol.Audits.InspectorIssueCode.GenericIssue */,

@@ -157,6 +157,7 @@ class SummaryTabWidget extends UI.Widget.VBox {
 }
 const TimelineDetailsPaneBase = Common.ObjectWrapper.eventMixin(UI.Widget.VBox);
 export class TimelineDetailsPane extends TimelineDetailsPaneBase {
+    delegate;
     #summaryTabView;
     #detailsLinkifier = new Components.Linkifier.Linkifier();
     tabbedPane;
@@ -189,6 +190,7 @@ export class TimelineDetailsPane extends TimelineDetailsPaneBase {
     #debouncedUpdateContentsFromWindow = Common.Debouncer.debounce(() => this.updateContentsFromWindow(), 100);
     lazySelectorStatsView;
     #parsedTrace = null;
+    #modelInput;
     #eventToRelatedInsightsMap = null;
     #onTraceBoundsChangeBound = this.#onTraceBoundsChange.bind(this);
     #boundsStateWhenHidden;
@@ -213,8 +215,11 @@ export class TimelineDetailsPane extends TimelineDetailsPaneBase {
         });
         return pane;
     }
-    constructor(delegate, summaryTabView = SUMMARY_TAB_VIEW) {
-        super();
+    constructor(delegateOrElement, summaryTabView = SUMMARY_TAB_VIEW) {
+        super(delegateOrElement instanceof HTMLElement ? delegateOrElement : undefined);
+        if (delegateOrElement && !(delegateOrElement instanceof HTMLElement)) {
+            this.delegate = delegateOrElement;
+        }
         this.#summaryTabView = summaryTabView;
         this.registerRequiredCSS(detailsViewStyles);
         this.element.classList.add('timeline-details');
@@ -230,7 +235,9 @@ export class TimelineDetailsPane extends TimelineDetailsPaneBase {
         const callTreeView = new CallTreeTimelineTreeView();
         this.appendTab(Tab.CallTree, i18nString(UIStrings.callTree), callTreeView);
         this.rangeDetailViews.set(Tab.CallTree, callTreeView);
-        const eventsView = new EventsTimelineTreeView(delegate);
+        const eventsView = new EventsTimelineTreeView({
+            highlightEvent: event => this.delegate?.highlightEvent(event),
+        });
         this.appendTab(Tab.EventLog, i18nString(UIStrings.eventLog), eventsView);
         this.rangeDetailViews.set(Tab.EventLog, eventsView);
         // Listeners for hover dimming
@@ -393,7 +400,17 @@ export class TimelineDetailsPane extends TimelineDetailsPaneBase {
             }
         }
     }
+    set model(data) {
+        if (this.#modelInput && this.#modelInput.parsedTrace === data.parsedTrace &&
+            this.#modelInput.selectedEvents === data.selectedEvents &&
+            this.#modelInput.eventToRelatedInsightsMap === data.eventToRelatedInsightsMap &&
+            this.#modelInput.entityMapper === data.entityMapper) {
+            return;
+        }
+        void this.setModel(data);
+    }
     async setModel(data) {
+        this.#modelInput = data;
         if (this.#parsedTrace !== data.parsedTrace) {
             // Clear the selector stats view, so the next time the user views it we
             // reconstruct it with the new trace data.
@@ -427,23 +444,27 @@ export class TimelineDetailsPane extends TimelineDetailsPaneBase {
         // `setSelection(null)` short-circuits without updating the summary pane when any
         // of these dependencies are missing, so trigger the update directly.
         if (!this.#parsedTrace || !this.#selectedEvents || !TraceBounds.TraceBounds.BoundsManager.instance().state()) {
+            this.#closeExtraTabs();
             void this.updateSummaryPane();
         }
         this.lazyPaintProfilerView = null;
         this.lazyLayersView = null;
         await this.setSelection(null);
     }
-    /**
-     * Updates the UI shown in the Summary tab. If the summary tab is not
-     * currently selected, the update is deferred until the tab becomes active.
-     */
-    async updateSummaryPane() {
+    #closeExtraTabs() {
+        this.#summaryNeedsUpdate = false;
         const allTabs = this.tabbedPane.otherTabs(Tab.Details);
         for (let i = 0; i < allTabs.length; ++i) {
             if (!this.rangeDetailViews.has(allTabs[i])) {
                 this.tabbedPane.closeTab(allTabs[i]);
             }
         }
+    }
+    /**
+     * Updates the UI shown in the Summary tab. If the summary tab is not
+     * currently selected, the update is deferred until the tab becomes active.
+     */
+    async updateSummaryPane() {
         if (this.#selectedTab() !== Tab.Details) {
             this.#summaryNeedsUpdate = true;
             return;
@@ -494,6 +515,7 @@ export class TimelineDetailsPane extends TimelineDetailsPaneBase {
     scheduleUpdateContentsFromWindow(forceImmediateUpdate = false) {
         if (!this.#parsedTrace) {
             this.#hasPendingWindowUpdate = false;
+            this.#closeExtraTabs();
             void this.updateSummaryPane();
             return;
         }
@@ -536,8 +558,12 @@ export class TimelineDetailsPane extends TimelineDetailsPaneBase {
         this.#summary.eventToRelatedInsightsMap = this.#eventToRelatedInsightsMap;
         this.#summary.linkifier = this.#detailsLinkifier;
         this.#summary.target = targetForEvent(this.#parsedTrace, event);
-        await this.updateSummaryPane();
+        this.#closeExtraTabs();
+        if (Trace.Types.Events.isLegacyTimelineFrame(event)) {
+            this.#addLayerTreeForSelectedFrame(event);
+        }
         this.appendExtraDetailsTabsForTraceEvent(event);
+        await this.updateSummaryPane();
     }
     async setSelection(selection) {
         if (!this.#parsedTrace) {
@@ -557,9 +583,6 @@ export class TimelineDetailsPane extends TimelineDetailsPaneBase {
             // Cancel any pending debounced range stats update
             this.#debouncedUpdateContentsFromWindow.cancel();
             this.#hasPendingWindowUpdate = false;
-            if (Trace.Types.Events.isLegacyTimelineFrame(selection.event)) {
-                this.#addLayerTreeForSelectedFrame(selection.event);
-            }
             await this.#setSelectionForTraceEvent(selection.event);
         }
         else if (selectionIsRange(selection)) {
@@ -705,7 +728,7 @@ export class TimelineDetailsPane extends TimelineDetailsPaneBase {
             endTime,
             selection: this.#selection,
         };
-        await this.updateSummaryPane();
+        this.#closeExtraTabs();
         // Find all recalculate style events data from range
         const isSelectorStatsEnabled = Common.Settings.Settings.instance()
             .resolve(SettingsUI.TimelineSettings.timelineCaptureSelectorStatsSettingDescriptor)
@@ -716,6 +739,7 @@ export class TimelineDetailsPane extends TimelineDetailsPaneBase {
                 this.showAggregatedSelectorStats(eventsInRange);
             }
         }
+        await this.updateSummaryPane();
     }
 }
 function generateRangeSummaryDetails(input) {

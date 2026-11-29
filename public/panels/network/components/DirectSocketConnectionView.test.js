@@ -40,12 +40,13 @@ function createNetworkRequest() {
 let view;
 let socketConnectionView;
 describeWithEnvironment('DirectSocketConnectionView', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
         setUpEnvironment();
         view = createViewFunctionStub(NetworkComponents.DirectSocketConnectionView.DirectSocketConnectionView);
         socketConnectionView =
             new NetworkComponents.DirectSocketConnectionView.DirectSocketConnectionView(createNetworkRequest(), view);
         socketConnectionView.wasShown();
+        await view.nextInput;
     });
     const categoryName = NetworkComponents.DirectSocketConnectionView.CATEGORY_NAME_GENERAL;
     describe('Category toggle', () => {

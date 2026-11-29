@@ -7,7 +7,7 @@ import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
-import { getCleanTextContentFromElements, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
+import { assertScreenshot, doubleRaf, getCleanTextContentFromElements, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
 import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { setUpEnvironment } from '../../testing/OverridesHelpers.js';
@@ -254,6 +254,60 @@ describeWithEnvironment('ServiceWorkerCacheView', function () {
         requestView.requestUpdate();
         await viewStub.nextInput;
         assert.strictEqual(viewStub.input.selectedTabId, 'headers');
+    });
+    async function renderPopulatedCacheViewForScreenshot() {
+        const originalToLocaleString = Date.prototype.toLocaleString;
+        sinon.stub(Date.prototype, 'toLocaleString').callsFake(function () {
+            return originalToLocaleString.call(this, 'en-US', { timeZone: 'UTC' });
+        });
+        const storageBucketsModel = target.model(SDK.StorageBucketsModel.StorageBucketsModel);
+        assert.isNotNull(storageBucketsModel);
+        sinon.stub(storageBucketsModel, 'getBucketByName').returns({
+            bucket: { storageKey: testStorageKey, name: 'test-bucket' },
+            id: 'id',
+            expiration: 42,
+            quota: 1024,
+            persistent: true,
+            durability: 'strict',
+        });
+        cacheEntries = [
+            createTestEntry(),
+            createTestEntry({
+                requestURL: 'https://example.com/image.png',
+                responseType: 'opaqueResponse',
+                responseHeaders: [{ name: 'content-type', value: 'image/png' }],
+            }),
+        ];
+        const view = new Application.ServiceWorkerCacheViews.ServiceWorkerCacheView(cacheStorageModel, cache);
+        const updatedPromise = waitForUpdate(view);
+        renderElementIntoDOM(view, { includeCommonStyles: true, width: '800px', height: '550px' });
+        await updatedPromise;
+        await UI.Widget.Widget.allUpdatesComplete;
+        return view;
+    }
+    it('renders cache entries and preview pane cleanly', async () => {
+        const view = await renderPopulatedCacheViewForScreenshot();
+        try {
+            await doubleRaf();
+            await assertScreenshot('application/service-worker-cache-view.png');
+        }
+        finally {
+            view.detach();
+        }
+    });
+    it('renders selected cache entry preview cleanly', async () => {
+        const view = await renderPopulatedCacheViewForScreenshot();
+        try {
+            const row = view.element.querySelector('devtools-data-grid table tr:nth-of-type(2)');
+            assert.isNotNull(row);
+            row.dispatchEvent(new Event('select'));
+            await UI.Widget.Widget.allUpdatesComplete;
+            await doubleRaf();
+            await assertScreenshot('application/service-worker-cache-view-selected.png');
+        }
+        finally {
+            view.detach();
+        }
     });
 });
 //# sourceMappingURL=ServiceWorkerCacheViews.test.js.map

@@ -2504,6 +2504,8 @@ var SuppressedError2 = globalThis.SuppressedError ?? SuppressedErrorPolyfill;
 var EventEmitter = class {
   #emitter;
   #handlers = /* @__PURE__ */ new Map();
+  // Maps the handlers registered by `once` to the handlers passed to it.
+  #onceHandlers = /* @__PURE__ */ new WeakMap();
   #logger;
   /**
    * If you pass an emitter, the returned emitter will wrap the passed emitter.
@@ -2545,7 +2547,10 @@ var EventEmitter = class {
       this.#handlers.delete(type);
       return this;
     }
-    const index = handlers.lastIndexOf(handler);
+    let index = handlers.length - 1;
+    while (index > -1 && handlers[index] !== handler && this.#onceHandlers.get(handlers[index]) !== handler) {
+      index--;
+    }
     if (index > -1) {
       this.#emitter.off(type, ...handlers.splice(index, 1));
     }
@@ -2573,7 +2578,13 @@ var EventEmitter = class {
       handler(...args);
       this.off(type, onceHandler);
     };
-    return this.on(type, onceHandler);
+    const handlerCount = this.#handlers.get(type)?.length ?? 0;
+    this.on(type, onceHandler);
+    const handlers = this.#handlers.get(type);
+    if (handlers && handlers.length === handlerCount + 1) {
+      this.#onceHandlers.set(handlers[handlers.length - 1], handler);
+    }
+    return this;
   }
   /**
    * Gets the number of listeners for a given event.
@@ -3443,7 +3454,7 @@ function mergeUint8Arrays(items) {
 }
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/util/version.js
-var packageVersion = "25.18.1";
+var packageVersion = "25.19.0";
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/common/PDFOptions.js
 var paperFormats = {
@@ -3567,6 +3578,15 @@ function evaluationString(fun, ...args) {
   function serializeArgument(arg) {
     if (Object.is(arg, void 0)) {
       return "undefined";
+    }
+    if (Object.is(arg, -0)) {
+      return "-0";
+    }
+    if (typeof arg === "number" && !Number.isFinite(arg)) {
+      return String(arg);
+    }
+    if (typeof arg === "bigint") {
+      return `${arg}n`;
     }
     return JSON.stringify(arg);
   }
@@ -3786,6 +3806,130 @@ function assertSupportedUrlRestrictions(options) {
   }
 }
 
+// ../../front_end/third_party/puppeteer/package/lib/puppeteer/util/Deferred.js
+var Deferred = class _Deferred {
+  static create(opts) {
+    return new _Deferred(opts);
+  }
+  static async race(awaitables) {
+    const deferredWithTimeout = /* @__PURE__ */ new Set();
+    try {
+      const promises = awaitables.map((value) => {
+        if (value instanceof _Deferred) {
+          if (value.#timeoutId) {
+            deferredWithTimeout.add(value);
+          }
+          return value.valueOrThrow();
+        }
+        return value;
+      });
+      return await Promise.race(promises);
+    } finally {
+      for (const deferred of deferredWithTimeout) {
+        deferred.reject(new Error("Timeout cleared"));
+      }
+    }
+  }
+  #isResolved = false;
+  #isRejected = false;
+  #value;
+  // SAFETY: This is ensured by #taskPromise.
+  #resolve;
+  // TODO: Switch to Promise.withResolvers with Node 22
+  #taskPromise = new Promise((resolve) => {
+    this.#resolve = resolve;
+  });
+  #timeoutId;
+  #timeoutError;
+  constructor(opts) {
+    if (opts && opts.timeout > 0) {
+      this.#timeoutError = new TimeoutError(opts.message);
+      this.#timeoutId = setTimeout(() => {
+        this.reject(this.#timeoutError);
+      }, opts.timeout);
+    }
+  }
+  #finish(value) {
+    clearTimeout(this.#timeoutId);
+    this.#value = value;
+    this.#resolve();
+  }
+  resolve(value) {
+    if (this.#isRejected || this.#isResolved) {
+      return;
+    }
+    this.#isResolved = true;
+    this.#finish(value);
+  }
+  reject(error) {
+    if (this.#isRejected || this.#isResolved) {
+      return;
+    }
+    this.#isRejected = true;
+    this.#finish(error);
+  }
+  resolved() {
+    return this.#isResolved;
+  }
+  finished() {
+    return this.#isResolved || this.#isRejected;
+  }
+  value() {
+    return this.#value;
+  }
+  #promise;
+  valueOrThrow() {
+    if (!this.#promise) {
+      this.#promise = (async () => {
+        await this.#taskPromise;
+        if (this.#isRejected) {
+          throw this.#value;
+        }
+        return this.#value;
+      })();
+    }
+    return this.#promise;
+  }
+};
+
+// ../../front_end/third_party/puppeteer/package/lib/puppeteer/util/Mutex.js
+var MutexGuard = class {
+  #mutex;
+  #onRelease;
+  constructor(mutex, onRelease) {
+    this.#mutex = mutex;
+    this.#onRelease = onRelease;
+  }
+  [disposeSymbol]() {
+    this.#onRelease?.();
+    return this.#mutex.release();
+  }
+};
+var Mutex = class _Mutex {
+  static Guard = MutexGuard;
+  #locked = false;
+  #acquirers = [];
+  // This is FIFO.
+  async acquire(onRelease) {
+    if (!this.#locked) {
+      this.#locked = true;
+      return new _Mutex.Guard(this, onRelease);
+    }
+    const deferred = Deferred.create();
+    this.#acquirers.push(deferred.resolve.bind(deferred));
+    await deferred.valueOrThrow();
+    return new _Mutex.Guard(this, onRelease);
+  }
+  release() {
+    const resolve = this.#acquirers.shift();
+    if (!resolve) {
+      this.#locked = false;
+      return;
+    }
+    resolve();
+  }
+};
+
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/api/Browser.js
 var WEB_PERMISSION_TO_PROTOCOL_PERMISSION = /* @__PURE__ */ new Map([
   ["accelerometer", "sensors"],
@@ -3811,12 +3955,32 @@ var WEB_PERMISSION_TO_PROTOCOL_PERMISSION = /* @__PURE__ */ new Map([
 ]);
 var Browser = class extends EventEmitter {
   #logger;
+  #pageScreenshotMutex = new Mutex();
+  #screenshotOperationsCount = 0;
   /**
    * @internal
    */
   constructor(logger) {
     super(void 0, logger);
     this.#logger = logger;
+  }
+  /**
+   * @internal
+   */
+  _startScreenshot() {
+    this.#screenshotOperationsCount++;
+    return this.#pageScreenshotMutex.acquire(() => {
+      this.#screenshotOperationsCount--;
+    });
+  }
+  /**
+   * @internal
+   */
+  _waitForScreenshotOperations() {
+    if (this.#screenshotOperationsCount === 0) {
+      return void 0;
+    }
+    return this.#pageScreenshotMutex.acquire();
   }
   /**
    * @internal
@@ -3838,6 +4002,9 @@ var Browser = class extends EventEmitter {
    * will remain attached and stay on the blocked page. This is a behavior difference
    * compared to launching the browser with network restrictions, where such targets
    * are detached immediately upon initial attach.
+   *
+   * The restrictions have the same WebTransport and WebRTC limitations as
+   * {@link ConnectOptions.blocklist} and {@link ConnectOptions.allowlist}.
    *
    * @experimental
    */
@@ -3998,130 +4165,6 @@ var CDPSession = class extends EventEmitter {
   }
 };
 
-// ../../front_end/third_party/puppeteer/package/lib/puppeteer/util/Deferred.js
-var Deferred = class _Deferred {
-  static create(opts) {
-    return new _Deferred(opts);
-  }
-  static async race(awaitables) {
-    const deferredWithTimeout = /* @__PURE__ */ new Set();
-    try {
-      const promises = awaitables.map((value) => {
-        if (value instanceof _Deferred) {
-          if (value.#timeoutId) {
-            deferredWithTimeout.add(value);
-          }
-          return value.valueOrThrow();
-        }
-        return value;
-      });
-      return await Promise.race(promises);
-    } finally {
-      for (const deferred of deferredWithTimeout) {
-        deferred.reject(new Error("Timeout cleared"));
-      }
-    }
-  }
-  #isResolved = false;
-  #isRejected = false;
-  #value;
-  // SAFETY: This is ensured by #taskPromise.
-  #resolve;
-  // TODO: Switch to Promise.withResolvers with Node 22
-  #taskPromise = new Promise((resolve) => {
-    this.#resolve = resolve;
-  });
-  #timeoutId;
-  #timeoutError;
-  constructor(opts) {
-    if (opts && opts.timeout > 0) {
-      this.#timeoutError = new TimeoutError(opts.message);
-      this.#timeoutId = setTimeout(() => {
-        this.reject(this.#timeoutError);
-      }, opts.timeout);
-    }
-  }
-  #finish(value) {
-    clearTimeout(this.#timeoutId);
-    this.#value = value;
-    this.#resolve();
-  }
-  resolve(value) {
-    if (this.#isRejected || this.#isResolved) {
-      return;
-    }
-    this.#isResolved = true;
-    this.#finish(value);
-  }
-  reject(error) {
-    if (this.#isRejected || this.#isResolved) {
-      return;
-    }
-    this.#isRejected = true;
-    this.#finish(error);
-  }
-  resolved() {
-    return this.#isResolved;
-  }
-  finished() {
-    return this.#isResolved || this.#isRejected;
-  }
-  value() {
-    return this.#value;
-  }
-  #promise;
-  valueOrThrow() {
-    if (!this.#promise) {
-      this.#promise = (async () => {
-        await this.#taskPromise;
-        if (this.#isRejected) {
-          throw this.#value;
-        }
-        return this.#value;
-      })();
-    }
-    return this.#promise;
-  }
-};
-
-// ../../front_end/third_party/puppeteer/package/lib/puppeteer/util/Mutex.js
-var MutexGuard = class {
-  #mutex;
-  #onRelease;
-  constructor(mutex, onRelease) {
-    this.#mutex = mutex;
-    this.#onRelease = onRelease;
-  }
-  [disposeSymbol]() {
-    this.#onRelease?.();
-    return this.#mutex.release();
-  }
-};
-var Mutex = class _Mutex {
-  static Guard = MutexGuard;
-  #locked = false;
-  #acquirers = [];
-  // This is FIFO.
-  async acquire(onRelease) {
-    if (!this.#locked) {
-      this.#locked = true;
-      return new _Mutex.Guard(this, onRelease);
-    }
-    const deferred = Deferred.create();
-    this.#acquirers.push(deferred.resolve.bind(deferred));
-    await deferred.valueOrThrow();
-    return new _Mutex.Guard(this, onRelease);
-  }
-  release() {
-    const resolve = this.#acquirers.shift();
-    if (!resolve) {
-      this.#locked = false;
-      return;
-    }
-    resolve();
-  }
-};
-
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/api/BrowserContext.js
 var BrowserContext = class extends EventEmitter {
   #logger;
@@ -4139,29 +4182,16 @@ var BrowserContext = class extends EventEmitter {
     return this.#logger;
   }
   /**
-   * If defined, indicates an ongoing screenshot operation.
-   */
-  #pageScreenshotMutex;
-  #screenshotOperationsCount = 0;
-  /**
    * @internal
    */
   startScreenshot() {
-    const mutex = this.#pageScreenshotMutex || new Mutex();
-    this.#pageScreenshotMutex = mutex;
-    this.#screenshotOperationsCount++;
-    return mutex.acquire(() => {
-      this.#screenshotOperationsCount--;
-      if (this.#screenshotOperationsCount === 0) {
-        this.#pageScreenshotMutex = void 0;
-      }
-    });
+    return this.browser()._startScreenshot();
   }
   /**
    * @internal
    */
   waitForScreenshotOperations() {
-    return this.#pageScreenshotMutex?.acquire();
+    return this.browser()._waitForScreenshotOperations();
   }
   /**
    * Waits until a {@link Target | target} matching the given `predicate`
@@ -4302,7 +4332,7 @@ var TimeoutSettings = class {
   }
 };
 
-// ../../front_end/third_party/puppeteer/package/lib/puppeteer/util/decorators.js
+// ../../front_end/third_party/puppeteer/package/lib/puppeteer/api/locators/locators.js
 var __addDisposableResource = function(env, value, async2) {
   if (value !== null && value !== void 0) {
     if (typeof value !== "object" && typeof value !== "function") throw new TypeError("Object expected.");
@@ -4331,165 +4361,6 @@ var __addDisposableResource = function(env, value, async2) {
   return value;
 };
 var __disposeResources = /* @__PURE__ */ (function(SuppressedError3) {
-  return function(env) {
-    function fail(e) {
-      env.error = env.hasError ? new SuppressedError3(e, env.error, "An error was suppressed during disposal.") : e;
-      env.hasError = true;
-    }
-    var r, s = 0;
-    function next() {
-      while (r = env.stack.pop()) {
-        try {
-          if (!r.async && s === 1) return s = 0, env.stack.push(r), Promise.resolve().then(next);
-          if (r.dispose) {
-            var result = r.dispose.call(r.value);
-            if (r.async) return s |= 2, Promise.resolve(result).then(next, function(e) {
-              fail(e);
-              return next();
-            });
-          } else s |= 1;
-        } catch (e) {
-          fail(e);
-        }
-      }
-      if (s === 1) return env.hasError ? Promise.reject(env.error) : Promise.resolve();
-      if (env.hasError) throw env.error;
-    }
-    return next();
-  };
-})(typeof SuppressedError === "function" ? SuppressedError : function(error, suppressed, message) {
-  var e = new Error(message);
-  return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
-});
-var instances = /* @__PURE__ */ new WeakSet();
-function moveable(Class, _2) {
-  let hasDispose = false;
-  if (Class.prototype[disposeSymbol]) {
-    const dispose = Class.prototype[disposeSymbol];
-    Class.prototype[disposeSymbol] = function() {
-      if (instances.has(this)) {
-        instances.delete(this);
-        return;
-      }
-      return dispose.call(this);
-    };
-    hasDispose = true;
-  }
-  if (Class.prototype[asyncDisposeSymbol]) {
-    const asyncDispose = Class.prototype[asyncDisposeSymbol];
-    Class.prototype[asyncDisposeSymbol] = function() {
-      if (instances.has(this)) {
-        instances.delete(this);
-        return;
-      }
-      return asyncDispose.call(this);
-    };
-    hasDispose = true;
-  }
-  if (hasDispose) {
-    Class.prototype.move = function() {
-      instances.add(this);
-      return this;
-    };
-  }
-  return Class;
-}
-function throwIfDisposed(message = (value) => {
-  return `Attempted to use disposed ${value.constructor.name}.`;
-}) {
-  return (target, _2) => {
-    return function(...args) {
-      if (this.disposed) {
-        throw new Error(message(this));
-      }
-      return target.call(this, ...args);
-    };
-  };
-}
-function invokeAtMostOnceForArguments(target, _2) {
-  const cache = /* @__PURE__ */ new WeakMap();
-  let cacheDepth = -1;
-  return function(...args) {
-    if (cacheDepth === -1) {
-      cacheDepth = args.length;
-    }
-    if (cacheDepth !== args.length) {
-      throw new Error("Memoized method was called with the wrong number of arguments");
-    }
-    let freshArguments = false;
-    let cacheIterator = cache;
-    for (const arg of args) {
-      if (cacheIterator.has(arg)) {
-        cacheIterator = cacheIterator.get(arg);
-      } else {
-        freshArguments = true;
-        cacheIterator.set(arg, /* @__PURE__ */ new WeakMap());
-        cacheIterator = cacheIterator.get(arg);
-      }
-    }
-    if (!freshArguments) {
-      return;
-    }
-    return target.call(this, ...args);
-  };
-}
-function guarded(getKey = function() {
-  return this;
-}) {
-  return (target, _2) => {
-    const mutexes = /* @__PURE__ */ new WeakMap();
-    return async function(...args) {
-      const env_1 = { stack: [], error: void 0, hasError: false };
-      try {
-        const key = getKey.call(this);
-        let mutex = mutexes.get(key);
-        if (!mutex) {
-          mutex = new Mutex();
-          mutexes.set(key, mutex);
-        }
-        const _3 = __addDisposableResource(env_1, await mutex.acquire(), true);
-        return await target.call(this, ...args);
-      } catch (e_1) {
-        env_1.error = e_1;
-        env_1.hasError = true;
-      } finally {
-        const result_1 = __disposeResources(env_1);
-        if (result_1)
-          await result_1;
-      }
-    };
-  };
-}
-
-// ../../front_end/third_party/puppeteer/package/lib/puppeteer/api/locators/locators.js
-var __addDisposableResource2 = function(env, value, async2) {
-  if (value !== null && value !== void 0) {
-    if (typeof value !== "object" && typeof value !== "function") throw new TypeError("Object expected.");
-    var dispose, inner;
-    if (async2) {
-      if (!Symbol.asyncDispose) throw new TypeError("Symbol.asyncDispose is not defined.");
-      dispose = value[Symbol.asyncDispose];
-    }
-    if (dispose === void 0) {
-      if (!Symbol.dispose) throw new TypeError("Symbol.dispose is not defined.");
-      dispose = value[Symbol.dispose];
-      if (async2) inner = dispose;
-    }
-    if (typeof dispose !== "function") throw new TypeError("Object not disposable.");
-    if (inner) dispose = function() {
-      try {
-        inner.call(this);
-      } catch (e) {
-        return Promise.reject(e);
-      }
-    };
-    env.stack.push({ value, dispose, async: async2 });
-  } else if (async2) {
-    env.stack.push({ async: true });
-  }
-  return value;
-};
-var __disposeResources2 = /* @__PURE__ */ (function(SuppressedError3) {
   return function(env) {
     function fail(e) {
       env.error = env.hasError ? new SuppressedError3(e, env.error, "An error was suppressed during disposal.") : e;
@@ -4978,13 +4849,13 @@ var Locator = class extends EventEmitter {
   async wait(options) {
     const env_1 = { stack: [], error: void 0, hasError: false };
     try {
-      const handle = __addDisposableResource2(env_1, await this.waitHandle(options), false);
+      const handle = __addDisposableResource(env_1, await this.waitHandle(options), false);
       return await handle.jsonValue();
     } catch (e_1) {
       env_1.error = e_1;
       env_1.hasError = true;
     } finally {
-      __disposeResources2(env_1);
+      __disposeResources(env_1);
     }
   }
   /**
@@ -5071,7 +4942,7 @@ var FunctionLocator = class _FunctionLocator extends Locator {
     this.#func = func;
   }
   _clone() {
-    return new _FunctionLocator(this.#pageOrFrame, this.#func);
+    return new _FunctionLocator(this.#pageOrFrame, this.#func).copyOptions(this);
   }
   _wait(options) {
     const signal = options?.signal;
@@ -5248,46 +5119,7 @@ var RaceLocator = class _RaceLocator extends Locator {
 var RETRY_DELAY = 100;
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/api/Page.js
-var __runInitializers = function(thisArg, initializers, value) {
-  var useValue = arguments.length > 2;
-  for (var i = 0; i < initializers.length; i++) {
-    value = useValue ? initializers[i].call(thisArg, value) : initializers[i].call(thisArg);
-  }
-  return useValue ? value : void 0;
-};
-var __esDecorate = function(ctor, descriptorIn, decorators, contextIn, initializers, extraInitializers) {
-  function accept(f) {
-    if (f !== void 0 && typeof f !== "function") throw new TypeError("Function expected");
-    return f;
-  }
-  var kind = contextIn.kind, key = kind === "getter" ? "get" : kind === "setter" ? "set" : "value";
-  var target = !descriptorIn && ctor ? contextIn["static"] ? ctor : ctor.prototype : null;
-  var descriptor = descriptorIn || (target ? Object.getOwnPropertyDescriptor(target, contextIn.name) : {});
-  var _2, done = false;
-  for (var i = decorators.length - 1; i >= 0; i--) {
-    var context2 = {};
-    for (var p in contextIn) context2[p] = p === "access" ? {} : contextIn[p];
-    for (var p in contextIn.access) context2.access[p] = contextIn.access[p];
-    context2.addInitializer = function(f) {
-      if (done) throw new TypeError("Cannot add initializers after decoration has completed");
-      extraInitializers.push(accept(f || null));
-    };
-    var result = (0, decorators[i])(kind === "accessor" ? { get: descriptor.get, set: descriptor.set } : descriptor[key], context2);
-    if (kind === "accessor") {
-      if (result === void 0) continue;
-      if (result === null || typeof result !== "object") throw new TypeError("Object expected");
-      if (_2 = accept(result.get)) descriptor.get = _2;
-      if (_2 = accept(result.set)) descriptor.set = _2;
-      if (_2 = accept(result.init)) initializers.unshift(_2);
-    } else if (_2 = accept(result)) {
-      if (kind === "field") initializers.unshift(_2);
-      else descriptor[key] = _2;
-    }
-  }
-  if (target) Object.defineProperty(target, contextIn.name, descriptor);
-  done = true;
-};
-var __addDisposableResource3 = function(env, value, async2) {
+var __addDisposableResource2 = function(env, value, async2) {
   if (value !== null && value !== void 0) {
     if (typeof value !== "object" && typeof value !== "function") throw new TypeError("Object expected.");
     var dispose, inner;
@@ -5314,7 +5146,7 @@ var __addDisposableResource3 = function(env, value, async2) {
   }
   return value;
 };
-var __disposeResources3 = /* @__PURE__ */ (function(SuppressedError3) {
+var __disposeResources2 = /* @__PURE__ */ (function(SuppressedError3) {
   return function(env) {
     function fail(e) {
       env.error = env.hasError ? new SuppressedError3(e, env.error, "An error was suppressed during disposal.") : e;
@@ -5354,1420 +5186,1417 @@ function setDefaultScreenshotOptions(options) {
   options.encoding ??= "binary";
   options.captureBeyondViewport ??= true;
 }
-var Page = (() => {
-  let _classSuper = EventEmitter;
-  let _instanceExtraInitializers = [];
-  let _screenshot_decorators;
-  return class Page extends _classSuper {
-    static {
-      const _metadata = typeof Symbol === "function" && Symbol.metadata ? Object.create(_classSuper[Symbol.metadata] ?? null) : void 0;
-      __esDecorate(this, null, _screenshot_decorators, { kind: "method", name: "screenshot", static: false, private: false, access: { has: (obj) => "screenshot" in obj, get: (obj) => obj.screenshot }, metadata: _metadata }, null, _instanceExtraInitializers);
-      if (_metadata) Object.defineProperty(this, Symbol.metadata, { enumerable: true, configurable: true, writable: true, value: _metadata });
+var Page = class extends EventEmitter {
+  /**
+   * @internal
+   */
+  _isDragging = false;
+  /**
+   * @internal
+   */
+  _timeoutSettings = new TimeoutSettings();
+  /**
+   * Internal API to get an implementation-specific identifier
+   * for the tab. In Chrome, it is a tab target id. If unknown,
+   * returns an empty string.
+   *
+   * @internal
+   */
+  _tabId = "";
+  #requestHandlers = /* @__PURE__ */ new WeakMap();
+  #inflight$ = new ReplaySubject(1);
+  /**
+   * @internal
+   */
+  logger;
+  /**
+   * @internal
+   */
+  constructor(logger) {
+    super(void 0, logger);
+    this.logger = logger;
+    const pending = /* @__PURE__ */ new Map();
+    let inflight = 0;
+    merge(fromEmitterEvent(
+      this,
+      "request"
+      /* PageEvent.Request */
+    ).pipe(map((request) => {
+      pending.set(request.id, (pending.get(request.id) ?? 0) + 1);
+      return ++inflight;
+    })), merge(fromEmitterEvent(
+      this,
+      "requestfailed"
+      /* PageEvent.RequestFailed */
+    ), fromEmitterEvent(
+      this,
+      "requestfinished"
+      /* PageEvent.RequestFinished */
+    ), fromEmitterEvent(
+      this,
+      "response"
+      /* PageEvent.Response */
+    ).pipe(map((response) => {
+      return response.request();
+    }))).pipe(filter((request) => {
+      return pending.has(request.id);
+    }), map((request) => {
+      inflight -= pending.get(request.id) ?? 0;
+      pending.delete(request.id);
+      return inflight;
+    }))).pipe(takeUntil(fromEmitterEvent(
+      this,
+      "close"
+      /* PageEvent.Close */
+    )), startWith(0)).subscribe(this.#inflight$);
+  }
+  /**
+   * Listen to page events.
+   *
+   * @remarks
+   * This method exists to define event typings and handle proper wireup of
+   * cooperative request interception. Actual event listening and dispatching is
+   * delegated to {@link EventEmitter}.
+   *
+   * @internal
+   */
+  on(type, handler) {
+    if (type !== "request") {
+      return super.on(type, handler);
     }
-    /**
-     * @internal
-     */
-    _isDragging = (__runInitializers(this, _instanceExtraInitializers), false);
-    /**
-     * @internal
-     */
-    _timeoutSettings = new TimeoutSettings();
-    /**
-     * Internal API to get an implementation-specific identifier
-     * for the tab. In Chrome, it is a tab target id. If unknown,
-     * returns an empty string.
-     *
-     * @internal
-     */
-    _tabId = "";
-    #requestHandlers = /* @__PURE__ */ new WeakMap();
-    #inflight$ = new ReplaySubject(1);
-    /**
-     * @internal
-     */
-    logger;
-    /**
-     * @internal
-     */
-    constructor(logger) {
-      super(void 0, logger);
-      this.logger = logger;
-      const pending = /* @__PURE__ */ new Map();
-      let inflight = 0;
-      merge(fromEmitterEvent(
-        this,
-        "request"
-        /* PageEvent.Request */
-      ).pipe(map((request) => {
-        pending.set(request.id, (pending.get(request.id) ?? 0) + 1);
-        return ++inflight;
-      })), merge(fromEmitterEvent(
-        this,
-        "requestfailed"
-        /* PageEvent.RequestFailed */
-      ), fromEmitterEvent(
-        this,
-        "requestfinished"
-        /* PageEvent.RequestFinished */
-      ), fromEmitterEvent(
-        this,
-        "response"
-        /* PageEvent.Response */
-      ).pipe(map((response) => {
-        return response.request();
-      }))).pipe(filter((request) => {
-        return pending.has(request.id);
-      }), map((request) => {
-        inflight -= pending.get(request.id) ?? 0;
-        pending.delete(request.id);
-        return inflight;
-      }))).pipe(takeUntil(fromEmitterEvent(
-        this,
-        "close"
-        /* PageEvent.Close */
-      )), startWith(0)).subscribe(this.#inflight$);
-    }
-    /**
-     * Listen to page events.
-     *
-     * @remarks
-     * This method exists to define event typings and handle proper wireup of
-     * cooperative request interception. Actual event listening and dispatching is
-     * delegated to {@link EventEmitter}.
-     *
-     * @internal
-     */
-    on(type, handler) {
-      if (type !== "request") {
-        return super.on(type, handler);
-      }
-      let wrapper = this.#requestHandlers.get(handler);
-      if (wrapper === void 0) {
-        wrapper = (event) => {
-          event.enqueueInterceptAction(() => {
-            return handler(event, void 0);
-          });
-        };
-        this.#requestHandlers.set(handler, wrapper);
-      }
-      return super.on(type, wrapper);
-    }
-    /**
-     * @internal
-     */
-    off(type, handler) {
-      if (type === "request") {
-        handler = this.#requestHandlers.get(handler) || handler;
-      }
-      return super.off(type, handler);
-    }
-    /**
-     * {@inheritDoc Accessibility}
-     */
-    get accessibility() {
-      return this.mainFrame().accessibility;
-    }
-    locator(input) {
-      if (typeof input === "string") {
-        return NodeLocator.create(this, input);
-      } else {
-        return FunctionLocator.create(this, input);
-      }
-    }
-    /**
-     * A shortcut for {@link Locator.race} that does not require static imports.
-     *
-     * @internal
-     */
-    locatorRace(locators) {
-      return Locator.race(locators);
-    }
-    /**
-     * Finds the first element that matches the selector. If no element matches
-     * the selector, the return value resolves to `null`.
-     *
-     * @param selector -
-     * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
-     * to query the page for.
-     * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
-     * can be passed as-is and a
-     * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
-     * allows querying by
-     * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
-     * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
-     * Alternatively, you can specify the selector type using a
-     * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
-     *
-     * @remarks
-     *
-     * Shortcut for {@link Frame.$ | Page.mainFrame().$(selector) }.
-     */
-    async $(selector) {
-      return await this.mainFrame().$(selector);
-    }
-    /**
-     * Finds elements on the page that match the selector. If no elements
-     * match the selector, the return value resolves to `[]`.
-     *
-     * @param selector -
-     * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
-     * to query the page for.
-     * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
-     * can be passed as-is and a
-     * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
-     * allows querying by
-     * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
-     * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
-     * Alternatively, you can specify the selector type using a
-     * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
-     *
-     * @remarks
-     *
-     * Shortcut for {@link Frame.$$ | Page.mainFrame().$$(selector) }.
-     */
-    async $$(selector, options) {
-      return await this.mainFrame().$$(selector, options);
-    }
-    /**
-     * @remarks
-     *
-     * The only difference between {@link Page.evaluate | page.evaluate} and
-     * `page.evaluateHandle` is that `evaluateHandle` will return the value
-     * wrapped in an in-page object.
-     *
-     * If the function passed to `page.evaluateHandle` returns a Promise, the
-     * function will wait for the promise to resolve and return its value.
-     *
-     * You can pass a string instead of a function (although functions are
-     * recommended as they are easier to debug and use with TypeScript):
-     *
-     * @example
-     *
-     * ```ts
-     * const aHandle = await page.evaluateHandle('document');
-     * ```
-     *
-     * @example
-     * {@link JSHandle} instances can be passed as arguments to the `pageFunction`:
-     *
-     * ```ts
-     * const aHandle = await page.evaluateHandle(() => document.body);
-     * const resultHandle = await page.evaluateHandle(
-     *   body => body.innerHTML,
-     *   aHandle,
-     * );
-     * console.log(await resultHandle.jsonValue());
-     * await resultHandle.dispose();
-     * ```
-     *
-     * Most of the time this function returns a {@link JSHandle},
-     * but if `pageFunction` returns a reference to an element,
-     * you instead get an {@link ElementHandle} back:
-     *
-     * @example
-     *
-     * ```ts
-     * const button = await page.evaluateHandle(() =>
-     *   document.querySelector('button'),
-     * );
-     * // can call `click` because `button` is an `ElementHandle`
-     * await button.click();
-     * ```
-     *
-     * The TypeScript definitions assume that `evaluateHandle` returns
-     * a `JSHandle`, but if you know it's going to return an
-     * `ElementHandle`, pass it as the generic argument:
-     *
-     * ```ts
-     * const button = await page.evaluateHandle<ElementHandle>(...);
-     * ```
-     *
-     * @param pageFunction - a function that is run within the page
-     * @param args - arguments to be passed to the pageFunction
-     */
-    async evaluateHandle(pageFunction, ...args) {
-      pageFunction = withSourcePuppeteerURLIfNone(this.evaluateHandle.name, pageFunction);
-      return await this.mainFrame().evaluateHandle(pageFunction, ...args);
-    }
-    /**
-     * This method finds the first element within the page that matches the selector
-     * and passes the result as the first argument to the `pageFunction`.
-     *
-     * @remarks
-     *
-     * If no element is found matching `selector`, the method will throw an error.
-     *
-     * If `pageFunction` returns a promise `$eval` will wait for the promise to
-     * resolve and then return its value.
-     *
-     * @example
-     *
-     * ```ts
-     * const searchValue = await page.$eval('#search', el => el.value);
-     * const preloadHref = await page.$eval('link[rel=preload]', el => el.href);
-     * const html = await page.$eval('.main-container', el => el.outerHTML);
-     * ```
-     *
-     * If you are using TypeScript, you may have to provide an explicit type to the
-     * first argument of the `pageFunction`.
-     * By default it is typed as `Element`, but you may need to provide a more
-     * specific sub-type:
-     *
-     * @example
-     *
-     * ```ts
-     * // if you don't provide HTMLInputElement here, TS will error
-     * // as `value` is not on `Element`
-     * const searchValue = await page.$eval(
-     *   '#search',
-     *   (el: HTMLInputElement) => el.value,
-     * );
-     * ```
-     *
-     * The compiler should be able to infer the return type
-     * from the `pageFunction` you provide. If it is unable to, you can use the generic
-     * type to tell the compiler what return type you expect from `$eval`:
-     *
-     * @example
-     *
-     * ```ts
-     * // The compiler can infer the return type in this case, but if it can't
-     * // or if you want to be more explicit, provide it as the generic type.
-     * const searchValue = await page.$eval<string>(
-     *   '#search',
-     *   (el: HTMLInputElement) => el.value,
-     * );
-     * ```
-     *
-     * @param selector -
-     * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
-     * to query the page for.
-     * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
-     * can be passed as-is and a
-     * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
-     * allows querying by
-     * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
-     * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
-     * Alternatively, you can specify the selector type using a
-     * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
-     * @param pageFunction - the function to be evaluated in the page context.
-     * Will be passed the result of the element matching the selector as its
-     * first argument.
-     * @param args - any additional arguments to pass through to `pageFunction`.
-     *
-     * @returns The result of calling `pageFunction`. If it returns an element it
-     * is wrapped in an {@link ElementHandle}, else the raw value itself is
-     * returned.
-     */
-    async $eval(selector, pageFunction, ...args) {
-      pageFunction = withSourcePuppeteerURLIfNone(this.$eval.name, pageFunction);
-      return await this.mainFrame().$eval(selector, pageFunction, ...args);
-    }
-    /**
-     * This method returns all elements matching the selector and passes the
-     * resulting array as the first argument to the `pageFunction`.
-     *
-     * @remarks
-     * If `pageFunction` returns a promise `$$eval` will wait for the promise to
-     * resolve and then return its value.
-     *
-     * @example
-     *
-     * ```ts
-     * // get the amount of divs on the page
-     * const divCount = await page.$$eval('div', divs => divs.length);
-     *
-     * // get the text content of all the `.options` elements:
-     * const options = await page.$$eval('div > span.options', options => {
-     *   return options.map(option => option.textContent);
-     * });
-     * ```
-     *
-     * If you are using TypeScript, you may have to provide an explicit type to the
-     * first argument of the `pageFunction`.
-     * By default it is typed as `Element[]`, but you may need to provide a more
-     * specific sub-type:
-     *
-     * @example
-     *
-     * ```ts
-     * await page.$$eval('input', elements => {
-     *   return elements.map(e => e.value);
-     * });
-     * ```
-     *
-     * The compiler should be able to infer the return type
-     * from the `pageFunction` you provide. If it is unable to, you can use the generic
-     * type to tell the compiler what return type you expect from `$$eval`:
-     *
-     * @example
-     *
-     * ```ts
-     * const allInputValues = await page.$$eval('input', elements =>
-     *   elements.map(e => e.textContent),
-     * );
-     * ```
-     *
-     * @param selector -
-     * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
-     * to query the page for.
-     * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
-     * can be passed as-is and a
-     * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
-     * allows querying by
-     * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
-     * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
-     * Alternatively, you can specify the selector type using a
-     * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
-     * @param pageFunction - the function to be evaluated in the page context.
-     * Will be passed an array of matching elements as its first argument.
-     * @param args - any additional arguments to pass through to `pageFunction`.
-     *
-     * @returns The result of calling `pageFunction`. If it returns an element it
-     * is wrapped in an {@link ElementHandle}, else the raw value itself is
-     * returned.
-     */
-    async $$eval(selector, pageFunction, ...args) {
-      pageFunction = withSourcePuppeteerURLIfNone(this.$$eval.name, pageFunction);
-      return await this.mainFrame().$$eval(selector, pageFunction, ...args);
-    }
-    /**
-     * Adds a `<script>` tag into the page with the desired URL or content.
-     *
-     * @remarks
-     * Shortcut for
-     * {@link Frame.addScriptTag | page.mainFrame().addScriptTag(options)}.
-     *
-     * @param options - Options for the script.
-     * @returns An {@link ElementHandle | element handle} to the injected
-     * `<script>` element.
-     */
-    async addScriptTag(options) {
-      return await this.mainFrame().addScriptTag(options);
-    }
-    async addStyleTag(options) {
-      return await this.mainFrame().addStyleTag(options);
-    }
-    /**
-     * The page's URL.
-     *
-     * @remarks
-     *
-     * Shortcut for {@link Frame.url | page.mainFrame().url()}.
-     */
-    url() {
-      return this.mainFrame().url();
-    }
-    /**
-     * The full HTML contents of the page, including the DOCTYPE.
-     */
-    async content() {
-      return await this.mainFrame().content();
-    }
-    /**
-     * Set the content of the page.
-     *
-     * @param html - HTML markup to assign to the page.
-     * @param options - Parameters that has some properties.
-     */
-    async setContent(html, options) {
-      await this.mainFrame().setContent(html, options);
-    }
-    /**
-     * {@inheritDoc Frame.goto}
-     */
-    async goto(url, options) {
-      return await this.mainFrame().goto(url, options);
-    }
-    /**
-     * Waits for the page to navigate to a new URL or to reload. It is useful when
-     * you run code that will indirectly cause the page to navigate.
-     *
-     * @example
-     *
-     * ```ts
-     * const [response] = await Promise.all([
-     *   page.waitForNavigation(), // The promise resolves after navigation has finished
-     *   page.click('a.my-link'), // Clicking the link will indirectly cause a navigation
-     * ]);
-     * ```
-     *
-     * @remarks
-     *
-     * Usage of the
-     * {@link https://developer.mozilla.org/en-US/docs/Web/API/History_API | History API}
-     * to change the URL is considered a navigation.
-     *
-     * @param options - Navigation parameters which might have the following
-     * properties:
-     * @returns A `Promise` which resolves to the main resource response.
-     *
-     * - In case of multiple redirects, the navigation will resolve with the
-     *   response of the last redirect.
-     * - In case of navigation to a different anchor or navigation due to History
-     *   API usage, the navigation will resolve with `null`.
-     */
-    async waitForNavigation(options = {}) {
-      return await this.mainFrame().waitForNavigation(options);
-    }
-    /**
-     * @param urlOrPredicate - A URL or predicate to wait for
-     * @param options - Optional waiting parameters
-     * @returns Promise which resolves to the matched request
-     * @example
-     *
-     * ```ts
-     * const firstRequest = await page.waitForRequest(
-     *   'https://example.com/resource',
-     * );
-     * const finalRequest = await page.waitForRequest(
-     *   request => request.url() === 'https://example.com',
-     * );
-     * return finalRequest.response()?.ok();
-     * ```
-     *
-     * @remarks
-     * Optional Waiting Parameters have:
-     *
-     * - `timeout`: Maximum wait time in milliseconds, defaults to `30` seconds, pass
-     *   `0` to disable the timeout. The default value can be changed by using the
-     *   {@link Page.setDefaultTimeout} method.
-     *
-     * - `signal`: A signal object that allows you to cancel a waitForRequest call.
-     */
-    waitForRequest(urlOrPredicate, options = {}) {
-      const { timeout: ms = this._timeoutSettings.timeout(), signal } = options;
-      if (typeof urlOrPredicate === "string") {
-        const url = urlOrPredicate;
-        urlOrPredicate = (request) => {
-          return request.url() === url;
-        };
-      }
-      const observable$ = fromEmitterEvent(
-        this,
-        "request"
-        /* PageEvent.Request */
-      ).pipe(filterAsync(urlOrPredicate), raceWith(timeout(ms), fromAbortSignal(signal), fromEmitterEvent(
-        this,
-        "close"
-        /* PageEvent.Close */
-      ).pipe(map(() => {
-        throw new TargetCloseError("Page closed!");
-      }))));
-      return firstValueFrom(observable$);
-    }
-    /**
-     * @param urlOrPredicate - A URL or predicate to wait for.
-     * @param options - Optional waiting parameters
-     * @returns Promise which resolves to the matched response.
-     * @example
-     *
-     * ```ts
-     * const firstResponse = await page.waitForResponse(
-     *   'https://example.com/resource',
-     * );
-     * const finalResponse = await page.waitForResponse(
-     *   response =>
-     *     response.url() === 'https://example.com' && response.status() === 200,
-     * );
-     * const finalResponse = await page.waitForResponse(async response => {
-     *   return (await response.text()).includes('<html>');
-     * });
-     * return finalResponse.ok();
-     * ```
-     *
-     * @remarks
-     * Optional Parameter have:
-     *
-     * - `timeout`: Maximum wait time in milliseconds, defaults to `30` seconds,
-     *   pass `0` to disable the timeout. The default value can be changed by using
-     *   the {@link Page.setDefaultTimeout} method.
-     *
-     * - `signal`: A signal object that allows you to cancel a waitForResponse call.
-     */
-    waitForResponse(urlOrPredicate, options = {}) {
-      const { timeout: ms = this._timeoutSettings.timeout(), signal } = options;
-      if (typeof urlOrPredicate === "string") {
-        const url = urlOrPredicate;
-        urlOrPredicate = (response) => {
-          return response.url() === url;
-        };
-      }
-      const observable$ = fromEmitterEvent(
-        this,
-        "response"
-        /* PageEvent.Response */
-      ).pipe(filterAsync(urlOrPredicate), raceWith(timeout(ms), fromAbortSignal(signal), fromEmitterEvent(
-        this,
-        "close"
-        /* PageEvent.Close */
-      ).pipe(map(() => {
-        throw new TargetCloseError("Page closed!");
-      }))));
-      return firstValueFrom(observable$);
-    }
-    /**
-     * Waits for the network to be idle.
-     *
-     * @remarks The function will always wait at least the
-     * set {@link WaitForNetworkIdleOptions.idleTime | IdleTime}.
-     *
-     * @param options - Options to configure waiting behavior.
-     * @returns A promise which resolves once the network is idle.
-     */
-    waitForNetworkIdle(options = {}) {
-      return firstValueFrom(this.waitForNetworkIdle$(options));
-    }
-    /**
-     * @internal
-     */
-    waitForNetworkIdle$(options = {}) {
-      const { timeout: ms = this._timeoutSettings.timeout(), idleTime = NETWORK_IDLE_TIME, concurrency = 0, signal } = options;
-      return this.#inflight$.pipe(map((inflight) => {
-        return inflight > concurrency;
-      }), distinctUntilChanged(), switchMap((isInflightOverConcurrency) => {
-        if (isInflightOverConcurrency) {
-          return EMPTY;
-        }
-        return timer(idleTime);
-      }), map(() => {
-      }), raceWith(timeout(ms), fromAbortSignal(signal), fromEmitterEvent(
-        this,
-        "close"
-        /* PageEvent.Close */
-      ).pipe(map(() => {
-        throw new TargetCloseError("Page closed!");
-      }))));
-    }
-    /**
-     * Waits for a frame matching the given conditions to appear.
-     *
-     * @example
-     *
-     * ```ts
-     * const frame = await page.waitForFrame(async frame => {
-     *   const frameElement = await frame.frameElement();
-     *   if (!frameElement) {
-     *     return false;
-     *   }
-     *   const name = await frameElement.evaluate(el => el.getAttribute('name'));
-     *   return name === 'test';
-     * });
-     * ```
-     */
-    async waitForFrame(urlOrPredicate, options = {}) {
-      const { timeout: ms = this.getDefaultTimeout(), signal } = options;
-      const predicate = isString(urlOrPredicate) ? (frame) => {
-        return urlOrPredicate === frame.url();
-      } : urlOrPredicate;
-      return await firstValueFrom(merge(fromEmitterEvent(
-        this,
-        "frameattached"
-        /* PageEvent.FrameAttached */
-      ), fromEmitterEvent(
-        this,
-        "framenavigated"
-        /* PageEvent.FrameNavigated */
-      ), from(this.frames())).pipe(filterAsync(predicate), first(), raceWith(timeout(ms), fromAbortSignal(signal), fromEmitterEvent(
-        this,
-        "close"
-        /* PageEvent.Close */
-      ).pipe(map(() => {
-        throw new TargetCloseError("Page closed.");
-      })))));
-    }
-    /**
-     * Emulates a given device's metrics and user agent.
-     *
-     * To aid emulation, Puppeteer provides a list of known devices that can be
-     * via {@link KnownDevices}.
-     *
-     * @remarks
-     * This method is a shortcut for calling two methods:
-     * {@link Page.(setUserAgent:2) } and {@link Page.setViewport}.
-     *
-     * This method will resize the page. A lot of websites don't expect phones to
-     * change size, so you should emulate before navigating to the page.
-     *
-     * @example
-     *
-     * ```ts
-     * import {KnownDevices} from 'puppeteer';
-     * const iPhone = KnownDevices['iPhone 17 Pro'];
-     *
-     * const browser = await puppeteer.launch();
-     * const page = await browser.newPage();
-     * await page.emulate(iPhone);
-     * await page.goto('https://www.google.com');
-     * // other actions...
-     * await browser.close();
-     * ```
-     */
-    async emulate(device) {
-      await Promise.all([
-        this.setUserAgent({ userAgent: device.userAgent }),
-        this.setViewport(device.viewport)
-      ]);
-    }
-    /**
-     * Evaluates a function in the page's context and returns the result.
-     *
-     * If the function passed to `page.evaluate` returns a Promise, the
-     * function will wait for the promise to resolve and return its value.
-     *
-     * @example
-     *
-     * ```ts
-     * const result = await frame.evaluate(() => {
-     *   return Promise.resolve(8 * 7);
-     * });
-     * console.log(result); // prints "56"
-     * ```
-     *
-     * You can pass a string instead of a function (although functions are
-     * recommended as they are easier to debug and use with TypeScript):
-     *
-     * @example
-     *
-     * ```ts
-     * const aHandle = await page.evaluate('1 + 2');
-     * ```
-     *
-     * To get the best TypeScript experience, you should pass in as the
-     * generic the type of `pageFunction`:
-     *
-     * ```ts
-     * const aHandle = await page.evaluate(() => 2);
-     * ```
-     *
-     * @example
-     *
-     * {@link ElementHandle} instances (including {@link JSHandle}s) can be passed
-     * as arguments to the `pageFunction`:
-     *
-     * ```ts
-     * const bodyHandle = await page.$('body');
-     * const html = await page.evaluate(body => body.innerHTML, bodyHandle);
-     * await bodyHandle.dispose();
-     * ```
-     *
-     * @param pageFunction - a function that is run within the page
-     * @param args - arguments to be passed to the pageFunction
-     *
-     * @returns the return value of `pageFunction`.
-     */
-    async evaluate(pageFunction, ...args) {
-      pageFunction = withSourcePuppeteerURLIfNone(this.evaluate.name, pageFunction);
-      return await this.mainFrame().evaluate(pageFunction, ...args);
-    }
-    /**
-     * @internal
-     */
-    async _maybeWriteTypedArrayToFile(path, typedArray) {
-      if (!path) {
-        return;
-      }
-      await environment.value.writeFile(path, typedArray);
-    }
-    /**
-     * Captures a screencast of this {@link Page | page}. Works in Chrome 153+.
-     *
-     * @example
-     * Recording a {@link Page | page}:
-     *
-     * ```
-     * import puppeteer from 'puppeteer';
-     *
-     * // Launch a browser
-     * const browser = await puppeteer.launch();
-     *
-     * // Create a new page
-     * const page = await browser.newPage();
-     *
-     * // Go to your site.
-     * await page.goto("https://www.example.com");
-     *
-     * // Start recording.
-     * const recorder = await page.screencast({path: 'recording.webm'});
-     *
-     * // Do something.
-     *
-     * // Stop recording.
-     * await recorder.stop();
-     *
-     * browser.close();
-     * ```
-     *
-     * @param options - Configures screencast behavior.
-     *
-     * @deprecated Use {@link Page.record} instead.
-     *
-     * @remarks
-     *
-     * By default, all recordings will be {@link https://www.webmproject.org/ | WebM} format using
-     * the {@link https://www.webmproject.org/vp9/ | VP9} video codec, with a frame rate of 30 FPS.
-     *
-     * You must have {@link https://ffmpeg.org/ | ffmpeg} installed on your system.
-     */
-    async screencast(options = {}) {
-      const ScreenRecorder = environment.value.ScreenRecorder;
-      const [width, height, devicePixelRatio] = await this.#getNativePixelDimensions();
-      let crop;
-      if (options.crop) {
-        const { x: x2, y, width: cropWidth, height: cropHeight } = roundRectangle(normalizeRectangle(options.crop));
-        if (x2 < 0 || y < 0) {
-          throw new Error(`\`crop.x\` and \`crop.y\` must be greater than or equal to 0.`);
-        }
-        if (cropWidth <= 0 || cropHeight <= 0) {
-          throw new Error(`\`crop.height\` and \`crop.width\` must be greater than or equal to 0.`);
-        }
-        const viewportWidth = width / devicePixelRatio;
-        const viewportHeight = height / devicePixelRatio;
-        if (x2 + cropWidth > viewportWidth) {
-          throw new Error(`\`crop.width\` cannot be larger than the viewport width (${viewportWidth}).`);
-        }
-        if (y + cropHeight > viewportHeight) {
-          throw new Error(`\`crop.height\` cannot be larger than the viewport height (${viewportHeight}).`);
-        }
-        crop = {
-          x: x2 * devicePixelRatio,
-          y: y * devicePixelRatio,
-          width: cropWidth * devicePixelRatio,
-          height: cropHeight * devicePixelRatio
-        };
-      }
-      if (options.speed !== void 0 && options.speed <= 0) {
-        throw new Error(`\`speed\` must be greater than 0.`);
-      }
-      if (options.scale !== void 0 && options.scale <= 0) {
-        throw new Error(`\`scale\` must be greater than 0.`);
-      }
-      if (options.path && environment.value.path) {
-        await environment.value.mkdir(environment.value.path.dirname(options.path), { recursive: options.overwrite ?? true });
-      }
-      const stream = options.path ? environment.value.createWriteStream(options.path, {
-        encoding: "binary",
-        overwrite: options.overwrite
-      }) : void 0;
-      const recorder = new ScreenRecorder(this, width, height, {
-        ...options,
-        crop
-      }, this.logger);
-      try {
-        await this._startScreencast();
-      } catch (error) {
-        void recorder.stop();
-        throw error;
-      }
-      if (stream) {
-        recorder.pipe(stream);
-      }
-      return recorder;
-    }
-    /**
-     * Records this {@link Page | page} using the Chrome DevTools Protocol
-     * {@link https://chromedevtools.github.io/devtools-protocol/tot/Page/#method-startScreenRecording | Page.startScreenRecording}
-     * API.
-     *
-     * Outputs mp4 video stream.
-     *
-     * @example
-     * Recording a {@link Page | page}:
-     *
-     * ```ts
-     * import puppeteer from 'puppeteer';
-     *
-     * // Launch a browser
-     * const browser = await puppeteer.launch();
-     *
-     * // Create a new page
-     * const page = await browser.newPage();
-     *
-     * // Go to your site.
-     * await page.goto('https://www.example.com');
-     *
-     * // Start recording.
-     * const recorder = await page.record({path: 'recording.mp4'});
-     *
-     * // Do something.
-     *
-     * // Stop recording.
-     * await recorder.stop();
-     *
-     * await browser.close();
-     * ```
-     *
-     * @param options - Configures recording behavior.
-     *
-     * @experimental
-     */
-    async record(options = {}) {
-      if (options.maxWidth !== void 0 && options.maxWidth <= 0) {
-        throw new Error("`maxWidth` must be greater than 0.");
-      }
-      if (options.maxHeight !== void 0 && options.maxHeight <= 0) {
-        throw new Error("`maxHeight` must be greater than 0.");
-      }
-      if (options.frameRate !== void 0 && options.frameRate <= 0) {
-        throw new Error("`frameRate` must be greater than 0.");
-      }
-      if (options.fps !== void 0 && options.fps <= 0) {
-        throw new Error("`fps` must be greater than 0.");
-      }
-      if (options.path && environment.value.path) {
-        await environment.value.mkdir(environment.value.path.dirname(options.path), { recursive: options.overwrite ?? true });
-      }
-      const stream = options.path ? environment.value.createWriteStream(options.path, {
-        encoding: "binary",
-        overwrite: options.overwrite
-      }) : void 0;
-      const recording = this.createScreenRecording(options);
-      try {
-        await recording._start();
-      } catch (error) {
-        await recording.stop().catch(() => {
+    let wrapper = this.#requestHandlers.get(handler);
+    if (wrapper === void 0) {
+      wrapper = (event) => {
+        event.enqueueInterceptAction(() => {
+          return handler(event, void 0);
         });
-        throw error;
-      }
-      if (stream) {
-        recording.pipe(stream);
-      }
-      return recording;
+      };
+      this.#requestHandlers.set(handler, wrapper);
     }
-    #screencastSessionCount = 0;
-    #startScreencastPromise;
-    /**
-     * @internal
-     */
-    async _startScreencast() {
-      ++this.#screencastSessionCount;
-      if (!this.#startScreencastPromise) {
-        const client = this.mainFrame().client;
-        const firstFrame = new Promise((resolve) => {
-          return client.once("Page.screencastFrame", () => {
-            return resolve();
-          });
+    return super.on(type, wrapper);
+  }
+  /**
+   * @internal
+   */
+  off(type, handler) {
+    if (type === "request" && handler !== void 0) {
+      const requestHandler = handler;
+      const wrapper = this.#requestHandlers.get(requestHandler);
+      if (wrapper !== void 0) {
+        const listenerCount = this.listenerCount(type);
+        super.off(type, wrapper);
+        if (this.listenerCount(type) < listenerCount) {
+          return this;
+        }
+        this.#requestHandlers.delete(requestHandler);
+      }
+    }
+    return super.off(type, handler);
+  }
+  /**
+   * {@inheritDoc Accessibility}
+   */
+  get accessibility() {
+    return this.mainFrame().accessibility;
+  }
+  locator(input) {
+    if (typeof input === "string") {
+      return NodeLocator.create(this, input);
+    } else {
+      return FunctionLocator.create(this, input);
+    }
+  }
+  /**
+   * A shortcut for {@link Locator.race} that does not require static imports.
+   *
+   * @internal
+   */
+  locatorRace(locators) {
+    return Locator.race(locators);
+  }
+  /**
+   * Finds the first element that matches the selector. If no element matches
+   * the selector, the return value resolves to `null`.
+   *
+   * @param selector -
+   * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
+   * to query the page for.
+   * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
+   * can be passed as-is and a
+   * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
+   * allows querying by
+   * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
+   * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
+   * Alternatively, you can specify the selector type using a
+   * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
+   *
+   * @remarks
+   *
+   * Shortcut for {@link Frame.$ | Page.mainFrame().$(selector) }.
+   */
+  async $(selector) {
+    return await this.mainFrame().$(selector);
+  }
+  /**
+   * Finds elements on the page that match the selector. If no elements
+   * match the selector, the return value resolves to `[]`.
+   *
+   * @param selector -
+   * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
+   * to query the page for.
+   * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
+   * can be passed as-is and a
+   * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
+   * allows querying by
+   * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
+   * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
+   * Alternatively, you can specify the selector type using a
+   * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
+   *
+   * @remarks
+   *
+   * Shortcut for {@link Frame.$$ | Page.mainFrame().$$(selector) }.
+   */
+  async $$(selector, options) {
+    return await this.mainFrame().$$(selector, options);
+  }
+  /**
+   * @remarks
+   *
+   * The only difference between {@link Page.evaluate | page.evaluate} and
+   * `page.evaluateHandle` is that `evaluateHandle` will return the value
+   * wrapped in an in-page object.
+   *
+   * If the function passed to `page.evaluateHandle` returns a Promise, the
+   * function will wait for the promise to resolve and return its value.
+   *
+   * You can pass a string instead of a function (although functions are
+   * recommended as they are easier to debug and use with TypeScript):
+   *
+   * @example
+   *
+   * ```ts
+   * const aHandle = await page.evaluateHandle('document');
+   * ```
+   *
+   * @example
+   * {@link JSHandle} instances can be passed as arguments to the `pageFunction`:
+   *
+   * ```ts
+   * const aHandle = await page.evaluateHandle(() => document.body);
+   * const resultHandle = await page.evaluateHandle(
+   *   body => body.innerHTML,
+   *   aHandle,
+   * );
+   * console.log(await resultHandle.jsonValue());
+   * await resultHandle.dispose();
+   * ```
+   *
+   * Most of the time this function returns a {@link JSHandle},
+   * but if `pageFunction` returns a reference to an element,
+   * you instead get an {@link ElementHandle} back:
+   *
+   * @example
+   *
+   * ```ts
+   * const button = await page.evaluateHandle(() =>
+   *   document.querySelector('button'),
+   * );
+   * // can call `click` because `button` is an `ElementHandle`
+   * await button.click();
+   * ```
+   *
+   * The TypeScript definitions assume that `evaluateHandle` returns
+   * a `JSHandle`, but if you know it's going to return an
+   * `ElementHandle`, pass it as the generic argument:
+   *
+   * ```ts
+   * const button = await page.evaluateHandle<ElementHandle>(...);
+   * ```
+   *
+   * @param pageFunction - a function that is run within the page
+   * @param args - arguments to be passed to the pageFunction
+   */
+  async evaluateHandle(pageFunction, ...args) {
+    pageFunction = withSourcePuppeteerURLIfNone(this.evaluateHandle.name, pageFunction);
+    return await this.mainFrame().evaluateHandle(pageFunction, ...args);
+  }
+  /**
+   * This method finds the first element within the page that matches the selector
+   * and passes the result as the first argument to the `pageFunction`.
+   *
+   * @remarks
+   *
+   * If no element is found matching `selector`, the method will throw an error.
+   *
+   * If `pageFunction` returns a promise `$eval` will wait for the promise to
+   * resolve and then return its value.
+   *
+   * @example
+   *
+   * ```ts
+   * const searchValue = await page.$eval('#search', el => el.value);
+   * const preloadHref = await page.$eval('link[rel=preload]', el => el.href);
+   * const html = await page.$eval('.main-container', el => el.outerHTML);
+   * ```
+   *
+   * If you are using TypeScript, you may have to provide an explicit type to the
+   * first argument of the `pageFunction`.
+   * By default it is typed as `Element`, but you may need to provide a more
+   * specific sub-type:
+   *
+   * @example
+   *
+   * ```ts
+   * // if you don't provide HTMLInputElement here, TS will error
+   * // as `value` is not on `Element`
+   * const searchValue = await page.$eval(
+   *   '#search',
+   *   (el: HTMLInputElement) => el.value,
+   * );
+   * ```
+   *
+   * The compiler should be able to infer the return type
+   * from the `pageFunction` you provide. If it is unable to, you can use the generic
+   * type to tell the compiler what return type you expect from `$eval`:
+   *
+   * @example
+   *
+   * ```ts
+   * // The compiler can infer the return type in this case, but if it can't
+   * // or if you want to be more explicit, provide it as the generic type.
+   * const searchValue = await page.$eval<string>(
+   *   '#search',
+   *   (el: HTMLInputElement) => el.value,
+   * );
+   * ```
+   *
+   * @param selector -
+   * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
+   * to query the page for.
+   * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
+   * can be passed as-is and a
+   * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
+   * allows querying by
+   * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
+   * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
+   * Alternatively, you can specify the selector type using a
+   * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
+   * @param pageFunction - the function to be evaluated in the page context.
+   * Will be passed the result of the element matching the selector as its
+   * first argument.
+   * @param args - any additional arguments to pass through to `pageFunction`.
+   *
+   * @returns The result of calling `pageFunction`. If it returns an element it
+   * is wrapped in an {@link ElementHandle}, else the raw value itself is
+   * returned.
+   */
+  async $eval(selector, pageFunction, ...args) {
+    pageFunction = withSourcePuppeteerURLIfNone(this.$eval.name, pageFunction);
+    return await this.mainFrame().$eval(selector, pageFunction, ...args);
+  }
+  /**
+   * This method returns all elements matching the selector and passes the
+   * resulting array as the first argument to the `pageFunction`.
+   *
+   * @remarks
+   * If `pageFunction` returns a promise `$$eval` will wait for the promise to
+   * resolve and then return its value.
+   *
+   * @example
+   *
+   * ```ts
+   * // get the amount of divs on the page
+   * const divCount = await page.$$eval('div', divs => divs.length);
+   *
+   * // get the text content of all the `.options` elements:
+   * const options = await page.$$eval('div > span.options', options => {
+   *   return options.map(option => option.textContent);
+   * });
+   * ```
+   *
+   * If you are using TypeScript, you may have to provide an explicit type to the
+   * first argument of the `pageFunction`.
+   * By default it is typed as `Element[]`, but you may need to provide a more
+   * specific sub-type:
+   *
+   * @example
+   *
+   * ```ts
+   * await page.$$eval('input', elements => {
+   *   return elements.map(e => e.value);
+   * });
+   * ```
+   *
+   * The compiler should be able to infer the return type
+   * from the `pageFunction` you provide. If it is unable to, you can use the generic
+   * type to tell the compiler what return type you expect from `$$eval`:
+   *
+   * @example
+   *
+   * ```ts
+   * const allInputValues = await page.$$eval('input', elements =>
+   *   elements.map(e => e.textContent),
+   * );
+   * ```
+   *
+   * @param selector -
+   * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
+   * to query the page for.
+   * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
+   * can be passed as-is and a
+   * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
+   * allows querying by
+   * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
+   * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
+   * Alternatively, you can specify the selector type using a
+   * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
+   * @param pageFunction - the function to be evaluated in the page context.
+   * Will be passed an array of matching elements as its first argument.
+   * @param args - any additional arguments to pass through to `pageFunction`.
+   *
+   * @returns The result of calling `pageFunction`. If it returns an element it
+   * is wrapped in an {@link ElementHandle}, else the raw value itself is
+   * returned.
+   */
+  async $$eval(selector, pageFunction, ...args) {
+    pageFunction = withSourcePuppeteerURLIfNone(this.$$eval.name, pageFunction);
+    return await this.mainFrame().$$eval(selector, pageFunction, ...args);
+  }
+  /**
+   * Adds a `<script>` tag into the page with the desired URL or content.
+   *
+   * @remarks
+   * Shortcut for
+   * {@link Frame.addScriptTag | page.mainFrame().addScriptTag(options)}.
+   *
+   * @param options - Options for the script.
+   * @returns An {@link ElementHandle | element handle} to the injected
+   * `<script>` element.
+   */
+  async addScriptTag(options) {
+    return await this.mainFrame().addScriptTag(options);
+  }
+  async addStyleTag(options) {
+    return await this.mainFrame().addStyleTag(options);
+  }
+  /**
+   * The page's URL.
+   *
+   * @remarks
+   *
+   * Shortcut for {@link Frame.url | page.mainFrame().url()}.
+   */
+  url() {
+    return this.mainFrame().url();
+  }
+  /**
+   * The full HTML contents of the page, including the DOCTYPE.
+   */
+  async content() {
+    return await this.mainFrame().content();
+  }
+  /**
+   * Set the content of the page.
+   *
+   * @param html - HTML markup to assign to the page.
+   * @param options - Parameters that has some properties.
+   */
+  async setContent(html, options) {
+    await this.mainFrame().setContent(html, options);
+  }
+  /**
+   * {@inheritDoc Frame.goto}
+   */
+  async goto(url, options) {
+    return await this.mainFrame().goto(url, options);
+  }
+  /**
+   * Waits for the page to navigate to a new URL or to reload. It is useful when
+   * you run code that will indirectly cause the page to navigate.
+   *
+   * @example
+   *
+   * ```ts
+   * const [response] = await Promise.all([
+   *   page.waitForNavigation(), // The promise resolves after navigation has finished
+   *   page.click('a.my-link'), // Clicking the link will indirectly cause a navigation
+   * ]);
+   * ```
+   *
+   * @remarks
+   *
+   * Usage of the
+   * {@link https://developer.mozilla.org/en-US/docs/Web/API/History_API | History API}
+   * to change the URL is considered a navigation.
+   *
+   * @param options - Navigation parameters which might have the following
+   * properties:
+   * @returns A `Promise` which resolves to the main resource response.
+   *
+   * - In case of multiple redirects, the navigation will resolve with the
+   *   response of the last redirect.
+   * - In case of navigation to a different anchor or navigation due to History
+   *   API usage, the navigation will resolve with `null`.
+   */
+  async waitForNavigation(options = {}) {
+    return await this.mainFrame().waitForNavigation(options);
+  }
+  /**
+   * @param urlOrPredicate - A URL or predicate to wait for
+   * @param options - Optional waiting parameters
+   * @returns Promise which resolves to the matched request
+   * @example
+   *
+   * ```ts
+   * const firstRequest = await page.waitForRequest(
+   *   'https://example.com/resource',
+   * );
+   * const finalRequest = await page.waitForRequest(
+   *   request => request.url() === 'https://example.com',
+   * );
+   * return finalRequest.response()?.ok();
+   * ```
+   *
+   * @remarks
+   * Optional Waiting Parameters have:
+   *
+   * - `timeout`: Maximum wait time in milliseconds, defaults to `30` seconds, pass
+   *   `0` to disable the timeout. The default value can be changed by using the
+   *   {@link Page.setDefaultTimeout} method.
+   *
+   * - `signal`: A signal object that allows you to cancel a waitForRequest call.
+   */
+  waitForRequest(urlOrPredicate, options = {}) {
+    const { timeout: ms = this._timeoutSettings.timeout(), signal } = options;
+    if (typeof urlOrPredicate === "string") {
+      const url = urlOrPredicate;
+      urlOrPredicate = (request) => {
+        return request.url() === url;
+      };
+    }
+    const observable$ = fromEmitterEvent(
+      this,
+      "request"
+      /* PageEvent.Request */
+    ).pipe(filterAsync(urlOrPredicate), raceWith(timeout(ms), fromAbortSignal(signal), fromEmitterEvent(
+      this,
+      "close"
+      /* PageEvent.Close */
+    ).pipe(map(() => {
+      throw new TargetCloseError("Page closed!");
+    }))));
+    return firstValueFrom(observable$);
+  }
+  /**
+   * @param urlOrPredicate - A URL or predicate to wait for.
+   * @param options - Optional waiting parameters
+   * @returns Promise which resolves to the matched response.
+   * @example
+   *
+   * ```ts
+   * const firstResponse = await page.waitForResponse(
+   *   'https://example.com/resource',
+   * );
+   * const finalResponse = await page.waitForResponse(
+   *   response =>
+   *     response.url() === 'https://example.com' && response.status() === 200,
+   * );
+   * const finalResponse = await page.waitForResponse(async response => {
+   *   return (await response.text()).includes('<html>');
+   * });
+   * return finalResponse.ok();
+   * ```
+   *
+   * @remarks
+   * Optional Parameter have:
+   *
+   * - `timeout`: Maximum wait time in milliseconds, defaults to `30` seconds,
+   *   pass `0` to disable the timeout. The default value can be changed by using
+   *   the {@link Page.setDefaultTimeout} method.
+   *
+   * - `signal`: A signal object that allows you to cancel a waitForResponse call.
+   */
+  waitForResponse(urlOrPredicate, options = {}) {
+    const { timeout: ms = this._timeoutSettings.timeout(), signal } = options;
+    if (typeof urlOrPredicate === "string") {
+      const url = urlOrPredicate;
+      urlOrPredicate = (response) => {
+        return response.url() === url;
+      };
+    }
+    const observable$ = fromEmitterEvent(
+      this,
+      "response"
+      /* PageEvent.Response */
+    ).pipe(filterAsync(urlOrPredicate), raceWith(timeout(ms), fromAbortSignal(signal), fromEmitterEvent(
+      this,
+      "close"
+      /* PageEvent.Close */
+    ).pipe(map(() => {
+      throw new TargetCloseError("Page closed!");
+    }))));
+    return firstValueFrom(observable$);
+  }
+  /**
+   * Waits for the network to be idle.
+   *
+   * @remarks The function will always wait at least the
+   * set {@link WaitForNetworkIdleOptions.idleTime | IdleTime}.
+   *
+   * @param options - Options to configure waiting behavior.
+   * @returns A promise which resolves once the network is idle.
+   */
+  waitForNetworkIdle(options = {}) {
+    return firstValueFrom(this.waitForNetworkIdle$(options));
+  }
+  /**
+   * @internal
+   */
+  waitForNetworkIdle$(options = {}) {
+    const { timeout: ms = this._timeoutSettings.timeout(), idleTime = NETWORK_IDLE_TIME, concurrency = 0, signal } = options;
+    return this.#inflight$.pipe(map((inflight) => {
+      return inflight > concurrency;
+    }), distinctUntilChanged(), switchMap((isInflightOverConcurrency) => {
+      if (isInflightOverConcurrency) {
+        return EMPTY;
+      }
+      return timer(idleTime);
+    }), map(() => {
+    }), raceWith(timeout(ms), fromAbortSignal(signal), fromEmitterEvent(
+      this,
+      "close"
+      /* PageEvent.Close */
+    ).pipe(map(() => {
+      throw new TargetCloseError("Page closed!");
+    }))));
+  }
+  /**
+   * Waits for a frame matching the given conditions to appear.
+   *
+   * @example
+   *
+   * ```ts
+   * const frame = await page.waitForFrame(async frame => {
+   *   const frameElement = await frame.frameElement();
+   *   if (!frameElement) {
+   *     return false;
+   *   }
+   *   const name = await frameElement.evaluate(el => el.getAttribute('name'));
+   *   return name === 'test';
+   * });
+   * ```
+   */
+  async waitForFrame(urlOrPredicate, options = {}) {
+    const { timeout: ms = this.getDefaultTimeout(), signal } = options;
+    const predicate = isString(urlOrPredicate) ? (frame) => {
+      return urlOrPredicate === frame.url();
+    } : urlOrPredicate;
+    return await firstValueFrom(merge(fromEmitterEvent(
+      this,
+      "frameattached"
+      /* PageEvent.FrameAttached */
+    ), fromEmitterEvent(
+      this,
+      "framenavigated"
+      /* PageEvent.FrameNavigated */
+    ), from(this.frames())).pipe(filterAsync(predicate), first(), raceWith(timeout(ms), fromAbortSignal(signal), fromEmitterEvent(
+      this,
+      "close"
+      /* PageEvent.Close */
+    ).pipe(map(() => {
+      throw new TargetCloseError("Page closed.");
+    })))));
+  }
+  /**
+   * Emulates a given device's metrics and user agent.
+   *
+   * To aid emulation, Puppeteer provides a list of known devices that can be
+   * via {@link KnownDevices}.
+   *
+   * @remarks
+   * This method is a shortcut for calling two methods:
+   * {@link Page.(setUserAgent:2) } and {@link Page.setViewport}.
+   *
+   * This method will resize the page. A lot of websites don't expect phones to
+   * change size, so you should emulate before navigating to the page.
+   *
+   * @example
+   *
+   * ```ts
+   * import {KnownDevices} from 'puppeteer';
+   * const iPhone = KnownDevices['iPhone 17 Pro'];
+   *
+   * const browser = await puppeteer.launch();
+   * const page = await browser.newPage();
+   * await page.emulate(iPhone);
+   * await page.goto('https://www.google.com');
+   * // other actions...
+   * await browser.close();
+   * ```
+   */
+  async emulate(device) {
+    await Promise.all([
+      this.setUserAgent({ userAgent: device.userAgent }),
+      this.setViewport(device.viewport)
+    ]);
+  }
+  /**
+   * Evaluates a function in the page's context and returns the result.
+   *
+   * If the function passed to `page.evaluate` returns a Promise, the
+   * function will wait for the promise to resolve and return its value.
+   *
+   * @example
+   *
+   * ```ts
+   * const result = await frame.evaluate(() => {
+   *   return Promise.resolve(8 * 7);
+   * });
+   * console.log(result); // prints "56"
+   * ```
+   *
+   * You can pass a string instead of a function (although functions are
+   * recommended as they are easier to debug and use with TypeScript):
+   *
+   * @example
+   *
+   * ```ts
+   * const aHandle = await page.evaluate('1 + 2');
+   * ```
+   *
+   * To get the best TypeScript experience, you should pass in as the
+   * generic the type of `pageFunction`:
+   *
+   * ```ts
+   * const aHandle = await page.evaluate(() => 2);
+   * ```
+   *
+   * @example
+   *
+   * {@link ElementHandle} instances (including {@link JSHandle}s) can be passed
+   * as arguments to the `pageFunction`:
+   *
+   * ```ts
+   * const bodyHandle = await page.$('body');
+   * const html = await page.evaluate(body => body.innerHTML, bodyHandle);
+   * await bodyHandle.dispose();
+   * ```
+   *
+   * @param pageFunction - a function that is run within the page
+   * @param args - arguments to be passed to the pageFunction
+   *
+   * @returns the return value of `pageFunction`.
+   */
+  async evaluate(pageFunction, ...args) {
+    pageFunction = withSourcePuppeteerURLIfNone(this.evaluate.name, pageFunction);
+    return await this.mainFrame().evaluate(pageFunction, ...args);
+  }
+  /**
+   * @internal
+   */
+  async _maybeWriteTypedArrayToFile(path, typedArray) {
+    if (!path) {
+      return;
+    }
+    await environment.value.writeFile(path, typedArray);
+  }
+  /**
+   * Captures a screencast of this {@link Page | page}. Works in Chrome 153+.
+   *
+   * @example
+   * Recording a {@link Page | page}:
+   *
+   * ```
+   * import puppeteer from 'puppeteer';
+   *
+   * // Launch a browser
+   * const browser = await puppeteer.launch();
+   *
+   * // Create a new page
+   * const page = await browser.newPage();
+   *
+   * // Go to your site.
+   * await page.goto("https://www.example.com");
+   *
+   * // Start recording.
+   * const recorder = await page.screencast({path: 'recording.webm'});
+   *
+   * // Do something.
+   *
+   * // Stop recording.
+   * await recorder.stop();
+   *
+   * browser.close();
+   * ```
+   *
+   * @param options - Configures screencast behavior.
+   *
+   * @deprecated Use {@link Page.record} instead.
+   *
+   * @remarks
+   *
+   * By default, all recordings will be {@link https://www.webmproject.org/ | WebM} format using
+   * the {@link https://www.webmproject.org/vp9/ | VP9} video codec, with a frame rate of 30 FPS.
+   *
+   * You must have {@link https://ffmpeg.org/ | ffmpeg} installed on your system.
+   */
+  async screencast(options = {}) {
+    const ScreenRecorder = environment.value.ScreenRecorder;
+    const [width, height, devicePixelRatio] = await this.#getNativePixelDimensions();
+    let crop;
+    if (options.crop) {
+      const { x: x2, y, width: cropWidth, height: cropHeight } = roundRectangle(normalizeRectangle(options.crop));
+      if (x2 < 0 || y < 0) {
+        throw new Error(`\`crop.x\` and \`crop.y\` must be greater than or equal to 0.`);
+      }
+      if (cropWidth <= 0 || cropHeight <= 0) {
+        throw new Error(`\`crop.height\` and \`crop.width\` must be greater than or equal to 0.`);
+      }
+      const viewportWidth = width / devicePixelRatio;
+      const viewportHeight = height / devicePixelRatio;
+      if (x2 + cropWidth > viewportWidth) {
+        throw new Error(`\`crop.width\` cannot be larger than the viewport width (${viewportWidth}).`);
+      }
+      if (y + cropHeight > viewportHeight) {
+        throw new Error(`\`crop.height\` cannot be larger than the viewport height (${viewportHeight}).`);
+      }
+      crop = {
+        x: x2 * devicePixelRatio,
+        y: y * devicePixelRatio,
+        width: cropWidth * devicePixelRatio,
+        height: cropHeight * devicePixelRatio
+      };
+    }
+    if (options.speed !== void 0 && options.speed <= 0) {
+      throw new Error(`\`speed\` must be greater than 0.`);
+    }
+    if (options.scale !== void 0 && options.scale <= 0) {
+      throw new Error(`\`scale\` must be greater than 0.`);
+    }
+    if (options.path && environment.value.path) {
+      await environment.value.mkdir(environment.value.path.dirname(options.path), { recursive: options.overwrite ?? true });
+    }
+    const stream = options.path ? environment.value.createWriteStream(options.path, {
+      encoding: "binary",
+      overwrite: options.overwrite
+    }) : void 0;
+    const recorder = new ScreenRecorder(this, width, height, {
+      ...options,
+      crop
+    }, this.logger);
+    try {
+      await this._startScreencast();
+    } catch (error) {
+      void recorder.stop();
+      throw error;
+    }
+    if (stream) {
+      recorder.pipe(stream);
+    }
+    return recorder;
+  }
+  /**
+   * Records this {@link Page | page} using the Chrome DevTools Protocol
+   * {@link https://chromedevtools.github.io/devtools-protocol/tot/Page/#method-startScreenRecording | Page.startScreenRecording}
+   * API.
+   *
+   * Outputs mp4 video stream.
+   *
+   * @example
+   * Recording a {@link Page | page}:
+   *
+   * ```ts
+   * import puppeteer from 'puppeteer';
+   *
+   * // Launch a browser
+   * const browser = await puppeteer.launch();
+   *
+   * // Create a new page
+   * const page = await browser.newPage();
+   *
+   * // Go to your site.
+   * await page.goto('https://www.example.com');
+   *
+   * // Start recording.
+   * const recorder = await page.record({path: 'recording.mp4'});
+   *
+   * // Do something.
+   *
+   * // Stop recording.
+   * await recorder.stop();
+   *
+   * await browser.close();
+   * ```
+   *
+   * @param options - Configures recording behavior.
+   *
+   * @experimental
+   */
+  async record(options = {}) {
+    if (options.maxWidth !== void 0 && options.maxWidth <= 0) {
+      throw new Error("`maxWidth` must be greater than 0.");
+    }
+    if (options.maxHeight !== void 0 && options.maxHeight <= 0) {
+      throw new Error("`maxHeight` must be greater than 0.");
+    }
+    if (options.frameRate !== void 0 && options.frameRate <= 0) {
+      throw new Error("`frameRate` must be greater than 0.");
+    }
+    if (options.fps !== void 0 && options.fps <= 0) {
+      throw new Error("`fps` must be greater than 0.");
+    }
+    if (options.path && environment.value.path) {
+      await environment.value.mkdir(environment.value.path.dirname(options.path), { recursive: options.overwrite ?? true });
+    }
+    const stream = options.path ? environment.value.createWriteStream(options.path, {
+      encoding: "binary",
+      overwrite: options.overwrite
+    }) : void 0;
+    const recording = this.createScreenRecording(options);
+    try {
+      await recording._start();
+    } catch (error) {
+      await recording.stop().catch(() => {
+      });
+      throw error;
+    }
+    if (stream) {
+      recording.pipe(stream);
+    }
+    return recording;
+  }
+  #screencastSessionCount = 0;
+  #startScreencastPromise;
+  /**
+   * @internal
+   */
+  async _startScreencast() {
+    ++this.#screencastSessionCount;
+    if (!this.#startScreencastPromise) {
+      const client = this.mainFrame().client;
+      const firstFrame = new Promise((resolve) => {
+        return client.once("Page.screencastFrame", () => {
+          return resolve();
         });
-        this.#startScreencastPromise = client.send("Page.startScreencast", { format: "png" }).then(() => {
-          return firstFrame;
-        });
-      }
-      await this.#startScreencastPromise;
-    }
-    /**
-     * @internal
-     */
-    async _stopScreencast() {
-      --this.#screencastSessionCount;
-      if (!this.#startScreencastPromise) {
-        return;
-      }
-      this.#startScreencastPromise = void 0;
-      if (this.#screencastSessionCount === 0) {
-        await this.mainFrame().client.send("Page.stopScreencast");
-      }
-    }
-    /**
-     * Gets the native, non-emulated dimensions of the viewport.
-     */
-    async #getNativePixelDimensions() {
-      const env_1 = { stack: [], error: void 0, hasError: false };
-      try {
-        const viewport = this.viewport();
-        const stack = __addDisposableResource3(env_1, new DisposableStack(), false);
-        if (viewport && viewport.deviceScaleFactor !== 0) {
-          await this.setViewport({ ...viewport, deviceScaleFactor: 0 });
-          stack.defer(() => {
-            void this.setViewport(viewport).catch((error) => {
-              this.logger?.(DEBUG_PREFIXES.error)?.(error);
-            });
-          });
-        }
-        return await this.mainFrame().isolatedRealm().evaluate(() => {
-          return [
-            Math.round(window.visualViewport.width * window.devicePixelRatio),
-            Math.round(window.visualViewport.height * window.devicePixelRatio),
-            window.devicePixelRatio
-          ];
-        });
-      } catch (e_1) {
-        env_1.error = e_1;
-        env_1.hasError = true;
-      } finally {
-        __disposeResources3(env_1);
-      }
-    }
-    async screenshot(userOptions = {}) {
-      const env_2 = { stack: [], error: void 0, hasError: false };
-      try {
-        const _guard = __addDisposableResource3(env_2, await this.browserContext().startScreenshot(), false);
-        const options = {
-          ...userOptions,
-          clip: userOptions.clip ? {
-            ...userOptions.clip
-          } : void 0
-        };
-        if (options.type === void 0 && options.path !== void 0) {
-          const filePath = options.path;
-          const extension = filePath.slice(filePath.lastIndexOf(".") + 1).toLowerCase();
-          switch (extension) {
-            case "png":
-              options.type = "png";
-              break;
-            case "jpeg":
-            case "jpg":
-              options.type = "jpeg";
-              break;
-            case "webp":
-              options.type = "webp";
-              break;
-          }
-        }
-        if (options.quality !== void 0) {
-          if (options.quality < 0 || options.quality > 100) {
-            throw new Error(`Expected 'quality' (${options.quality}) to be between 0 and 100, inclusive.`);
-          }
-          if (options.type === void 0 || !["jpeg", "webp"].includes(options.type)) {
-            throw new Error(`${options.type ?? "png"} screenshots do not support 'quality'.`);
-          }
-        }
-        if (options.clip) {
-          if (options.clip.width <= 0) {
-            throw new Error("'width' in 'clip' must be positive.");
-          }
-          if (options.clip.height <= 0) {
-            throw new Error("'height' in 'clip' must be positive.");
-          }
-        }
-        setDefaultScreenshotOptions(options);
-        const stack = __addDisposableResource3(env_2, new AsyncDisposableStack(), true);
-        if (options.clip) {
-          if (options.fullPage) {
-            throw new Error("'clip' and 'fullPage' are mutually exclusive");
-          }
-          options.clip = roundRectangle(normalizeRectangle(options.clip));
-        } else {
-          if (options.fullPage) {
-            if (!options.captureBeyondViewport) {
-              const scrollDimensions = await this.mainFrame().isolatedRealm().evaluate(() => {
-                const element = document.documentElement;
-                return {
-                  width: element.scrollWidth,
-                  height: element.scrollHeight
-                };
-              });
-              const viewport = this.viewport();
-              await this.setViewport({
-                ...viewport,
-                ...scrollDimensions
-              });
-              stack.defer(async () => {
-                await this.setViewport(viewport).catch((error) => {
-                  this.logger?.(DEBUG_PREFIXES.error)?.(error);
-                });
-              });
-            }
-          } else {
-            options.captureBeyondViewport = false;
-          }
-        }
-        const data = await this._screenshot(options);
-        if (options.encoding === "base64") {
-          return data;
-        }
-        const typedArray = stringToTypedArray(data, true);
-        await this._maybeWriteTypedArrayToFile(options.path, typedArray);
-        return typedArray;
-      } catch (e_2) {
-        env_2.error = e_2;
-        env_2.hasError = true;
-      } finally {
-        const result_1 = __disposeResources3(env_2);
-        if (result_1)
-          await result_1;
-      }
-    }
-    /**
-     * The page's title
-     *
-     * @remarks
-     *
-     * Shortcut for {@link Frame.title | page.mainFrame().title()}.
-     */
-    async title() {
-      return await this.mainFrame().title();
-    }
-    /**
-     * This method fetches an element with `selector`, scrolls it into view if
-     * needed, and then uses {@link Page.mouse} to click in the center of the
-     * element. If there's no element matching `selector`, the method throws an
-     * error.
-     *
-     * @remarks
-     *
-     * Bear in mind that if `click()` triggers a navigation event and
-     * there's a separate `page.waitForNavigation()` promise to be resolved, you
-     * may end up with a race condition that yields unexpected results. The
-     * correct pattern for click and wait for navigation is the following:
-     *
-     * ```ts
-     * const [response] = await Promise.all([
-     *   page.waitForNavigation(waitOptions),
-     *   page.click(selector, clickOptions),
-     * ]);
-     * ```
-     *
-     * Shortcut for {@link Frame.click | page.mainFrame().click(selector[, options]) }.
-     * @param selector -
-     * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
-     * to query the page for.
-     * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
-     * can be passed as-is and a
-     * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
-     * allows querying by
-     * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
-     * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
-     * Alternatively, you can specify the selector type using a
-     * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}. If there are
-     * multiple elements satisfying the `selector`, the first will be clicked
-     * @param options - `Object`
-     * @returns Promise which resolves when the element matching `selector` is
-     * successfully clicked. The Promise will be rejected if there is no element
-     * matching `selector`.
-     */
-    click(selector, options) {
-      return this.mainFrame().click(selector, options);
-    }
-    /**
-     * This method fetches an element with `selector` and focuses it. If
-     * there's no element matching `selector`, the method throws an error.
-     * @param selector -
-     * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
-     * to query the page for.
-     * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
-     * can be passed as-is and a
-     * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
-     * allows querying by
-     * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
-     * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
-     * Alternatively, you can specify the selector type using a
-     * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
-     * If there are multiple elements satisfying the selector, the first
-     * will be focused.
-     * @returns Promise which resolves when the element matching selector
-     * is successfully focused. The promise will be rejected if there is
-     * no element matching selector.
-     *
-     * @remarks
-     *
-     * Shortcut for
-     * {@link Frame.focus | page.mainFrame().focus(selector)}.
-     */
-    focus(selector) {
-      return this.mainFrame().focus(selector);
-    }
-    /**
-     * This method fetches an element with `selector`, scrolls it into view if
-     * needed, and then uses {@link Page.mouse}
-     * to hover over the center of the element.
-     * If there's no element matching `selector`, the method throws an error.
-     * @param selector -
-     * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
-     * to query the page for.
-     * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
-     * can be passed as-is and a
-     * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
-     * allows querying by
-     * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
-     * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
-     * Alternatively, you can specify the selector type using a
-     * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}. If there are
-     * multiple elements satisfying the `selector`, the first will be hovered.
-     * @returns Promise which resolves when the element matching `selector` is
-     * successfully hovered. Promise gets rejected if there's no element matching
-     * `selector`.
-     *
-     * @remarks
-     *
-     * Shortcut for {@link Page.hover | page.mainFrame().hover(selector)}.
-     */
-    hover(selector) {
-      return this.mainFrame().hover(selector);
-    }
-    /**
-     * Triggers a `change` and `input` event once all the provided options have been
-     * selected. If there's no `<select>` element matching `selector`, the method
-     * throws an error.
-     *
-     * @example
-     *
-     * ```ts
-     * page.select('select#colors', 'blue'); // single selection
-     * page.select('select#colors', 'red', 'green', 'blue'); // multiple selections
-     * ```
-     *
-     * @param selector -
-     * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
-     * to query the page for.
-     * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
-     * can be passed as-is and a
-     * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
-     * allows querying by
-     * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
-     * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
-     * Alternatively, you can specify the selector type using a
-     * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
-     * @param values - Values of options to select. If the `<select>` has the
-     * `multiple` attribute, all values are considered, otherwise only the first one
-     * is taken into account.
-     * @returns
-     *
-     * @remarks
-     *
-     * Shortcut for {@link Frame.select | page.mainFrame().select()}
-     */
-    select(selector, ...values) {
-      return this.mainFrame().select(selector, ...values);
-    }
-    /**
-     * This method fetches an element with `selector`, scrolls it into view if
-     * needed, and then uses {@link Page.touchscreen}
-     * to tap in the center of the element.
-     * If there's no element matching `selector`, the method throws an error.
-     * @param selector -
-     * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
-     * to query the page for.
-     * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
-     * can be passed as-is and a
-     * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
-     * allows querying by
-     * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
-     * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
-     * Alternatively, you can specify the selector type using a
-     * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}. If there are multiple elements satisfying the
-     * selector, the first will be tapped.
-     *
-     * @remarks
-     *
-     * Shortcut for {@link Frame.tap | page.mainFrame().tap(selector)}.
-     */
-    tap(selector) {
-      return this.mainFrame().tap(selector);
-    }
-    /**
-     * Sends a `keydown`, `keypress/input`, and `keyup` event for each character
-     * in the text.
-     *
-     * To press a special key, like `Control` or `ArrowDown`, use {@link Keyboard.press}.
-     * @example
-     *
-     * ```ts
-     * await page.type('#mytextarea', 'Hello');
-     * // Types instantly
-     * await page.type('#mytextarea', 'World', {delay: 100});
-     * // Types slower, like a user
-     * ```
-     *
-     * @param selector -
-     * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
-     * to query the page for.
-     * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
-     * can be passed as-is and a
-     * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
-     * allows querying by
-     * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
-     * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
-     * Alternatively, you can specify the selector type using a
-     * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
-     * @param text - A text to type into a focused element.
-     * @param options - have property `delay` which is the Time to wait between
-     * key presses in milliseconds. Defaults to `0`.
-     * @returns
-     */
-    type(selector, text, options) {
-      return this.mainFrame().type(selector, text, options);
-    }
-    /**
-     * Wait for the `selector` to appear in page. If at the moment of calling the
-     * method the `selector` already exists, the method will return immediately. If
-     * the `selector` doesn't appear after the `timeout` milliseconds of waiting, the
-     * function will throw.
-     *
-     * @example
-     * This method works across navigations:
-     *
-     * ```ts
-     * import puppeteer from 'puppeteer';
-     *
-     * const browser = await puppeteer.launch();
-     * const page = await browser.newPage();
-     * let currentURL;
-     * page
-     *   .waitForSelector('img')
-     *   .then(() => console.log('First URL with image: ' + currentURL));
-     * for (currentURL of [
-     *   'https://example.com',
-     *   'https://google.com',
-     *   'https://bbc.com',
-     * ]) {
-     *   await page.goto(currentURL);
-     * }
-     * await browser.close();
-     * ```
-     *
-     * @param selector -
-     * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
-     * to query the page for.
-     * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
-     * can be passed as-is and a
-     * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
-     * allows querying by
-     * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
-     * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
-     * and
-     * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
-     * Alternatively, you can specify the selector type using a
-     * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
-     * @param options - Optional waiting parameters
-     * @returns Promise which resolves when element specified by selector string
-     * is added to DOM. Resolves to `null` if waiting for hidden: `true` and
-     * selector is not found in DOM.
-     *
-     * @remarks
-     * The optional Parameter in Arguments `options` are:
-     *
-     * - `visible`: A boolean wait for element to be present in DOM and to be
-     *   visible, i.e. to not have `display: none` or `visibility: hidden` CSS
-     *   properties. Defaults to `false`.
-     *
-     * - `hidden`: Wait for element to not be found in the DOM or to be hidden,
-     *   i.e. have `display: none` or `visibility: hidden` CSS properties. Defaults to
-     *   `false`.
-     *
-     * - `timeout`: maximum time to wait for in milliseconds. Defaults to `30000`
-     *   (30 seconds). Pass `0` to disable timeout. The default value can be changed
-     *   by using the {@link Page.setDefaultTimeout} method.
-     *
-     * - `signal`: A signal object that allows you to cancel a waitForSelector call.
-     */
-    async waitForSelector(selector, options = {}) {
-      return await this.mainFrame().waitForSelector(selector, options);
-    }
-    /**
-     * Waits for the provided function, `pageFunction`, to return a truthy value when
-     * evaluated in the page's context.
-     *
-     * @example
-     * {@link Page.waitForFunction} can be used to observe a viewport size change:
-     *
-     * ```ts
-     * import puppeteer from 'puppeteer';
-     *
-     * const browser = await puppeteer.launch();
-     * const page = await browser.newPage();
-     * const watchDog = page.waitForFunction('window.innerWidth < 100');
-     * await page.setViewport({width: 50, height: 50});
-     * await watchDog;
-     * await browser.close();
-     * ```
-     *
-     * @example
-     * Arguments can be passed from Node.js to `pageFunction`:
-     *
-     * ```ts
-     * const selector = '.foo';
-     * await page.waitForFunction(
-     *   selector => !!document.querySelector(selector),
-     *   {},
-     *   selector,
-     * );
-     * ```
-     *
-     * @example
-     * The provided `pageFunction` can be asynchronous:
-     *
-     * ```ts
-     * const username = 'github-username';
-     * await page.waitForFunction(
-     *   async username => {
-     *     const githubResponse = await fetch(
-     *       `https://api.github.com/users/${username}`,
-     *     );
-     *     const githubUser = await githubResponse.json();
-     *     // show the avatar
-     *     const img = document.createElement('img');
-     *     img.src = githubUser.avatar_url;
-     *     // wait 3 seconds
-     *     await new Promise((resolve, reject) => setTimeout(resolve, 3000));
-     *     img.remove();
-     *   },
-     *   {},
-     *   username,
-     * );
-     * ```
-     *
-     * @param pageFunction - Function to be evaluated in browser context until it returns a
-     * truthy value.
-     * @param options - Options for configuring waiting behavior.
-     */
-    waitForFunction(pageFunction, options, ...args) {
-      return this.mainFrame().waitForFunction(pageFunction, options, ...args);
-    }
-    [(_screenshot_decorators = [guarded(function() {
-      return this.browser();
-    })], disposeSymbol)]() {
-      return void this[asyncDisposeSymbol]().catch((error) => {
-        this.logger?.(DEBUG_PREFIXES.error)?.(error);
+      });
+      this.#startScreencastPromise = client.send("Page.startScreencast", { format: "png" }).then(() => {
+        return firstFrame;
       });
     }
-    async [asyncDisposeSymbol]() {
-      await this.close();
-      await super[asyncDisposeSymbol]();
+    await this.#startScreencastPromise;
+  }
+  /**
+   * @internal
+   */
+  async _stopScreencast() {
+    --this.#screencastSessionCount;
+    if (!this.#startScreencastPromise) {
+      return;
     }
-  };
-})();
+    this.#startScreencastPromise = void 0;
+    if (this.#screencastSessionCount === 0) {
+      await this.mainFrame().client.send("Page.stopScreencast");
+    }
+  }
+  /**
+   * Gets the native, non-emulated dimensions of the viewport.
+   */
+  async #getNativePixelDimensions() {
+    const env_1 = { stack: [], error: void 0, hasError: false };
+    try {
+      const viewport = this.viewport();
+      const stack = __addDisposableResource2(env_1, new DisposableStack(), false);
+      if (viewport && viewport.deviceScaleFactor !== 0) {
+        await this.setViewport({ ...viewport, deviceScaleFactor: 0 });
+        stack.defer(() => {
+          void this.setViewport(viewport).catch((error) => {
+            this.logger?.(DEBUG_PREFIXES.error)?.(error);
+          });
+        });
+      }
+      return await this.mainFrame().isolatedRealm().evaluate(() => {
+        return [
+          Math.round(window.visualViewport.width * window.devicePixelRatio),
+          Math.round(window.visualViewport.height * window.devicePixelRatio),
+          window.devicePixelRatio
+        ];
+      });
+    } catch (e_1) {
+      env_1.error = e_1;
+      env_1.hasError = true;
+    } finally {
+      __disposeResources2(env_1);
+    }
+  }
+  async screenshot(userOptions = {}) {
+    const env_2 = { stack: [], error: void 0, hasError: false };
+    try {
+      const _guard = __addDisposableResource2(env_2, await this.browserContext().startScreenshot(), false);
+      const options = {
+        ...userOptions,
+        clip: userOptions.clip ? {
+          ...userOptions.clip
+        } : void 0
+      };
+      if (options.type === void 0 && options.path !== void 0) {
+        const filePath = options.path;
+        const extension = filePath.slice(filePath.lastIndexOf(".") + 1).toLowerCase();
+        switch (extension) {
+          case "png":
+            options.type = "png";
+            break;
+          case "jpeg":
+          case "jpg":
+            options.type = "jpeg";
+            break;
+          case "webp":
+            options.type = "webp";
+            break;
+        }
+      }
+      if (options.quality !== void 0) {
+        if (options.quality < 0 || options.quality > 100) {
+          throw new Error(`Expected 'quality' (${options.quality}) to be between 0 and 100, inclusive.`);
+        }
+        if (options.type === void 0 || !["jpeg", "webp"].includes(options.type)) {
+          throw new Error(`${options.type ?? "png"} screenshots do not support 'quality'.`);
+        }
+      }
+      if (options.clip) {
+        if (options.clip.width <= 0) {
+          throw new Error("'width' in 'clip' must be positive.");
+        }
+        if (options.clip.height <= 0) {
+          throw new Error("'height' in 'clip' must be positive.");
+        }
+      }
+      setDefaultScreenshotOptions(options);
+      const stack = __addDisposableResource2(env_2, new AsyncDisposableStack(), true);
+      if (options.clip) {
+        if (options.fullPage) {
+          throw new Error("'clip' and 'fullPage' are mutually exclusive");
+        }
+        options.clip = roundRectangle(normalizeRectangle(options.clip));
+      } else {
+        if (options.fullPage) {
+          if (!options.captureBeyondViewport) {
+            const scrollDimensions = await this.mainFrame().isolatedRealm().evaluate(() => {
+              const element = document.documentElement;
+              return {
+                width: element.scrollWidth,
+                height: element.scrollHeight
+              };
+            });
+            const viewport = this.viewport();
+            await this.setViewport({
+              ...viewport,
+              ...scrollDimensions
+            });
+            stack.defer(async () => {
+              await this.setViewport(viewport).catch((error) => {
+                this.logger?.(DEBUG_PREFIXES.error)?.(error);
+              });
+            });
+          }
+        } else {
+          options.captureBeyondViewport = false;
+        }
+      }
+      const data = await this._screenshot(options);
+      if (options.encoding === "base64") {
+        return data;
+      }
+      const typedArray = stringToTypedArray(data, true);
+      await this._maybeWriteTypedArrayToFile(options.path, typedArray);
+      return typedArray;
+    } catch (e_2) {
+      env_2.error = e_2;
+      env_2.hasError = true;
+    } finally {
+      const result_1 = __disposeResources2(env_2);
+      if (result_1)
+        await result_1;
+    }
+  }
+  /**
+   * The page's title
+   *
+   * @remarks
+   *
+   * Shortcut for {@link Frame.title | page.mainFrame().title()}.
+   */
+  async title() {
+    return await this.mainFrame().title();
+  }
+  /**
+   * This method fetches an element with `selector`, scrolls it into view if
+   * needed, and then uses {@link Page.mouse} to click in the center of the
+   * element. If there's no element matching `selector`, the method throws an
+   * error.
+   *
+   * @remarks
+   *
+   * Bear in mind that if `click()` triggers a navigation event and
+   * there's a separate `page.waitForNavigation()` promise to be resolved, you
+   * may end up with a race condition that yields unexpected results. The
+   * correct pattern for click and wait for navigation is the following:
+   *
+   * ```ts
+   * const [response] = await Promise.all([
+   *   page.waitForNavigation(waitOptions),
+   *   page.click(selector, clickOptions),
+   * ]);
+   * ```
+   *
+   * Shortcut for {@link Frame.click | page.mainFrame().click(selector[, options]) }.
+   * @param selector -
+   * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
+   * to query the page for.
+   * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
+   * can be passed as-is and a
+   * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
+   * allows querying by
+   * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
+   * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
+   * Alternatively, you can specify the selector type using a
+   * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}. If there are
+   * multiple elements satisfying the `selector`, the first will be clicked
+   * @param options - `Object`
+   * @returns Promise which resolves when the element matching `selector` is
+   * successfully clicked. The Promise will be rejected if there is no element
+   * matching `selector`.
+   */
+  click(selector, options) {
+    return this.mainFrame().click(selector, options);
+  }
+  /**
+   * This method fetches an element with `selector` and focuses it. If
+   * there's no element matching `selector`, the method throws an error.
+   * @param selector -
+   * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
+   * to query the page for.
+   * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
+   * can be passed as-is and a
+   * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
+   * allows querying by
+   * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
+   * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
+   * Alternatively, you can specify the selector type using a
+   * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
+   * If there are multiple elements satisfying the selector, the first
+   * will be focused.
+   * @returns Promise which resolves when the element matching selector
+   * is successfully focused. The promise will be rejected if there is
+   * no element matching selector.
+   *
+   * @remarks
+   *
+   * Shortcut for
+   * {@link Frame.focus | page.mainFrame().focus(selector)}.
+   */
+  focus(selector) {
+    return this.mainFrame().focus(selector);
+  }
+  /**
+   * This method fetches an element with `selector`, scrolls it into view if
+   * needed, and then uses {@link Page.mouse}
+   * to hover over the center of the element.
+   * If there's no element matching `selector`, the method throws an error.
+   * @param selector -
+   * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
+   * to query the page for.
+   * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
+   * can be passed as-is and a
+   * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
+   * allows querying by
+   * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
+   * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
+   * Alternatively, you can specify the selector type using a
+   * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}. If there are
+   * multiple elements satisfying the `selector`, the first will be hovered.
+   * @returns Promise which resolves when the element matching `selector` is
+   * successfully hovered. Promise gets rejected if there's no element matching
+   * `selector`.
+   *
+   * @remarks
+   *
+   * Shortcut for {@link Page.hover | page.mainFrame().hover(selector)}.
+   */
+  hover(selector) {
+    return this.mainFrame().hover(selector);
+  }
+  /**
+   * Triggers a `change` and `input` event once all the provided options have been
+   * selected. If there's no `<select>` element matching `selector`, the method
+   * throws an error.
+   *
+   * @example
+   *
+   * ```ts
+   * page.select('select#colors', 'blue'); // single selection
+   * page.select('select#colors', 'red', 'green', 'blue'); // multiple selections
+   * ```
+   *
+   * @param selector -
+   * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
+   * to query the page for.
+   * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
+   * can be passed as-is and a
+   * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
+   * allows querying by
+   * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
+   * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
+   * Alternatively, you can specify the selector type using a
+   * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
+   * @param values - Values of options to select. If the `<select>` has the
+   * `multiple` attribute, all values are considered, otherwise only the first one
+   * is taken into account.
+   * @returns
+   *
+   * @remarks
+   *
+   * Shortcut for {@link Frame.select | page.mainFrame().select()}
+   */
+  select(selector, ...values) {
+    return this.mainFrame().select(selector, ...values);
+  }
+  /**
+   * This method fetches an element with `selector`, scrolls it into view if
+   * needed, and then uses {@link Page.touchscreen}
+   * to tap in the center of the element.
+   * If there's no element matching `selector`, the method throws an error.
+   * @param selector -
+   * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
+   * to query the page for.
+   * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
+   * can be passed as-is and a
+   * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
+   * allows querying by
+   * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
+   * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
+   * Alternatively, you can specify the selector type using a
+   * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}. If there are multiple elements satisfying the
+   * selector, the first will be tapped.
+   *
+   * @remarks
+   *
+   * Shortcut for {@link Frame.tap | page.mainFrame().tap(selector)}.
+   */
+  tap(selector) {
+    return this.mainFrame().tap(selector);
+  }
+  /**
+   * Sends a `keydown`, `keypress/input`, and `keyup` event for each character
+   * in the text.
+   *
+   * To press a special key, like `Control` or `ArrowDown`, use {@link Keyboard.press}.
+   * @example
+   *
+   * ```ts
+   * await page.type('#mytextarea', 'Hello');
+   * // Types instantly
+   * await page.type('#mytextarea', 'World', {delay: 100});
+   * // Types slower, like a user
+   * ```
+   *
+   * @param selector -
+   * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
+   * to query the page for.
+   * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
+   * can be passed as-is and a
+   * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
+   * allows querying by
+   * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
+   * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
+   * Alternatively, you can specify the selector type using a
+   * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
+   * @param text - A text to type into a focused element.
+   * @param options - have property `delay` which is the Time to wait between
+   * key presses in milliseconds. Defaults to `0`.
+   * @returns
+   */
+  type(selector, text, options) {
+    return this.mainFrame().type(selector, text, options);
+  }
+  /**
+   * Wait for the `selector` to appear in page. If at the moment of calling the
+   * method the `selector` already exists, the method will return immediately. If
+   * the `selector` doesn't appear after the `timeout` milliseconds of waiting, the
+   * function will throw.
+   *
+   * @example
+   * This method works across navigations:
+   *
+   * ```ts
+   * import puppeteer from 'puppeteer';
+   *
+   * const browser = await puppeteer.launch();
+   * const page = await browser.newPage();
+   * let currentURL;
+   * page
+   *   .waitForSelector('img')
+   *   .then(() => console.log('First URL with image: ' + currentURL));
+   * for (currentURL of [
+   *   'https://example.com',
+   *   'https://google.com',
+   *   'https://bbc.com',
+   * ]) {
+   *   await page.goto(currentURL);
+   * }
+   * await browser.close();
+   * ```
+   *
+   * @param selector -
+   * {@link https://pptr.dev/guides/page-interactions#selectors | selector}
+   * to query the page for.
+   * {@link https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Selectors | CSS selectors}
+   * can be passed as-is and a
+   * {@link https://pptr.dev/guides/page-interactions#non-css-selectors | Puppeteer-specific selector syntax}
+   * allows querying by
+   * {@link https://pptr.dev/guides/page-interactions#text-selectors--p-text | text},
+   * {@link https://pptr.dev/guides/page-interactions#aria-selectors--p-aria | a11y role and name},
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#xpath-selectors--p-xpath | xpath}
+   * and
+   * {@link https://pptr.dev/guides/page-interactions#querying-elements-in-shadow-dom | combining these queries across shadow roots}.
+   * Alternatively, you can specify the selector type using a
+   * {@link https://pptr.dev/guides/page-interactions#prefixed-selector-syntax | prefix}.
+   * @param options - Optional waiting parameters
+   * @returns Promise which resolves when element specified by selector string
+   * is added to DOM. Resolves to `null` if waiting for hidden: `true` and
+   * selector is not found in DOM.
+   *
+   * @remarks
+   * The optional Parameter in Arguments `options` are:
+   *
+   * - `visible`: A boolean wait for element to be present in DOM and to be
+   *   visible, i.e. to not have `display: none` or `visibility: hidden` CSS
+   *   properties. Defaults to `false`.
+   *
+   * - `hidden`: Wait for element to not be found in the DOM or to be hidden,
+   *   i.e. have `display: none` or `visibility: hidden` CSS properties. Defaults to
+   *   `false`.
+   *
+   * - `timeout`: maximum time to wait for in milliseconds. Defaults to `30000`
+   *   (30 seconds). Pass `0` to disable timeout. The default value can be changed
+   *   by using the {@link Page.setDefaultTimeout} method.
+   *
+   * - `signal`: A signal object that allows you to cancel a waitForSelector call.
+   */
+  async waitForSelector(selector, options = {}) {
+    return await this.mainFrame().waitForSelector(selector, options);
+  }
+  /**
+   * Waits for the provided function, `pageFunction`, to return a truthy value when
+   * evaluated in the page's context.
+   *
+   * @example
+   * {@link Page.waitForFunction} can be used to observe a viewport size change:
+   *
+   * ```ts
+   * import puppeteer from 'puppeteer';
+   *
+   * const browser = await puppeteer.launch();
+   * const page = await browser.newPage();
+   * const watchDog = page.waitForFunction('window.innerWidth < 100');
+   * await page.setViewport({width: 50, height: 50});
+   * await watchDog;
+   * await browser.close();
+   * ```
+   *
+   * @example
+   * Arguments can be passed from Node.js to `pageFunction`:
+   *
+   * ```ts
+   * const selector = '.foo';
+   * await page.waitForFunction(
+   *   selector => !!document.querySelector(selector),
+   *   {},
+   *   selector,
+   * );
+   * ```
+   *
+   * @example
+   * The provided `pageFunction` can be asynchronous:
+   *
+   * ```ts
+   * const username = 'github-username';
+   * await page.waitForFunction(
+   *   async username => {
+   *     const githubResponse = await fetch(
+   *       `https://api.github.com/users/${username}`,
+   *     );
+   *     const githubUser = await githubResponse.json();
+   *     // show the avatar
+   *     const img = document.createElement('img');
+   *     img.src = githubUser.avatar_url;
+   *     // wait 3 seconds
+   *     await new Promise((resolve, reject) => setTimeout(resolve, 3000));
+   *     img.remove();
+   *   },
+   *   {},
+   *   username,
+   * );
+   * ```
+   *
+   * @param pageFunction - Function to be evaluated in browser context until it returns a
+   * truthy value.
+   * @param options - Options for configuring waiting behavior.
+   */
+  waitForFunction(pageFunction, options, ...args) {
+    return this.mainFrame().waitForFunction(pageFunction, options, ...args);
+  }
+  [disposeSymbol]() {
+    return void this[asyncDisposeSymbol]().catch((error) => {
+      this.logger?.(DEBUG_PREFIXES.error)?.(error);
+    });
+  }
+  async [asyncDisposeSymbol]() {
+    await this.close();
+    await super[asyncDisposeSymbol]();
+  }
+};
 var supportedMetrics = /* @__PURE__ */ new Set([
   "Timestamp",
   "Documents",
@@ -7080,15 +6909,174 @@ function createProtocolErrorMessage(object) {
   return message;
 }
 
+// ../../front_end/third_party/puppeteer/package/lib/puppeteer/util/decorators.js
+var __addDisposableResource3 = function(env, value, async2) {
+  if (value !== null && value !== void 0) {
+    if (typeof value !== "object" && typeof value !== "function") throw new TypeError("Object expected.");
+    var dispose, inner;
+    if (async2) {
+      if (!Symbol.asyncDispose) throw new TypeError("Symbol.asyncDispose is not defined.");
+      dispose = value[Symbol.asyncDispose];
+    }
+    if (dispose === void 0) {
+      if (!Symbol.dispose) throw new TypeError("Symbol.dispose is not defined.");
+      dispose = value[Symbol.dispose];
+      if (async2) inner = dispose;
+    }
+    if (typeof dispose !== "function") throw new TypeError("Object not disposable.");
+    if (inner) dispose = function() {
+      try {
+        inner.call(this);
+      } catch (e) {
+        return Promise.reject(e);
+      }
+    };
+    env.stack.push({ value, dispose, async: async2 });
+  } else if (async2) {
+    env.stack.push({ async: true });
+  }
+  return value;
+};
+var __disposeResources3 = /* @__PURE__ */ (function(SuppressedError3) {
+  return function(env) {
+    function fail(e) {
+      env.error = env.hasError ? new SuppressedError3(e, env.error, "An error was suppressed during disposal.") : e;
+      env.hasError = true;
+    }
+    var r, s = 0;
+    function next() {
+      while (r = env.stack.pop()) {
+        try {
+          if (!r.async && s === 1) return s = 0, env.stack.push(r), Promise.resolve().then(next);
+          if (r.dispose) {
+            var result = r.dispose.call(r.value);
+            if (r.async) return s |= 2, Promise.resolve(result).then(next, function(e) {
+              fail(e);
+              return next();
+            });
+          } else s |= 1;
+        } catch (e) {
+          fail(e);
+        }
+      }
+      if (s === 1) return env.hasError ? Promise.reject(env.error) : Promise.resolve();
+      if (env.hasError) throw env.error;
+    }
+    return next();
+  };
+})(typeof SuppressedError === "function" ? SuppressedError : function(error, suppressed, message) {
+  var e = new Error(message);
+  return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
+});
+var instances = /* @__PURE__ */ new WeakSet();
+function moveable(Class, _2) {
+  let hasDispose = false;
+  if (Class.prototype[disposeSymbol]) {
+    const dispose = Class.prototype[disposeSymbol];
+    Class.prototype[disposeSymbol] = function() {
+      if (instances.has(this)) {
+        instances.delete(this);
+        return;
+      }
+      return dispose.call(this);
+    };
+    hasDispose = true;
+  }
+  if (Class.prototype[asyncDisposeSymbol]) {
+    const asyncDispose = Class.prototype[asyncDisposeSymbol];
+    Class.prototype[asyncDisposeSymbol] = function() {
+      if (instances.has(this)) {
+        instances.delete(this);
+        return;
+      }
+      return asyncDispose.call(this);
+    };
+    hasDispose = true;
+  }
+  if (hasDispose) {
+    Class.prototype.move = function() {
+      instances.add(this);
+      return this;
+    };
+  }
+  return Class;
+}
+function throwIfDisposed(message = (value) => {
+  return `Attempted to use disposed ${value.constructor.name}.`;
+}) {
+  return (target, _2) => {
+    return function(...args) {
+      if (this.disposed) {
+        throw new Error(message(this));
+      }
+      return target.call(this, ...args);
+    };
+  };
+}
+function invokeAtMostOnceForArguments(target, _2) {
+  const cache = /* @__PURE__ */ new WeakMap();
+  let cacheDepth = -1;
+  return function(...args) {
+    if (cacheDepth === -1) {
+      cacheDepth = args.length;
+    }
+    if (cacheDepth !== args.length) {
+      throw new Error("Memoized method was called with the wrong number of arguments");
+    }
+    let freshArguments = false;
+    let cacheIterator = cache;
+    for (const arg of args) {
+      if (cacheIterator.has(arg)) {
+        cacheIterator = cacheIterator.get(arg);
+      } else {
+        freshArguments = true;
+        cacheIterator.set(arg, /* @__PURE__ */ new WeakMap());
+        cacheIterator = cacheIterator.get(arg);
+      }
+    }
+    if (!freshArguments) {
+      return;
+    }
+    return target.call(this, ...args);
+  };
+}
+function guarded(getKey = function() {
+  return this;
+}) {
+  return (target, _2) => {
+    const mutexes = /* @__PURE__ */ new WeakMap();
+    return async function(...args) {
+      const env_1 = { stack: [], error: void 0, hasError: false };
+      try {
+        const key = getKey.call(this);
+        let mutex = mutexes.get(key);
+        if (!mutex) {
+          mutex = new Mutex();
+          mutexes.set(key, mutex);
+        }
+        const _3 = __addDisposableResource3(env_1, await mutex.acquire(), true);
+        return await target.call(this, ...args);
+      } catch (e_1) {
+        env_1.error = e_1;
+        env_1.hasError = true;
+      } finally {
+        const result_1 = __disposeResources3(env_1);
+        if (result_1)
+          await result_1;
+      }
+    };
+  };
+}
+
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/api/JSHandle.js
-var __runInitializers2 = function(thisArg, initializers, value) {
+var __runInitializers = function(thisArg, initializers, value) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
     value = useValue ? initializers[i].call(thisArg, value) : initializers[i].call(thisArg);
   }
   return useValue ? value : void 0;
 };
-var __esDecorate2 = function(ctor, descriptorIn, decorators, contextIn, initializers, extraInitializers) {
+var __esDecorate = function(ctor, descriptorIn, decorators, contextIn, initializers, extraInitializers) {
   function accept(f) {
     if (f !== void 0 && typeof f !== "function") throw new TypeError("Function expected");
     return f;
@@ -7192,14 +7180,14 @@ var JSHandle = (() => {
     }
     static {
       const _metadata = typeof Symbol === "function" && Symbol.metadata ? /* @__PURE__ */ Object.create(null) : void 0;
-      __esDecorate2(this, null, _getProperty_decorators, { kind: "method", name: "getProperty", static: false, private: false, access: { has: (obj) => "getProperty" in obj, get: (obj) => obj.getProperty }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate2(this, null, _getProperties_decorators, { kind: "method", name: "getProperties", static: false, private: false, access: { has: (obj) => "getProperties" in obj, get: (obj) => obj.getProperties }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate2(null, _classDescriptor = { value: _classThis }, _classDecorators, { kind: "class", name: _classThis.name, metadata: _metadata }, null, _classExtraInitializers);
+      __esDecorate(this, null, _getProperty_decorators, { kind: "method", name: "getProperty", static: false, private: false, access: { has: (obj) => "getProperty" in obj, get: (obj) => obj.getProperty }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate(this, null, _getProperties_decorators, { kind: "method", name: "getProperties", static: false, private: false, access: { has: (obj) => "getProperties" in obj, get: (obj) => obj.getProperties }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate(null, _classDescriptor = { value: _classThis }, _classDecorators, { kind: "class", name: _classThis.name, metadata: _metadata }, null, _classExtraInitializers);
       JSHandle2 = _classThis = _classDescriptor.value;
       if (_metadata) Object.defineProperty(_classThis, Symbol.metadata, { enumerable: true, configurable: true, writable: true, value: _metadata });
-      __runInitializers2(_classThis, _classExtraInitializers);
+      __runInitializers(_classThis, _classExtraInitializers);
     }
-    #logger = __runInitializers2(this, _instanceExtraInitializers);
+    #logger = __runInitializers(this, _instanceExtraInitializers);
     /**
      * @internal
      */
@@ -8093,7 +8081,13 @@ var Connection = class extends EventEmitter {
   #timeout;
   #sessions = /* @__PURE__ */ new Map();
   #closed = false;
-  #manuallyAttached = /* @__PURE__ */ new Set();
+  /**
+   * Number of in-flight manual attaches per target. A target can have several
+   * at once (e.g. concurrent `page.createCDPSession()` calls), and it must stay
+   * marked until the last one resolves, or a later `Target.attachedToTarget`
+   * is mistaken for the target's auto-attached session.
+   */
+  #manuallyAttached = /* @__PURE__ */ new Map();
   #rejectEmulateNetworkConditionsCalls = false;
   #callbacks;
   #rawErrors = false;
@@ -8292,14 +8286,26 @@ var Connection = class extends EventEmitter {
    * @internal
    */
   async _createSession(targetInfo, isAutoAttachEmulated = true) {
+    const { targetId } = targetInfo;
     if (!isAutoAttachEmulated) {
-      this.#manuallyAttached.add(targetInfo.targetId);
+      this.#manuallyAttached.set(targetId, (this.#manuallyAttached.get(targetId) ?? 0) + 1);
     }
-    const { sessionId } = await this.send("Target.attachToTarget", {
-      targetId: targetInfo.targetId,
-      flatten: true
-    });
-    this.#manuallyAttached.delete(targetInfo.targetId);
+    let sessionId;
+    try {
+      ({ sessionId } = await this.send("Target.attachToTarget", {
+        targetId,
+        flatten: true
+      }));
+    } finally {
+      if (!isAutoAttachEmulated) {
+        const pending = (this.#manuallyAttached.get(targetId) ?? 1) - 1;
+        if (pending > 0) {
+          this.#manuallyAttached.set(targetId, pending);
+        } else {
+          this.#manuallyAttached.delete(targetId);
+        }
+      }
+    }
     const session = this.#sessions.get(sessionId);
     if (!session) {
       throw new Error("CDPSession creation failed.");
@@ -8724,14 +8730,14 @@ var CdpDialog = class extends Dialog {
 };
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/cdp/EmulationManager.js
-var __runInitializers3 = function(thisArg, initializers, value) {
+var __runInitializers2 = function(thisArg, initializers, value) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
     value = useValue ? initializers[i].call(thisArg, value) : initializers[i].call(thisArg);
   }
   return useValue ? value : void 0;
 };
-var __esDecorate3 = function(ctor, descriptorIn, decorators, contextIn, initializers, extraInitializers) {
+var __esDecorate2 = function(ctor, descriptorIn, decorators, contextIn, initializers, extraInitializers) {
   function accept(f) {
     if (f !== void 0 && typeof f !== "function") throw new TypeError("Function expected");
     return f;
@@ -8804,10 +8810,8 @@ var EmulationManager = (() => {
   let _private_emulateVisionDeficiency_descriptor;
   let _private_emulateCpuThrottling_decorators;
   let _private_emulateCpuThrottling_descriptor;
-  let _private_emulateMediaFeatures_decorators;
-  let _private_emulateMediaFeatures_descriptor;
-  let _private_emulateMediaType_decorators;
-  let _private_emulateMediaType_descriptor;
+  let _private_emulateMedia_decorators;
+  let _private_emulateMedia_descriptor;
   let _private_setGeolocation_decorators;
   let _private_setGeolocation_descriptor;
   let _private_setDefaultBackgroundColor_decorators;
@@ -8825,13 +8829,12 @@ var EmulationManager = (() => {
       _private_emulateLocale_decorators = [invokeAtMostOnceForArguments];
       _private_emulateVisionDeficiency_decorators = [invokeAtMostOnceForArguments];
       _private_emulateCpuThrottling_decorators = [invokeAtMostOnceForArguments];
-      _private_emulateMediaFeatures_decorators = [invokeAtMostOnceForArguments];
-      _private_emulateMediaType_decorators = [invokeAtMostOnceForArguments];
+      _private_emulateMedia_decorators = [invokeAtMostOnceForArguments];
       _private_setGeolocation_decorators = [invokeAtMostOnceForArguments];
       _private_setDefaultBackgroundColor_decorators = [invokeAtMostOnceForArguments];
       _private_setJavaScriptEnabled_decorators = [invokeAtMostOnceForArguments];
       _private_emulateFocus_decorators = [invokeAtMostOnceForArguments];
-      __esDecorate3(this, _private_applyViewport_descriptor = { value: __setFunctionName(async function(client, viewportState) {
+      __esDecorate2(this, _private_applyViewport_descriptor = { value: __setFunctionName(async function(client, viewportState) {
         if (!viewportState.viewport) {
           await Promise.all([
             client.send("Emulation.clearDeviceMetricsOverride"),
@@ -8869,7 +8872,7 @@ var EmulationManager = (() => {
           })
         ]);
       }, "#applyViewport") }, _private_applyViewport_decorators, { kind: "method", name: "#applyViewport", static: false, private: true, access: { has: (obj) => #applyViewport in obj, get: (obj) => obj.#applyViewport }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate3(this, _private_emulateIdleState_descriptor = { value: __setFunctionName(async function(client, idleStateState) {
+      __esDecorate2(this, _private_emulateIdleState_descriptor = { value: __setFunctionName(async function(client, idleStateState) {
         if (!idleStateState.active) {
           return;
         }
@@ -8882,7 +8885,7 @@ var EmulationManager = (() => {
           await client.send("Emulation.clearIdleOverride");
         }
       }, "#emulateIdleState") }, _private_emulateIdleState_decorators, { kind: "method", name: "#emulateIdleState", static: false, private: true, access: { has: (obj) => #emulateIdleState in obj, get: (obj) => obj.#emulateIdleState }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate3(this, _private_emulateTimezone_descriptor = { value: __setFunctionName(async function(client, timezoneState) {
+      __esDecorate2(this, _private_emulateTimezone_descriptor = { value: __setFunctionName(async function(client, timezoneState) {
         if (!timezoneState.active) {
           return;
         }
@@ -8897,7 +8900,7 @@ var EmulationManager = (() => {
           throw error;
         }
       }, "#emulateTimezone") }, _private_emulateTimezone_decorators, { kind: "method", name: "#emulateTimezone", static: false, private: true, access: { has: (obj) => #emulateTimezone in obj, get: (obj) => obj.#emulateTimezone }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate3(this, _private_emulateLocale_descriptor = { value: __setFunctionName(async function(client, localeState) {
+      __esDecorate2(this, _private_emulateLocale_descriptor = { value: __setFunctionName(async function(client, localeState) {
         if (!localeState.active) {
           return;
         }
@@ -8905,7 +8908,7 @@ var EmulationManager = (() => {
           locale: localeState.locale
         });
       }, "#emulateLocale") }, _private_emulateLocale_decorators, { kind: "method", name: "#emulateLocale", static: false, private: true, access: { has: (obj) => #emulateLocale in obj, get: (obj) => obj.#emulateLocale }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate3(this, _private_emulateVisionDeficiency_descriptor = { value: __setFunctionName(async function(client, visionDeficiency) {
+      __esDecorate2(this, _private_emulateVisionDeficiency_descriptor = { value: __setFunctionName(async function(client, visionDeficiency) {
         if (!visionDeficiency.active) {
           return;
         }
@@ -8913,7 +8916,7 @@ var EmulationManager = (() => {
           type: visionDeficiency.visionDeficiency || "none"
         });
       }, "#emulateVisionDeficiency") }, _private_emulateVisionDeficiency_decorators, { kind: "method", name: "#emulateVisionDeficiency", static: false, private: true, access: { has: (obj) => #emulateVisionDeficiency in obj, get: (obj) => obj.#emulateVisionDeficiency }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate3(this, _private_emulateCpuThrottling_descriptor = { value: __setFunctionName(async function(client, state) {
+      __esDecorate2(this, _private_emulateCpuThrottling_descriptor = { value: __setFunctionName(async function(client, state) {
         if (!state.active) {
           return;
         }
@@ -8921,23 +8924,16 @@ var EmulationManager = (() => {
           rate: state.factor ?? 1
         });
       }, "#emulateCpuThrottling") }, _private_emulateCpuThrottling_decorators, { kind: "method", name: "#emulateCpuThrottling", static: false, private: true, access: { has: (obj) => #emulateCpuThrottling in obj, get: (obj) => obj.#emulateCpuThrottling }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate3(this, _private_emulateMediaFeatures_descriptor = { value: __setFunctionName(async function(client, state) {
+      __esDecorate2(this, _private_emulateMedia_descriptor = { value: __setFunctionName(async function(client, state) {
         if (!state.active) {
           return;
         }
         await client.send("Emulation.setEmulatedMedia", {
+          media: state.type || "",
           features: state.mediaFeatures
         });
-      }, "#emulateMediaFeatures") }, _private_emulateMediaFeatures_decorators, { kind: "method", name: "#emulateMediaFeatures", static: false, private: true, access: { has: (obj) => #emulateMediaFeatures in obj, get: (obj) => obj.#emulateMediaFeatures }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate3(this, _private_emulateMediaType_descriptor = { value: __setFunctionName(async function(client, state) {
-        if (!state.active) {
-          return;
-        }
-        await client.send("Emulation.setEmulatedMedia", {
-          media: state.type || ""
-        });
-      }, "#emulateMediaType") }, _private_emulateMediaType_decorators, { kind: "method", name: "#emulateMediaType", static: false, private: true, access: { has: (obj) => #emulateMediaType in obj, get: (obj) => obj.#emulateMediaType }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate3(this, _private_setGeolocation_descriptor = { value: __setFunctionName(async function(client, state) {
+      }, "#emulateMedia") }, _private_emulateMedia_decorators, { kind: "method", name: "#emulateMedia", static: false, private: true, access: { has: (obj) => #emulateMedia in obj, get: (obj) => obj.#emulateMedia }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate2(this, _private_setGeolocation_descriptor = { value: __setFunctionName(async function(client, state) {
         if (!state.active) {
           return;
         }
@@ -8951,7 +8947,7 @@ var EmulationManager = (() => {
           accuracy: state.geoLocation.accuracy
         });
       }, "#setGeolocation") }, _private_setGeolocation_decorators, { kind: "method", name: "#setGeolocation", static: false, private: true, access: { has: (obj) => #setGeolocation in obj, get: (obj) => obj.#setGeolocation }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate3(this, _private_setDefaultBackgroundColor_descriptor = { value: __setFunctionName(async function(client, state) {
+      __esDecorate2(this, _private_setDefaultBackgroundColor_descriptor = { value: __setFunctionName(async function(client, state) {
         if (!state.active) {
           return;
         }
@@ -8959,7 +8955,7 @@ var EmulationManager = (() => {
           color: state.color
         });
       }, "#setDefaultBackgroundColor") }, _private_setDefaultBackgroundColor_decorators, { kind: "method", name: "#setDefaultBackgroundColor", static: false, private: true, access: { has: (obj) => #setDefaultBackgroundColor in obj, get: (obj) => obj.#setDefaultBackgroundColor }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate3(this, _private_setJavaScriptEnabled_descriptor = { value: __setFunctionName(async function(client, state) {
+      __esDecorate2(this, _private_setJavaScriptEnabled_descriptor = { value: __setFunctionName(async function(client, state) {
         if (!state.active) {
           return;
         }
@@ -8967,7 +8963,7 @@ var EmulationManager = (() => {
           value: !state.javaScriptEnabled
         });
       }, "#setJavaScriptEnabled") }, _private_setJavaScriptEnabled_decorators, { kind: "method", name: "#setJavaScriptEnabled", static: false, private: true, access: { has: (obj) => #setJavaScriptEnabled in obj, get: (obj) => obj.#setJavaScriptEnabled }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate3(this, _private_emulateFocus_descriptor = { value: __setFunctionName(async function(client, state) {
+      __esDecorate2(this, _private_emulateFocus_descriptor = { value: __setFunctionName(async function(client, state) {
         if (!state.active) {
           return;
         }
@@ -8977,7 +8973,7 @@ var EmulationManager = (() => {
       }, "#emulateFocus") }, _private_emulateFocus_decorators, { kind: "method", name: "#emulateFocus", static: false, private: true, access: { has: (obj) => #emulateFocus in obj, get: (obj) => obj.#emulateFocus }, metadata: _metadata }, null, _instanceExtraInitializers);
       if (_metadata) Object.defineProperty(this, Symbol.metadata, { enumerable: true, configurable: true, writable: true, value: _metadata });
     }
-    #client = __runInitializers3(this, _instanceExtraInitializers);
+    #client = __runInitializers2(this, _instanceExtraInitializers);
     #emulatingMobile = false;
     #hasTouch = false;
     #states = [];
@@ -8999,12 +8995,9 @@ var EmulationManager = (() => {
     #cpuThrottlingState = new EmulatedState({
       active: false
     }, this, this.#emulateCpuThrottling);
-    #mediaFeaturesState = new EmulatedState({
+    #mediaState = new EmulatedState({
       active: false
-    }, this, this.#emulateMediaFeatures);
-    #mediaTypeState = new EmulatedState({
-      active: false
-    }, this, this.#emulateMediaType);
+    }, this, this.#emulateMedia);
     #geoLocationState = new EmulatedState({
       active: false
     }, this, this.#setGeolocation);
@@ -9126,8 +9119,8 @@ var EmulationManager = (() => {
         factor: factor ?? void 0
       });
     }
-    get #emulateMediaFeatures() {
-      return _private_emulateMediaFeatures_descriptor.value;
+    get #emulateMedia() {
+      return _private_emulateMedia_descriptor.value;
     }
     static #supportedMediaFeatures = /* @__PURE__ */ new Set([
       "prefers-color-scheme",
@@ -9144,17 +9137,16 @@ var EmulationManager = (() => {
           assert(EmulationManager2.#supportedMediaFeatures.has(name), "Unsupported media feature: " + name);
         }
       }
-      await this.#mediaFeaturesState.setState({
+      await this.#mediaState.setState({
+        ...this.#mediaState.state,
         active: true,
         mediaFeatures: features
       });
     }
-    get #emulateMediaType() {
-      return _private_emulateMediaType_descriptor.value;
-    }
     async emulateMediaType(type) {
       assert(type === "screen" || type === "print" || (type ?? void 0) === void 0, "Unsupported media type: " + type);
-      await this.#mediaTypeState.setState({
+      await this.#mediaState.setState({
+        ...this.#mediaState.state,
         type,
         active: true
       });
@@ -9626,10 +9618,10 @@ var QueryHandler = class {
           __disposeResources7(env_4);
         }
       } catch (error) {
-        if (!isErrorLike(error)) {
+        if (signal?.aborted && Object.is(error, signal.reason)) {
           throw error;
         }
-        if (error.name === "AbortError") {
+        if (!isErrorLike(error)) {
           throw error;
         }
         const waitForSelectorError = new (error instanceof TimeoutError ? TimeoutError : Error)(`Waiting for selector \`${selector}\` failed`);
@@ -10171,14 +10163,14 @@ function getQueryHandlerAndSelector(selector) {
 }
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/api/Frame.js
-var __runInitializers4 = function(thisArg, initializers, value) {
+var __runInitializers3 = function(thisArg, initializers, value) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
     value = useValue ? initializers[i].call(thisArg, value) : initializers[i].call(thisArg);
   }
   return useValue ? value : void 0;
 };
-var __esDecorate4 = function(ctor, descriptorIn, decorators, contextIn, initializers, extraInitializers) {
+var __esDecorate3 = function(ctor, descriptorIn, decorators, contextIn, initializers, extraInitializers) {
   function accept(f) {
     if (f !== void 0 && typeof f !== "function") throw new TypeError("Function expected");
     return f;
@@ -10326,32 +10318,32 @@ var Frame = (() => {
       _tap_decorators = [throwIfDetached];
       _type_decorators = [throwIfDetached];
       _title_decorators = [throwIfDetached];
-      __esDecorate4(this, null, _frameElement_decorators, { kind: "method", name: "frameElement", static: false, private: false, access: { has: (obj) => "frameElement" in obj, get: (obj) => obj.frameElement }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _evaluateHandle_decorators, { kind: "method", name: "evaluateHandle", static: false, private: false, access: { has: (obj) => "evaluateHandle" in obj, get: (obj) => obj.evaluateHandle }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _evaluate_decorators, { kind: "method", name: "evaluate", static: false, private: false, access: { has: (obj) => "evaluate" in obj, get: (obj) => obj.evaluate }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _locator_decorators, { kind: "method", name: "locator", static: false, private: false, access: { has: (obj) => "locator" in obj, get: (obj) => obj.locator }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _$_decorators, { kind: "method", name: "$", static: false, private: false, access: { has: (obj) => "$" in obj, get: (obj) => obj.$ }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _$$_decorators, { kind: "method", name: "$$", static: false, private: false, access: { has: (obj) => "$$" in obj, get: (obj) => obj.$$ }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _$eval_decorators, { kind: "method", name: "$eval", static: false, private: false, access: { has: (obj) => "$eval" in obj, get: (obj) => obj.$eval }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _$$eval_decorators, { kind: "method", name: "$$eval", static: false, private: false, access: { has: (obj) => "$$eval" in obj, get: (obj) => obj.$$eval }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _waitForSelector_decorators, { kind: "method", name: "waitForSelector", static: false, private: false, access: { has: (obj) => "waitForSelector" in obj, get: (obj) => obj.waitForSelector }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _waitForFunction_decorators, { kind: "method", name: "waitForFunction", static: false, private: false, access: { has: (obj) => "waitForFunction" in obj, get: (obj) => obj.waitForFunction }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _content_decorators, { kind: "method", name: "content", static: false, private: false, access: { has: (obj) => "content" in obj, get: (obj) => obj.content }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _addScriptTag_decorators, { kind: "method", name: "addScriptTag", static: false, private: false, access: { has: (obj) => "addScriptTag" in obj, get: (obj) => obj.addScriptTag }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _addStyleTag_decorators, { kind: "method", name: "addStyleTag", static: false, private: false, access: { has: (obj) => "addStyleTag" in obj, get: (obj) => obj.addStyleTag }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _click_decorators, { kind: "method", name: "click", static: false, private: false, access: { has: (obj) => "click" in obj, get: (obj) => obj.click }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _focus_decorators, { kind: "method", name: "focus", static: false, private: false, access: { has: (obj) => "focus" in obj, get: (obj) => obj.focus }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _hover_decorators, { kind: "method", name: "hover", static: false, private: false, access: { has: (obj) => "hover" in obj, get: (obj) => obj.hover }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _select_decorators, { kind: "method", name: "select", static: false, private: false, access: { has: (obj) => "select" in obj, get: (obj) => obj.select }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _tap_decorators, { kind: "method", name: "tap", static: false, private: false, access: { has: (obj) => "tap" in obj, get: (obj) => obj.tap }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _type_decorators, { kind: "method", name: "type", static: false, private: false, access: { has: (obj) => "type" in obj, get: (obj) => obj.type }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate4(this, null, _title_decorators, { kind: "method", name: "title", static: false, private: false, access: { has: (obj) => "title" in obj, get: (obj) => obj.title }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _frameElement_decorators, { kind: "method", name: "frameElement", static: false, private: false, access: { has: (obj) => "frameElement" in obj, get: (obj) => obj.frameElement }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _evaluateHandle_decorators, { kind: "method", name: "evaluateHandle", static: false, private: false, access: { has: (obj) => "evaluateHandle" in obj, get: (obj) => obj.evaluateHandle }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _evaluate_decorators, { kind: "method", name: "evaluate", static: false, private: false, access: { has: (obj) => "evaluate" in obj, get: (obj) => obj.evaluate }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _locator_decorators, { kind: "method", name: "locator", static: false, private: false, access: { has: (obj) => "locator" in obj, get: (obj) => obj.locator }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _$_decorators, { kind: "method", name: "$", static: false, private: false, access: { has: (obj) => "$" in obj, get: (obj) => obj.$ }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _$$_decorators, { kind: "method", name: "$$", static: false, private: false, access: { has: (obj) => "$$" in obj, get: (obj) => obj.$$ }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _$eval_decorators, { kind: "method", name: "$eval", static: false, private: false, access: { has: (obj) => "$eval" in obj, get: (obj) => obj.$eval }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _$$eval_decorators, { kind: "method", name: "$$eval", static: false, private: false, access: { has: (obj) => "$$eval" in obj, get: (obj) => obj.$$eval }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _waitForSelector_decorators, { kind: "method", name: "waitForSelector", static: false, private: false, access: { has: (obj) => "waitForSelector" in obj, get: (obj) => obj.waitForSelector }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _waitForFunction_decorators, { kind: "method", name: "waitForFunction", static: false, private: false, access: { has: (obj) => "waitForFunction" in obj, get: (obj) => obj.waitForFunction }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _content_decorators, { kind: "method", name: "content", static: false, private: false, access: { has: (obj) => "content" in obj, get: (obj) => obj.content }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _addScriptTag_decorators, { kind: "method", name: "addScriptTag", static: false, private: false, access: { has: (obj) => "addScriptTag" in obj, get: (obj) => obj.addScriptTag }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _addStyleTag_decorators, { kind: "method", name: "addStyleTag", static: false, private: false, access: { has: (obj) => "addStyleTag" in obj, get: (obj) => obj.addStyleTag }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _click_decorators, { kind: "method", name: "click", static: false, private: false, access: { has: (obj) => "click" in obj, get: (obj) => obj.click }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _focus_decorators, { kind: "method", name: "focus", static: false, private: false, access: { has: (obj) => "focus" in obj, get: (obj) => obj.focus }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _hover_decorators, { kind: "method", name: "hover", static: false, private: false, access: { has: (obj) => "hover" in obj, get: (obj) => obj.hover }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _select_decorators, { kind: "method", name: "select", static: false, private: false, access: { has: (obj) => "select" in obj, get: (obj) => obj.select }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _tap_decorators, { kind: "method", name: "tap", static: false, private: false, access: { has: (obj) => "tap" in obj, get: (obj) => obj.tap }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _type_decorators, { kind: "method", name: "type", static: false, private: false, access: { has: (obj) => "type" in obj, get: (obj) => obj.type }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate3(this, null, _title_decorators, { kind: "method", name: "title", static: false, private: false, access: { has: (obj) => "title" in obj, get: (obj) => obj.title }, metadata: _metadata }, null, _instanceExtraInitializers);
       if (_metadata) Object.defineProperty(this, Symbol.metadata, { enumerable: true, configurable: true, writable: true, value: _metadata });
     }
     /**
      * @internal
      */
-    _id = __runInitializers4(this, _instanceExtraInitializers);
+    _id = __runInitializers3(this, _instanceExtraInitializers);
     /**
      * @internal
      */
@@ -11098,44 +11090,44 @@ var Accessibility = class {
       backendNodeId = node.backendNodeId;
     }
     const defaultRoot = AXNode.createTree(this.#realm, nodes);
-    const populateIframes = async (root2) => {
-      if (root2.payload.role?.value === "Iframe") {
-        const env_1 = { stack: [], error: void 0, hasError: false };
+    const populateIframes = async (node) => {
+      if (node.payload.role?.value === "Iframe") {
+        if (!node.payload.backendDOMNodeId) {
+          return;
+        }
         try {
-          if (!root2.payload.backendDOMNodeId) {
-            return;
-          }
-          const handle = __addDisposableResource9(env_1, await this.#realm.adoptBackendNode(root2.payload.backendDOMNodeId), false);
-          if (!handle || !("contentFrame" in handle)) {
-            return;
-          }
-          const frame = await handle.contentFrame();
-          if (!frame) {
-            return;
-          }
+          const env_1 = { stack: [], error: void 0, hasError: false };
           try {
-            const iframeSnapshot = await frame.accessibility.snapshot(options);
-            root2.iframeSnapshot = iframeSnapshot ?? void 0;
-          } catch (error) {
-            this.#logger?.(DEBUG_PREFIXES.error)?.(error);
+            const handle = __addDisposableResource9(env_1, await this.#realm.adoptBackendNode(node.payload.backendDOMNodeId), false);
+            if (!handle || !("contentFrame" in handle)) {
+              return;
+            }
+            const frame = await handle.contentFrame();
+            if (!frame) {
+              return;
+            }
+            const iframeSnapshot = await frame.accessibility.snapshot({
+              interestingOnly,
+              includeIframes
+            });
+            node.iframeSnapshot = iframeSnapshot ?? void 0;
+          } catch (e_1) {
+            env_1.error = e_1;
+            env_1.hasError = true;
+          } finally {
+            __disposeResources9(env_1);
           }
-        } catch (e_1) {
-          env_1.error = e_1;
-          env_1.hasError = true;
-        } finally {
-          __disposeResources9(env_1);
+        } catch (error) {
+          this.#logger?.(DEBUG_PREFIXES.error)?.(error);
         }
       }
-      await Promise.all(root2.children.map((child) => {
+      await Promise.all(node.children.map((child) => {
         return populateIframes(child);
       }));
     };
     let needle = defaultRoot;
     if (!defaultRoot) {
       return null;
-    }
-    if (includeIframes) {
-      await populateIframes(defaultRoot);
     }
     if (backendNodeId) {
       needle = defaultRoot.find((node) => {
@@ -11144,6 +11136,9 @@ var Accessibility = class {
     }
     if (!needle) {
       return null;
+    }
+    if (includeIframes) {
+      await populateIframes(needle);
     }
     if (!interestingOnly) {
       return this.serializeTree(needle)[0] ?? null;
@@ -11653,7 +11648,7 @@ var WaitTask = class {
     this.#world.taskManager.delete(this);
     this.#signal?.removeEventListener("abort", this.#onAbortSignal);
     clearTimeout(this.#timeout);
-    if (error && !this.#result.finished()) {
+    if (error !== void 0 && !this.#result.finished()) {
       this.#result.reject(error);
     }
     if (this.#poller) {
@@ -11780,14 +11775,14 @@ var Realm = class {
 };
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/api/ElementHandle.js
-var __runInitializers5 = function(thisArg, initializers, value) {
+var __runInitializers4 = function(thisArg, initializers, value) {
   var useValue = arguments.length > 2;
   for (var i = 0; i < initializers.length; i++) {
     value = useValue ? initializers[i].call(thisArg, value) : initializers[i].call(thisArg);
   }
   return useValue ? value : void 0;
 };
-var __esDecorate5 = function(ctor, descriptorIn, decorators, contextIn, initializers, extraInitializers) {
+var __esDecorate4 = function(ctor, descriptorIn, decorators, contextIn, initializers, extraInitializers) {
   function accept(f) {
     if (f !== void 0 && typeof f !== "function") throw new TypeError("Function expected");
     return f;
@@ -11987,40 +11982,40 @@ var ElementHandle = (() => {
       _isIntersectingViewport_decorators = [throwIfDisposed(), bindIsolatedHandle];
       _scrollIntoView_decorators = [throwIfDisposed(), bindIsolatedHandle];
       _asLocator_decorators = [throwIfDisposed()];
-      __esDecorate5(this, null, _getProperty_decorators, { kind: "method", name: "getProperty", static: false, private: false, access: { has: (obj) => "getProperty" in obj, get: (obj) => obj.getProperty }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _getProperties_decorators, { kind: "method", name: "getProperties", static: false, private: false, access: { has: (obj) => "getProperties" in obj, get: (obj) => obj.getProperties }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _jsonValue_decorators, { kind: "method", name: "jsonValue", static: false, private: false, access: { has: (obj) => "jsonValue" in obj, get: (obj) => obj.jsonValue }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _$_decorators, { kind: "method", name: "$", static: false, private: false, access: { has: (obj) => "$" in obj, get: (obj) => obj.$ }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _$$_decorators, { kind: "method", name: "$$", static: false, private: false, access: { has: (obj) => "$$" in obj, get: (obj) => obj.$$ }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, _private_$$_descriptor = { value: __setFunctionName2(async function(selector) {
+      __esDecorate4(this, null, _getProperty_decorators, { kind: "method", name: "getProperty", static: false, private: false, access: { has: (obj) => "getProperty" in obj, get: (obj) => obj.getProperty }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _getProperties_decorators, { kind: "method", name: "getProperties", static: false, private: false, access: { has: (obj) => "getProperties" in obj, get: (obj) => obj.getProperties }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _jsonValue_decorators, { kind: "method", name: "jsonValue", static: false, private: false, access: { has: (obj) => "jsonValue" in obj, get: (obj) => obj.jsonValue }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _$_decorators, { kind: "method", name: "$", static: false, private: false, access: { has: (obj) => "$" in obj, get: (obj) => obj.$ }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _$$_decorators, { kind: "method", name: "$$", static: false, private: false, access: { has: (obj) => "$$" in obj, get: (obj) => obj.$$ }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, _private_$$_descriptor = { value: __setFunctionName2(async function(selector) {
         return await this.#$$impl(selector);
       }, "#$$") }, _private_$$_decorators, { kind: "method", name: "#$$", static: false, private: true, access: { has: (obj) => #$$ in obj, get: (obj) => obj.#$$ }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _waitForSelector_decorators, { kind: "method", name: "waitForSelector", static: false, private: false, access: { has: (obj) => "waitForSelector" in obj, get: (obj) => obj.waitForSelector }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _isVisible_decorators, { kind: "method", name: "isVisible", static: false, private: false, access: { has: (obj) => "isVisible" in obj, get: (obj) => obj.isVisible }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _isHidden_decorators, { kind: "method", name: "isHidden", static: false, private: false, access: { has: (obj) => "isHidden" in obj, get: (obj) => obj.isHidden }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _toElement_decorators, { kind: "method", name: "toElement", static: false, private: false, access: { has: (obj) => "toElement" in obj, get: (obj) => obj.toElement }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _clickablePoint_decorators, { kind: "method", name: "clickablePoint", static: false, private: false, access: { has: (obj) => "clickablePoint" in obj, get: (obj) => obj.clickablePoint }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _hover_decorators, { kind: "method", name: "hover", static: false, private: false, access: { has: (obj) => "hover" in obj, get: (obj) => obj.hover }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _click_decorators, { kind: "method", name: "click", static: false, private: false, access: { has: (obj) => "click" in obj, get: (obj) => obj.click }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _drag_decorators, { kind: "method", name: "drag", static: false, private: false, access: { has: (obj) => "drag" in obj, get: (obj) => obj.drag }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _dragEnter_decorators, { kind: "method", name: "dragEnter", static: false, private: false, access: { has: (obj) => "dragEnter" in obj, get: (obj) => obj.dragEnter }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _dragOver_decorators, { kind: "method", name: "dragOver", static: false, private: false, access: { has: (obj) => "dragOver" in obj, get: (obj) => obj.dragOver }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _drop_decorators, { kind: "method", name: "drop", static: false, private: false, access: { has: (obj) => "drop" in obj, get: (obj) => obj.drop }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _dragAndDrop_decorators, { kind: "method", name: "dragAndDrop", static: false, private: false, access: { has: (obj) => "dragAndDrop" in obj, get: (obj) => obj.dragAndDrop }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _select_decorators, { kind: "method", name: "select", static: false, private: false, access: { has: (obj) => "select" in obj, get: (obj) => obj.select }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _tap_decorators, { kind: "method", name: "tap", static: false, private: false, access: { has: (obj) => "tap" in obj, get: (obj) => obj.tap }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _touchStart_decorators, { kind: "method", name: "touchStart", static: false, private: false, access: { has: (obj) => "touchStart" in obj, get: (obj) => obj.touchStart }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _touchMove_decorators, { kind: "method", name: "touchMove", static: false, private: false, access: { has: (obj) => "touchMove" in obj, get: (obj) => obj.touchMove }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _touchEnd_decorators, { kind: "method", name: "touchEnd", static: false, private: false, access: { has: (obj) => "touchEnd" in obj, get: (obj) => obj.touchEnd }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _focus_decorators, { kind: "method", name: "focus", static: false, private: false, access: { has: (obj) => "focus" in obj, get: (obj) => obj.focus }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _type_decorators, { kind: "method", name: "type", static: false, private: false, access: { has: (obj) => "type" in obj, get: (obj) => obj.type }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _press_decorators, { kind: "method", name: "press", static: false, private: false, access: { has: (obj) => "press" in obj, get: (obj) => obj.press }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _boundingBox_decorators, { kind: "method", name: "boundingBox", static: false, private: false, access: { has: (obj) => "boundingBox" in obj, get: (obj) => obj.boundingBox }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _boxModel_decorators, { kind: "method", name: "boxModel", static: false, private: false, access: { has: (obj) => "boxModel" in obj, get: (obj) => obj.boxModel }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _screenshot_decorators, { kind: "method", name: "screenshot", static: false, private: false, access: { has: (obj) => "screenshot" in obj, get: (obj) => obj.screenshot }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _isIntersectingViewport_decorators, { kind: "method", name: "isIntersectingViewport", static: false, private: false, access: { has: (obj) => "isIntersectingViewport" in obj, get: (obj) => obj.isIntersectingViewport }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _scrollIntoView_decorators, { kind: "method", name: "scrollIntoView", static: false, private: false, access: { has: (obj) => "scrollIntoView" in obj, get: (obj) => obj.scrollIntoView }, metadata: _metadata }, null, _instanceExtraInitializers);
-      __esDecorate5(this, null, _asLocator_decorators, { kind: "method", name: "asLocator", static: false, private: false, access: { has: (obj) => "asLocator" in obj, get: (obj) => obj.asLocator }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _waitForSelector_decorators, { kind: "method", name: "waitForSelector", static: false, private: false, access: { has: (obj) => "waitForSelector" in obj, get: (obj) => obj.waitForSelector }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _isVisible_decorators, { kind: "method", name: "isVisible", static: false, private: false, access: { has: (obj) => "isVisible" in obj, get: (obj) => obj.isVisible }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _isHidden_decorators, { kind: "method", name: "isHidden", static: false, private: false, access: { has: (obj) => "isHidden" in obj, get: (obj) => obj.isHidden }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _toElement_decorators, { kind: "method", name: "toElement", static: false, private: false, access: { has: (obj) => "toElement" in obj, get: (obj) => obj.toElement }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _clickablePoint_decorators, { kind: "method", name: "clickablePoint", static: false, private: false, access: { has: (obj) => "clickablePoint" in obj, get: (obj) => obj.clickablePoint }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _hover_decorators, { kind: "method", name: "hover", static: false, private: false, access: { has: (obj) => "hover" in obj, get: (obj) => obj.hover }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _click_decorators, { kind: "method", name: "click", static: false, private: false, access: { has: (obj) => "click" in obj, get: (obj) => obj.click }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _drag_decorators, { kind: "method", name: "drag", static: false, private: false, access: { has: (obj) => "drag" in obj, get: (obj) => obj.drag }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _dragEnter_decorators, { kind: "method", name: "dragEnter", static: false, private: false, access: { has: (obj) => "dragEnter" in obj, get: (obj) => obj.dragEnter }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _dragOver_decorators, { kind: "method", name: "dragOver", static: false, private: false, access: { has: (obj) => "dragOver" in obj, get: (obj) => obj.dragOver }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _drop_decorators, { kind: "method", name: "drop", static: false, private: false, access: { has: (obj) => "drop" in obj, get: (obj) => obj.drop }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _dragAndDrop_decorators, { kind: "method", name: "dragAndDrop", static: false, private: false, access: { has: (obj) => "dragAndDrop" in obj, get: (obj) => obj.dragAndDrop }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _select_decorators, { kind: "method", name: "select", static: false, private: false, access: { has: (obj) => "select" in obj, get: (obj) => obj.select }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _tap_decorators, { kind: "method", name: "tap", static: false, private: false, access: { has: (obj) => "tap" in obj, get: (obj) => obj.tap }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _touchStart_decorators, { kind: "method", name: "touchStart", static: false, private: false, access: { has: (obj) => "touchStart" in obj, get: (obj) => obj.touchStart }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _touchMove_decorators, { kind: "method", name: "touchMove", static: false, private: false, access: { has: (obj) => "touchMove" in obj, get: (obj) => obj.touchMove }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _touchEnd_decorators, { kind: "method", name: "touchEnd", static: false, private: false, access: { has: (obj) => "touchEnd" in obj, get: (obj) => obj.touchEnd }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _focus_decorators, { kind: "method", name: "focus", static: false, private: false, access: { has: (obj) => "focus" in obj, get: (obj) => obj.focus }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _type_decorators, { kind: "method", name: "type", static: false, private: false, access: { has: (obj) => "type" in obj, get: (obj) => obj.type }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _press_decorators, { kind: "method", name: "press", static: false, private: false, access: { has: (obj) => "press" in obj, get: (obj) => obj.press }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _boundingBox_decorators, { kind: "method", name: "boundingBox", static: false, private: false, access: { has: (obj) => "boundingBox" in obj, get: (obj) => obj.boundingBox }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _boxModel_decorators, { kind: "method", name: "boxModel", static: false, private: false, access: { has: (obj) => "boxModel" in obj, get: (obj) => obj.boxModel }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _screenshot_decorators, { kind: "method", name: "screenshot", static: false, private: false, access: { has: (obj) => "screenshot" in obj, get: (obj) => obj.screenshot }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _isIntersectingViewport_decorators, { kind: "method", name: "isIntersectingViewport", static: false, private: false, access: { has: (obj) => "isIntersectingViewport" in obj, get: (obj) => obj.isIntersectingViewport }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _scrollIntoView_decorators, { kind: "method", name: "scrollIntoView", static: false, private: false, access: { has: (obj) => "scrollIntoView" in obj, get: (obj) => obj.scrollIntoView }, metadata: _metadata }, null, _instanceExtraInitializers);
+      __esDecorate4(this, null, _asLocator_decorators, { kind: "method", name: "asLocator", static: false, private: false, access: { has: (obj) => "asLocator" in obj, get: (obj) => obj.asLocator }, metadata: _metadata }, null, _instanceExtraInitializers);
       if (_metadata) Object.defineProperty(this, Symbol.metadata, { enumerable: true, configurable: true, writable: true, value: _metadata });
     }
     /**
@@ -12028,7 +12023,7 @@ var ElementHandle = (() => {
      * Cached isolatedHandle to prevent
      * trying to adopt it multiple times
      */
-    isolatedHandle = __runInitializers5(this, _instanceExtraInitializers);
+    isolatedHandle = __runInitializers4(this, _instanceExtraInitializers);
     /**
      * @internal
      */
@@ -13101,80 +13096,133 @@ function intersectBoundingBox(box, width, height) {
 }
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/cdp/JSHandle.js
-var CdpJSHandle = class extends JSHandle {
-  #disposed = false;
-  #remoteObject;
-  #world;
-  #logger;
-  constructor(world, remoteObject, logger) {
-    super(logger);
-    this.#world = world;
-    this.#remoteObject = remoteObject;
-    this.#logger = logger;
+var __runInitializers5 = function(thisArg, initializers, value) {
+  var useValue = arguments.length > 2;
+  for (var i = 0; i < initializers.length; i++) {
+    value = useValue ? initializers[i].call(thisArg, value) : initializers[i].call(thisArg);
   }
-  get disposed() {
-    return this.#disposed;
-  }
-  get realm() {
-    return this.#world;
-  }
-  get client() {
-    return this.realm.environment.client;
-  }
-  async jsonValue() {
-    if (!this.#remoteObject.objectId) {
-      return valueFromPrimitiveRemoteObject(this.#remoteObject);
-    }
-    const value = await this.evaluate((object) => {
-      return object;
-    });
-    if (value === void 0) {
-      throw new Error("Could not serialize referenced object");
-    }
-    return value;
-  }
-  /**
-   * Either `null` or the handle itself if the handle is an
-   * instance of {@link ElementHandle}.
-   */
-  asElement() {
-    return null;
-  }
-  async dispose() {
-    if (this.#disposed) {
-      return;
-    }
-    this.#disposed = true;
-    await releaseObject(this.client, this.#remoteObject, this.#logger);
-  }
-  toString() {
-    if (!this.#remoteObject.objectId) {
-      return "JSHandle:" + valueFromPrimitiveRemoteObject(this.#remoteObject);
-    }
-    const type = this.#remoteObject.subtype || this.#remoteObject.type;
-    return "JSHandle@" + type;
-  }
-  get id() {
-    return this.#remoteObject.objectId;
-  }
-  remoteObject() {
-    return this.#remoteObject;
-  }
-  async getProperties() {
-    const response = await this.client.send("Runtime.getProperties", {
-      objectId: this.#remoteObject.objectId,
-      ownProperties: true
-    });
-    const result = /* @__PURE__ */ new Map();
-    for (const property of response.result) {
-      if (!property.enumerable || !property.value) {
-        continue;
-      }
-      result.set(property.name, this.#world.createCdpHandle(property.value));
-    }
-    return result;
-  }
+  return useValue ? value : void 0;
 };
+var __esDecorate5 = function(ctor, descriptorIn, decorators, contextIn, initializers, extraInitializers) {
+  function accept(f) {
+    if (f !== void 0 && typeof f !== "function") throw new TypeError("Function expected");
+    return f;
+  }
+  var kind = contextIn.kind, key = kind === "getter" ? "get" : kind === "setter" ? "set" : "value";
+  var target = !descriptorIn && ctor ? contextIn["static"] ? ctor : ctor.prototype : null;
+  var descriptor = descriptorIn || (target ? Object.getOwnPropertyDescriptor(target, contextIn.name) : {});
+  var _2, done = false;
+  for (var i = decorators.length - 1; i >= 0; i--) {
+    var context2 = {};
+    for (var p in contextIn) context2[p] = p === "access" ? {} : contextIn[p];
+    for (var p in contextIn.access) context2.access[p] = contextIn.access[p];
+    context2.addInitializer = function(f) {
+      if (done) throw new TypeError("Cannot add initializers after decoration has completed");
+      extraInitializers.push(accept(f || null));
+    };
+    var result = (0, decorators[i])(kind === "accessor" ? { get: descriptor.get, set: descriptor.set } : descriptor[key], context2);
+    if (kind === "accessor") {
+      if (result === void 0) continue;
+      if (result === null || typeof result !== "object") throw new TypeError("Object expected");
+      if (_2 = accept(result.get)) descriptor.get = _2;
+      if (_2 = accept(result.set)) descriptor.set = _2;
+      if (_2 = accept(result.init)) initializers.unshift(_2);
+    } else if (_2 = accept(result)) {
+      if (kind === "field") initializers.unshift(_2);
+      else descriptor[key] = _2;
+    }
+  }
+  if (target) Object.defineProperty(target, contextIn.name, descriptor);
+  done = true;
+};
+var CdpJSHandle = (() => {
+  let _classSuper = JSHandle;
+  let _instanceExtraInitializers = [];
+  let _getProperties_decorators;
+  return class CdpJSHandle extends _classSuper {
+    static {
+      const _metadata = typeof Symbol === "function" && Symbol.metadata ? Object.create(_classSuper[Symbol.metadata] ?? null) : void 0;
+      _getProperties_decorators = [throwIfDisposed()];
+      __esDecorate5(this, null, _getProperties_decorators, { kind: "method", name: "getProperties", static: false, private: false, access: { has: (obj) => "getProperties" in obj, get: (obj) => obj.getProperties }, metadata: _metadata }, null, _instanceExtraInitializers);
+      if (_metadata) Object.defineProperty(this, Symbol.metadata, { enumerable: true, configurable: true, writable: true, value: _metadata });
+    }
+    #disposed = (__runInitializers5(this, _instanceExtraInitializers), false);
+    #remoteObject;
+    #world;
+    #logger;
+    constructor(world, remoteObject, logger) {
+      super(logger);
+      this.#world = world;
+      this.#remoteObject = remoteObject;
+      this.#logger = logger;
+    }
+    get disposed() {
+      return this.#disposed;
+    }
+    get realm() {
+      return this.#world;
+    }
+    get client() {
+      return this.realm.environment.client;
+    }
+    async jsonValue() {
+      if (!this.#remoteObject.objectId) {
+        return valueFromPrimitiveRemoteObject(this.#remoteObject);
+      }
+      const value = await this.evaluate((object) => {
+        return object;
+      });
+      if (value === void 0) {
+        throw new Error("Could not serialize referenced object");
+      }
+      return value;
+    }
+    /**
+     * Either `null` or the handle itself if the handle is an
+     * instance of {@link ElementHandle}.
+     */
+    asElement() {
+      return null;
+    }
+    async dispose() {
+      if (this.#disposed) {
+        return;
+      }
+      this.#disposed = true;
+      await releaseObject(this.client, this.#remoteObject, this.#logger);
+    }
+    toString() {
+      if (!this.#remoteObject.objectId) {
+        return "JSHandle:" + valueFromPrimitiveRemoteObject(this.#remoteObject);
+      }
+      const type = this.#remoteObject.subtype || this.#remoteObject.type;
+      return "JSHandle@" + type;
+    }
+    get id() {
+      return this.#remoteObject.objectId;
+    }
+    remoteObject() {
+      return this.#remoteObject;
+    }
+    async getProperties() {
+      if (!this.#remoteObject.objectId) {
+        return await super.getProperties();
+      }
+      const response = await this.client.send("Runtime.getProperties", {
+        objectId: this.#remoteObject.objectId,
+        ownProperties: true
+      });
+      const result = /* @__PURE__ */ new Map();
+      for (const property of response.result) {
+        if (!property.enumerable || !property.value) {
+          continue;
+        }
+        result.set(property.name, this.#world.createCdpHandle(property.value));
+      }
+      return result;
+    }
+  };
+})();
 async function releaseObject(client, remoteObject, logger) {
   if (!remoteObject.objectId) {
     return;
@@ -13917,7 +13965,8 @@ var HTTPRequest = class {
     },
     requestOverrides: {},
     response: null,
-    abortReason: null
+    abortReason: null,
+    payloadPriorities: {}
   };
   /**
    * @internal
@@ -13940,7 +13989,7 @@ var HTTPRequest = class {
     return this.interception.response;
   }
   /**
-   * The most recent reason for aborting the request
+   * The reason for aborting the request that was given the highest priority
    */
   abortErrorReason() {
     return this.interception.abortReason;
@@ -14038,6 +14087,25 @@ var HTTPRequest = class {
     assert(!this.interception.handled, "Request is already handled!");
   }
   /**
+   * In Cooperative Intercept Mode, an action takes its payload (the overrides
+   * of `continue()`, the response of `respond()` or the error reason of
+   * `abort()`) from the call with the highest priority, or from the latest of
+   * the calls that share that priority.
+   *
+   * @returns `false` if a call with a higher priority has already provided the
+   * payload of the action.
+   *
+   * @internal
+   */
+  claimInterceptionPayload(action, priority) {
+    const current = this.interception.payloadPriorities[action];
+    if (current !== void 0 && priority < current) {
+      return false;
+    }
+    this.interception.payloadPriorities[action] = priority;
+    return true;
+  }
+  /**
    * Continues request with optional request overrides.
    *
    * @example
@@ -14080,7 +14148,9 @@ var HTTPRequest = class {
     if (priority === void 0) {
       return await this._continue(normalizedOverrides);
     }
-    this.interception.requestOverrides = normalizedOverrides;
+    if (this.claimInterceptionPayload("continue", priority)) {
+      this.interception.requestOverrides = normalizedOverrides;
+    }
     if (this.interception.resolutionState.priority === void 0 || priority > this.interception.resolutionState.priority) {
       this.interception.resolutionState = {
         action: InterceptResolutionAction.Continue,
@@ -14140,7 +14210,9 @@ var HTTPRequest = class {
     if (priority === void 0) {
       return await this._respond(normalizedResponse);
     }
-    this.interception.response = normalizedResponse;
+    if (this.claimInterceptionPayload("respond", priority)) {
+      this.interception.response = normalizedResponse;
+    }
     if (this.interception.resolutionState.priority === void 0 || priority > this.interception.resolutionState.priority) {
       this.interception.resolutionState = {
         action: InterceptResolutionAction.Respond,
@@ -14179,7 +14251,9 @@ var HTTPRequest = class {
     if (priority === void 0) {
       return await this._abort(errorReason);
     }
-    this.interception.abortReason = errorReason;
+    if (this.claimInterceptionPayload("abort", priority)) {
+      this.interception.abortReason = errorReason;
+    }
     if (this.interception.resolutionState.priority === void 0 || priority >= this.interception.resolutionState.priority) {
       this.interception.resolutionState = {
         action: InterceptResolutionAction.Abort,
@@ -14462,7 +14536,7 @@ var CdpHTTPRequest = class extends HTTPRequest {
     const { url, method, postData, headers } = overrides;
     this.interception.handled = true;
     this.#resolution = { action: InterceptResolutionAction.Continue, overrides };
-    const postDataBinaryBase64 = postData ? stringToBase64(postData) : void 0;
+    const postDataBinaryBase64 = postData !== void 0 ? stringToBase64(postData) : void 0;
     if (this._interceptionId === void 0) {
       throw new Error("HTTPRequest is missing _interceptionId needed for Fetch.continueRequest");
     }
@@ -14508,7 +14582,9 @@ var CdpHTTPRequest = class extends HTTPRequest {
     await this.#fetchClient.send("Fetch.fulfillRequest", {
       requestId: this._interceptionId,
       responseCode: status,
-      responsePhrase: STATUS_TEXTS[status],
+      // Chrome rejects status codes it has no reason phrase for unless one
+      // is provided.
+      responsePhrase: STATUS_TEXTS[status] ?? "Unknown",
       responseHeaders: headersArray(responseHeaders),
       body: parsedBody?.base64
     }).catch((error) => {
@@ -15777,7 +15853,7 @@ var CdpWebWorker = class extends WebWorker {
   #world;
   #client;
   #id;
-  #targetType;
+  #target;
   #logger;
   #hasOwnerExceptionListeners;
   #emitter;
@@ -15793,7 +15869,7 @@ var CdpWebWorker = class extends WebWorker {
     this.#client = client;
     this.#logger = logger;
     this.#hasOwnerExceptionListeners = hasOwnerExceptionListeners;
-    this.#targetType = target.type();
+    this.#target = target;
     this.#world = new IsolatedWorld(this, new TimeoutSettings(), MAIN_WORLD, logger);
     this.#emitter = new EventEmitter(void 0, logger);
     this.#client.once("Runtime.executionContextCreated", async (event) => {
@@ -15930,22 +16006,11 @@ var CdpWebWorker = class extends WebWorker {
     return this.#client;
   }
   async close() {
-    switch (this.#targetType) {
-      case TargetType.SERVICE_WORKER: {
-        await this.client.connection()?.send("Target.closeTarget", {
-          targetId: this.#id
-        });
-        await this.client.connection()?.send("Target.detachFromTarget", {
-          sessionId: this.client.id()
-        });
+    switch (this.#target.type()) {
+      case TargetType.SERVICE_WORKER:
+      case TargetType.SHARED_WORKER:
+        await this.#target.close();
         break;
-      }
-      case TargetType.SHARED_WORKER: {
-        await this.client.connection()?.send("Target.closeTarget", {
-          targetId: this.#id
-        });
-        break;
-      }
       default:
         await this.#world.evaluate(() => {
           self.close();
@@ -16163,6 +16228,10 @@ var LifecycleWatcher = class {
     frameEmitter.on(FrameEvent.FrameSwapped, this.#frameSwapped.bind(this));
     frameEmitter.on(FrameEvent.FrameSwappedByActivation, this.#frameSwapped.bind(this));
     frameEmitter.on(FrameEvent.FrameDetached, this.#onFrameDetached.bind(this));
+    const pageEmitter = this.#subscriptions.use(new EventEmitter(frame.page()));
+    pageEmitter.once("error", (error) => {
+      this.#terminationDeferred.resolve(error);
+    });
     const networkManagerEmitter = this.#subscriptions.use(new EventEmitter(networkManager));
     networkManagerEmitter.on(NetworkManagerEvent.Request, this.#onRequest.bind(this));
     networkManagerEmitter.on(NetworkManagerEvent.Response, this.#onResponse.bind(this));
@@ -16731,6 +16800,7 @@ var CdpDeviceRequestPrompt = class extends DeviceRequestPrompt {
     }
   }
   async waitForDevice(filter2, options = {}) {
+    options.signal?.throwIfAborted();
     for (const device of this.devices) {
       if (filter2(device)) {
         return device;
@@ -16787,6 +16857,7 @@ var CdpDeviceRequestPromptManager = class {
   }
   async waitForDevicePrompt(options = {}) {
     assert(this.#client !== null, "Cannot wait for device prompt through detached session!");
+    options.signal?.throwIfAborted();
     const needsEnable = this.#deviceRequestPromptDeferreds.size === 0;
     let enablePromise;
     if (needsEnable) {
@@ -17607,6 +17678,56 @@ var Touchscreen = class {
   }
 };
 
+// ../../front_end/third_party/puppeteer/package/lib/puppeteer/common/MouseStateTracker.js
+var MouseStateTracker = class {
+  #_state = {
+    position: { x: 0, y: 0 },
+    buttons: 0
+  };
+  get #state() {
+    return Object.assign({ ...this.#_state }, ...this.#transactions);
+  }
+  get position() {
+    return this.#state.position;
+  }
+  get buttons() {
+    return this.#state.buttons;
+  }
+  // Transactions can run in parallel, so we store each of them in this array.
+  #transactions = [];
+  #createTransaction() {
+    const transaction = {};
+    this.#transactions.push(transaction);
+    const popTransaction = () => {
+      this.#transactions.splice(this.#transactions.indexOf(transaction), 1);
+    };
+    return {
+      update: (updates) => {
+        Object.assign(transaction, updates);
+      },
+      commit: () => {
+        this.#_state = { ...this.#_state, ...transaction };
+        popTransaction();
+      },
+      rollback: popTransaction
+    };
+  }
+  /**
+   * This is a shortcut for a typical update, commit/rollback lifecycle based on
+   * the error of the action.
+   */
+  async withTransaction(action) {
+    const { update, commit, rollback } = this.#createTransaction();
+    try {
+      await action(update);
+      commit();
+    } catch (error) {
+      rollback();
+      throw error;
+    }
+  }
+};
+
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/common/USKeyboardLayout.js
 var _keyDefinitions = {
   "0": { keyCode: 48, key: "0", code: "Digit0" },
@@ -18097,7 +18218,8 @@ var CdpKeyboard = class extends Keyboard {
       key: description.key,
       windowsVirtualKeyCode: description.keyCode,
       code: description.code,
-      location: description.location
+      location: description.location,
+      isKeypad: description.location === 3
     });
   }
   async sendCharacter(char) {
@@ -18171,46 +18293,7 @@ var CdpMouse = class extends Mouse {
   updateClient(client) {
     this.#client = client;
   }
-  #_state = {
-    position: { x: 0, y: 0 },
-    buttons: 0
-  };
-  get #state() {
-    return Object.assign({ ...this.#_state }, ...this.#transactions);
-  }
-  // Transactions can run in parallel, so we store each of them in this array.
-  #transactions = [];
-  #createTransaction() {
-    const transaction = {};
-    this.#transactions.push(transaction);
-    const popTransaction = () => {
-      this.#transactions.splice(this.#transactions.indexOf(transaction), 1);
-    };
-    return {
-      update: (updates) => {
-        Object.assign(transaction, updates);
-      },
-      commit: () => {
-        this.#_state = { ...this.#_state, ...transaction };
-        popTransaction();
-      },
-      rollback: popTransaction
-    };
-  }
-  /**
-   * This is a shortcut for a typical update, commit/rollback lifecycle based on
-   * the error of the action.
-   */
-  async #withTransaction(action) {
-    const { update, commit, rollback } = this.#createTransaction();
-    try {
-      await action(update);
-      commit();
-    } catch (error) {
-      rollback();
-      throw error;
-    }
-  }
+  #state = new MouseStateTracker();
   async reset() {
     const actions = [];
     for (const [flag, button] of [
@@ -18234,7 +18317,7 @@ var CdpMouse = class extends Mouse {
     const from2 = this.#state.position;
     const to = { x: x2, y };
     for (let i = 1; i <= steps; i++) {
-      await this.#withTransaction((updateState) => {
+      await this.#state.withTransaction((updateState) => {
         updateState({
           position: {
             x: from2.x + (to.x - from2.x) * (i / steps),
@@ -18261,7 +18344,7 @@ var CdpMouse = class extends Mouse {
     if (this.#state.buttons & flag) {
       throw new Error(`'${button}' is already pressed.`);
     }
-    await this.#withTransaction((updateState) => {
+    await this.#state.withTransaction((updateState) => {
       updateState({
         buttons: this.#state.buttons | flag
       });
@@ -18285,7 +18368,7 @@ var CdpMouse = class extends Mouse {
     if (!(this.#state.buttons & flag)) {
       throw new Error(`'${button}' is not pressed.`);
     }
-    await this.#withTransaction((updateState) => {
+    await this.#state.withTransaction((updateState) => {
       updateState({
         buttons: this.#state.buttons & ~flag
       });
@@ -18669,6 +18752,64 @@ var CdpScreenRecording = (() => {
 })();
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/cdp/Tracing.js
+var __addDisposableResource14 = function(env, value, async2) {
+  if (value !== null && value !== void 0) {
+    if (typeof value !== "object" && typeof value !== "function") throw new TypeError("Object expected.");
+    var dispose, inner;
+    if (async2) {
+      if (!Symbol.asyncDispose) throw new TypeError("Symbol.asyncDispose is not defined.");
+      dispose = value[Symbol.asyncDispose];
+    }
+    if (dispose === void 0) {
+      if (!Symbol.dispose) throw new TypeError("Symbol.dispose is not defined.");
+      dispose = value[Symbol.dispose];
+      if (async2) inner = dispose;
+    }
+    if (typeof dispose !== "function") throw new TypeError("Object not disposable.");
+    if (inner) dispose = function() {
+      try {
+        inner.call(this);
+      } catch (e) {
+        return Promise.reject(e);
+      }
+    };
+    env.stack.push({ value, dispose, async: async2 });
+  } else if (async2) {
+    env.stack.push({ async: true });
+  }
+  return value;
+};
+var __disposeResources14 = /* @__PURE__ */ (function(SuppressedError3) {
+  return function(env) {
+    function fail(e) {
+      env.error = env.hasError ? new SuppressedError3(e, env.error, "An error was suppressed during disposal.") : e;
+      env.hasError = true;
+    }
+    var r, s = 0;
+    function next() {
+      while (r = env.stack.pop()) {
+        try {
+          if (!r.async && s === 1) return s = 0, env.stack.push(r), Promise.resolve().then(next);
+          if (r.dispose) {
+            var result = r.dispose.call(r.value);
+            if (r.async) return s |= 2, Promise.resolve(result).then(next, function(e) {
+              fail(e);
+              return next();
+            });
+          } else s |= 1;
+        } catch (e) {
+          fail(e);
+        }
+      }
+      if (s === 1) return env.hasError ? Promise.reject(env.error) : Promise.resolve();
+      if (env.hasError) throw env.error;
+    }
+    return next();
+  };
+})(typeof SuppressedError === "function" ? SuppressedError : function(error, suppressed, message) {
+  var e = new Error(message);
+  return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
+});
 var Tracing = class {
   #client;
   #recording = false;
@@ -18710,51 +18851,72 @@ var Tracing = class {
       "disabled-by-default-v8.cpu_profiler"
     ];
     const { path, screenshots = false, categories = defaultCategories, bufferSize } = options;
-    if (screenshots) {
-      categories.push("disabled-by-default-devtools.screenshot");
-    }
-    const excludedCategories = categories.filter((cat) => {
+    const effectiveCategories = screenshots ? [...categories, "disabled-by-default-devtools.screenshot"] : categories;
+    const excludedCategories = effectiveCategories.filter((cat) => {
       return cat.startsWith("-");
     }).map((cat) => {
       return cat.slice(1);
     });
-    const includedCategories = categories.filter((cat) => {
+    const includedCategories = effectiveCategories.filter((cat) => {
       return !cat.startsWith("-");
     });
     this.#path = path;
     this.#recording = true;
-    await this.#client.send("Tracing.start", {
-      transferMode: "ReturnAsStream",
-      traceConfig: {
-        excludedCategories,
-        includedCategories,
-        traceBufferSizeInKb: bufferSize
-      }
-    });
+    try {
+      await this.#client.send("Tracing.start", {
+        transferMode: "ReturnAsStream",
+        traceConfig: {
+          excludedCategories,
+          includedCategories,
+          traceBufferSizeInKb: bufferSize
+        }
+      });
+    } catch (error) {
+      this.#recording = false;
+      this.#path = void 0;
+      throw error;
+    }
   }
   /**
    * Stops a trace started with the `start` method.
    * @returns Promise which resolves to buffer with trace data.
    */
   async stop() {
-    const contentDeferred = Deferred.create();
-    this.#client.once("Tracing.tracingComplete", async (event) => {
-      try {
-        assert(event.stream, 'Missing "stream"');
-        const readable = await getReadableFromProtocolStream(this.#client, event.stream);
-        const typedArray = await getReadableAsTypedArray(readable, this.#path, this.#logger);
-        contentDeferred.resolve(typedArray ?? void 0);
-      } catch (error) {
-        if (isErrorLike(error)) {
-          contentDeferred.reject(error);
-        } else {
-          contentDeferred.reject(new Error(`Unknown error: ${error}`));
+    const env_1 = { stack: [], error: void 0, hasError: false };
+    try {
+      const contentDeferred = Deferred.create();
+      const client = this.#client;
+      const stack = __addDisposableResource14(env_1, new DisposableStack(), false);
+      const clientEmitter = stack.use(new EventEmitter(client));
+      clientEmitter.once("Tracing.tracingComplete", async (event) => {
+        try {
+          assert(event.stream, 'Missing "stream"');
+          const readable = await getReadableFromProtocolStream(client, event.stream);
+          const typedArray = await getReadableAsTypedArray(readable, this.#path, this.#logger);
+          contentDeferred.resolve(typedArray ?? void 0);
+        } catch (error) {
+          if (isErrorLike(error)) {
+            contentDeferred.reject(error);
+          } else {
+            contentDeferred.reject(new Error(`Unknown error: ${error}`));
+          }
         }
+      });
+      clientEmitter.once(CDPSessionEvent.Disconnected, () => {
+        contentDeferred.reject(new TargetCloseError("Tracing failed: Target closed."));
+      });
+      try {
+        await client.send("Tracing.end");
+      } finally {
+        this.#recording = false;
       }
-    });
-    await this.#client.send("Tracing.end");
-    this.#recording = false;
-    return await contentDeferred.valueOrThrow();
+      return await contentDeferred.valueOrThrow();
+    } catch (e_1) {
+      env_1.error = e_1;
+      env_1.hasError = true;
+    } finally {
+      __disposeResources14(env_1);
+    }
   }
 };
 
@@ -19024,7 +19186,7 @@ var WebMCP = class extends EventEmitter {
 };
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/cdp/Page.js
-var __addDisposableResource14 = function(env, value, async2) {
+var __addDisposableResource15 = function(env, value, async2) {
   if (value !== null && value !== void 0) {
     if (typeof value !== "object" && typeof value !== "function") throw new TypeError("Object expected.");
     var dispose, inner;
@@ -19051,7 +19213,7 @@ var __addDisposableResource14 = function(env, value, async2) {
   }
   return value;
 };
-var __disposeResources14 = /* @__PURE__ */ (function(SuppressedError3) {
+var __disposeResources15 = /* @__PURE__ */ (function(SuppressedError3) {
   return function(env) {
     function fail(e) {
       env.error = env.hasError ? new SuppressedError3(e, env.error, "An error was suppressed during disposal.") : e;
@@ -19381,7 +19543,7 @@ var CdpPage = class _CdpPage extends Page {
       }
       const frame = this.#frameManager.frame(event.frameId);
       assert(frame, "This should never happen.");
-      const handle = __addDisposableResource14(env_1, await frame.worlds[MAIN_WORLD].adoptBackendNode(event.backendNodeId), false);
+      const handle = __addDisposableResource15(env_1, await frame.worlds[MAIN_WORLD].adoptBackendNode(event.backendNodeId), false);
       const fileChooser = new FileChooser(handle.move(), event.mode !== "selectSingle");
       for (const promise of this.#fileChooserDeferreds) {
         promise.resolve(fileChooser);
@@ -19391,7 +19553,7 @@ var CdpPage = class _CdpPage extends Page {
       env_1.error = e_1;
       env_1.hasError = true;
     } finally {
-      __disposeResources14(env_1);
+      __disposeResources15(env_1);
     }
   }
   _client() {
@@ -19425,6 +19587,7 @@ var CdpPage = class _CdpPage extends Page {
     return Boolean(targetId);
   }
   async waitForFileChooser(options = {}) {
+    options.signal?.throwIfAborted();
     const needsEnable = this.#fileChooserDeferreds.size === 0;
     const { timeout: timeout2 = this._timeoutSettings.timeout() } = options;
     const deferred = Deferred.create({
@@ -19693,7 +19856,7 @@ var CdpPage = class _CdpPage extends Page {
       const client = this.#primaryTargetClient;
       await client.send("HeapProfiler.enable");
       await client.send("HeapProfiler.collectGarbage");
-      const clientEmitter = __addDisposableResource14(env_2, new EventEmitter(client), false);
+      const clientEmitter = __addDisposableResource15(env_2, new EventEmitter(client), false);
       clientEmitter.on("HeapProfiler.addHeapSnapshotChunk", (event) => {
         stream.write(event.chunk);
       });
@@ -19710,7 +19873,7 @@ var CdpPage = class _CdpPage extends Page {
       env_2.error = e_2;
       env_2.hasError = true;
     } finally {
-      __disposeResources14(env_2);
+      __disposeResources15(env_2);
     }
   }
   #emitMetrics(event) {
@@ -19748,13 +19911,13 @@ var CdpPage = class _CdpPage extends Page {
         }
         return;
       }
-      const handle = __addDisposableResource14(env_3, this.#createExceptionHandle(details), false);
+      const handle = __addDisposableResource15(env_3, this.#createExceptionHandle(details), false);
       this.emit("exception", createRemoteException(details, handle));
     } catch (e_3) {
       env_3.error = e_3;
       env_3.hasError = true;
     } finally {
-      __disposeResources14(env_3);
+      __disposeResources15(env_3);
     }
   }
   #createExceptionHandle(details) {
@@ -19932,6 +20095,7 @@ var CdpPage = class _CdpPage extends Page {
     return await this.#emulationManager.emulateVisionDeficiency(type);
   }
   async setViewport(viewport) {
+    viewport = viewport ? { ...viewport } : null;
     const needsReload = await this.#emulationManager.emulateViewport(viewport);
     this.#viewport = viewport;
     if (needsReload) {
@@ -19939,7 +20103,7 @@ var CdpPage = class _CdpPage extends Page {
     }
   }
   viewport() {
-    return this.#viewport;
+    return this.#viewport ? { ...this.#viewport } : null;
   }
   async evaluateOnNewDocument(pageFunction, ...args) {
     const source2 = evaluationString(pageFunction, ...args);
@@ -19955,7 +20119,7 @@ var CdpPage = class _CdpPage extends Page {
     const env_4 = { stack: [], error: void 0, hasError: false };
     try {
       const { fromSurface, omitBackground, optimizeForSpeed, quality, clip: userClip, type, captureBeyondViewport } = options;
-      const stack = __addDisposableResource14(env_4, new AsyncDisposableStack(), true);
+      const stack = __addDisposableResource15(env_4, new AsyncDisposableStack(), true);
       if (omitBackground && (type === "png" || type === "webp")) {
         await this.#emulationManager.setTransparentBackgroundColor();
         stack.defer(async () => {
@@ -19985,7 +20149,7 @@ var CdpPage = class _CdpPage extends Page {
       env_4.error = e_4;
       env_4.hasError = true;
     } finally {
-      const result_1 = __disposeResources14(env_4);
+      const result_1 = __disposeResources15(env_4);
       if (result_1)
         await result_1;
     }
@@ -20037,7 +20201,7 @@ var CdpPage = class _CdpPage extends Page {
   async close(options = { runBeforeUnload: void 0 }) {
     const env_5 = { stack: [], error: void 0, hasError: false };
     try {
-      const _guard = __addDisposableResource14(env_5, await this.browserContext().waitForScreenshotOperations(), false);
+      const _guard = __addDisposableResource15(env_5, await this.browserContext().waitForScreenshotOperations(), false);
       const connection = this.#primaryTargetClient.connection();
       assert(connection, "Connection closed. Most likely the page has been closed.");
       const runBeforeUnload = !!options.runBeforeUnload;
@@ -20053,7 +20217,7 @@ var CdpPage = class _CdpPage extends Page {
       env_5.error = e_5;
       env_5.hasError = true;
     } finally {
-      __disposeResources14(env_5);
+      __disposeResources15(env_5);
     }
   }
   isClosed() {
@@ -20128,7 +20292,7 @@ function convertCookiesPartitionKeyFromPuppeteerToCdp(partitionKey) {
 }
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/cdp/BrowserContext.js
-var __addDisposableResource15 = function(env, value, async2) {
+var __addDisposableResource16 = function(env, value, async2) {
   if (value !== null && value !== void 0) {
     if (typeof value !== "object" && typeof value !== "function") throw new TypeError("Object expected.");
     var dispose, inner;
@@ -20155,7 +20319,7 @@ var __addDisposableResource15 = function(env, value, async2) {
   }
   return value;
 };
-var __disposeResources15 = /* @__PURE__ */ (function(SuppressedError3) {
+var __disposeResources16 = /* @__PURE__ */ (function(SuppressedError3) {
   return function(env) {
     function fail(e) {
       env.error = env.hasError ? new SuppressedError3(e, env.error, "An error was suppressed during disposal.") : e;
@@ -20253,13 +20417,13 @@ var CdpBrowserContext = class extends BrowserContext {
   async newPage(options) {
     const env_1 = { stack: [], error: void 0, hasError: false };
     try {
-      const _guard = __addDisposableResource15(env_1, await this.waitForScreenshotOperations(), false);
+      const _guard = __addDisposableResource16(env_1, await this.waitForScreenshotOperations(), false);
       return await this.#browser._createPageInContext(this.#id, options);
     } catch (e_1) {
       env_1.error = e_1;
       env_1.hasError = true;
     } finally {
-      __disposeResources15(env_1);
+      __disposeResources16(env_1);
     }
   }
   browser() {
@@ -20446,6 +20610,7 @@ var CdpTarget = class extends Target {
   #sessionFactory;
   #logger;
   #childTargets = /* @__PURE__ */ new Set();
+  #closePromise;
   _initializedDeferred = Deferred.create();
   _isClosedDeferred = Deferred.create();
   _targetId;
@@ -20576,6 +20741,53 @@ var CdpTarget = class extends Target {
       return target._targetId === openerId;
     });
   }
+  async close() {
+    if (this.#targetInfo.type === "iframe") {
+      throw new Error("The target of a frame does not support closing");
+    }
+    if (this._isClosedDeferred.resolved()) {
+      return;
+    }
+    this.#closePromise ??= this.#close().finally(() => {
+      this.#closePromise = void 0;
+    });
+    await this.#closePromise;
+  }
+  async #close() {
+    await this.browser()._closeTarget(this._targetId);
+    if (this.#targetInfo.type === "service_worker") {
+      const sessions = await this._attachedSessions();
+      await Promise.all(sessions.map((session) => {
+        return this.#detach(session);
+      }));
+    }
+    await this._isClosedDeferred.valueOrThrow();
+  }
+  async #detach(session) {
+    if (session.detached) {
+      return;
+    }
+    const parentSession = session.parentSession();
+    try {
+      await (parentSession === session ? session.connection() : parentSession)?.send("Target.detachFromTarget", { sessionId: session.id() });
+    } catch (error) {
+      if (!session.detached) {
+        throw error;
+      }
+    }
+  }
+  /**
+   * Returns the sessions that Puppeteer keeps attached to the target.
+   */
+  async _attachedSessions() {
+    return this._targetManager().getAttachedSessions(this._targetId);
+  }
+  /**
+   * Whether `close()` is closing the target.
+   */
+  _isClosing() {
+    return this.#closePromise !== void 0;
+  }
   _targetInfoChanged(targetInfo) {
     this.#targetInfo = targetInfo;
     this._checkIfInitialized();
@@ -20652,6 +20864,9 @@ var WorkerTarget = class extends CdpTarget {
   #workerPromise;
   async worker() {
     if (!this.#workerPromise) {
+      if (this._isClosing()) {
+        throw new TargetCloseError("Target closed");
+      }
       const session = this._session();
       this.#workerPromise = (session ? Promise.resolve(session) : this._sessionFactory()(
         /* isAutoAttachEmulated=*/
@@ -20664,6 +20879,16 @@ var WorkerTarget = class extends CdpTarget {
       });
     }
     return await this.#workerPromise;
+  }
+  async _attachedSessions() {
+    const sessions = new Set(await super._attachedSessions());
+    const worker = await this.#workerPromise?.catch(() => {
+      return void 0;
+    });
+    if (worker) {
+      sessions.add(worker.client);
+    }
+    return [...sessions];
   }
   /**
    * Service and shared workers are not owned by a page, so their console
@@ -20698,7 +20923,7 @@ var OtherTarget = class extends CdpTarget {
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/cdp/TargetManager.js
 function isPageTargetBecomingPrimary(target, newTargetInfo) {
-  return Boolean(target._subtype()) && !newTargetInfo.subtype;
+  return target.type() === TargetType.PAGE && Boolean(target._subtype()) && !newTargetInfo.subtype;
 }
 var TargetManager = class extends EventEmitter {
   #connection;
@@ -20807,6 +21032,21 @@ var TargetManager = class extends EventEmitter {
   }
   getAvailableTargets() {
     return this.#attachedTargetsByTargetId;
+  }
+  /**
+   * Returns the sessions that the target manager keeps attached to the target
+   * with the given ID. A target that was reported gone and is attached again
+   * gets a new {@link CdpTarget}, so the sessions are matched by ID.
+   */
+  getAttachedSessions(targetId) {
+    const sessions = [];
+    for (const [sessionId, target] of this.#attachedTargetsBySessionId) {
+      const session = this.#connection._session(sessionId);
+      if (target._targetId === targetId && session) {
+        sessions.push(session);
+      }
+    }
+    return sessions;
   }
   /**
    * Returns the attached iframe target that has the given frame as its root
@@ -21038,6 +21278,9 @@ var TargetManager = class extends EventEmitter {
     }
     if (parentSession instanceof CdpCDPSession) {
       parentSession.target()._removeChildTarget(target);
+    }
+    if (this.#attachedTargetsByTargetId.get(target._targetId) !== target) {
+      return;
     }
     this.#attachedTargetsByTargetId.delete(target._targetId);
     this.emit("targetGone", target);
@@ -21308,6 +21551,14 @@ var CdpBrowser = class _CdpBrowser extends Browser {
       browserContextId: contextId
     });
     this.#contexts.delete(contextId);
+  }
+  async _closeTarget(targetId) {
+    const { success } = await this.#connection.send("Target.closeTarget", {
+      targetId
+    });
+    if (success === false) {
+      throw new Error("The target does not support closing");
+    }
   }
   #createTarget = (targetInfo, session) => {
     const { browserContextId } = targetInfo;

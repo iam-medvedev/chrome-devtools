@@ -1,41 +1,29 @@
 // Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-import * as Common from '../../core/common/common.js';
 const registeredSettings = new Map();
+const orderValuesBySettingCategory = new Map();
 export function register(settingDescriptor, settingUIDescriptor) {
     const settingName = settingDescriptor.name;
     if (registeredSettings.has(settingName)) {
         throw new Error(`Duplicate setting name '${settingName}'`);
     }
-    Common.SettingRegistration.registerCategoryOrder(settingUIDescriptor.category, settingUIDescriptor.order);
+    const { category, order } = settingUIDescriptor;
+    if (category && typeof order === 'number') {
+        let orderValues = orderValuesBySettingCategory.get(category);
+        if (!orderValues) {
+            orderValues = new Set();
+            orderValuesBySettingCategory.set(category, orderValues);
+        }
+        if (orderValues.has(order)) {
+            throw new Error(`Duplicate order value '${order}' for settings category '${category}'`);
+        }
+        orderValues.add(order);
+    }
     registeredSettings.set(settingName, { descriptor: settingDescriptor, uiDescriptor: settingUIDescriptor });
 }
 export function getRegisteredSettings() {
-    const combined = new Map();
-    for (const legacy of Common.SettingRegistration.getRegisteredSettings()) {
-        combined.set(legacy.settingName, {
-            descriptor: {
-                name: legacy.settingName,
-                type: legacy.settingType,
-                defaultValue: legacy.defaultValue,
-                storageType: legacy.storageType,
-            },
-            uiDescriptor: {
-                category: legacy.category,
-                order: legacy.order,
-                title: legacy.title,
-                tags: legacy.tags,
-                options: legacy.options,
-                reloadRequired: legacy.reloadRequired,
-                learnMore: legacy.learnMore,
-            },
-        });
-    }
-    for (const [name, registeredUI] of registeredSettings) {
-        combined.set(name, registeredUI);
-    }
-    return Array.from(combined.values());
+    return Array.from(registeredSettings.values());
 }
 export class SettingUI {
     #raw;
@@ -71,8 +59,7 @@ export class SettingUI {
     }
 }
 export function maybeResolve(settingDescriptor) {
-    const settingUI = registeredSettings.get(settingDescriptor.name) ??
-        getRegisteredSettings().find(registered => registered.descriptor.name === settingDescriptor.name);
+    const settingUI = registeredSettings.get(settingDescriptor.name);
     return settingUI ? new SettingUI(settingUI.uiDescriptor) : null;
 }
 export function resolve(settingDescriptor) {
@@ -83,9 +70,7 @@ export function resolve(settingDescriptor) {
     return ui;
 }
 export function resetSettings() {
-    for (const { uiDescriptor } of registeredSettings.values()) {
-        Common.SettingRegistration.removeCategoryOrder(uiDescriptor.category, uiDescriptor.order);
-    }
+    orderValuesBySettingCategory.clear();
     registeredSettings.clear();
 }
 //# sourceMappingURL=SettingUIRegistration.js.map

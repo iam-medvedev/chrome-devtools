@@ -6,11 +6,13 @@ import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
+import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
 import * as Bindings from '../../models/bindings/bindings.js';
 import * as Extensions from '../../models/extensions/extensions.js';
 import * as Logs from '../../models/logs/logs.js';
+import * as Persistence from '../../models/persistence/persistence.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { createTarget, describeWithEnvironment, expectConsoleLogs } from '../../testing/EnvironmentHelpers.js';
@@ -18,8 +20,9 @@ import { spyCall } from '../../testing/ExpectStubCall.js';
 import { getExtensionOrigin, setupDevtoolsExtensionHooks, } from '../../testing/ExtensionHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
-import { addChildFrame, FRAME_URL, getMainFrame, mockResourceTree } from '../../testing/ResourceTreeHelpers.js';
+import { addChildFrame, FRAME_URL, getInitializedResourceTreeModel, getMainFrame, mockResourceTree, } from '../../testing/ResourceTreeHelpers.js';
 import { encodeSourceMap } from '../../testing/SourceMapEncoder.js';
+import { createFileSystemUISourceCode } from '../../testing/UISourceCodeHelpers.js';
 import * as ObjectUI from '../../ui/legacy/components/object_ui/object_ui.js';
 import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
@@ -524,6 +527,7 @@ describe('openResource hosts policy', () => {
         script.hasSourceURL = true;
         const project = new Bindings.ContentProviderBasedProject.ContentProviderBasedProject(Workspace.Workspace.WorkspaceImpl.instance(), 'open-resource-test', Workspace.Workspace.projectTypes.Network, '', false);
         const source = new Workspace.UISourceCode.UISourceCode(project, url, Common.ResourceType.resourceTypes.Script);
+        project.addUISourceCode(source);
         sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
             .returns(sinon.createStubInstance(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, { scriptsForUISourceCode: [script], sourceMapURLsForUISourceCode: [] }));
         sinon.stub(Workspace.Workspace.WorkspaceImpl.instance(), 'uiSourceCodeForURL').withArgs(url).returns(source);
@@ -1094,6 +1098,217 @@ describe('Runtime hosts policy', () => {
         assert.notInclude(addedUrls, blockedSourceUrlVmUrl);
         assert.deepEqual(committedUrls, [allowedVmUrl]);
     });
+    it('does not notify resource or selection listeners for scripts with sourceURL from blocked origins', async () => {
+        const backend = getBackend(context);
+        mockResourceTree(backend.cdpConnection);
+        const target = backend.createTarget({ type: SDK.Target.Type.FRAME });
+        target.setInspectedURL(allowedUrl);
+        sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
+            .returns(backend.universe.debuggerWorkspaceBinding);
+        const addedUrls = [];
+        const committedUrls = [];
+        const selections = [];
+        context.chrome.devtools?.inspectedWindow.onResourceAdded.addListener(r => addedUrls.push(r.url));
+        context.chrome.devtools?.inspectedWindow.onResourceContentCommitted.addListener(r => committedUrls.push(r.url));
+        context.chrome.devtools?.panels.sources.onSelectionChanged.addListener((selection) => {
+            if (selection) {
+                selections.push(selection);
+            }
+        });
+        const extensionServer = PanelCommon.ExtensionServer.ExtensionServer.instance();
+        await waitForFunction(() => extensionServer.hasSubscribers("resource-added" /* Extensions.ExtensionAPI.PrivateAPI.Events.ResourceAdded */) &&
+            extensionServer.hasSubscribers("resource-content-committed" /* Extensions.ExtensionAPI.PrivateAPI.Events.ResourceContentCommitted */) &&
+            extensionServer.hasSubscribers("panel-objectSelected-" /* Extensions.ExtensionAPI.PrivateAPI.Events.PanelObjectSelected */ + 'sources'));
+        const sameOriginClaimedUrl = urlString `${allowedUrl}from-blocked-origin.js`;
+        await backend.addScript(target, {
+            url: sameOriginClaimedUrl,
+            hasSourceURL: true,
+            embedderName: `${blockedUrl}/bundle.min.js`,
+            content: 'console.log(1);',
+        }, null);
+        const customSchemeClaimedUrl = urlString `webpack://app/from-blocked-origin.js`;
+        await backend.addScript(target, {
+            url: customSchemeClaimedUrl,
+            hasSourceURL: true,
+            embedderName: `${blockedUrl}/custom-bundle.min.js`,
+            content: 'console.log(2);',
+        }, null);
+        const customAllowedUrl = urlString `webpack://app/from-allowed-origin.js`;
+        await backend.addScript(target, {
+            url: customAllowedUrl,
+            hasSourceURL: true,
+            embedderName: `${allowedUrl}allowed-custom-bundle.min.js`,
+            content: 'console.log(3);',
+        }, null);
+        const allowedClaimedUrl = urlString `${allowedUrl}from-allowed-origin.js`;
+        await backend.addScript(target, {
+            url: allowedClaimedUrl,
+            hasSourceURL: true,
+            embedderName: `${allowedUrl}bundle.min.js`,
+            content: 'console.log(4);',
+        }, null);
+        void backend.universe.cssWorkspaceBinding;
+        const cssModel = target.model(SDK.CSSModel.CSSModel);
+        assert.exists(cssModel);
+        const allowedStyleSourceUrl = urlString `${allowedUrl}inline-style.css`;
+        cssModel.styleSheetAdded({
+            styleSheetId: 'inline-style-id',
+            frameId: 'main',
+            sourceURL: allowedStyleSourceUrl,
+            hasSourceURL: true,
+            origin: "regular" /* Protocol.CSS.StyleSheetOrigin.Regular */,
+            title: '',
+            disabled: false,
+            isInline: true,
+            isMutable: false,
+            isConstructed: false,
+            startLine: 0,
+            startColumn: 0,
+            length: 16,
+            endLine: 0,
+            endColumn: 16,
+        });
+        const workspace = Workspace.Workspace.WorkspaceImpl.instance();
+        const sameOriginBlockedUISourceCode = workspace.uiSourceCodeForURL(sameOriginClaimedUrl);
+        const customSchemeBlockedUISourceCode = workspace.uiSourceCodeForURL(customSchemeClaimedUrl);
+        const customAllowedUISourceCode = workspace.uiSourceCodeForURL(customAllowedUrl);
+        const allowedUISourceCode = workspace.uiSourceCodeForURL(allowedClaimedUrl);
+        const allowedStyleUISourceCode = workspace.uiSourceCodeForURL(allowedStyleSourceUrl);
+        assert.exists(sameOriginBlockedUISourceCode);
+        assert.exists(customSchemeBlockedUISourceCode);
+        assert.exists(customAllowedUISourceCode);
+        assert.exists(allowedUISourceCode);
+        assert.exists(allowedStyleUISourceCode);
+        assert.isTrue(Bindings.NetworkProject.NetworkProject.isSourceURLSynthesized(allowedStyleUISourceCode));
+        const range = new TextUtils.TextRange.TextRange(1, 2, 1, 5);
+        extensionServer.sourceSelectionChanged(sameOriginBlockedUISourceCode, range);
+        extensionServer.sourceSelectionChanged(customSchemeBlockedUISourceCode, range);
+        extensionServer.sourceSelectionChanged(customAllowedUISourceCode, range);
+        extensionServer.sourceSelectionChanged(allowedUISourceCode, range);
+        extensionServer.sourceSelectionChanged(allowedStyleUISourceCode, range);
+        sameOriginBlockedUISourceCode.setWorkingCopy('updated blocked 1');
+        sameOriginBlockedUISourceCode.commitWorkingCopy();
+        customSchemeBlockedUISourceCode.setWorkingCopy('updated blocked 2');
+        customSchemeBlockedUISourceCode.commitWorkingCopy();
+        customAllowedUISourceCode.setWorkingCopy('updated custom allowed');
+        customAllowedUISourceCode.commitWorkingCopy();
+        allowedUISourceCode.setWorkingCopy('updated allowed');
+        allowedUISourceCode.commitWorkingCopy();
+        await waitForFunction(() => committedUrls.includes(allowedClaimedUrl) && selections.length >= 3);
+        const resources = await context.chrome.devtools.inspectedWindow.getResources();
+        assert.include(resources.map(r => r.url), allowedStyleSourceUrl);
+        assert.include(addedUrls, customAllowedUrl);
+        assert.include(addedUrls, allowedClaimedUrl);
+        assert.include(addedUrls, allowedStyleSourceUrl);
+        assert.notInclude(addedUrls, sameOriginClaimedUrl);
+        assert.notInclude(addedUrls, customSchemeClaimedUrl);
+        assert.deepEqual(committedUrls, [customAllowedUrl, allowedClaimedUrl]);
+        assert.deepEqual(selections, [
+            { startLine: 1, startColumn: 2, endLine: 1, endColumn: 5, url: customAllowedUrl },
+            { startLine: 1, startColumn: 2, endLine: 1, endColumn: 5, url: allowedClaimedUrl },
+            { startLine: 1, startColumn: 2, endLine: 1, endColumn: 5, url: allowedStyleSourceUrl },
+        ]);
+    });
+    it('does not notify onSelectionChanged for blocked source maps, debugger:// scripts, service projects, blocked targets, URL collisions, or detached UISourceCodes', async () => {
+        const backend = getBackend(context);
+        mockResourceTree(backend.cdpConnection);
+        const target = backend.createTarget({ type: SDK.Target.Type.FRAME });
+        target.setInspectedURL(allowedUrl);
+        sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
+            .returns(backend.universe.debuggerWorkspaceBinding);
+        const blockedTarget = backend.createTarget({ id: 'blocked-subframe', parentTarget: target });
+        sinon.stub(blockedTarget, 'inspectedURL').returns(blockedUrl);
+        const selections = [];
+        context.chrome.devtools?.panels.sources.onSelectionChanged.addListener((selection) => {
+            if (selection) {
+                selections.push(selection);
+            }
+        });
+        const extensionServer = PanelCommon.ExtensionServer.ExtensionServer.instance();
+        await waitForFunction(() => extensionServer.hasSubscribers("panel-objectSelected-" /* Extensions.ExtensionAPI.PrivateAPI.Events.PanelObjectSelected */ + 'sources'));
+        // 1. Source-mapped UISourceCode originating from a blocked script.
+        const blockedMappedUrl = urlString `webpack://app/src/blocked-mapped.ts`;
+        const inlineSourceMapContent = {
+            version: 3,
+            sources: [blockedMappedUrl],
+            sourcesContent: ['const x = 1;'],
+            mappings: 'AAAA',
+        };
+        const mappedScript = await backend.addScript(target, { url: `${blockedUrl}/mapped.min.js`, content: 'console.log(1);' }, {
+            url: `data:application/json;base64,${btoa(JSON.stringify(inlineSourceMapContent))}`,
+            content: inlineSourceMapContent,
+        });
+        // 2. DefaultScriptMapping debugger:// UISourceCode of a blocked script.
+        const blockedScript = await backend.addScript(target, { url: `${blockedUrl}/vm-script.js`, content: 'console.log(2);' }, null);
+        const blockedVmUrl = Bindings.DefaultScriptMapping.DefaultScriptMapping.createV8ScriptURL(blockedScript);
+        // 3. Allowed-URL script running inside a blocked subframe target.
+        const blockedTargetScriptUrl = urlString `${allowedUrl}subframe-script.js`;
+        await backend.addScript(blockedTarget, { url: blockedTargetScriptUrl, content: 'console.log(3);' }, null);
+        // 4. Unbacked service-project UISourceCode.
+        const workspace = Workspace.Workspace.WorkspaceImpl.instance();
+        const unbackedServiceProject = new Bindings.ContentProviderBasedProject.ContentProviderBasedProject(workspace, `service:${target.id()}`, Workspace.Workspace.projectTypes.Service, '', true /* isServiceProject */);
+        Bindings.NetworkProject.NetworkProject.setTargetForProject(unbackedServiceProject, target);
+        const unbackedServiceUrl = urlString `${allowedUrl}service-stub.js`;
+        await createUISourceCode(unbackedServiceProject, unbackedServiceUrl, Common.ResourceType.resourceTypes.Script);
+        const unbackedServiceUISourceCode = unbackedServiceProject.uiSourceCodeForURL(unbackedServiceUrl);
+        assert.exists(unbackedServiceUISourceCode);
+        // 5. Multi-project URL collision: an allowed Document UISourceCode and a blocked sourceURL Script UISourceCode
+        // sharing the exact same URL across projects.
+        const sharedUrl = urlString `${allowedUrl}shared.html`;
+        const docProject = new Bindings.ContentProviderBasedProject.ContentProviderBasedProject(workspace, `resources:${target.id()}`, Workspace.Workspace.projectTypes.Network, '', false /* isServiceProject */);
+        Bindings.NetworkProject.NetworkProject.setTargetForProject(docProject, target);
+        await createUISourceCode(docProject, sharedUrl, Common.ResourceType.resourceTypes.Document);
+        const allowedDocumentUISourceCode = docProject.uiSourceCodeForURL(sharedUrl);
+        assert.exists(allowedDocumentUISourceCode);
+        const unbackedSourceUrl = urlString `${allowedUrl}unbacked-source-url.js`;
+        await createUISourceCode(docProject, unbackedSourceUrl, Common.ResourceType.resourceTypes.Script);
+        const unbackedSourceUrlUISourceCode = docProject.uiSourceCodeForURL(unbackedSourceUrl);
+        assert.exists(unbackedSourceUrlUISourceCode);
+        Bindings.NetworkProject.NetworkProject.setSourceURLSynthesized(unbackedSourceUrlUISourceCode);
+        await backend.addScript(target, {
+            url: sharedUrl,
+            hasSourceURL: true,
+            embedderName: `${blockedUrl}/inline-loader.js`,
+            content: 'console.log(4);',
+        }, null);
+        const blockedMappedUISourceCode = workspace.uiSourceCodeForURL(blockedMappedUrl);
+        const blockedVmUISourceCode = workspace.uiSourceCodeForURL(blockedVmUrl);
+        const blockedTargetUISourceCode = workspace.uiSourceCodeForURL(blockedTargetScriptUrl);
+        const collidingUISourceCodes = workspace.projects().map(p => p.uiSourceCodeForURL(sharedUrl)).filter(Boolean);
+        const blockedCollisionUISourceCode = collidingUISourceCodes.find(u => u !== allowedDocumentUISourceCode);
+        assert.exists(blockedMappedUISourceCode);
+        assert.exists(blockedVmUISourceCode);
+        assert.exists(blockedTargetUISourceCode);
+        assert.exists(blockedCollisionUISourceCode);
+        // Verify uiSourceCodeForURL(sharedUrl) returns the allowed Document first, proving URL-only lookup collides.
+        assert.strictEqual(workspace.uiSourceCodeForURL(sharedUrl), allowedDocumentUISourceCode);
+        const getResourceContent = registerExtensionForResourceContent();
+        assertPermissionDenied(await getResourceContent(unbackedSourceUrl), unbackedSourceUrl);
+        const blockedRange = new TextUtils.TextRange.TextRange(0, 0, 0, 4);
+        const allowedRange = new TextUtils.TextRange.TextRange(2, 1, 2, 6);
+        extensionServer.sourceSelectionChanged(blockedMappedUISourceCode, blockedRange);
+        extensionServer.sourceSelectionChanged(blockedVmUISourceCode, blockedRange);
+        extensionServer.sourceSelectionChanged(blockedTargetUISourceCode, blockedRange);
+        extensionServer.sourceSelectionChanged(unbackedServiceUISourceCode, blockedRange);
+        extensionServer.sourceSelectionChanged(unbackedSourceUrlUISourceCode, blockedRange);
+        extensionServer.sourceSelectionChanged(blockedCollisionUISourceCode, blockedRange);
+        extensionServer.sourceSelectionChanged(allowedDocumentUISourceCode, blockedRange, blockedCollisionUISourceCode);
+        // 6. Detached UISourceCodes (after source map detach or script mapping reset) must also fail closed.
+        mappedScript.debuggerModel.sourceMapManager().detachSourceMap(mappedScript);
+        Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance().resetForTest(target);
+        extensionServer.sourceSelectionChanged(blockedMappedUISourceCode, blockedRange);
+        extensionServer.sourceSelectionChanged(blockedCollisionUISourceCode, blockedRange);
+        extensionServer.sourceSelectionChanged(allowedDocumentUISourceCode, blockedRange, blockedMappedUISourceCode);
+        extensionServer.sourceSelectionChanged(allowedDocumentUISourceCode, allowedRange);
+        await waitForFunction(() => selections.length >= 1);
+        assert.deepEqual(selections, [{
+                startLine: 2,
+                startColumn: 1,
+                endLine: 2,
+                endColumn: 6,
+                url: sharedUrl,
+            }]);
+    });
     /**
      * Registers the test extension on a fresh MessageChannel and returns a function that sends
      * GetResourceContent requests through it.
@@ -1551,6 +1766,147 @@ describe('Runtime hosts policy', () => {
         assert.isUndefined(manager.views().find(v => v.title === 'Test View'));
     });
 });
+describe('Persistence bindings with {allowFileAccess: true}', () => {
+    const context = setupDevtoolsExtensionHooks({ allowFileAccess: true, hostsPolicy });
+    it('authorizes Persistence-bound file:// UISourceCodes against their bound network UISourceCode', async () => {
+        const backend = getBackend(context);
+        const previousGlobalContext = Root.DevToolsContext.globalInstance();
+        Root.DevToolsContext.setGlobalInstance(backend.universe.context);
+        try {
+            mockResourceTree(backend.cdpConnection);
+            const target = backend.createTarget({ type: SDK.Target.Type.FRAME });
+            target.setInspectedURL(allowedUrl);
+            sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
+                .returns(backend.universe.debuggerWorkspaceBinding);
+            const committedUrls = [];
+            const selections = [];
+            context.chrome.devtools?.inspectedWindow.onResourceContentCommitted.addListener(r => committedUrls.push(r.url));
+            context.chrome.devtools?.panels.sources.onSelectionChanged.addListener((selection) => {
+                if (selection) {
+                    selections.push(selection);
+                }
+            });
+            await waitForFunction(() => PanelCommon.ExtensionServer.ExtensionServer.instance().hasSubscribers("resource-content-committed" /* Extensions.ExtensionAPI.PrivateAPI.Events.ResourceContentCommitted */) &&
+                PanelCommon.ExtensionServer.ExtensionServer.instance().hasSubscribers("panel-objectSelected-" /* Extensions.ExtensionAPI.PrivateAPI.Events.PanelObjectSelected */ + 'sources'));
+            const restrictedClaimedUrl = urlString `${allowedUrl}restricted-override.js`;
+            const allowedClaimedUrl = urlString `${allowedUrl}allowed-override.js`;
+            await backend.addScript(target, {
+                url: 'restricted-override.js',
+                hasSourceURL: true,
+                embedderName: `${blockedUrl}/restricted.min.js`,
+                content: 'const RESTRICTED = 1;',
+            }, null);
+            await backend.addScript(target, {
+                url: 'allowed-override.js',
+                hasSourceURL: true,
+                embedderName: `${allowedUrl}allowed.min.js`,
+                content: 'const ALLOWED = 2;',
+            }, null);
+            const workspace = Workspace.Workspace.WorkspaceImpl.instance();
+            const restrictedNetworkUISourceCode = workspace.uiSourceCodeForURL(restrictedClaimedUrl);
+            const allowedNetworkUISourceCode = workspace.uiSourceCodeForURL(allowedClaimedUrl);
+            assert.exists(restrictedNetworkUISourceCode);
+            assert.exists(allowedNetworkUISourceCode);
+            const fsRestrictedUrl = urlString `file:///var/www/overrides/restricted-override.js`;
+            const fsAllowedUrl = urlString `file:///var/www/overrides/allowed-override.js`;
+            const { uiSourceCode: fsRestrictedUISourceCode } = createFileSystemUISourceCode({
+                url: fsRestrictedUrl,
+                mimeType: 'text/javascript',
+                fileSystemPath: 'file:///var/www/overrides',
+                content: 'const RESTRICTED = 1;',
+                universe: backend.universe,
+            });
+            const { uiSourceCode: fsAllowedUISourceCode } = createFileSystemUISourceCode({
+                url: fsAllowedUrl,
+                mimeType: 'text/javascript',
+                fileSystemPath: 'file:///var/www',
+                content: 'const ALLOWED = 2;',
+                universe: backend.universe,
+            });
+            await backend.universe.persistence.addBinding(new Persistence.Persistence.PersistenceBinding(restrictedNetworkUISourceCode, fsRestrictedUISourceCode));
+            await backend.universe.persistence.addBinding(new Persistence.Persistence.PersistenceBinding(allowedNetworkUISourceCode, fsAllowedUISourceCode));
+            const range = new TextUtils.TextRange.TextRange(0, 0, 0, 5);
+            const server = PanelCommon.ExtensionServer.ExtensionServer.instance();
+            server.sourceSelectionChanged(fsRestrictedUISourceCode, range);
+            fsRestrictedUISourceCode.setWorkingCopy('updated restricted override');
+            fsRestrictedUISourceCode.commitWorkingCopy();
+            // Even if the bound network UISourceCode is detached before the PersistenceBinding is removed,
+            // the bound file:// UISourceCode must fail closed.
+            restrictedNetworkUISourceCode.project().removeUISourceCode(restrictedNetworkUISourceCode.url());
+            server.sourceSelectionChanged(fsRestrictedUISourceCode, range);
+            fsRestrictedUISourceCode.setWorkingCopy('updated restricted override after detach');
+            fsRestrictedUISourceCode.commitWorkingCopy();
+            server.sourceSelectionChanged(fsAllowedUISourceCode, range);
+            fsAllowedUISourceCode.setWorkingCopy('updated allowed override');
+            fsAllowedUISourceCode.commitWorkingCopy();
+            await waitForFunction(() => committedUrls.includes(fsAllowedUrl) && selections.length >= 1);
+            assert.deepEqual(committedUrls, [allowedClaimedUrl, fsAllowedUrl]);
+            assert.deepEqual(selections, [{
+                    startLine: 0,
+                    startColumn: 0,
+                    endLine: 0,
+                    endColumn: 5,
+                    url: fsAllowedUrl,
+                }]);
+        }
+        finally {
+            Root.DevToolsContext.setGlobalInstance(previousGlobalContext);
+        }
+    });
+    // Covers override files without a PersistenceBinding: not bound yet, already unbound, or `.headers`.
+    it('authorizes Local Overrides files against the host in their path', async () => {
+        const backend = getBackend(context);
+        const previousGlobalContext = Root.DevToolsContext.globalInstance();
+        Root.DevToolsContext.setGlobalInstance(backend.universe.context);
+        try {
+            mockResourceTree(backend.cdpConnection);
+            const target = backend.createTarget({ type: SDK.Target.Type.FRAME });
+            target.setInspectedURL(allowedUrl);
+            sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
+                .returns(backend.universe.debuggerWorkspaceBinding);
+            const addedUrls = [];
+            const selectedUrls = [];
+            context.chrome.devtools?.inspectedWindow.onResourceAdded.addListener(r => addedUrls.push(r.url));
+            context.chrome.devtools?.panels.sources.onSelectionChanged.addListener((selection) => {
+                if (selection) {
+                    selectedUrls.push(selection.url);
+                }
+            });
+            const server = PanelCommon.ExtensionServer.ExtensionServer.instance();
+            await waitForFunction(() => server.hasSubscribers("resource-added" /* Extensions.ExtensionAPI.PrivateAPI.Events.ResourceAdded */) &&
+                server.hasSubscribers("panel-objectSelected-" /* Extensions.ExtensionAPI.PrivateAPI.Events.PanelObjectSelected */ + 'sources'));
+            const overridesPath = 'file:///var/www/overrides';
+            const blockedHost = new URL(blockedUrl).host;
+            const allowedHost = new URL(allowedUrl).host;
+            const { project } = createFileSystemUISourceCode({
+                url: urlString `${overridesPath}/${allowedHost}/index.html`,
+                mimeType: 'text/html',
+                fileSystemPath: overridesPath,
+                universe: backend.universe,
+            });
+            await backend.universe.networkPersistenceManager.setProject(project);
+            function addFile(url) {
+                const uiSourceCode = project.createUISourceCode(url, Common.ResourceType.resourceTypes.Script);
+                project.addUISourceCode(uiSourceCode);
+                return uiSourceCode;
+            }
+            const blockedFile = addFile(urlString `${overridesPath}/${blockedHost}/app.js`);
+            const blockedHeaders = addFile(urlString `${overridesPath}/${blockedHost}/.headers`);
+            const allowedFile = addFile(urlString `${overridesPath}/${allowedHost}/app.js`);
+            const range = new TextUtils.TextRange.TextRange(0, 0, 0, 5);
+            server.sourceSelectionChanged(blockedFile, range);
+            server.sourceSelectionChanged(blockedHeaders, range);
+            server.sourceSelectionChanged(allowedFile, range);
+            await waitForFunction(() => addedUrls.includes(allowedFile.url()) && selectedUrls.length >= 1);
+            assert.notInclude(addedUrls, blockedFile.url());
+            assert.notInclude(addedUrls, blockedHeaders.url());
+            assert.deepEqual(selectedUrls, [allowedFile.url()]);
+        }
+        finally {
+            Root.DevToolsContext.setGlobalInstance(previousGlobalContext);
+        }
+    });
+});
 describe('addRequestHeaders security', () => {
     const context = setupDevtoolsExtensionHooks();
     // Helper: sets headers on a permitted page, navigates to the given URL, then
@@ -1752,6 +2108,7 @@ describe('ExtensionServer', () => {
             'devtools://devtools/bundled/front_end/devtools_app.html',
             'devtools://devtools/anything',
             'chrome://extensions',
+            'chrome-distiller://example',
             'chrome-untrusted://extensions',
             'chrome-error://crash',
             'chrome-search://foo/bar',
@@ -1855,24 +2212,25 @@ describe('Wasm extension API', () => {
     const context = setupDevtoolsExtensionHooks();
     let stopId;
     beforeEach(() => {
-        const target = getBackend(context).createTarget();
+        const backend = getBackend(context);
+        const target = backend.createTarget();
         target.setInspectedURL(urlString `http://example.com`);
-        const targetManager = target.targetManager();
-        const resourceMapping = new Bindings.ResourceMapping.ResourceMapping(targetManager, Workspace.Workspace.WorkspaceImpl.instance());
-        const ignoreListManager = Workspace.IgnoreListManager.IgnoreListManager.instance({ forceNew: true });
-        Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance({
-            forceNew: true,
-            resourceMapping,
-            targetManager,
-            ignoreListManager,
-            workspace: Workspace.Workspace.WorkspaceImpl.instance(),
+        sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
+            .returns(backend.universe.debuggerWorkspaceBinding);
+        const debuggerModel = target.model(SDK.DebuggerModel.DebuggerModel);
+        assert.isOk(debuggerModel);
+        const script = debuggerModel.parsedScriptSource('0', urlString `http://example.com/module.wasm`, 0, 0, 0, 10, 0, 'hash', null, undefined, false, false, 10, false, null, null, "WebAssembly" /* Protocol.Debugger.ScriptLanguage.WebAssembly */, null, null, null);
+        const callFrame = new SDK.DebuggerModel.CallFrame(debuggerModel, script, {
+            callFrameId: '0',
+            functionName: 'main',
+            location: { scriptId: script.scriptId, lineNumber: 0, columnNumber: 0 },
+            url: script.sourceURL,
+            scopeChain: [],
+            this: { type: "undefined" /* Protocol.Runtime.RemoteObjectType.Undefined */ },
         });
-        const callFrame = sinon.createStubInstance(SDK.DebuggerModel.CallFrame);
-        callFrame.debuggerModel = new SDK.DebuggerModel.DebuggerModel(target);
-        sinon.stub(callFrame, 'id').get(() => '0');
-        sinon.stub(callFrame.debuggerModel.agent, 'invoke_evaluateOnCallFrame')
-            .returns(Promise.resolve({ result: { type: "undefined" /* Protocol.Runtime.RemoteObjectType.Undefined */ }, getError: () => undefined }));
-        stopId = Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance().pluginManager.stopIdForCallFrame(callFrame);
+        sinon.stub(debuggerModel.agent, 'invoke_evaluateOnCallFrame')
+            .resolves({ result: { type: "undefined" /* Protocol.Runtime.RemoteObjectType.Undefined */ }, getError: () => undefined });
+        stopId = backend.universe.debuggerWorkspaceBinding.pluginManager.stopIdForCallFrame(callFrame);
     });
     function captureError(expectedMessage) {
         const original = console.error;
@@ -1907,8 +2265,150 @@ describe('Wasm extension API', () => {
         assert.strictEqual(result.details[0], 'op');
     });
 });
+describe('Wasm extension API hosts policy', () => {
+    const context = setupDevtoolsExtensionHooks({
+        hostsPolicy: {
+            runtimeAllowedHosts: [allowedUrl],
+            runtimeBlockedHosts: ['<all_urls>'],
+        },
+    });
+    expectConsoleLogs({ error: ['Extension server error: Operation failed: Permission denied'] });
+    const permissionDenied = {
+        code: 'E_FAILED',
+        description: 'Operation failed: %s',
+        details: ['Permission denied'],
+        isError: true,
+    };
+    let mainTarget;
+    beforeEach(async () => {
+        const backend = getBackend(context);
+        mockResourceTree(backend.cdpConnection);
+        mainTarget = backend.createTarget({ id: 'main-target', type: SDK.Target.Type.FRAME });
+        await getInitializedResourceTreeModel(mainTarget);
+        mainTarget.setInspectedURL(allowedUrl);
+        sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
+            .returns(backend.universe.debuggerWorkspaceBinding);
+        assert.exists(context.chrome.devtools);
+    });
+    function addWasmScript(target, options) {
+        const debuggerModel = target.model(SDK.DebuggerModel.DebuggerModel);
+        assert.isOk(debuggerModel);
+        const url = options?.url ?? urlString `wasm://wasm/ecab951a`;
+        return debuggerModel.parsedScriptSource((options?.scriptId ?? '1'), url, 0, 0, 0, 40, 1, 'ecab951a', { isDefault: true }, undefined, false, false, 40, false, null, null, "WebAssembly" /* Protocol.Debugger.ScriptLanguage.WebAssembly */, [{ type: "EmbeddedDWARF" /* Protocol.Debugger.DebugSymbolsType.EmbeddedDWARF */ }], options?.embedderName ?? url, null);
+    }
+    function registerStopId(script) {
+        const callFrame = new SDK.DebuggerModel.CallFrame(script.debuggerModel, script, {
+            callFrameId: '0',
+            functionName: 'main',
+            location: { scriptId: script.scriptId, lineNumber: 0, columnNumber: 0 },
+            url: script.sourceURL,
+            scopeChain: [],
+            this: { type: "undefined" /* Protocol.Runtime.RemoteObjectType.Undefined */ },
+        });
+        return getBackend(context).universe.debuggerWorkspaceBinding.pluginManager.stopIdForCallFrame(callFrame);
+    }
+    async function assertWasmAccessDenied(script) {
+        const evaluateStub = sinon.stub(script.debuggerModel.agent, 'invoke_evaluateOnCallFrame').resolves({
+            result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */, value: [1, 2, 3, 4] },
+            getError: () => undefined,
+        });
+        const stopId = registerStopId(script);
+        const languageServices = context.chrome.devtools.languageServices;
+        const memory = await languageServices.getWasmLinearMemory(0, 4, stopId);
+        assert.strictEqual(memory.byteLength, 0);
+        const results = [
+            await languageServices.getWasmGlobal(0, stopId),
+            await languageServices.getWasmLocal(0, stopId),
+            await languageServices.getWasmOp(0, stopId),
+        ];
+        for (const result of results) {
+            assertIsStatus(result);
+            assert.deepEqual(result, permissionDenied);
+        }
+        sinon.assert.notCalled(evaluateStub);
+    }
+    it('allows Wasm inspection for buffer-compiled wasm:// scripts on an allowed target under <all_urls> block policy', async () => {
+        const script = addWasmScript(mainTarget);
+        sinon.stub(script.debuggerModel.agent, 'invoke_evaluateOnCallFrame')
+            .callsFake(async (request) => {
+            if (request.expression.includes('memories[0].buffer')) {
+                return {
+                    result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */, value: [10, 20, 30, 40] },
+                    getError: () => undefined,
+                };
+            }
+            return {
+                result: {
+                    type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                    subtype: "wasmvalue" /* Protocol.Runtime.RemoteObjectSubtype.Wasmvalue */,
+                    description: 'i32',
+                    preview: {
+                        type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                        overflow: false,
+                        properties: [{ name: 'value', type: "number" /* Protocol.Runtime.PropertyPreviewType.Number */, value: '42' }],
+                    },
+                },
+                getError: () => undefined,
+            };
+        });
+        const stopId = registerStopId(script);
+        const languageServices = context.chrome.devtools.languageServices;
+        const memory = await languageServices.getWasmLinearMemory(0, 4, stopId);
+        assert.deepEqual(Array.from(new Uint8Array(memory)), [10, 20, 30, 40]);
+        assert.deepEqual(await languageServices.getWasmGlobal(0, stopId), { type: 'i32', value: 42 });
+    });
+    it('denies Wasm inspection on a blocked OOPIF target', async () => {
+        const blockedTarget = getBackend(context).createTarget({
+            id: 'blocked-oopif',
+            type: SDK.Target.Type.FRAME,
+            parentTarget: mainTarget,
+        });
+        await getInitializedResourceTreeModel(blockedTarget);
+        blockedTarget.setInspectedURL(blockedUrl);
+        const script = addWasmScript(blockedTarget);
+        await assertWasmAccessDenied(script);
+    });
+    it('denies Wasm inspection for a blocked cross-origin script loaded in an allowed target', async () => {
+        const script = addWasmScript(mainTarget, {
+            url: urlString `${blockedUrl}/secret.wasm`,
+            embedderName: urlString `${blockedUrl}/secret.wasm`,
+        });
+        await assertWasmAccessDenied(script);
+    });
+    it('does not forward blocked Wasm modules or bytecode to registered language extension plugins', async () => {
+        const plugin = new StubLanguageExtension();
+        const addRawModuleSpy = sinon.spy(plugin, 'addRawModule');
+        await context.chrome.devtools.languageServices.registerLanguageExtensionPlugin(plugin, 'DWARF', {
+            language: "WebAssembly" /* Protocol.Debugger.ScriptLanguage.WebAssembly */,
+            symbol_types: ["EmbeddedDWARF" /* Protocol.Debugger.DebugSymbolsType.EmbeddedDWARF */],
+        });
+        const blockedTarget = getBackend(context).createTarget({
+            id: 'blocked-plugin-target',
+            type: SDK.Target.Type.FRAME,
+            parentTarget: mainTarget,
+        });
+        await getInitializedResourceTreeModel(blockedTarget);
+        blockedTarget.setInspectedURL(blockedUrl);
+        const blockedBytecodeStub = sinon.stub(blockedTarget.debuggerAgent(), 'invoke_getWasmBytecode')
+            .resolves({ bytecode: 'AGFzbQEAAAA=', getError: () => undefined });
+        const allowedBytecodeStub = sinon.stub(mainTarget.debuggerAgent(), 'invoke_getWasmBytecode')
+            .resolves({ bytecode: 'AGFzbQEAAAA=', getError: () => undefined });
+        addWasmScript(blockedTarget, { scriptId: 'blocked-1', url: urlString `wasm://wasm/b1` });
+        addWasmScript(mainTarget, {
+            scriptId: 'blocked-2',
+            url: urlString `${blockedUrl}/secret.wasm`,
+            embedderName: urlString `${blockedUrl}/secret.wasm`,
+        });
+        const allowedScript = addWasmScript(mainTarget, { scriptId: 'allowed-1', url: urlString `wasm://wasm/a1` });
+        await getBackend(context).universe.debuggerWorkspaceBinding.pluginManager.getSourcesForScript(allowedScript);
+        sinon.assert.notCalled(blockedBytecodeStub);
+        sinon.assert.calledOnce(allowedBytecodeStub);
+        sinon.assert.calledOnce(addRawModuleSpy);
+        assert.strictEqual(addRawModuleSpy.firstCall.args[2].url, 'wasm://wasm/a1');
+    });
+});
 class StubLanguageExtension {
-    async addRawModule() {
+    async addRawModule(_rawModuleId, _symbolsURL, _rawModule) {
         return [];
     }
     async sourceLocationToRawLocation() {
@@ -2059,8 +2559,7 @@ for (const allowFileAccess of [true, false]) {
                     externalURL: 'file:///source/url.map',
                 }], null, null);
             sinon.assert.calledOnce(endpointSpy);
-            assert.strictEqual(endpointSpy.thisValues[0]
-                .allowFileAccess, allowFileAccess);
+            assert.strictEqual(endpointSpy.thisValues[0].allowFileAccess, allowFileAccess);
         });
     });
 }
@@ -2201,6 +2700,7 @@ describe('Extension Panels', () => {
         mockUISourceCode.uiLocation.returns(mockUiLocation);
         mockUISourceCode.contentURL.returns(url);
         mockUISourceCode.project.returns(project);
+        sinon.stub(project, 'uiSourceCodeForURL').returns(mockUISourceCode);
         const uiSourceCodeStub = sinon.stub(workspace, 'uiSourceCodeForURL').returns(mockUISourceCode);
         const revealRegistry = Common.Revealer.RevealerRegistry.instance();
         const revealStub = sinon.stub(revealRegistry, 'reveal').resolves();

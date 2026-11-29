@@ -373,6 +373,12 @@ function formatCandidateLabel(node) {
     }
     return label;
 }
+function hasNodeIssues(issues) {
+    return Boolean(issues?.some(issue => {
+        const details = getElementIssueDetails(issue);
+        return Boolean(details && !details.attribute);
+    }));
+}
 function renderTitle(node, input) {
     const { isClosingTag, expanded, isExpandable, isXMLMimeType, updateRecord, issues } = input;
     const { onHighlightSearchResults, onExpand } = input;
@@ -425,6 +431,10 @@ function renderTitle(node, input) {
             return openingTag;
         }
         case Node.TEXT_NODE: {
+            const textNodeClasses = {
+                'webkit-html-text-node': true,
+                'violating-element': hasNodeIssues(issues),
+            };
             if (node.parentNode && node.parentNode.nodeName().toLowerCase() === 'script') {
                 const text = node.nodeValue();
                 const highlightNode = ref(el => {
@@ -433,7 +443,7 @@ function renderTitle(node, input) {
                         void CodeHighlighter.CodeHighlighter.highlightNode(el, 'text/javascript').then(onHighlightSearchResults);
                     }
                 });
-                return html `<span class="webkit-html-text-node webkit-html-js-node" jslog=${VisualLogging.value('script-text-node').track({ change: true, dblclick: true })} ${highlightNode}></span>`;
+                return html `<span class=${classMap({ ...textNodeClasses, 'webkit-html-js-node': true })} jslog=${VisualLogging.value('script-text-node').track({ change: true, dblclick: true })} ${highlightNode}></span>`;
             }
             if (node.parentNode && node.parentNode.nodeName().toLowerCase() === 'style') {
                 const text = node.nodeValue();
@@ -443,7 +453,7 @@ function renderTitle(node, input) {
                         void CodeHighlighter.CodeHighlighter.highlightNode(el, 'text/css').then(onHighlightSearchResults);
                     }
                 });
-                return html `<span class="webkit-html-text-node webkit-html-css-node" jslog=${VisualLogging.value('css-text-node').track({ change: true, dblclick: true })} ${highlightNode}></span>`;
+                return html `<span class=${classMap({ ...textNodeClasses, 'webkit-html-css-node': true })} jslog=${VisualLogging.value('css-text-node').track({ change: true, dblclick: true })} ${highlightNode}></span>`;
             }
             const result = convertUnicodeCharsToHTMLEntities(node.nodeValue());
             const textContent = Platform.StringUtilities.collapseWhitespace(result.text);
@@ -453,7 +463,7 @@ function renderTitle(node, input) {
                     Highlighting.highlightRangesWithStyleClass(el, result.entityRanges, 'webkit-html-entity-value');
                 }
             });
-            return html `"<span class="webkit-html-text-node" jslog=${VisualLogging.value('text-node').track({
+            return html `"<span class=${classMap(textNodeClasses)} jslog=${VisualLogging.value('text-node').track({
                 change: true,
                 dblclick: true,
             })} ${animateOn(Boolean(updateRecord?.isCharDataModified()), DOM_UPDATE_ANIMATION_CLASS_NAME)} ${renderTextNode}></span>"`;
@@ -706,10 +716,7 @@ function renderTag(node, tagName, isClosingTag, expanded, isDistinctTreeElement,
         hasUpdates = hasUpdates || (!expanded && updateRecord.hasChangedChildren());
     }
     const tagNameClass = isClosingTag ? 'webkit-html-close-tag-name' : 'webkit-html-tag-name';
-    const hasTagIssues = !isClosingTag && Boolean(issues?.some(issue => {
-        const details = getElementIssueDetails(issue);
-        return Boolean(details && !details.attribute);
-    }));
+    const hasTagIssues = !isClosingTag && hasNodeIssues(issues);
     const tagNameClasses = {
         [tagNameClass]: true,
         'violating-element': hasTagIssues,
@@ -1043,6 +1050,7 @@ export class DOMTreeElementWidget extends UI.Widget.Widget {
     #changeTracker;
     #node;
     #nodeEventListeners = [];
+    #issueSubscriptionNodeIds = new Set();
     #isClosingTag = false;
     #expanded = false;
     #isExpandable = false;
@@ -1236,12 +1244,59 @@ export class DOMTreeElementWidget extends UI.Widget.Widget {
             const universe = UI.Widget.lookupUniverseForElement(this.contentElement);
             if (universe) {
                 this.#domIssuesManager = universe.get(IssuesManager.DOMIssuesManager.DOMIssuesManager);
-                if (this.#nodeEventListeners.length && this.#node?.id) {
-                    this.#domIssuesManager.subscribeByNodeId(this.#node.id, this.#onDOMIssueUpdated);
+            }
+        }
+        this.#syncIssueSubscriptions();
+        if (!this.#domIssuesManager) {
+            return [];
+        }
+        const issues = this.#domIssuesManager.issuesForNode(this.node);
+        const inlinedTextNode = this.#inlinedTextNode();
+        if (inlinedTextNode) {
+            // An inlined text node has no row of its own. Show its issues on the
+            // row of the parent element.
+            issues.push(...this.#domIssuesManager.issuesForNode(inlinedTextNode));
+        }
+        return issues;
+    }
+    /**
+     * Returns the text child that this widget renders inline, between the
+     * opening tag and the closing tag.
+     */
+    #inlinedTextNode() {
+        if (!this.#node || this.#isClosingTag || this.#isExpandable ||
+            !DOMTreeElementWidget.canShowInlineText(this.#node)) {
+            return null;
+        }
+        return this.#node.firstChild;
+    }
+    /**
+     * Subscribes to issue updates for the node and for the inlined text node.
+     * Removes the subscriptions for nodes that this widget no longer renders.
+     */
+    #syncIssueSubscriptions() {
+        if (!this.#domIssuesManager) {
+            return;
+        }
+        const nodeIds = new Set();
+        if (this.#nodeEventListeners.length && this.#node) {
+            for (const node of [this.#node, this.#inlinedTextNode()]) {
+                if (node?.id) {
+                    nodeIds.add(node.id);
                 }
             }
         }
-        return this.#domIssuesManager?.issuesForNode(this.node) ?? [];
+        for (const nodeId of this.#issueSubscriptionNodeIds) {
+            if (!nodeIds.has(nodeId)) {
+                this.#domIssuesManager.unsubscribeByNodeId(nodeId, this.#onDOMIssueUpdated);
+            }
+        }
+        for (const nodeId of nodeIds) {
+            if (!this.#issueSubscriptionNodeIds.has(nodeId)) {
+                this.#domIssuesManager.subscribeByNodeId(nodeId, this.#onDOMIssueUpdated);
+            }
+        }
+        this.#issueSubscriptionNodeIds = nodeIds;
     }
     get changeTracker() {
         // The widget may be created without injected dependencies so the
@@ -1633,9 +1688,7 @@ export class DOMTreeElementWidget extends UI.Widget.Widget {
             node.addEventListener(DOMNodeEvents.GRID_OVERLAY_STATE_CHANGED, setOverlayActive('grid')),
             node.addEventListener(DOMNodeEvents.SCROLL_SNAP_OVERLAY_STATE_CHANGED, setOverlayActive('scrollSnap')),
         ];
-        if (this.#domIssuesManager && node.id) {
-            this.#domIssuesManager.subscribeByNodeId(node.id, this.#onDOMIssueUpdated);
-        }
+        this.#syncIssueSubscriptions();
     }
     clearView() {
         // Update the element to clean up adorner registrations with the
@@ -1662,9 +1715,7 @@ export class DOMTreeElementWidget extends UI.Widget.Widget {
         }
         Common.EventTarget.removeEventListeners(this.#nodeEventListeners);
         this.#nodeEventListeners = [];
-        if (this.#domIssuesManager && this.#node.id) {
-            this.#domIssuesManager.unsubscribeByNodeId(this.#node.id, this.#onDOMIssueUpdated);
-        }
+        this.#syncIssueSubscriptions();
     }
     #onDOMIssueUpdated = () => {
         this.performUpdate();

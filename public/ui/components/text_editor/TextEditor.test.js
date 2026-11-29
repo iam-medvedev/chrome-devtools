@@ -484,6 +484,45 @@ describeWithEnvironment('TextEditor autocompletion', () => {
         const result = await TextEditor.JavaScript.javascriptCompletionSource(new CodeMirror.CompletionContext(state, 1, false));
         assert.isNull(result);
     });
+    it('completes Map keys as literals and skips keys that cannot be written as one', async () => {
+        const executionContext = new MockExecutionContext(createTarget());
+        UI.Context.Context.instance().setFlavor(SDK.RuntimeModel.ExecutionContext, executionContext);
+        const keys = [
+            'plain',
+            'quote"inside',
+            'back\\slash',
+            'line\nbreak',
+            42,
+            -1.5,
+            NaN,
+            42n,
+            true,
+            null,
+            undefined,
+            Symbol(),
+            {},
+        ];
+        const evaluateStub = sinon.stub(executionContext, 'evaluate').resolves({
+            object: new SDK.RemoteObject.LocalJSONObject(keys),
+        });
+        const state = makeState('map.get(', CodeMirror.javascript.javascriptLanguage);
+        const result = await TextEditor.JavaScript.javascriptCompletionSource(new CodeMirror.CompletionContext(state, 8, false));
+        assert.isNotNull(result);
+        sinon.assert.calledWithMatch(evaluateStub, { expression: '[...Map.prototype.keys.call(map)]' });
+        assert.deepEqual(result.options.map(option => option.label), [
+            '"plain")',
+            '"quote\\"inside")',
+            '"back\\\\slash")',
+            '"line\\nbreak")',
+            '42)',
+            '-1.5)',
+            'NaN)',
+            '42n)',
+            'true)',
+            'null)',
+            'undefined)',
+        ]);
+    });
     it('completes original and synthesized variables from source map scopes and skips unavailable variables', async () => {
         updateHostConfig({ devToolsSourceMapScopesInSourcesPanel: { enabled: true } });
         const backend = new MockDebuggerBackend();

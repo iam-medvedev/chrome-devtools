@@ -95,9 +95,6 @@ export var EnumeratedHistogram;
     EnumeratedHistogram["DeveloperResourceScheme"] = "DevTools.DeveloperResourceScheme";
     EnumeratedHistogram["Language"] = "DevTools.Language";
     EnumeratedHistogram["SyncSetting"] = "DevTools.SyncSetting";
-    EnumeratedHistogram["RecordingReplayFinished"] = "DevTools.RecordingReplayFinished";
-    EnumeratedHistogram["RecordingReplayStarted"] = "DevTools.RecordingReplayStarted";
-    EnumeratedHistogram["RecordingToggled"] = "DevTools.RecordingToggled";
     EnumeratedHistogram["SourcesPanelFileDebugged"] = "DevTools.SourcesPanelFileDebugged";
     EnumeratedHistogram["SourcesPanelFileOpened"] = "DevTools.SourcesPanelFileOpened";
     EnumeratedHistogram["NetworkPanelResponsePreviewOpened"] = "DevTools.NetworkPanelResponsePreviewOpened";
@@ -115,6 +112,7 @@ export var EnumeratedHistogram;
     EnumeratedHistogram["AiClientRequestResultConsoleInsights"] = "DevTools.AiClient.RequestResult.ConsoleInsights";
     EnumeratedHistogram["AiClientRequestResultConversationSummary"] = "DevTools.AiClient.RequestResult.ConversationSummary";
     EnumeratedHistogram["AiClientRequestResultPerformanceAnnotations"] = "DevTools.AiClient.RequestResult.PerformanceAnnotations";
+    EnumeratedHistogram["AiAssistanceOptIn"] = "DevTools.AiAssistance.OptIn";
     // LINT.ThenChange(/front_end/devtools_compatibility.js:EnumeratedHistogram)
 })(EnumeratedHistogram || (EnumeratedHistogram = {}));
 //# sourceMappingURL=InspectorFrontendHostAPI.js.map

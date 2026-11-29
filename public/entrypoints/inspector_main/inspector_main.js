@@ -353,7 +353,7 @@ var RenderingOptionsView = class extends UI.Widget.VBox {
   #view;
   #autoDarkModeSetting = Common.Settings.Settings.instance().resolve(SDK.SDKSettings.emulateAutoDarkModeSettingDescriptor);
   constructor(element, view = DEFAULT_VIEW) {
-    super(element, { useShadowDom: true });
+    super(element, { useShadowDom: "pure" });
     this.#view = view;
     this.requestUpdate();
   }
@@ -554,7 +554,13 @@ var InspectorMainImpl = class {
     Host2.InspectorFrontendHost.InspectorFrontendHostInstance.events.addEventListener(
       Host2.InspectorFrontendHostAPI.Events.ReloadInspectedPage,
       ({ data: hard }) => {
-        SDK2.ResourceTreeModel.ResourceTreeModel.reloadAllPages(SDK2.TargetManager.TargetManager.instance(), hard);
+        SDK2.ResourceTreeModel.ResourceTreeModel.reloadAllPages(
+          SDK2.TargetManager.TargetManager.instance(),
+          hard,
+          void 0,
+          /* checkForRepost */
+          true
+        );
       }
     );
   }
@@ -563,10 +569,22 @@ var ReloadActionDelegate2 = class {
   handleAction(_context, actionId) {
     switch (actionId) {
       case "inspector-main.reload":
-        SDK2.ResourceTreeModel.ResourceTreeModel.reloadAllPages(SDK2.TargetManager.TargetManager.instance(), false);
+        SDK2.ResourceTreeModel.ResourceTreeModel.reloadAllPages(
+          SDK2.TargetManager.TargetManager.instance(),
+          false,
+          void 0,
+          /* checkForRepost */
+          true
+        );
         return true;
       case "inspector-main.hard-reload":
-        SDK2.ResourceTreeModel.ResourceTreeModel.reloadAllPages(SDK2.TargetManager.TargetManager.instance(), true);
+        SDK2.ResourceTreeModel.ResourceTreeModel.reloadAllPages(
+          SDK2.TargetManager.TargetManager.instance(),
+          true,
+          void 0,
+          /* checkForRepost */
+          true
+        );
         return true;
     }
     return false;

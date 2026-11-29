@@ -42,7 +42,6 @@ describeWithEnvironment('NetworkLogView', () => {
             syncedStorage: dummyStorage,
             globalStorage: dummyStorage,
             localStorage: dummyStorage,
-            settingRegistrations: Common.SettingRegistration.getRegisteredSettings(),
             console: Common.Console.Console.instance(),
         });
         registerNoopActions(['network.toggle-recording', 'inspector-main.reload']);
@@ -1209,6 +1208,50 @@ Invoke-WebRequest -UseBasicParsing -Uri "https://url-header-and-content-overridd
         icons[1].click();
         sinon.assert.calledOnceWithExactly(revealStub, appliedConditions, false);
     });
+    it('renders large request rows with subtitles, an error row and a pending row', async () => {
+        Common.Settings.Settings.instance().createSetting('network-log-large-rows', false).set(true);
+        networkLogView = createNetworkLogView();
+        renderElementIntoDOM(networkLogView, { includeCommonStyles: true, width: 600, height: 200 });
+        networkLogView.columns().switchViewMode(true);
+        networkLogView.setRecording(true);
+        const finishedRequest = createNetworkRequest(urlString `http://localhost/path/index.html`, { finished: true });
+        finishedRequest.setResourceType(Common.ResourceType.resourceTypes.Document);
+        finishedRequest.mimeType = 'text/html';
+        finishedRequest.statusCode = 200;
+        finishedRequest.statusText = 'OK';
+        finishedRequest.setIssueTime(1, 1);
+        finishedRequest.responseReceivedTime = 2;
+        finishedRequest.endTime = 3;
+        finishedRequest.resourceSize = 5678;
+        finishedRequest.setTransferSize(1234);
+        const failedRequest = createNetworkRequest(urlString `http://localhost/path/missing.js`, { finished: true });
+        failedRequest.setResourceType(Common.ResourceType.resourceTypes.Script);
+        failedRequest.statusCode = 404;
+        failedRequest.setIssueTime(1, 1);
+        failedRequest.responseReceivedTime = 2;
+        failedRequest.endTime = 3;
+        const cachedRequest = createNetworkRequest(urlString `http://localhost/path/cached.css`, { finished: true });
+        cachedRequest.setResourceType(Common.ResourceType.resourceTypes.Stylesheet);
+        cachedRequest.statusCode = 200;
+        cachedRequest.setFromMemoryCache();
+        cachedRequest.resourceSize = 100;
+        const pendingRequest = createNetworkRequest(urlString `http://localhost/path/pending.json`, {});
+        const networkManager = SDK.NetworkManager.NetworkManager.forRequest(finishedRequest);
+        assert.exists(networkManager);
+        networkLog.modelAdded(networkManager);
+        for (const request of [finishedRequest, failedRequest, cachedRequest]) {
+            networkManager.dispatchEventToListeners(SDK.NetworkManager.Events.LoadingFinished, request);
+        }
+        networkManager.dispatchEventToListeners(SDK.NetworkManager.Events.RequestUpdated, pendingRequest);
+        networkLogView.columns().dataGrid().updateInstantly();
+        await RenderCoordinator.done();
+        await raf();
+        networkLogView.columns().dataGrid().updateInstantly();
+        const rows = networkLogView.element.querySelectorAll('tr[data-network-request-id]');
+        assert.lengthOf(rows, 4);
+        assert.lengthOf(networkLogView.element.querySelectorAll('tr.network-error-row'), 1);
+        await assertScreenshot('network-log/large-request-rows.png');
+    });
     it('preserves selection when a WebSocket frame is received', async () => {
         const { rootNode, networkLogView } = createEnvironment();
         const request = createWebSocketRequest('ws://localhost:8880/echo');
@@ -1229,6 +1272,38 @@ Invoke-WebRequest -UseBasicParsing -Uri "https://url-header-and-content-overridd
         });
         await RenderCoordinator.done();
         assert.strictEqual(dataGrid.selectedNode, node);
+    });
+    it('reveals the linked request when pressing Enter or Space on a focused reveal link', async () => {
+        const initiatorRequest = createNetworkRequest(urlString `https://example.com/api`, { target });
+        const preflightRequest = createNetworkRequest(urlString `https://example.com/api`, { target });
+        preflightRequest.setPreflightInitiatorRequest(initiatorRequest);
+        sinon.stub(preflightRequest, 'initiator').returns({
+            type: "preflight" /* Protocol.Network.InitiatorType.Preflight */,
+        });
+        networkLogView = createNetworkLogView();
+        renderElementIntoDOM(networkLogView, { includeCommonStyles: true, width: 600, height: 200 });
+        networkLogView.columns().switchViewMode(true);
+        await UI.Widget.Widget.allUpdatesComplete;
+        const dataGrid = networkLogView.columns().dataGrid();
+        dataGrid.updateInstantly();
+        const rootNode = dataGrid.rootNode();
+        const preflightNode = rootNode.children.find(n => n.request() === preflightRequest);
+        assert.exists(preflightNode);
+        preflightNode.select();
+        dataGrid.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        const link = preflightNode.element().querySelector('button.devtools-link');
+        assert.instanceOf(link, HTMLButtonElement);
+        assert.strictEqual(document.activeElement, link);
+        const revealStub = sinon.stub(Common.Revealer.RevealerRegistry.instance(), 'reveal');
+        const requestActivatedSpy = sinon.spy();
+        networkLogView.addEventListener("RequestActivated" /* Network.NetworkDataGridNode.Events.RequestActivated */, requestActivatedSpy);
+        link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        sinon.assert.calledOnceWithExactly(revealStub, initiatorRequest, false);
+        sinon.assert.notCalled(requestActivatedSpy);
+        revealStub.resetHistory();
+        link.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+        sinon.assert.calledOnceWithExactly(revealStub, initiatorRequest, false);
+        sinon.assert.notCalled(requestActivatedSpy);
     });
     describe('domain filter', () => {
         async function domainSuggestions(domain) {
@@ -1302,7 +1377,6 @@ describeWithEnvironment('Edit and resend as fetch', () => {
             syncedStorage: dummyStorage,
             globalStorage: dummyStorage,
             localStorage: dummyStorage,
-            settingRegistrations: Common.SettingRegistration.getRegisteredSettings(),
             console: Common.Console.Console.instance(),
         });
         registerNoopActions(['network.toggle-recording', 'inspector-main.reload']);

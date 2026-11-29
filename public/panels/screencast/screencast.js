@@ -577,6 +577,7 @@ var Audits;
     InspectorIssueCode2["EmailVerificationRequestIssue"] = "EmailVerificationRequestIssue";
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
+    InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -1206,6 +1207,7 @@ var Network;
     ResourceType3["CSPViolationReport"] = "CSPViolationReport";
     ResourceType3["Preflight"] = "Preflight";
     ResourceType3["FedCM"] = "FedCM";
+    ResourceType3["EmailVerification"] = "EmailVerification";
     ResourceType3["Other"] = "Other";
   })(ResourceType2 = Network2.ResourceType || (Network2.ResourceType = {}));
   let ErrorReason;
@@ -1383,6 +1385,7 @@ var Network;
     InitiatorType2["SignedExchange"] = "SignedExchange";
     InitiatorType2["Preflight"] = "preflight";
     InitiatorType2["FedCM"] = "FedCM";
+    InitiatorType2["EmailVerification"] = "EmailVerification";
     InitiatorType2["Other"] = "other";
   })(InitiatorType = Network2.InitiatorType || (Network2.InitiatorType = {}));
   let SetCookieBlockedReason;
@@ -2287,6 +2290,7 @@ var Preload;
     PrerenderFinalStatus2["CrossDocumentRestart"] = "CrossDocumentRestart";
     PrerenderFinalStatus2["PrefetchFailedCrossOriginSubframe"] = "PrefetchFailedCrossOriginSubframe";
     PrerenderFinalStatus2["UnexpectedMainFrameNavigation"] = "UnexpectedMainFrameNavigation";
+    PrerenderFinalStatus2["AudioOutput"] = "AudioOutput";
   })(PrerenderFinalStatus = Preload2.PrerenderFinalStatus || (Preload2.PrerenderFinalStatus = {}));
   let PreloadingStatus;
   ((PreloadingStatus2) => {
@@ -3893,7 +3897,12 @@ var ScreencastView = class extends UI.Widget.Widget {
     if (!this.resourceTreeModel) {
       return;
     }
-    this.resourceTreeModel.reloadPage();
+    this.resourceTreeModel.reloadPage(
+      void 0,
+      void 0,
+      /* checkForRepost */
+      true
+    );
   }
   navigationUrlKeyUp(event) {
     if (event.key !== "Enter") {

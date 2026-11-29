@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, describe, it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
@@ -62,21 +62,12 @@ describe('Persistence', () => {
             });
         });
         describe('AutomaticFileSystemWorkspaceBinding', () => {
-            afterEach(() => {
-                AutomaticFileSystemWorkspaceBinding.removeInstance();
-            });
             it('listens to automatic file system changes', () => {
                 const automaticFileSystemManager = sinon.createStubInstance(AutomaticFileSystemManager);
                 sinon.stub(automaticFileSystemManager, 'automaticFileSystem').value(null);
                 const isolatedFileSystemManager = sinon.createStubInstance(IsolatedFileSystemManager);
                 const workspace = sinon.createStubInstance(Workspace.Workspace.WorkspaceImpl);
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const automaticFileSystemWorkspaceBinding = AutomaticFileSystemWorkspaceBinding.instance({
-                    forceNew: true,
-                    automaticFileSystemManager,
-                    isolatedFileSystemManager,
-                    workspace,
-                });
+                const automaticFileSystemWorkspaceBinding = new AutomaticFileSystemWorkspaceBinding(automaticFileSystemManager, isolatedFileSystemManager, workspace);
                 sinon.assert.calledOnceWithMatch(automaticFileSystemManager.addEventListener, "AutomaticFileSystemChanged" /* AutomaticFileSystemManagerEvents.AUTOMATIC_FILE_SYSTEM_CHANGED */, sinon.match.func, automaticFileSystemWorkspaceBinding);
             });
             it('doesn\'t add a placeholder project when there\'s no automatic file system', () => {
@@ -84,13 +75,7 @@ describe('Persistence', () => {
                 sinon.stub(automaticFileSystemManager, 'automaticFileSystem').value(null);
                 const isolatedFileSystemManager = sinon.createStubInstance(IsolatedFileSystemManager);
                 const workspace = sinon.createStubInstance(Workspace.Workspace.WorkspaceImpl);
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                AutomaticFileSystemWorkspaceBinding.instance({
-                    forceNew: true,
-                    automaticFileSystemManager,
-                    isolatedFileSystemManager,
-                    workspace,
-                });
+                new AutomaticFileSystemWorkspaceBinding(automaticFileSystemManager, isolatedFileSystemManager, workspace);
                 sinon.assert.notCalled(workspace.addProject);
             });
             it('doesn\'t add a placeholder project when there\'s a connected automatic file system', () => {
@@ -98,13 +83,7 @@ describe('Persistence', () => {
                 sinon.stub(automaticFileSystemManager, 'automaticFileSystem').value({ root, uuid, state: 'connected' });
                 const isolatedFileSystemManager = sinon.createStubInstance(IsolatedFileSystemManager);
                 const workspace = sinon.createStubInstance(Workspace.Workspace.WorkspaceImpl);
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                AutomaticFileSystemWorkspaceBinding.instance({
-                    forceNew: true,
-                    automaticFileSystemManager,
-                    isolatedFileSystemManager,
-                    workspace,
-                });
+                new AutomaticFileSystemWorkspaceBinding(automaticFileSystemManager, isolatedFileSystemManager, workspace);
                 sinon.assert.notCalled(workspace.addProject);
             });
             it('doesn\'t add a placeholder project when there\'s a manually added file system with the same path', () => {
@@ -113,13 +92,7 @@ describe('Persistence', () => {
                 const isolatedFileSystemManager = sinon.createStubInstance(IsolatedFileSystemManager);
                 isolatedFileSystemManager.fileSystem.returns(sinon.createStubInstance(PlatformFileSystem));
                 const workspace = sinon.createStubInstance(Workspace.Workspace.WorkspaceImpl);
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                AutomaticFileSystemWorkspaceBinding.instance({
-                    forceNew: true,
-                    automaticFileSystemManager,
-                    isolatedFileSystemManager,
-                    workspace,
-                });
+                new AutomaticFileSystemWorkspaceBinding(automaticFileSystemManager, isolatedFileSystemManager, workspace);
                 sinon.assert.calledOnceWithExactly(isolatedFileSystemManager.fileSystem, rootURL);
                 sinon.assert.notCalled(workspace.addProject);
             });
@@ -130,13 +103,7 @@ describe('Persistence', () => {
                 const isolatedFileSystemManager = sinon.createStubInstance(IsolatedFileSystemManager);
                 isolatedFileSystemManager.fileSystem.returns(null);
                 const workspace = sinon.createStubInstance(Workspace.Workspace.WorkspaceImpl);
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                AutomaticFileSystemWorkspaceBinding.instance({
-                    forceNew: true,
-                    automaticFileSystemManager,
-                    isolatedFileSystemManager,
-                    workspace,
-                });
+                new AutomaticFileSystemWorkspaceBinding(automaticFileSystemManager, isolatedFileSystemManager, workspace);
                 sinon.assert.calledOnceWithExactly(isolatedFileSystemManager.fileSystem, rootURL);
                 sinon.assert.calledOnceWithMatch(workspace.addProject, sinon.match.instanceOf(FileSystem).and(sinon.match.has('automaticFileSystem', automaticFileSystem)));
             });
@@ -147,13 +114,7 @@ describe('Persistence', () => {
                 const isolatedFileSystemManager = sinon.createStubInstance(IsolatedFileSystemManager);
                 isolatedFileSystemManager.fileSystem.returns(null);
                 const workspace = sinon.createStubInstance(Workspace.Workspace.WorkspaceImpl);
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                AutomaticFileSystemWorkspaceBinding.instance({
-                    forceNew: true,
-                    automaticFileSystemManager,
-                    isolatedFileSystemManager,
-                    workspace,
-                });
+                new AutomaticFileSystemWorkspaceBinding(automaticFileSystemManager, isolatedFileSystemManager, workspace);
                 sinon.assert.calledOnceWithMatch(workspace.addProject, sinon.match.instanceOf(FileSystem).and(sinon.match.has('automaticFileSystem', automaticFileSystem)));
             });
             it('correctly transitions from none to disconnected automatic file system', () => {
@@ -162,13 +123,7 @@ describe('Persistence', () => {
                 const isolatedFileSystemManager = sinon.createStubInstance(IsolatedFileSystemManager);
                 isolatedFileSystemManager.fileSystem.returns(null);
                 const workspace = sinon.createStubInstance(Workspace.Workspace.WorkspaceImpl);
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const automaticFileSystemWorkspaceBinding = AutomaticFileSystemWorkspaceBinding.instance({
-                    forceNew: true,
-                    automaticFileSystemManager,
-                    isolatedFileSystemManager,
-                    workspace,
-                });
+                const automaticFileSystemWorkspaceBinding = new AutomaticFileSystemWorkspaceBinding(automaticFileSystemManager, isolatedFileSystemManager, workspace);
                 const [, automaticFileSystemChanged] = automaticFileSystemManager.addEventListener.lastCall.args;
                 const automaticFileSystem = { root, uuid, state: 'disconnected' };
                 sinon.stub(automaticFileSystemManager, 'automaticFileSystem').value(automaticFileSystem);
@@ -181,13 +136,7 @@ describe('Persistence', () => {
                 const isolatedFileSystemManager = sinon.createStubInstance(IsolatedFileSystemManager);
                 isolatedFileSystemManager.fileSystem.returns(null);
                 const workspace = sinon.createStubInstance(Workspace.Workspace.WorkspaceImpl);
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const automaticFileSystemWorkspaceBinding = AutomaticFileSystemWorkspaceBinding.instance({
-                    forceNew: true,
-                    automaticFileSystemManager,
-                    isolatedFileSystemManager,
-                    workspace,
-                });
+                const automaticFileSystemWorkspaceBinding = new AutomaticFileSystemWorkspaceBinding(automaticFileSystemManager, isolatedFileSystemManager, workspace);
                 const [, automaticFileSystemChanged] = automaticFileSystemManager.addEventListener.lastCall.args;
                 const [fileSystem] = workspace.addProject.lastCall.args;
                 workspace.addProject.resetHistory();
@@ -203,13 +152,7 @@ describe('Persistence', () => {
                 const isolatedFileSystemManager = sinon.createStubInstance(IsolatedFileSystemManager);
                 isolatedFileSystemManager.fileSystem.returns(null);
                 const workspace = sinon.createStubInstance(Workspace.Workspace.WorkspaceImpl);
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const automaticFileSystemWorkspaceBinding = AutomaticFileSystemWorkspaceBinding.instance({
-                    forceNew: true,
-                    automaticFileSystemManager,
-                    isolatedFileSystemManager,
-                    workspace,
-                });
+                const automaticFileSystemWorkspaceBinding = new AutomaticFileSystemWorkspaceBinding(automaticFileSystemManager, isolatedFileSystemManager, workspace);
                 const [, automaticFileSystemChanged] = automaticFileSystemManager.addEventListener.lastCall.args;
                 const [fileSystem] = workspace.addProject.lastCall.args;
                 workspace.addProject.resetHistory();

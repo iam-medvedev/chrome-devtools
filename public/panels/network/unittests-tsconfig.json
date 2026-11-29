@@ -53,6 +53,7 @@
     "../../../../../../front_end/panels/network/NetworkDataGridNode.test.ts",
     "../../../../../../front_end/panels/network/NetworkItemView.test.ts",
     "../../../../../../front_end/panels/network/NetworkLogView.test.ts",
+    "../../../../../../front_end/panels/network/NetworkLogViewColumns.test.ts",
     "../../../../../../front_end/panels/network/NetworkManageCustomHeadersView.test.ts",
     "../../../../../../front_end/panels/network/NetworkOverview.test.ts",
     "../../../../../../front_end/panels/network/NetworkPanel.test.ts",
@@ -143,6 +144,9 @@
     },
     {
       "path": "../../ui/legacy/components/source_frame/bundle-tsconfig.ref.json"
+    },
+    {
+      "path": "../../ui/legacy/components/utils/bundle-tsconfig.ref.json"
     },
     {
       "path": "../../ui/lit/bundle-tsconfig.ref.json"

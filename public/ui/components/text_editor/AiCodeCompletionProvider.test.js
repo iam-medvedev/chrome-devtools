@@ -60,8 +60,8 @@ describeWithEnvironment('AiCodeCompletionProvider', () => {
         await setAidaAvailability("available" /* Host.AidaClient.AidaAccessPreconditions.AVAILABLE */);
     });
     afterEach(() => {
-        Common.Settings.Settings.instance().settingForTest('ai-code-completion-teaser-dismissed').set(false);
-        Common.Settings.Settings.instance().settingForTest('ai-code-completion-enabled').set(false);
+        Common.Settings.Settings.instance().createSetting('ai-code-completion-teaser-dismissed', false).set(false);
+        Common.Settings.Settings.instance().createSetting('ai-code-completion-enabled', false).set(false);
     });
     it('does not create a provider when the feature is disabled', () => {
         updateHostConfig({
@@ -158,7 +158,7 @@ describeWithEnvironment('AiCodeCompletionProvider', () => {
     });
     describe('Triggers code completion', () => {
         it('triggers code completion on text change', async () => {
-            Common.Settings.Settings.instance().settingForTest('ai-code-completion-enabled').set(true);
+            Common.Settings.Settings.instance().createSetting('ai-code-completion-enabled', false).set(true);
             const { editor, provider } = createEditorWithProvider('');
             const completeCodeStub = sinon.stub(AiCodeCompletion.AiCodeCompletion.AiCodeCompletion.prototype, 'completeCode');
             await clock.tickAsync(0); // for the initial onAidaAvailabilityChange call
@@ -171,7 +171,7 @@ describeWithEnvironment('AiCodeCompletionProvider', () => {
         it('triggers code completion when AIDA becomes available', async () => {
             await setAidaAvailability("no-account-email" /* Host.AidaClient.AidaAccessPreconditions.NO_ACCOUNT_EMAIL */);
             const completeCodeStub = sinon.stub(AiCodeCompletion.AiCodeCompletion.AiCodeCompletion.prototype, 'completeCode');
-            Common.Settings.Settings.instance().settingForTest('ai-code-completion-enabled').set(true);
+            Common.Settings.Settings.instance().createSetting('ai-code-completion-enabled', false).set(true);
             const { editor, provider } = createEditorWithProvider('');
             await clock.tickAsync(0); // for the initial onAidaAvailabilityChange call
             editor.dispatch({ changes: { from: 0, insert: 'Hello' }, selection: { anchor: 5 } });
@@ -187,7 +187,7 @@ describeWithEnvironment('AiCodeCompletionProvider', () => {
         });
         it('does not trigger code completion when AIDA becomes unavailable', async () => {
             const completeCodeStub = sinon.stub(AiCodeCompletion.AiCodeCompletion.AiCodeCompletion.prototype, 'completeCode');
-            Common.Settings.Settings.instance().settingForTest('ai-code-completion-enabled').set(true);
+            Common.Settings.Settings.instance().createSetting('ai-code-completion-enabled', false).set(true);
             const { editor, provider } = createEditorWithProvider('');
             await clock.tickAsync(0); // for the initial onAidaAvailabilityChange call
             editor.dispatch({ changes: { from: 0, insert: 'Hello' }, selection: { anchor: 5 } });
@@ -203,7 +203,7 @@ describeWithEnvironment('AiCodeCompletionProvider', () => {
         });
         it('debounces requests for code completion', async () => {
             const completeCodeStub = sinon.stub(AiCodeCompletion.AiCodeCompletion.AiCodeCompletion.prototype, 'completeCode');
-            Common.Settings.Settings.instance().settingForTest('ai-code-completion-enabled').set(true);
+            Common.Settings.Settings.instance().createSetting('ai-code-completion-enabled', false).set(true);
             const { editor, provider } = createEditorWithProvider('');
             await clock.tickAsync(0); // for the initial onAidaAvailabilityChange call
             editor.dispatch({ changes: { from: 0, insert: 'p' }, selection: { anchor: 1 } });
@@ -217,7 +217,7 @@ describeWithEnvironment('AiCodeCompletionProvider', () => {
     });
     describe('Dispatches', () => {
         beforeEach(() => {
-            Common.Settings.Settings.instance().settingForTest('ai-code-completion-enabled').set(true);
+            Common.Settings.Settings.instance().createSetting('ai-code-completion-enabled', false).set(true);
         });
         it('dispatches a suggestion to the editor when AIDA returns one', async () => {
             const completeCodeStub = sinon.stub(AiCodeCompletion.AiCodeCompletion.AiCodeCompletion.prototype, 'completeCode')
@@ -355,7 +355,7 @@ describeWithEnvironment('AiCodeCompletionProvider', () => {
     describe('Editor keymap', () => {
         it('accepts suggestion on Tab and records acceptance', async () => {
             const registerUserAcceptanceSpy = sinon.spy(AiCodeCompletion.AiCodeCompletion.AiCodeCompletion.prototype, 'registerUserAcceptance');
-            Common.Settings.Settings.instance().settingForTest('ai-code-completion-enabled').set(true);
+            Common.Settings.Settings.instance().createSetting('ai-code-completion-enabled', false).set(true);
             const { editor, provider } = createEditorWithProvider('');
             await clock.tickAsync(0); // for the initial onAidaAvailabilityChange call
             editor.dispatch({
@@ -377,7 +377,7 @@ describeWithEnvironment('AiCodeCompletionProvider', () => {
         });
         it('accepts suggestion on Enter and records acceptance', async () => {
             const registerUserAcceptanceSpy = sinon.spy(AiCodeCompletion.AiCodeCompletion.AiCodeCompletion.prototype, 'registerUserAcceptance');
-            Common.Settings.Settings.instance().settingForTest('ai-code-completion-enabled').set(true);
+            Common.Settings.Settings.instance().createSetting('ai-code-completion-enabled', false).set(true);
             const { editor, provider } = createEditorWithProvider('');
             await clock.tickAsync(0);
             editor.dispatch({
@@ -400,7 +400,7 @@ describeWithEnvironment('AiCodeCompletionProvider', () => {
         for (const key of ['Tab', 'Enter']) {
             it(`ignores ${key} for generation suggestions`, async () => {
                 const registerUserAcceptanceSpy = sinon.spy(AiCodeCompletion.AiCodeCompletion.AiCodeCompletion.prototype, 'registerUserAcceptance');
-                Common.Settings.Settings.instance().settingForTest('ai-code-completion-enabled').set(true);
+                Common.Settings.Settings.instance().createSetting('ai-code-completion-enabled', false).set(true);
                 const { editor, provider } = createEditorWithProvider('');
                 await clock.tickAsync(0);
                 editor.dispatch({
@@ -422,7 +422,7 @@ describeWithEnvironment('AiCodeCompletionProvider', () => {
             });
         }
         it('dismisses suggestion on Escape', async () => {
-            Common.Settings.Settings.instance().settingForTest('ai-code-completion-enabled').set(true);
+            Common.Settings.Settings.instance().createSetting('ai-code-completion-enabled', false).set(true);
             const { editor, provider } = createEditorWithProvider('');
             await clock.tickAsync(0); // for the initial onAidaAvailabilityChange call
             editor.dispatch({

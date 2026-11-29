@@ -1113,7 +1113,8 @@ __export(ExtensionPanel_exports, {
   DEFAULT_VIEW: () => DEFAULT_VIEW4,
   ExtensionButton: () => ExtensionButton,
   ExtensionPanel: () => ExtensionPanel,
-  ExtensionSidebarPane: () => ExtensionSidebarPane
+  ExtensionSidebarPane: () => ExtensionSidebarPane,
+  SIDEBAR_PANE_DEFAULT_VIEW: () => SIDEBAR_PANE_DEFAULT_VIEW
 });
 import * as Platform from "../../core/platform/platform.js";
 import * as SDK2 from "../../core/sdk/sdk.js";
@@ -1121,7 +1122,7 @@ import * as Extensions from "../../models/extensions/extensions.js";
 import * as Buttons3 from "../../ui/components/buttons/buttons.js";
 import * as ObjectUI from "../../ui/legacy/components/object_ui/object_ui.js";
 import * as UI5 from "../../ui/legacy/legacy.js";
-import { Directives as Directives3, html as html5, render as render5 } from "../../ui/lit/lit.js";
+import { Directives as Directives3, html as html5, nothing as nothing3, render as render5 } from "../../ui/lit/lit.js";
 
 // ../../front_end/panels/common/ExtensionView.ts
 var ExtensionView_exports = {};
@@ -1459,19 +1460,79 @@ var ExtensionButton = class {
 };
 var hashIdentifier = (id) => Platform.StringUtilities.hashCode(id).toString(36);
 var cleanIdentifier = (id) => Platform.StringUtilities.sanitizeIdentifier(id) || hashIdentifier(id);
+var SIDEBAR_PANE_DEFAULT_VIEW = (input, _output, target) => {
+  const existingWidget = target.firstElementChild ? UI5.Widget.Widget.get(target.firstElementChild) : void 0;
+  if (existingWidget instanceof ExtensionView && !input.pageURL || existingWidget instanceof ExtensionNotifierView && (Boolean(input.pageURL) || !input.showObjectProperties)) {
+    existingWidget.hideWidget();
+  }
+  render5(html5`
+    ${input.pageURL ? widget2(ExtensionView, {
+    data: {
+      server: input.server,
+      id: input.id,
+      src: input.pageURL,
+      className: "extension fill"
+    }
+  }) : input.showObjectProperties ? html5`
+      <devtools-widget ${widget2(ExtensionNotifierView, {
+    data: {
+      server: input.server,
+      id: input.id
+    }
+  })} ${widgetRef(ExtensionNotifierView, () => {
+  })}>
+        ${input.objectTree ? html5`<devtools-widget
+          ${widget2(ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget, {
+    objectTree: input.objectTree,
+    title: input.objectTitle ? html5`<span>${input.objectTitle}</span>` : void 0
+  })}
+          ${widgetRef(ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget, () => {
+  })}
+        ></devtools-widget>` : nothing3}
+      </devtools-widget>
+    ` : nothing3}
+  `, target, {
+    container: {
+      classes: ["fill"],
+      attributes: {
+        style: input.height && CSS.supports("height", input.height) ? `height: ${input.height}` : void 0
+      }
+    }
+  });
+};
 var ExtensionSidebarPane = class extends UI5.View.SimpleView {
   #panelName;
-  server;
+  #server;
   #id;
-  extensionView;
-  objectPropertiesView;
-  constructor(server, panelName, title, id, extensionId = "extension") {
+  #view;
+  #pageURL;
+  #height;
+  #showObjectProperties = false;
+  #objectTree;
+  #objectTitle;
+  constructor(server, panelName, title, id, extensionId = "extension", view = SIDEBAR_PANE_DEFAULT_VIEW) {
     const viewId = `extension-sidebar-${cleanIdentifier(extensionId)}-${cleanIdentifier(panelName)}-${hashIdentifier(title)}`;
     super({ title, viewId });
-    this.element.classList.add("fill");
     this.#panelName = panelName;
-    this.server = server;
+    this.#server = server;
     this.#id = id;
+    this.#view = view;
+    this.requestUpdate();
+  }
+  performUpdate() {
+    this.#view(
+      {
+        server: this.#server,
+        id: this.#id,
+        pageURL: this.#pageURL,
+        height: this.#height,
+        showObjectProperties: this.#showObjectProperties,
+        objectTree: this.#objectTree,
+        objectTitle: this.#objectTitle
+      },
+      void 0,
+      this.element
+    );
   }
   id() {
     return this.#id;
@@ -1480,39 +1541,39 @@ var ExtensionSidebarPane = class extends UI5.View.SimpleView {
     return this.#panelName;
   }
   setObject(object, title, callback) {
-    this.createObjectPropertiesView();
+    this.#pageURL = void 0;
+    this.#showObjectProperties = true;
     this.#setObject(SDK2.RemoteObject.RemoteObject.fromLocalObject(object), title, callback);
   }
   setExpression(expression, title, evaluateOptions, securityOrigin, callback) {
-    this.createObjectPropertiesView();
-    this.server.evaluate(
+    this.#createObjectPropertiesView();
+    this.#server.evaluate(
       expression,
       true,
       false,
       evaluateOptions,
       securityOrigin,
-      this.onEvaluate.bind(this, title, callback)
+      this.#onEvaluate.bind(this, title, callback)
     );
   }
   setPage(url) {
-    if (this.objectPropertiesView) {
-      this.objectPropertiesView.detach();
-      delete this.objectPropertiesView;
+    this.#showObjectProperties = false;
+    this.#objectTree = void 0;
+    this.#objectTitle = void 0;
+    this.#pageURL = url;
+    if (!this.#height) {
+      this.#height = "150px";
     }
-    if (this.extensionView) {
-      this.extensionView.detach(true);
-    }
-    this.extensionView = new ExtensionView();
-    this.extensionView.data = { server: this.server, id: this.#id, src: url, className: "extension fill" };
-    this.extensionView.show(this.element);
-    if (!this.element.style.height) {
-      this.setHeight("150px");
-    }
+    this.requestUpdate();
   }
   setHeight(height) {
-    this.element.style.height = height;
+    if (this.#height === height) {
+      return;
+    }
+    this.#height = height;
+    this.requestUpdate();
   }
-  onEvaluate(title, callback, error, result, _wasThrown) {
+  #onEvaluate(title, callback, error, result, _wasThrown) {
     if (error) {
       callback(error.toString());
     } else if (!result) {
@@ -1521,38 +1582,32 @@ var ExtensionSidebarPane = class extends UI5.View.SimpleView {
       this.#setObject(result, title, callback);
     }
   }
-  createObjectPropertiesView() {
-    if (this.objectPropertiesView) {
+  #createObjectPropertiesView() {
+    if (this.#showObjectProperties) {
       return;
     }
-    if (this.extensionView) {
-      this.extensionView.detach(true);
-      delete this.extensionView;
-    }
-    this.objectPropertiesView = new ExtensionNotifierView();
-    this.objectPropertiesView.data = { server: this.server, id: this.#id };
-    this.objectPropertiesView.show(this.element);
+    this.#pageURL = void 0;
+    this.#objectTree = void 0;
+    this.#objectTitle = void 0;
+    this.#showObjectProperties = true;
+    this.requestUpdate();
   }
   #setObject(object, title, callback) {
-    const objectPropertiesView = this.objectPropertiesView;
-    if (!objectPropertiesView) {
+    if (!this.#showObjectProperties) {
       callback("operation cancelled");
       return;
     }
-    objectPropertiesView.detachChildWidgets();
-    const section2 = new ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget();
-    section2.objectTree = new ObjectUI.ObjectPropertiesSection.ObjectTree(object, {
+    const objectTree = new ObjectUI.ObjectPropertiesSection.ObjectTree(object, {
       readOnly: true,
       propertiesMode: ObjectUI.ObjectPropertiesSection.ObjectPropertiesMode.OWN_AND_INTERNAL_AND_INHERITED
     });
-    section2.objectTree.expanded = true;
-    if (title) {
-      const span = document.createElement("span");
-      span.textContent = title;
-      section2.title = span;
-    }
-    section2.show(objectPropertiesView.element);
-    callback();
+    objectTree.expanded = true;
+    this.#objectTree = objectTree;
+    this.#objectTitle = title;
+    this.requestUpdate();
+    void this.updateComplete.then(() => UI5.Widget.Widget.allUpdatesComplete).then(() => {
+      callback();
+    });
   }
 };
 
@@ -1578,6 +1633,7 @@ import * as Bindings from "../../models/bindings/bindings.js";
 import * as Extensions2 from "../../models/extensions/extensions.js";
 import * as HAR from "../../models/har/har.js";
 import * as Logs from "../../models/logs/logs.js";
+import * as Persistence from "../../models/persistence/persistence.js";
 import * as Workspace from "../../models/workspace/workspace.js";
 import * as Components from "../../ui/legacy/components/utils/utils.js";
 import * as UI6 from "../../ui/legacy/legacy.js";
@@ -1932,8 +1988,8 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
   hasExtensions() {
     return Boolean(this.registeredExtensions.size);
   }
-  notifySearchAction(panelId, action4, searchString) {
-    this.postNotification(Extensions2.ExtensionAPI.PrivateAPI.Events.PanelSearch + panelId, [action4, searchString]);
+  notifySearchAction(panelId, action5, searchString) {
+    this.postNotification(Extensions2.ExtensionAPI.PrivateAPI.Events.PanelSearch + panelId, [action5, searchString]);
   }
   notifyViewShown(identifier, frameIndex) {
     this.postNotification(Extensions2.ExtensionAPI.PrivateAPI.Events.ViewShown + identifier, [frameIndex]);
@@ -1966,21 +2022,27 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
       throw new Error("Received a message from an unregistered extension");
     }
     const endpoint = new Extensions2.LanguageExtensionEndpoint.LanguageExtensionEndpoint(
-      registration.allowFileAccess,
       extensionOrigin,
       pluginName,
       { language, symbol_types: symbol_types_array },
       port,
-      pluginManager
+      pluginManager,
+      {
+        allowFileAccess: registration.allowFileAccess,
+        canInspectScript: (script) => this.extensionEnabled(_shared_port) && this.extensionAllowedOnScript(script, registration)
+      }
     );
     pluginManager.addPlugin(endpoint);
     return this.status.OK();
   }
-  async loadWasmValue(expectValue, convert, expression, stopId) {
+  async loadWasmValue(expectValue, convert, expression, stopId, port) {
     const { pluginManager } = Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance();
     const callFrame = pluginManager.callFrameForStopId(stopId);
     if (!callFrame) {
       return this.status.E_BADARG("stopId", "Unknown stop id");
+    }
+    if (!this.extensionAllowedOnScript(callFrame.script, port)) {
+      return this.status.E_FAILED("Permission denied");
     }
     const result = await callFrame.debuggerModel.agent.invoke_evaluateOnCallFrame({
       callFrameId: callFrame.id,
@@ -1995,7 +2057,7 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
     }
     return this.status.E_FAILED("Failed");
   }
-  async onGetWasmLinearMemory(message) {
+  async onGetWasmLinearMemory(message, port) {
     if (message.command !== Extensions2.ExtensionAPI.PrivateAPI.Commands.GetWasmLinearMemory) {
       return this.status.E_BADARG(
         "command",
@@ -2006,7 +2068,8 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
       false,
       (result) => result.value,
       `[].slice.call(new Uint8Array(memories[0].buffer, ${Number(message.offset)}, ${Number(message.length)}))`,
-      message.stopId
+      message.stopId,
+      port
     );
   }
   convertWasmValue(valueClass, index) {
@@ -2033,7 +2096,7 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
       }
     };
   }
-  async onGetWasmGlobal(message) {
+  async onGetWasmGlobal(message, port) {
     if (message.command !== Extensions2.ExtensionAPI.PrivateAPI.Commands.GetWasmGlobal) {
       return this.status.E_BADARG("command", `expected ${Extensions2.ExtensionAPI.PrivateAPI.Commands.GetWasmGlobal}`);
     }
@@ -2042,11 +2105,12 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
       true,
       this.convertWasmValue("global", global),
       `globals[${global}]`,
-      message.stopId
+      message.stopId,
+      port
     );
     return result ?? this.status.E_BADARG("global", `No global with index ${global}`);
   }
-  async onGetWasmLocal(message) {
+  async onGetWasmLocal(message, port) {
     if (message.command !== Extensions2.ExtensionAPI.PrivateAPI.Commands.GetWasmLocal) {
       return this.status.E_BADARG("command", `expected ${Extensions2.ExtensionAPI.PrivateAPI.Commands.GetWasmLocal}`);
     }
@@ -2055,11 +2119,12 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
       true,
       this.convertWasmValue("local", local),
       `locals[${local}]`,
-      message.stopId
+      message.stopId,
+      port
     );
     return result ?? this.status.E_BADARG("local", `No local with index ${local}`);
   }
-  async onGetWasmOp(message) {
+  async onGetWasmOp(message, port) {
     if (message.command !== Extensions2.ExtensionAPI.PrivateAPI.Commands.GetWasmOp) {
       return this.status.E_BADARG("command", `expected ${Extensions2.ExtensionAPI.PrivateAPI.Commands.GetWasmOp}`);
     }
@@ -2068,7 +2133,8 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
       true,
       this.convertWasmValue("operand", op),
       `stack[${op}]`,
-      message.stopId
+      message.stopId,
+      port
     );
     return result ?? this.status.E_BADARG("op", `No operand with index ${op}`);
   }
@@ -2584,22 +2650,60 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
     return Boolean(extension?.isAllowedOnTarget(url));
   }
   extensionAllowedOnScript(script, portOrExtension) {
-    const embedderName = script.embedderName();
-    if (embedderName && URL.canParse(embedderName) && !this.extensionAllowedOnURL(embedderName, portOrExtension)) {
+    if (!this.extensionAllowedOnTarget(script.target(), portOrExtension)) {
       return false;
     }
-    if (script.hasSourceURL || !script.contentURL()) {
-      return this.extensionAllowedOnTarget(script.target(), portOrExtension);
+    const isSyntheticWasmURL = (url) => script.isWasm() && Common4.ParsedURL.schemeIs(url, "wasm:");
+    const embedderName = script.embedderName();
+    if (embedderName && URL.canParse(embedderName) && !isSyntheticWasmURL(embedderName) && !this.extensionAllowedOnURL(embedderName, portOrExtension)) {
+      return false;
     }
-    return this.extensionAllowedOnURL(script.contentURL(), portOrExtension) && this.extensionAllowedOnTarget(script.target(), portOrExtension);
+    const contentURL = script.contentURL();
+    if (script.hasSourceURL || !contentURL || isSyntheticWasmURL(contentURL)) {
+      return true;
+    }
+    return this.extensionAllowedOnURL(contentURL, portOrExtension);
+  }
+  /**
+   * Local Overrides files live in `<overrides>/<host>/...`. Their PersistenceBinding to the network
+   * UISourceCode can be missing (not bound yet, already unbound, or a `.headers` file), so also check
+   * the host from the path. The scheme isn't stored in the path, so both http and https must be allowed.
+   */
+  extensionAllowedOnOverrideFile(uiSourceCode, portOrExtension) {
+    if (!Root.DevToolsContext.globalInstance().has(Persistence.NetworkPersistenceManager.NetworkPersistenceManager)) {
+      return true;
+    }
+    const host = Persistence.NetworkPersistenceManager.NetworkPersistenceManager.instance().hostForOverrideFile(uiSourceCode);
+    if (host === null || host === "file:") {
+      return true;
+    }
+    if (!host) {
+      return false;
+    }
+    return ["http", "https"].every((scheme) => this.extensionAllowedOnURL(
+      `${scheme}://${host}/`,
+      portOrExtension
+    ));
   }
   /**
    * Slightly more permissive as {@link extensionAllowedOnURL}: This method also permits
    * UISourceCodes that originate from a {@link SDK.Script.Script} with a sourceURL magic comment as
    * long as the corresponding target and the embedder name (if it is a URL) are permitted.
    */
-  extensionAllowedOnContentProvider(contentProvider, portOrExtension) {
+  extensionAllowedOnContentProvider(contentProvider, portOrExtension, checkPersistence = true) {
     if (contentProvider instanceof Workspace.UISourceCode.UISourceCode) {
+      if (!this.isAttachedUISourceCode(contentProvider)) {
+        return false;
+      }
+      if (checkPersistence && Root.DevToolsContext.globalInstance().has(Persistence.Persistence.PersistenceImpl)) {
+        const binding = Persistence.Persistence.PersistenceImpl.instance().binding(contentProvider);
+        if (binding && binding.fileSystem === contentProvider && binding.network !== contentProvider && !this.extensionAllowedOnContentProvider(binding.network, portOrExtension, false)) {
+          return false;
+        }
+      }
+      if (!this.extensionAllowedOnOverrideFile(contentProvider, portOrExtension)) {
+        return false;
+      }
       const debuggerSourceMapURLs = Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance().sourceMapURLsForUISourceCode(
         contentProvider
       );
@@ -2618,7 +2722,7 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
           const uiSourceCodeTarget = Bindings.NetworkProject.NetworkProject.targetForUISourceCode(contentProvider) ?? void 0;
           return !uiSourceCodeTarget || this.extensionAllowedOnTarget(uiSourceCodeTarget, portOrExtension);
         }
-      } else if (contentProvider.project().isServiceProject()) {
+      } else if (contentProvider.project().isServiceProject() || contentProvider.contentType() === Common4.ResourceType.resourceTypes.Script && Bindings.NetworkProject.NetworkProject.isSourceURLSynthesized(contentProvider)) {
         return false;
       }
     }
@@ -3072,6 +3176,9 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
       this
     );
   }
+  isAttachedUISourceCode(uiSourceCode) {
+    return uiSourceCode.project().uiSourceCodeForURL(uiSourceCode.url()) === uiSourceCode;
+  }
   notifyResourceAdded(event) {
     const uiSourceCode = event.data;
     this.postNotification(
@@ -3109,7 +3216,7 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
   notifyElementsSelectionChanged() {
     this.postNotification(Extensions2.ExtensionAPI.PrivateAPI.Events.PanelObjectSelected + "elements", []);
   }
-  sourceSelectionChanged(url, range) {
+  sourceSelectionChanged(uiSourceCode, range, displayedUISourceCode) {
     this.postNotification(
       Extensions2.ExtensionAPI.PrivateAPI.Events.PanelObjectSelected + "sources",
       [{
@@ -3117,9 +3224,9 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
         startColumn: range.startColumn,
         endLine: range.endLine,
         endColumn: range.endColumn,
-        url
+        url: uiSourceCode.url()
       }],
-      (extension) => extension.isAllowedOnTarget(url)
+      (extension) => this.extensionAllowedOnContentProvider(uiSourceCode, extension) && (!displayedUISourceCode || this.extensionAllowedOnContentProvider(displayedUISourceCode, extension))
     );
   }
   setInspectedTabId(event) {
@@ -3548,7 +3655,7 @@ import "../../ui/kit/kit.js";
 import * as Common5 from "../../core/common/common.js";
 import * as i18n11 from "../../core/i18n/i18n.js";
 import * as Platform3 from "../../core/platform/platform.js";
-import * as Persistence from "../../models/persistence/persistence.js";
+import * as Persistence3 from "../../models/persistence/persistence.js";
 import * as Workspace3 from "../../models/workspace/workspace.js";
 import * as Components2 from "../../ui/legacy/components/utils/utils.js";
 import { html as html7 } from "../../ui/lit/lit.js";
@@ -3568,12 +3675,12 @@ var str_4 = i18n11.i18n.registerUIStrings("panels/common/PersistenceUtils.ts", U
 var i18nString4 = i18n11.i18n.getLocalizedString.bind(void 0, str_4);
 var PersistenceUtils = class _PersistenceUtils {
   static tooltipForUISourceCode(uiSourceCode) {
-    const binding = Persistence.Persistence.PersistenceImpl.instance().binding(uiSourceCode);
+    const binding = Persistence3.Persistence.PersistenceImpl.instance().binding(uiSourceCode);
     if (!binding) {
       return "";
     }
     if (uiSourceCode === binding.network) {
-      return Persistence.FileSystemWorkspaceBinding.FileSystemWorkspaceBinding.tooltipForUISourceCode(
+      return Persistence3.FileSystemWorkspaceBinding.FileSystemWorkspaceBinding.tooltipForUISourceCode(
         binding.fileSystem
       );
     }
@@ -3586,12 +3693,12 @@ var PersistenceUtils = class _PersistenceUtils {
     return i18nString4(UIStrings4.linkedToS, { PH1: Platform3.StringUtilities.trimMiddle(binding.network.url(), 150) });
   }
   static iconForUISourceCode(uiSourceCode) {
-    const binding = Persistence.Persistence.PersistenceImpl.instance().binding(uiSourceCode);
+    const binding = Persistence3.Persistence.PersistenceImpl.instance().binding(uiSourceCode);
     if (binding) {
       if (!Common5.ParsedURL.schemeIs(binding.fileSystem.url(), "file:")) {
         return null;
       }
-      const dotClass = Persistence.NetworkPersistenceManager.NetworkPersistenceManager.instance().project() === binding.fileSystem.project() ? "purple" : "green";
+      const dotClass = Persistence3.NetworkPersistenceManager.NetworkPersistenceManager.instance().project() === binding.fileSystem.project() ? "purple" : "green";
       return html7`<devtools-icon class="small dot ${dotClass}" name="document"
                                  title=${_PersistenceUtils.tooltipForUISourceCode(binding.network)}>
                   </devtools-icon>`;
@@ -3599,7 +3706,7 @@ var PersistenceUtils = class _PersistenceUtils {
     if (uiSourceCode.project().type() !== Workspace3.Workspace.projectTypes.FileSystem || !Common5.ParsedURL.schemeIs(uiSourceCode.url(), "file:")) {
       return null;
     }
-    if (Persistence.NetworkPersistenceManager.NetworkPersistenceManager.instance().isActiveHeaderOverrides(
+    if (Persistence3.NetworkPersistenceManager.NetworkPersistenceManager.instance().isActiveHeaderOverrides(
       uiSourceCode
     )) {
       return html7`<devtools-icon class="small dot purple" name="document"></devtools-icon>`;
@@ -3612,8 +3719,8 @@ var PersistenceUtils = class _PersistenceUtils {
 var LinkDecorator = class extends Common5.ObjectWrapper.ObjectWrapper {
   constructor(persistence) {
     super();
-    persistence.addEventListener(Persistence.Persistence.Events.BindingCreated, this.#bindingChanged, this);
-    persistence.addEventListener(Persistence.Persistence.Events.BindingRemoved, this.#bindingChanged, this);
+    persistence.addEventListener(Persistence3.Persistence.Events.BindingCreated, this.#bindingChanged, this);
+    persistence.addEventListener(Persistence3.Persistence.Events.BindingRemoved, this.#bindingChanged, this);
   }
   #bindingChanged(event) {
     const binding = event.data;
@@ -3635,7 +3742,7 @@ import * as Common6 from "../../core/common/common.js";
 import * as i18n13 from "../../core/i18n/i18n.js";
 import * as SDK4 from "../../core/sdk/sdk.js";
 import * as UI7 from "../../ui/legacy/legacy.js";
-import { Directives as Directives5, html as html8, nothing as nothing3, render as render7 } from "../../ui/lit/lit.js";
+import { Directives as Directives5, html as html8, nothing as nothing4, render as render7 } from "../../ui/lit/lit.js";
 import * as VisualLogging2 from "../../ui/visual_logging/visual_logging.js";
 
 // gen/front_end/panels/common/domLinkifier.css.js
@@ -3729,10 +3836,10 @@ var DEFAULT_VIEW6 = (input, _output, target) => {
     ...input.classes.map((c) => `.${c}`),
     input.pseudo ? `::${input.pseudo}` : ""
   ].join(" ")}>${[
-    input.tagName ? html8`<span class="node-label-name">${input.tagName}</span>` : nothing3,
-    input.id ? html8`<span class="node-label-id">#${input.id}</span>` : nothing3,
+    input.tagName ? html8`<span class="node-label-name">${input.tagName}</span>` : nothing4,
+    input.id ? html8`<span class="node-label-id">#${input.id}</span>` : nothing4,
     ...input.classes.map((className) => html8`<span class="extra node-label-class">.${className}</span>`),
-    input.pseudo ? html8`<span class="extra node-label-pseudo">${input.pseudo}</span>` : nothing3
+    input.pseudo ? html8`<span class="extra node-label-pseudo">${input.pseudo}</span>` : nothing4
   ]}</button>
     </span>` : i18nString5(UIStrings5.node)}`, target);
 };
@@ -3841,7 +3948,7 @@ var DEFERRED_DEFAULT_VIEW = (input, _output, target) => {
           tabindex=${input.preventKeyboardFocus ? -1 : 0}
           @click=${input.onClick}
           @mousedown=${(e) => e.consume()}>
-        <slot>${input.textContent ?? nothing3}</slot>
+        <slot>${input.textContent ?? nothing4}</slot>
       </button>`, target);
 };
 var DeferredDOMNodeLink = class extends UI7.Widget.Widget {
@@ -3913,10 +4020,10 @@ var Linkifier3 = class _Linkifier {
   }
   linkify(node, options) {
     if (node instanceof SDK4.DOMModel.DOMNode) {
-      return html8`<devtools-widget ${widget3((e) => new DOMNodeLink(e, node, options))}>${options?.textContent ? html8`${options.textContent}` : nothing3}</devtools-widget>`;
+      return html8`<devtools-widget ${widget3((e) => new DOMNodeLink(e, node, options))}>${options?.textContent ? html8`${options.textContent}` : nothing4}</devtools-widget>`;
     }
     if (node instanceof SDK4.DOMModel.DeferredDOMNode) {
-      return html8`<devtools-widget ${widget3((e) => new DeferredDOMNodeLink(e, node, options))}>${options?.textContent ? html8`${options.textContent}` : nothing3}</devtools-widget>`;
+      return html8`<devtools-widget ${widget3((e) => new DeferredDOMNodeLink(e, node, options))}>${options?.textContent ? html8`${options.textContent}` : nothing4}</devtools-widget>`;
     }
     throw new Error("Can't linkify non-node");
   }
@@ -4018,8 +4125,13 @@ var commentThreadWidget_css_default = `/*
     display: flex;
     flex-direction: column;
     gap: var(--sys-size-4);
-    width: 100%;
-    max-height: min(var(--sys-size-32), 50vh);
+    /* Extra room so the focus ring of the editable comment is not clipped by
+       the scroll container; the negative margin keeps the content in place. */
+    box-sizing: border-box;
+    width: calc(100% + 2 * var(--sys-size-2));
+    margin: calc(-1 * var(--sys-size-2));
+    padding: var(--sys-size-2);
+    max-height: calc(min(var(--sys-size-32), 50vh) + 2 * var(--sys-size-2));
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
@@ -4039,6 +4151,27 @@ var commentThreadWidget_css_default = `/*
     line-height: var(--sys-size-9);
     overflow-wrap: break-word;
     white-space: pre-wrap;
+  }
+
+  button.comment-text {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--sys-shape-corner-extra-small);
+    background: none;
+    text-align: start;
+    cursor: pointer;
+    /* Keep the focus ring visible when focusing scrolls the comment into view. */
+    scroll-margin: var(--sys-size-2);
+
+    &:hover {
+      background-color: var(--sys-color-state-hover-on-subtle);
+    }
+
+    &:focus-visible {
+      outline: var(--sys-size-2) solid var(--sys-color-state-focus-ring);
+    }
   }
 
   .agent-response {
@@ -4188,6 +4321,11 @@ var UIStrings6 = {
    */
   deleteQueuedComment: "Delete queued comment",
   /**
+   * @description Tooltip on the text of a queued comment (a comment saved locally but not yet sent to the agent).
+   * Clicking the text, or pressing Enter or Space while it has focus, opens it for editing.
+   */
+  editQueuedComment: "Edit queued comment",
+  /**
    * @description Alt text for the checkmark icon in the comment thread header indicating that comments have been sent
    * to the agent.
    */
@@ -4224,6 +4362,12 @@ var UIStrings6 = {
    * @example {Ctrl} PH1
    */
   queueCommentsPlaceholder: "{PH1} + \u21B5 to queue comments",
+  /**
+   * @description Accessible description for the Send to agent button, informing screen reader users of the keyboard
+   * shortcut to queue the comment instead of sending it immediately.
+   * @example {Ctrl} PH1
+   */
+  queueCommentAriaDescription: "Press {PH1}+Enter to queue the comment",
   /**
    * @description Banner text shown at the bottom of a comment thread when the element the comment was
    * attached to has been removed and can no longer be found.
@@ -4322,6 +4466,7 @@ var DEFAULT_VIEW7 = (input, _output, target) => {
       ${showCommentInput ? html9`
         <textarea
           ${ref2(input.textAreaRef)}
+          autofocus
           class="devtools-text-input input"
           rows="1"
           aria-label=${i18nString6(UIStrings6.commentInputAriaLabel)}
@@ -4358,6 +4503,7 @@ var DEFAULT_VIEW7 = (input, _output, target) => {
           </devtools-tooltip>
           <devtools-button
             aria-label=${buttonText}
+            .accessibleDescription=${input.isEditing ? void 0 : input.queueCommentDescription}
             .disabled=${!input.commentText.trim()}
             @mousedown=${(event) => {
     event.preventDefault();
@@ -4369,15 +4515,16 @@ var DEFAULT_VIEW7 = (input, _output, target) => {
             ${buttonText}
           </devtools-button>
         </div>
-      ` : html9`<div class="thread-body">${input.comments.map((comment) => comment.author === "DEVELOPER" ? html9`
-          <div class="comment-text"
-            @click=${() => {
-    input.onSetEditMode(true);
-  }}
-          >
-            ${comment.text}
-          </div>
-        ` : html9`
+      ` : html9`<div class="thread-body">${input.comments.map((comment) => comment.author === "DEVELOPER" ? input.status === "ACTIVE" ? html9`
+            <button class="comment-text"
+              autofocus
+              title=${i18nString6(UIStrings6.editQueuedComment)}
+              @click=${() => input.onSetEditMode(true)}
+              jslog=${VisualLogging3.action("comments-edit-queued-comment").track({ click: true })}
+            >${comment.text}</button>
+          ` : html9`
+            <div class="comment-text">${comment.text}</div>
+          ` : html9`
           <div class="agent-response">
             <div class="elbow"></div>
             <div class="response-content">
@@ -4467,6 +4614,9 @@ var CommentThreadWidget = class extends UI8.Widget.Widget {
     this.#commentText = commentText;
     this.#isEditing = value;
     this.requestUpdate();
+    if (value) {
+      void this.updateComplete.then(() => this.focus());
+    }
   };
   #handleQueueModifierChange = (pressed) => {
     if (this.#isQueueModifierPressed !== pressed) {
@@ -4495,6 +4645,7 @@ var CommentThreadWidget = class extends UI8.Widget.Widget {
     this.#isEditing = false;
     this.#submit(text, this.onSaveEdit);
     this.requestUpdate();
+    void this.updateComplete.then(() => this.focus());
   };
   #handleCommentTextChange = (event) => {
     const input = event.target;
@@ -4507,6 +4658,7 @@ var CommentThreadWidget = class extends UI8.Widget.Widget {
       comments: this.#comments,
       commentText: this.#commentText,
       placeholder: i18nString6(UIStrings6.queueCommentsPlaceholder, { PH1: Host5.Platform.isMac() ? "\u2318" : "Ctrl" }),
+      queueCommentDescription: i18nString6(UIStrings6.queueCommentAriaDescription, { PH1: Host5.Platform.isMac() ? "Command" : "Ctrl" }),
       isQueueModifierPressed: this.#isQueueModifierPressed,
       elementRemoved: this.#elementRemoved,
       textAreaRef: this.#textAreaRef,
@@ -4668,7 +4820,7 @@ var i18nString7 = i18n17.i18n.getLocalizedString.bind(void 0, str_7);
 var {
   html: html10,
   render: render9,
-  nothing: nothing5,
+  nothing: nothing6,
   Directives: { classMap: classMap3, repeat: repeat3, styleMap: styleMap2 }
 } = Lit3;
 var POPUP_MARGIN = 8;
@@ -4705,7 +4857,7 @@ function getPopupItems(input) {
 }
 function renderAnchorHighlight(thread, highlight) {
   if (!thread || !highlight?.visible) {
-    return nothing5;
+    return nothing6;
   }
   return html10`
     <div
@@ -4734,7 +4886,7 @@ var DEFAULT_VIEW8 = (input, _output, target) => {
     height: `${input.hoverHighlight.height}px`
   })}>
         </div>
-      ` : nothing5}
+      ` : nothing6}
       ${renderAnchorHighlight(input.activeThread, input.activeHighlight)}
       ${renderAnchorHighlight(input.hoveredThread, input.hoveredHighlight)}
       ${repeat3(
@@ -4778,10 +4930,10 @@ var DEFAULT_VIEW8 = (input, _output, target) => {
               style=${styleMap2({
         transform: `translate3d(${popupLeft}px, ${popupTop}px, 0)${item3.anchoredToPin ? "" : " translateY(-100%)"}`
       })}
-              @mouseenter=${item3.isHoverPreview ? input.onPopupMouseEnter : nothing5}
-              @mouseleave=${item3.isHoverPreview ? input.onPopupMouseLeave : nothing5}
-              @mousedown=${item3.isHoverPreview ? input.onPopupInteract : nothing5}
-              @focusin=${item3.isHoverPreview ? input.onPopupInteract : nothing5}>
+              @mouseenter=${item3.isHoverPreview ? input.onPopupMouseEnter : nothing6}
+              @mouseleave=${item3.isHoverPreview ? input.onPopupMouseLeave : nothing6}
+              @mousedown=${item3.isHoverPreview ? input.onPopupInteract : nothing6}
+              @focusin=${item3.isHoverPreview ? input.onPopupInteract : nothing6}>
               ${UI9.Widget.widget(CommentThreadWidget, {
         title: item3.title,
         comments: [...item3.thread.comments],
@@ -5009,10 +5161,10 @@ var CommentsOverlayWidget = class extends UI9.Widget.Widget {
       this.#setActiveThreadId(null);
     }
     this.#updateDocumentListeners();
-    const action4 = UI9.ActionRegistry.ActionRegistry.instance().getAction(
+    const action5 = UI9.ActionRegistry.ActionRegistry.instance().getAction(
       "comments.toggle-comment-mode"
     );
-    action4?.setToggled(isModeActive);
+    action5?.setToggled(isModeActive);
     this.requestUpdate();
   }
   #syncActiveThreadFromManager() {
@@ -5372,14 +5524,14 @@ var ButtonProvider = class {
     this.#commentManager = commentManager ?? Root2.DevToolsContext.globalInstance().get(
       CommentManager.CommentManager.CommentManager
     );
-    const action4 = UI9.ActionRegistry.ActionRegistry.instance().getAction("comments.toggle-comment-mode");
-    action4.setEnabled(this.#commentManager.isAgentAttached());
-    this.#button = UI9.Toolbar.Toolbar.createActionButton(action4);
+    const action5 = UI9.ActionRegistry.ActionRegistry.instance().getAction("comments.toggle-comment-mode");
+    action5.setEnabled(this.#commentManager.isAgentAttached());
+    this.#button = UI9.Toolbar.Toolbar.createActionButton(action5);
     this.#button.setVisible(this.#commentManager.isAgentAttached());
     this.#commentManager.addEventListener(
       CommentManager.CommentManager.Events.AGENT_ATTACHED_CHANGED,
       (event) => {
-        action4.setEnabled(event.data);
+        action5.setEnabled(event.data);
         this.#button.setVisible(event.data);
       }
     );
@@ -5533,9 +5685,10 @@ __export(StateChangesStatusBarPills_exports, {
 import * as i18n21 from "../../core/i18n/i18n.js";
 import * as Platform5 from "../../core/platform/platform.js";
 import * as DevToolsState from "../../models/devtools_state/devtools_state.js";
+import * as EmulationModel from "../../models/emulation/emulation.js";
 import * as Buttons5 from "../../ui/components/buttons/buttons.js";
 import * as UI11 from "../../ui/legacy/legacy.js";
-import { Directives as Directives6, html as html12, nothing as nothing7, render as render11 } from "../../ui/lit/lit.js";
+import { Directives as Directives6, html as html12, nothing as nothing8, render as render11 } from "../../ui/lit/lit.js";
 import * as VisualLogging5 from "../../ui/visual_logging/visual_logging.js";
 
 // gen/front_end/panels/common/stateChangesStatusBarPills.css.js
@@ -5568,7 +5721,29 @@ var stateChangesStatusBarPills_css_default = `/*
     flex: none;
     gap: var(--sys-size-2);
     padding-block: 0;
-    padding-inline-end: var(--sys-size-2);
+    padding-inline: 0 var(--sys-size-2);
+
+    &:has(> .pill-label:hover) {
+      background-color: var(--sys-color-state-hover-on-subtle);
+    }
+
+    &:has(> .pill-label:active) {
+      background-color: var(--sys-color-state-ripple-neutral-on-subtle);
+    }
+
+    &:has(> .pill-label:focus-visible) {
+      outline: var(--sys-size-2) solid var(--sys-color-state-focus-ring);
+      outline-offset: calc(-1 * var(--sys-size-2));
+    }
+  }
+
+  .pill-label {
+    all: unset;
+    align-self: stretch;
+    display: inline-flex;
+    align-items: center;
+    padding-inline-start: var(--sys-size-4);
+    cursor: pointer;
   }
 
   .more-pills,
@@ -5608,6 +5783,23 @@ var UIStrings9 = {
   stopCpuThrottling: "Stop CPU throttling",
   /**
    * @description Text of a pill in the status bar at the bottom of DevTools. The pill tells the user
+   * that the browser user agent string is overridden. The placeholder is the user agent preset name
+   * or "Custom".
+   * @example {Googlebot} PH1
+   */
+  userAgent: "User agent ({PH1})",
+  /**
+   * @description Label shown inside the user agent pill in the status bar at the bottom of DevTools
+   * when the overridden user agent string does not match a built-in preset.
+   */
+  customUserAgent: "Custom",
+  /**
+   * @description Tooltip and accessible name of the button in the user agent pill in the status bar
+   * at the bottom of DevTools. Clicking the button restores the default browser user agent.
+   */
+  resetUserAgent: "Reset user agent",
+  /**
+   * @description Text of a pill in the status bar at the bottom of DevTools. The pill tells the user
    * that the browser cache is disabled while DevTools is open.
    */
   cacheDisabled: "Cache disabled",
@@ -5627,10 +5819,20 @@ var UIStrings9 = {
    */
   enableJavaScript: "Enable JavaScript",
   /**
+   * @description Label of a menu item in a submenu in the status bar at the bottom of DevTools.
+   * Clicking it opens the panel or setting where the changed setting is configured.
+   */
+  inspectMenuItem: "Inspect",
+  /**
+   * @description Label of a menu item in a submenu in the status bar at the bottom of DevTools.
+   * Clicking it resets the changed setting back to its default value.
+   */
+  resetMenuItem: "Reset",
+  /**
    * @description Tooltip and accessible name of the button in the status bar at the bottom of DevTools.
    * The button opens a menu with the changed settings pills that do not fit.
    */
-  morePills: "More changed settings",
+  morePills: "Show more",
   /**
    * @description Text and tooltip of a button in the status bar at the bottom of DevTools. The button
    * changes all settings that have a pill in the status bar back to their default values.
@@ -5641,24 +5843,32 @@ var str_9 = i18n21.i18n.registerUIStrings("panels/common/StateChangesStatusBarPi
 var i18nString9 = i18n21.i18n.getLocalizedString.bind(void 0, str_9);
 var { classMap: classMap4, ref: ref3, repeat: repeat4 } = Directives6;
 var cpuThrottlingRateFormatter = i18n21.NumberFormatter.defineFormatter({ maximumFractionDigits: 1 });
-function showOverflowMenu(event, overflowPills) {
-  const target = event.currentTarget;
-  const rect = target.getBoundingClientRect();
-  const menu = new UI11.ContextMenu.ContextMenu(event, { x: rect.left, y: rect.bottom });
+function openShowMoreMenu(event, overflowPills, onOpen, onClosed) {
+  const button = event.currentTarget;
+  const rect = button.getBoundingClientRect();
+  const menu = new UI11.ContextMenu.ContextMenu(event, {
+    x: rect.left,
+    y: rect.bottom,
+    onSoftMenuClosed: onClosed
+  });
   for (const pill of overflowPills) {
-    menu.defaultSection().appendItem(pill.resetTitle, pill.onReset, {
+    const subMenu = menu.defaultSection().appendSubMenuItem(pill.title, false, pill.id);
+    subMenu.defaultSection().appendItem(i18nString9(UIStrings9.inspectMenuItem), pill.onReveal, {
+      jslogContext: "inspect"
+    });
+    subMenu.defaultSection().appendItem(i18nString9(UIStrings9.resetMenuItem), pill.onReset, {
       jslogContext: "reset"
     });
   }
+  onOpen();
   void menu.show();
 }
 var DEFAULT_VIEW10 = (input, output, target) => {
   const overflowPills = input.pills.slice(input.visiblePillCount);
   const focusableElements = [];
   const handlePillReset = (pill, index) => {
-    const currElement = focusableElements[index];
     const nextElement = focusableElements[index + 1];
-    if (currElement?.hasFocus() && nextElement instanceof HTMLElement) {
+    if (target.hasFocus() && nextElement instanceof HTMLElement) {
       nextElement.focus();
     }
     pill.onReset();
@@ -5668,7 +5878,7 @@ var DEFAULT_VIEW10 = (input, output, target) => {
   output.pillWidths = [];
   render11(html12`
     <style>${stateChangesStatusBarPills_css_default}</style>
-    ${input.pills.length === 0 ? nothing7 : html12`
+    ${input.pills.length === 0 ? nothing8 : html12`
       <div class="pills" ${ref3((element) => {
     output.pillsColumnGap = element ? () => parseFloat(getComputedStyle(element).columnGap) || 0 : void 0;
   })}>${repeat4(input.pills, (pill) => pill.id, (pill, index) => html12`
@@ -5680,7 +5890,16 @@ var DEFAULT_VIEW10 = (input, output, target) => {
   })}
           class=${classMap4({ "devtools-pill": true, pill: true, collapsed: index >= input.visiblePillCount })}
           jslog=${VisualLogging5.item(pill.id)}>
-          ${pill.title}
+          <button
+            class="pill-label"
+            type="button"
+            jslog=${VisualLogging5.action("reveal").track({ click: true })}
+            ${ref3((element) => {
+    if (index < input.visiblePillCount) {
+      focusableElements[index] = element;
+    }
+  })}
+            @click=${pill.onReveal}>${pill.title}</button>
           <devtools-button
             .iconName=${"cross"}
             .variant=${Buttons5.Button.Variant.ICON}
@@ -5688,11 +5907,6 @@ var DEFAULT_VIEW10 = (input, output, target) => {
             .title=${pill.resetTitle}
             .accessibleLabel=${pill.resetTitle}
             .jslogContext=${"reset"}
-            ${ref3((element) => {
-    if (index < input.visiblePillCount) {
-      focusableElements[index] = element;
-    }
-  })}
             @click=${() => handlePillReset(pill, index)}></devtools-button>
         </span>`)}</div>
       <devtools-button
@@ -5708,8 +5922,9 @@ var DEFAULT_VIEW10 = (input, output, target) => {
         .size=${Buttons5.Button.Size.SMALL}
         .title=${i18nString9(UIStrings9.morePills)}
         .accessibleLabel=${i18nString9(UIStrings9.morePills)}
+        .accessibleExpanded=${input.showMoreMenuOpen}
         .jslogContext=${"more"}
-        @click=${(event) => showOverflowMenu(event, overflowPills)}></devtools-button>
+        @click=${(event) => openShowMoreMenu(event, overflowPills, input.onShowMoreMenuOpen, input.onShowMoreMenuClosed)}></devtools-button>
       <devtools-button
         ${ref3((element) => {
     output.resetAllButtonWidth = element instanceof HTMLElement ? () => element.offsetWidth : void 0;
@@ -5727,6 +5942,10 @@ function pillTitle(state) {
   switch (state.kind) {
     case DevToolsState.State.StateKind.CPU_THROTTLING:
       return i18nString9(UIStrings9.cpuThrottling, { PH1: cpuThrottlingRateFormatter.format(Number(state.value)) });
+    case DevToolsState.State.StateKind.USER_AGENT: {
+      const preset = EmulationModel.UserAgentGroups.findUserAgentPreset(String(state.value));
+      return i18nString9(UIStrings9.userAgent, { PH1: preset?.title ?? i18nString9(UIStrings9.customUserAgent) });
+    }
     case DevToolsState.State.StateKind.CACHE_DISABLED:
       return i18nString9(UIStrings9.cacheDisabled);
     case DevToolsState.State.StateKind.JAVASCRIPT_DISABLED:
@@ -5739,6 +5958,8 @@ function pillResetTitle(state) {
   switch (state.kind) {
     case DevToolsState.State.StateKind.CPU_THROTTLING:
       return i18nString9(UIStrings9.stopCpuThrottling);
+    case DevToolsState.State.StateKind.USER_AGENT:
+      return i18nString9(UIStrings9.resetUserAgent);
     case DevToolsState.State.StateKind.CACHE_DISABLED:
       return i18nString9(UIStrings9.enableCache);
     case DevToolsState.State.StateKind.JAVASCRIPT_DISABLED:
@@ -5746,9 +5967,6 @@ function pillResetTitle(state) {
     default:
       Platform5.assertNever(state.kind, "Unknown state");
   }
-}
-function toPill(state, onReset) {
-  return { id: state.kind, title: pillTitle(state), resetTitle: pillResetTitle(state), onReset };
 }
 function countFittingPills(pillWidths, maxWidth, gap) {
   let usedWidth = 0;
@@ -5771,6 +5989,19 @@ var StateChangesStatusBarPills = class extends UI11.Widget.Widget {
     }
   });
   #visiblePillCount = Infinity;
+  #showMoreMenuOpen = false;
+  #onShowMoreMenuOpen = () => {
+    if (!this.#showMoreMenuOpen) {
+      this.#showMoreMenuOpen = true;
+      this.requestUpdate();
+    }
+  };
+  #onShowMoreMenuClosed = () => {
+    if (this.#showMoreMenuOpen) {
+      this.#showMoreMenuOpen = false;
+      this.requestUpdate();
+    }
+  };
   constructor(element, [stateManager], view = DEFAULT_VIEW10) {
     super(element);
     this.#view = view;
@@ -5788,7 +6019,13 @@ var StateChangesStatusBarPills = class extends UI11.Widget.Widget {
     super.willHide();
   }
   performUpdate() {
-    const pills = this.#stateManager.nonDefaultStates().map((state) => toPill(state, () => this.#stateManager.reset(state.kind)));
+    const pills = this.#stateManager.nonDefaultStates().map((state) => ({
+      id: state.kind,
+      title: pillTitle(state),
+      resetTitle: pillResetTitle(state),
+      onReveal: () => void this.#stateManager.reveal(state.kind),
+      onReset: () => this.#stateManager.reset(state.kind)
+    }));
     const onResetAll = () => {
       for (const pill of pills) {
         pill.onReset();
@@ -5796,7 +6033,18 @@ var StateChangesStatusBarPills = class extends UI11.Widget.Widget {
     };
     const renderView = () => {
       const visiblePillCount = Math.min(this.#visiblePillCount, pills.length);
-      this.#view({ pills, visiblePillCount, onResetAll }, this.#viewOutput, this.contentElement);
+      this.#view(
+        {
+          pills,
+          visiblePillCount,
+          showMoreMenuOpen: this.#showMoreMenuOpen,
+          onResetAll,
+          onShowMoreMenuOpen: this.#onShowMoreMenuOpen,
+          onShowMoreMenuClosed: this.#onShowMoreMenuClosed
+        },
+        this.#viewOutput,
+        this.contentElement
+      );
     };
     renderView();
     if (this.#updateVisiblePillCount()) {

@@ -10,7 +10,6 @@ import * as SDK from '../core/sdk/sdk.js';
 import * as DevToolsState from '../models/devtools_state/devtools_state.js';
 import { MockCDPConnection } from '../testing/MockCDPConnection.js';
 import { setupRuntimeHooks } from '../testing/RuntimeHelpers.js';
-import { DEFAULT_SETTING_REGISTRATIONS_FOR_TEST } from '../testing/SettingsHelpers.js';
 import { createTarget } from '../testing/TargetHelpers.js';
 import { TestUniverse } from '../testing/TestUniverse.js';
 import * as Foundation from './foundation.js';
@@ -21,7 +20,6 @@ describe('Universe', () => {
             syncedStorage: new Common.Settings.SettingsStorage({}),
             globalStorage: new Common.Settings.SettingsStorage({}),
             localStorage: new Common.Settings.SettingsStorage({}),
-            settingRegistrations: [...DEFAULT_SETTING_REGISTRATIONS_FOR_TEST],
         };
     }
     it('can be instantiated', () => {
@@ -273,6 +271,27 @@ describe('Universe', () => {
         universe.dispose();
         listener.resetHistory();
         universe.cpuThrottlingManager.setCPUThrottlingRate(4);
+        sinon.assert.notCalled(listener);
+    });
+    it('wires StateManager to user agent changes', () => {
+        const universe = new Foundation.Universe.Universe({
+            settingsCreationOptions: createSettingsCreationOptions(),
+            hostConfig: {},
+            inspectorFrontendHost: Host.InspectorFrontendHost.InspectorFrontendHostInstance,
+            supportsEmulation: false,
+        });
+        const listener = sinon.spy();
+        universe.stateManager.addEventListener("StateChanged" /* DevToolsState.State.Events.STATE_CHANGED */, listener);
+        universe.get(SDK.NetworkManager.MultitargetNetworkManager).setCustomUserAgentOverride('CustomAgent');
+        sinon.assert.calledOnce(listener);
+        assert.deepEqual(universe.stateManager.nonDefaultStates(), [
+            { kind: "user-agent" /* DevToolsState.State.StateKind.USER_AGENT */, value: 'CustomAgent', isDefault: false },
+        ]);
+        universe.stateManager.reset("user-agent" /* DevToolsState.State.StateKind.USER_AGENT */);
+        assert.deepEqual(universe.stateManager.nonDefaultStates(), []);
+        universe.dispose();
+        listener.resetHistory();
+        universe.get(SDK.NetworkManager.MultitargetNetworkManager).setCustomUserAgentOverride('CustomAgent');
         sinon.assert.notCalled(listener);
     });
 });

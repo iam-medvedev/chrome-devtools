@@ -1,11 +1,13 @@
+import type * as Platform from '../../../core/platform/platform.js';
 import type * as puppeteer from '../../../third_party/puppeteer/puppeteer.js';
-import type { UserFlow } from './Schema.js';
+import { type UserFlow } from './Schema.js';
 export interface AllowedNavigations {
     /** Origins of the URLs that have a non-opaque origin (for example, http: and https:). */
     origins: Set<string>;
     /** Complete URLs that have an opaque origin (for example, data:). */
     urls: Set<string>;
 }
+export declare function isDevToolsUrl(url: Platform.DevToolsPath.UrlString): boolean;
 /**
  * Collects the navigations that a replay of `flow` is allowed to make: all
  * URLs in the recording, plus `currentUrl` if an interactive step can run
@@ -27,6 +29,9 @@ export declare function isNavigationAllowed(url: string, allowed: AllowedNavigat
 export declare class NavigationGuard {
     #private;
     /**
+     * @param currentUrl The URL of the inspected page. It must come from the
+     * target info of the browser process. Do not use `page.url()`, because
+     * Puppeteer sets that value from CDP messages that the renderer writes.
      * @param onError The guard calls it each time it blocks a navigation or
      * cannot enable the interception.
      */
@@ -41,7 +46,8 @@ export declare class NavigationGuard {
     /**
      * Enables the guard on all frames of `guardedPage`. The guard also checks
      * the URLs that the frames have now, if `checkExistingFrames` is true or if
-     * a step can send input to the inspected page before the page navigates.
+     * a step can send input to the inspected page, or to a frame of the page,
+     * before the page navigates.
      * A later call with `checkExistingFrames` set to true does this check for a
      * page that has the guard already.
      */

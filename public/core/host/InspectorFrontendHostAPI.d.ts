@@ -420,9 +420,6 @@ export declare const enum EnumeratedHistogram {
     DeveloperResourceScheme = "DevTools.DeveloperResourceScheme",
     Language = "DevTools.Language",
     SyncSetting = "DevTools.SyncSetting",
-    RecordingReplayFinished = "DevTools.RecordingReplayFinished",
-    RecordingReplayStarted = "DevTools.RecordingReplayStarted",
-    RecordingToggled = "DevTools.RecordingToggled",
     SourcesPanelFileDebugged = "DevTools.SourcesPanelFileDebugged",
     SourcesPanelFileOpened = "DevTools.SourcesPanelFileOpened",
     NetworkPanelResponsePreviewOpened = "DevTools.NetworkPanelResponsePreviewOpened",
@@ -439,6 +436,7 @@ export declare const enum EnumeratedHistogram {
     AiClientRequestResultCodeGenerate = "DevTools.AiClient.RequestResult.CodeGenerate",
     AiClientRequestResultConsoleInsights = "DevTools.AiClient.RequestResult.ConsoleInsights",
     AiClientRequestResultConversationSummary = "DevTools.AiClient.RequestResult.ConversationSummary",
-    AiClientRequestResultPerformanceAnnotations = "DevTools.AiClient.RequestResult.PerformanceAnnotations"
+    AiClientRequestResultPerformanceAnnotations = "DevTools.AiClient.RequestResult.PerformanceAnnotations",
+    AiAssistanceOptIn = "DevTools.AiAssistance.OptIn"
 }
 export {};

@@ -1,7 +1,7 @@
 // Copyright 2020 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-/* eslint-disable @devtools/no-imperative-dom-api */
+/* eslint-disable @devtools/no-imperative-dom-api, @devtools/no-lit-render-outside-of-view */
 /*
  * Copyright (C) 2008 Apple Inc. All Rights Reserved.
  *
@@ -30,10 +30,11 @@ import '../../ui/legacy/legacy.js';
 import * as Common from '../../core/common/common.js';
 import * as i18n from '../../core/i18n/i18n.js';
 import * as SDK from '../../core/sdk/sdk.js';
+import * as Buttons from '../../ui/components/buttons/buttons.js';
 import { createIcon } from '../../ui/kit/kit.js';
 import objectValueStyles from '../../ui/legacy/components/object_ui/objectValue.css.js';
 import * as UI from '../../ui/legacy/legacy.js';
-import { render } from '../../ui/lit/lit.js';
+import { html, render } from '../../ui/lit/lit.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
 import { DetachedElementsProfileHeader, DetachedElementsProfileType, DetachedElementsProfileView, } from './HeapDetachedElementsView.js';
 import heapProfilerStyles from './heapProfiler.css.js';
@@ -76,6 +77,7 @@ const UIStrings = {
 };
 const str_ = i18n.i18n.registerUIStrings('panels/profiler/ProfilesPanel.ts', UIStrings);
 const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
+const { bindToAction } = UI.UIUtils;
 function createSidebarTreeElement(profiler, dataDisplayDelegate) {
     if (profiler instanceof HeapProfileHeader) {
         return new ProfileSidebarTreeElement(dataDisplayDelegate, profiler, 'heap-snapshot-sidebar-tree-item');
@@ -103,7 +105,11 @@ export class ProfilesPanel extends UI.Panel.PanelWithSidebar {
     profileViews;
     toolbarElement;
     toggleRecordAction;
-    toggleRecordButton;
+    #sidebarToolbarContainer = document.createElement('div');
+    #recordButtonTitle;
+    #recordButtonEnabled;
+    #recordButtonToggled;
+    #fileSelectorElement;
     #saveToFileAction;
     profileViewToolbar;
     profileGroups;
@@ -111,7 +117,6 @@ export class ProfilesPanel extends UI.Panel.PanelWithSidebar {
     visibleView;
     profileToView;
     typeIdToSidebarSection;
-    fileSelectorElement;
     selectedProfileType;
     static #registry = null;
     static get registry() {
@@ -124,6 +129,9 @@ export class ProfilesPanel extends UI.Panel.PanelWithSidebar {
             };
         }
         return ProfilesPanel.#registry;
+    }
+    static resetRegistryForTest() {
+        ProfilesPanel.#registry = null;
     }
     constructor(name, recordingActionId) {
         super(name);
@@ -145,23 +153,13 @@ export class ProfilesPanel extends UI.Panel.PanelWithSidebar {
         this.toolbarElement.classList.add('profiles-toolbar');
         mainContainer.element.insertBefore(this.toolbarElement, mainContainer.element.firstChild);
         this.panelSidebarElement().classList.add('profiles-tree-sidebar');
-        const toolbarContainerLeft = document.createElement('div');
-        toolbarContainerLeft.classList.add('profiles-toolbar');
-        toolbarContainerLeft.setAttribute('jslog', `${VisualLogging.toolbar('profiles-sidebar')}`);
-        this.panelSidebarElement().insertBefore(toolbarContainerLeft, this.panelSidebarElement().firstChild);
-        const toolbar = toolbarContainerLeft.createChild('devtools-toolbar');
-        toolbar.wrappable = true;
+        this.panelSidebarElement().insertBefore(this.#sidebarToolbarContainer, this.panelSidebarElement().firstChild);
         this.toggleRecordAction = UI.ActionRegistry.ActionRegistry.instance().getAction(recordingActionId);
-        this.toggleRecordButton = UI.Toolbar.Toolbar.createActionButton(this.toggleRecordAction);
-        toolbar.appendToolbarItem(this.toggleRecordButton);
-        toolbar.appendToolbarItem(UI.Toolbar.Toolbar.createActionButton('profiler.clear-all'));
-        toolbar.appendSeparator();
-        toolbar.appendToolbarItem(UI.Toolbar.Toolbar.createActionButton('profiler.load-from-file'));
+        this.#recordButtonTitle = this.toggleRecordAction.title();
+        this.#recordButtonEnabled = this.toggleRecordAction.enabled();
+        this.#recordButtonToggled = this.toggleRecordAction.toggled();
         this.#saveToFileAction = UI.ActionRegistry.ActionRegistry.instance().getAction('profiler.save-to-file');
         this.#saveToFileAction.setEnabled(false);
-        toolbar.appendToolbarItem(UI.Toolbar.Toolbar.createActionButton(this.#saveToFileAction));
-        toolbar.appendSeparator();
-        toolbar.appendToolbarItem(UI.Toolbar.Toolbar.createActionButton('components.collect-garbage'));
         this.profileViewToolbar = this.toolbarElement.createChild('devtools-toolbar');
         this.profileViewToolbar.wrappable = true;
         this.profileViewToolbar.setAttribute('jslog', `${VisualLogging.toolbar('profile-view')}`);
@@ -177,11 +175,47 @@ export class ProfilesPanel extends UI.Panel.PanelWithSidebar {
         this.launcherView.restoreSelectedProfileType();
         this.profilesItemTreeElement.select();
         this.showLauncherView();
-        this.createFileSelectorElement();
+        this.requestUpdate();
         SDK.TargetManager.TargetManager.instance().addEventListener("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */, this.onSuspendStateChanged, this);
         UI.Context.Context.instance().addFlavorChangeListener(SDK.CPUProfilerModel.CPUProfilerModel, this.updateProfileTypeSpecificUI, this);
         UI.Context.Context.instance().addFlavorChangeListener(SDK.HeapProfilerModel.HeapProfilerModel, this.updateProfileTypeSpecificUI, this);
     }
+    performUpdate() {
+        const iconName = this.toggleRecordAction.icon() ?? '';
+        const recordButtonData = {
+            variant: "icon_toggle" /* Buttons.Button.Variant.ICON_TOGGLE */,
+            iconName,
+            toggledIconName: this.toggleRecordAction.toggledIcon() ?? iconName,
+            toggleType: this.toggleRecordAction.toggleWithRedColor() ? "red-toggle" /* Buttons.Button.ToggleType.RED */ : "primary-toggle" /* Buttons.Button.ToggleType.PRIMARY */,
+            toggled: this.#recordButtonToggled,
+            toggleOnClick: false,
+            disabled: !this.#recordButtonEnabled,
+        };
+        // clang-format off
+        render(html `
+          <devtools-toolbar wrappable>
+            <devtools-button .title=${this.#recordButtonTitle}
+                             .accessibleLabel=${this.#recordButtonTitle}
+                             .data=${recordButtonData}
+                             jslog=${VisualLogging.toggle().track({ click: true }).context(this.toggleRecordAction.id())}
+                             @click=${this.#onToggleRecord}></devtools-button>
+            <devtools-button ${bindToAction('profiler.clear-all')}></devtools-button>
+            <div class="toolbar-divider"></div>
+            <devtools-button ${bindToAction('profiler.load-from-file')}></devtools-button>
+            <devtools-button ${bindToAction('profiler.save-to-file')}></devtools-button>
+            <div class="toolbar-divider"></div>
+            <devtools-button ${bindToAction('components.collect-garbage')}></devtools-button>
+          </devtools-toolbar>`, this.#sidebarToolbarContainer, {
+            container: {
+                classes: ['profiles-toolbar'],
+                attributes: { jslog: `${VisualLogging.toolbar('profiles-sidebar')}` },
+            },
+        });
+        // clang-format on
+    }
+    #onToggleRecord = () => {
+        void this.toggleRecordAction.execute();
+    };
     get profileTypes() {
         return Object.values(ProfilesPanel.registry);
     }
@@ -201,19 +235,11 @@ export class ProfilesPanel extends UI.Panel.PanelWithSidebar {
         const visibleView = this.visibleView;
         return visibleView?.searchableView ? visibleView.searchableView() : null;
     }
-    createFileSelectorElement() {
-        if (this.fileSelectorElement) {
-            this.element.removeChild(this.fileSelectorElement);
-        }
-        this.fileSelectorElement = UI.UIUtils.createFileSelectorElement(this.loadFromFile.bind(this));
-        this.element.appendChild(this.fileSelectorElement);
-    }
     findProfileTypeByExtension(fileName) {
         return this.profileTypes.find(type => Boolean(type.fileExtension()) && fileName.endsWith(type.fileExtension() || '')) ||
             null;
     }
     async loadFromFile(file) {
-        this.createFileSelectorElement();
         const profileType = this.findProfileTypeByExtension(file.name);
         if (!profileType) {
             const extensions = new Set(this.profileTypes.map(type => type.fileExtension()).filter(ext => ext));
@@ -263,15 +289,18 @@ export class ProfilesPanel extends UI.Panel.PanelWithSidebar {
         const enable = toggled || (!SDK.TargetManager.TargetManager.instance().allTargetsSuspended() && hasSelectedTarget);
         this.toggleRecordAction.setEnabled(enable);
         this.toggleRecordAction.setToggled(toggled);
+        this.#recordButtonEnabled = enable;
+        this.#recordButtonToggled = toggled;
         if (enable) {
-            this.toggleRecordButton.setTitle(this.selectedProfileType ? this.selectedProfileType.buttonTooltip : '');
+            this.#recordButtonTitle = this.selectedProfileType ? this.selectedProfileType.buttonTooltip : '';
         }
         else {
-            this.toggleRecordButton.setTitle(UI.UIUtils.anotherProfilerActiveLabel());
+            this.#recordButtonTitle = UI.UIUtils.anotherProfilerActiveLabel();
         }
         if (this.selectedProfileType) {
             this.launcherView.updateProfileType(this.selectedProfileType, enable);
         }
+        this.requestUpdate();
     }
     profileBeingRecordedRemoved() {
         this.updateToggleRecordAction(false);
@@ -282,9 +311,6 @@ export class ProfilesPanel extends UI.Panel.PanelWithSidebar {
         this.updateProfileTypeSpecificUI();
     }
     updateProfileTypeSpecificUI() {
-        if (this.selectedProfileType?.isInstantProfile()) {
-            this.toggleRecordButton.toggleOnClick(false);
-        }
         this.updateToggleRecordAction(this.toggleRecordAction.toggled());
     }
     reset() {
@@ -330,7 +356,8 @@ export class ProfilesPanel extends UI.Panel.PanelWithSidebar {
         }
     }
     showLoadFromFileDialog() {
-        this.fileSelectorElement.click();
+        this.#fileSelectorElement = UI.UIUtils.createFileSelectorElement(this.loadFromFile.bind(this));
+        this.#fileSelectorElement.click();
     }
     addProfileHeader(profile) {
         const profileType = profile.profileType();
@@ -379,7 +406,6 @@ export class ProfilesPanel extends UI.Panel.PanelWithSidebar {
         }
         this.profileViewToolbar.removeToolbarItems();
         void view.toolbarItems().then(items => {
-            // eslint-disable-next-line @devtools/no-lit-render-outside-of-view
             render(items, this.profileViewToolbar);
         });
         return view;
@@ -416,6 +442,7 @@ export class ProfilesPanel extends UI.Panel.PanelWithSidebar {
     wasShown() {
         super.wasShown();
         UI.Context.Context.instance().setFlavor(ProfilesPanel, this);
+        this.requestUpdate();
     }
     willHide() {
         UI.Context.Context.instance().setFlavor(ProfilesPanel, null);

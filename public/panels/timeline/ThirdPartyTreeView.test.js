@@ -56,12 +56,21 @@ describe('Third party tree', function () {
         treeView.activeSelection = sel;
         const tree = treeView.buildTree();
         const topNodesIterator = [...tree.children().values()].flat().sort((a, b) => b.selfTime - a.selfTime);
+        function renderSiteCell(gridNode) {
+            gridNode.dataGrid = treeView.dataGrid;
+            gridNode.parent = treeView.dataGrid.rootNode();
+            const tr = document.createElement('tr');
+            gridNode.createCells(tr);
+            const cell = tr.querySelector('td.site-column');
+            assert.exists(cell);
+            return cell;
+        }
         // Node with first party
         let node = topNodesIterator[0];
         assert.strictEqual(node.id.toString(), 'localhost');
         assert.strictEqual(node.selfTime, 1008451);
         let gridNode = new Timeline.TimelineTreeView.TreeGridNode(node, node.totalTime, node.selfTime, node.totalTime, treeView);
-        let entity = gridNode?.createCell('site');
+        let entity = renderSiteCell(gridNode);
         let gotBadgeName = entity.querySelector('.entity-badge')?.textContent || '';
         assert.strictEqual(gotBadgeName, '1st party');
         // Node with ext
@@ -70,7 +79,7 @@ describe('Third party tree', function () {
         assert.strictEqual(node.selfTime, 2532);
         gridNode =
             new Timeline.TimelineTreeView.TreeGridNode(node, node.totalTime, node.selfTime, node.totalTime, treeView);
-        entity = gridNode?.createCell('site');
+        entity = renderSiteCell(gridNode);
         gotBadgeName = entity.querySelector('.entity-badge')?.textContent || '';
         assert.strictEqual(gotBadgeName, 'Extension');
         // Node for third party origin (network request only, so 0 CPU selfTime)
@@ -80,7 +89,7 @@ describe('Third party tree', function () {
         assert.isAbove(node.transferSize, 0);
         gridNode =
             new Timeline.TimelineTreeView.TreeGridNode(node, node.totalTime, node.selfTime, node.totalTime, treeView);
-        entity = gridNode?.createCell('site');
+        entity = renderSiteCell(gridNode);
         gotBadgeName = entity.querySelector('.entity-badge')?.textContent || '';
         assert.strictEqual(gotBadgeName, ''); // no badge
     });

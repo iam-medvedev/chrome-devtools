@@ -2,7 +2,7 @@ import '../../ui/legacy/legacy.js';
 import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as UI from '../../ui/legacy/legacy.js';
-import { AnimationGroupPreviewUI } from './AnimationGroupPreviewUI.js';
+import * as PanelsCommon from '../common/common.js';
 import { AnimationUI } from './AnimationUI.js';
 interface ToolbarViewInput {
     selectedPlaybackRate: number;
@@ -12,6 +12,36 @@ interface ToolbarViewInput {
     onClearClick: () => void;
     onTogglePauseAllClick: () => void;
     onSetPlaybackRateClick: (playbackRate: number) => void;
+}
+export interface PreviewViewInput {
+    animationGroup: SDK.AnimationModel.AnimationGroup;
+    label: string;
+    selected: boolean;
+    paused: boolean;
+    focusable: boolean;
+    onRemoveAnimationGroup: () => void;
+    onSelectAnimationGroup: () => void;
+    onFocusNextGroup: () => void;
+    onFocusPreviousGroup: () => void;
+}
+export interface GridLabel {
+    x: number;
+    text: string;
+}
+export interface AnimationRowViewInput {
+    key: string;
+    createAnimationUI: (container: HTMLElement) => void;
+}
+export interface NodeRowViewInput {
+    key: number;
+    /** `undefined` while the node is being resolved, `null` if it could not be resolved. */
+    node: SDK.DOMModel.DOMNode | null | undefined;
+    linkOptions: PanelsCommon.DOMLinkifier.Options;
+    backendNodeId?: string;
+    targetId?: string;
+    removed: boolean;
+    selected: boolean;
+    animations: AnimationRowViewInput[];
 }
 interface ToolbarViewOutput {
     focusClearButton?: () => void;
@@ -23,7 +53,6 @@ export declare class AnimationTimeline extends UI.Widget.VBox implements SDK.Tar
     static instance(opts?: {
         forceNew: boolean;
     }): AnimationTimeline;
-    get previewMap(): Map<SDK.AnimationModel.AnimationGroup, AnimationGroupPreviewUI>;
     get uiAnimations(): AnimationUI[];
     get groupBuffer(): SDK.AnimationModel.AnimationGroup[];
     wasShown(): void;
@@ -34,9 +63,8 @@ export declare class AnimationTimeline extends UI.Widget.VBox implements SDK.Tar
     private addEventListeners;
     private removeEventListeners;
     private nodeChanged;
-    private createScrubber;
+    performUpdate(): void;
     private performToolbarViewUpdate;
-    private createHeader;
     private setPlaybackRate;
     private controlButtonToggle;
     private updateControlButton;
@@ -65,7 +93,7 @@ export declare class AnimationTimeline extends UI.Widget.VBox implements SDK.Tar
     private addAnimation;
     private markNodeAsRemoved;
     private hasAnimationGroupActiveNodes;
-    private renderGrid;
+    private computeGrid;
     scheduleRedraw(): void;
     private render;
     onResize(): void;
@@ -81,15 +109,24 @@ export declare class AnimationTimeline extends UI.Widget.VBox implements SDK.Tar
     private scrubberDragEnd;
 }
 export declare const GlobalPlaybackRates: number[];
+export declare const enum ControlState {
+    PLAY = "play-outline",
+    REPLAY = "replay-outline",
+    PAUSE = "pause-outline"
+}
+/**
+ * Presentation state of the timeline row for a single animated DOM node.
+ */
 export declare class NodeUI {
     #private;
-    element: HTMLDivElement;
-    constructor(_animationEffect: SDK.AnimationModel.AnimationEffect);
+    /** The node rendered in the description, `undefined` while unresolved. */
+    get resolvedNode(): SDK.DOMModel.DOMNode | null | undefined;
+    addAnimation(animation: SDK.AnimationModel.AnimationImpl, createAnimationUI: (container: HTMLElement) => void): void;
     nodeResolved(node: SDK.DOMModel.DOMNode | null): void;
-    createNewRow(): Element;
     nodeRemoved(): void;
     hasActiveNode(): boolean;
     nodeChanged(): void;
+    toViewInput(key: number): NodeRowViewInput;
 }
 export declare class StepTimingFunction {
     steps: number;

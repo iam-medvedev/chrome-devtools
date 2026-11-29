@@ -284,6 +284,22 @@ export class NetworkPersistenceManager extends Common.ObjectWrapper.ObjectWrappe
         }
         return uiSourceCode;
     }
+    /**
+     * Returns the host an override file belongs to, read from the first segment of its path in the
+     * overrides folder (e.g. `example.com` for `<overrides>/example.com/app.js`), or null if the
+     * UISourceCode is not in the overrides folder. Returns an empty string if no host can be read.
+     */
+    hostForOverrideFile(uiSourceCode) {
+        if (!this.#project || uiSourceCode.project() !== this.#project) {
+            return null;
+        }
+        const [firstPart] = FileSystemWorkspaceBinding.relativePath(uiSourceCode);
+        if (!firstPart) {
+            return '';
+        }
+        // Decode twice, see patternForFileSystemUISourceCode.
+        return this.decodeLocalPathToUrlPath(this.decodeLocalPathToUrlPath(firstPart));
+    }
     decodeLocalPathToUrlPath(path) {
         try {
             return unescape(path);
@@ -374,7 +390,34 @@ export class NetworkPersistenceManager extends Common.ObjectWrapper.ObjectWrappe
         if (Bindings.NetworkProject.NetworkProject.isSourceURLSynthesized(uiSourceCode)) {
             return false;
         }
+        // A service worker can synthesize arbitrary bytes for a cross-origin request URL.
+        // Persisting that response would plant an override for the target origin (b/573265518).
+        if (this.#isCrossOriginServiceWorkerResource(uiSourceCode)) {
+            return false;
+        }
         return true;
+    }
+    #isCrossOriginServiceWorkerRequest(request) {
+        if (!request?.fetchedViaServiceWorker) {
+            return false;
+        }
+        return !request.requestURLSecurityOrigin().isSameOriginWith(request.initiatorSecurityOrigin());
+    }
+    #isCrossOriginServiceWorkerResource(uiSourceCode) {
+        const urlWithoutHash = Common.ParsedURL.ParsedURL.urlWithoutHash(uiSourceCode.url());
+        const target = Bindings.NetworkProject.NetworkProject.targetForUISourceCode(uiSourceCode);
+        const networkManagers = target ? [target.model(SDK.NetworkManager.NetworkManager)].filter((model) => model !== null) :
+            this.#targetManager.models(SDK.NetworkManager.NetworkManager);
+        for (const networkManager of networkManagers) {
+            if (networkManager.requestsForURL(urlWithoutHash)
+                .some(request => this.#isCrossOriginServiceWorkerRequest(request))) {
+                return true;
+            }
+        }
+        const resource = target ?
+            target.model(SDK.ResourceTreeModel.ResourceTreeModel)?.mainFrame?.resourceForURL(urlWithoutHash) ?? null :
+            Bindings.ResourceUtils.resourceForURL(urlWithoutHash);
+        return this.#isCrossOriginServiceWorkerRequest(resource?.request);
     }
     /**
      * Whether the contents of `uiSourceCode` may be written into the overrides folder.

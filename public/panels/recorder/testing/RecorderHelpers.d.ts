@@ -49,6 +49,11 @@ export interface MockTarget {
 export interface RecordingPlayerMocks {
     /** The `send` method of the CDP session of the mock page. */
     send: sinon.SinonStub;
+    /**
+     * Sets the URL that the browser process reports for the inspected page in
+     * the target info. The default value is an empty string.
+     */
+    setTargetUrl(url: string): void;
     /** The `blockPageInput` method of the mock Puppeteer connection. */
     blockPageInput: sinon.SinonStub;
     /** The tab session, which is the parent of the CDP session of the mock page. */

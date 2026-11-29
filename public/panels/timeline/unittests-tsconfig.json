@@ -55,6 +55,7 @@
     "../../../../../../front_end/panels/timeline/ModificationsManager.test.ts",
     "../../../../../../front_end/panels/timeline/RecordingMetadata.test.ts",
     "../../../../../../front_end/panels/timeline/SaveFileFormatter.test.ts",
+    "../../../../../../front_end/panels/timeline/TargetForEvent.test.ts",
     "../../../../../../front_end/panels/timeline/ThirdPartyTreeView.test.ts",
     "../../../../../../front_end/panels/timeline/TimelineCommentContext.test.ts",
     "../../../../../../front_end/panels/timeline/TimelineCommentController.test.ts",
@@ -73,6 +74,7 @@
     "../../../../../../front_end/panels/timeline/TimelinePaintProfilerView.test.ts",
     "../../../../../../front_end/panels/timeline/TimelinePanel.test.ts",
     "../../../../../../front_end/panels/timeline/TimelineSelection.test.ts",
+    "../../../../../../front_end/panels/timeline/TimelineSelectorStatsView.test.ts",
     "../../../../../../front_end/panels/timeline/TimelineTreeView.test.ts",
     "../../../../../../front_end/panels/timeline/TimelineUIUtils.test.ts",
     "../../../../../../front_end/panels/timeline/TraceSnapshotHarness.ts",
@@ -172,6 +174,9 @@
     },
     {
       "path": "../../ui/visual_logging/bundle-tsconfig.ref.json"
+    },
+    {
+      "path": "../utils/bundle-tsconfig.ref.json"
     },
     {
       "path": "components/bundle-tsconfig.ref.json"

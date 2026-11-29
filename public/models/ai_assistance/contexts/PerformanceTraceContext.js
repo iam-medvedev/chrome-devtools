@@ -6,6 +6,7 @@ import * as Tracing from '../../../services/tracing/tracing.js';
 import * as Bindings from '../../bindings/bindings.js';
 import * as SourceMapScopes from '../../source_map_scopes/source_map_scopes.js';
 import * as Trace from '../../trace/trace.js';
+import * as Workspace from '../../workspace/workspace.js';
 import { ConversationContext, } from '../agents/AiAgent.js';
 import { PerformanceInsightFormatter, } from '../data_formatters/PerformanceInsightFormatter.js';
 import { PerformanceTraceFormatter } from '../data_formatters/PerformanceTraceFormatter.js';
@@ -59,8 +60,9 @@ export class PerformanceTraceContext extends ConversationContext {
      * code from source maps using the active page target.
      *
      * Note: Function code resolution from source maps is only supported for fresh
-     * recordings (recorded in the current session on the active target page). For
-     * imported traces, it returns null to prevent mismatched source resolution.
+     * recordings (recorded in the current session on the active target page) and
+     * same-origin or mapped sources permitted by `canAccessFunctionSource()`. For imported traces
+     * or inaccessible origins, it returns null.
      */
     createFormatter() {
         const focus = this.#focus;
@@ -68,10 +70,14 @@ export class PerformanceTraceContext extends ConversationContext {
         const formatter = new PerformanceTraceFormatter(focus);
         const isFresh = this.#freshRecordingTracker.recordingIsFresh(focus.parsedTrace);
         formatter.resolveFunctionCode = async (url, line, column) => {
-            if (!target || !isFresh) {
+            if (!target || !isFresh || !this.canAccessFunctionSource(url)) {
                 return null;
             }
-            return await SourceMapScopes.FunctionCodeResolver.getFunctionCodeFromLocation(target, url, line, column, this.#debuggerWorkspaceBinding, { contextLength: 200, contextLineLength: 5, appendProfileData: true });
+            const code = await SourceMapScopes.FunctionCodeResolver.getFunctionCodeFromLocation(target, url, line, column, this.#debuggerWorkspaceBinding, { contextLength: 200, contextLineLength: 5, appendProfileData: true });
+            if (code && !this.#canAccessOrigin(code.functionBounds.uiSourceCode.securityOrigin())) {
+                return null;
+            }
+            return code;
         };
         return formatter;
     }
@@ -91,8 +97,45 @@ export class PerformanceTraceContext extends ConversationContext {
      * @returns `true` if the resource is same-origin with the trace and not a `file://` URL; otherwise `false`.
      */
     canAccessResource(url) {
+        return this.#canAccessOrigin(SDK.SecurityOrigin.SecurityOrigin.create(url));
+    }
+    /**
+     * Checks whether the AI can resolve function source code at the specified URL.
+     *
+     * Allows URLs that pass `canAccessResource(url)` as well as authored source-map
+     * URLs (such as `webpack:///src/app.ts`) backed by a `Network` project
+     * `UISourceCode` on the active `primaryPageTarget()` whose `securityOrigin()`
+     * matches the trace origin on a fresh, non-opaque, non-`file:` recording.
+     */
+    canAccessFunctionSource(url) {
+        if (this.canAccessResource(url)) {
+            return true;
+        }
         const traceOrigin = this.getOrigin();
-        const targetOrigin = SDK.SecurityOrigin.SecurityOrigin.create(url);
+        if (this.isImported() || traceOrigin.isOpaque() || traceOrigin.isFile()) {
+            return false;
+        }
+        if (SDK.SecurityOrigin.SecurityOrigin.create(url).isFile()) {
+            return false;
+        }
+        const target = this.#targetManager.primaryPageTarget();
+        if (!target) {
+            return false;
+        }
+        const projects = this.#debuggerWorkspaceBinding.workspace.projectsForType(Workspace.Workspace.projectTypes.Network);
+        for (const project of projects) {
+            if (Bindings.NetworkProject.NetworkProject.getTargetForProject(project) !== target) {
+                continue;
+            }
+            const uiSourceCode = project.uiSourceCodeForURL(url);
+            if (uiSourceCode) {
+                return this.#canAccessOrigin(uiSourceCode.securityOrigin());
+            }
+        }
+        return false;
+    }
+    #canAccessOrigin(targetOrigin) {
+        const traceOrigin = this.getOrigin();
         // We explicitly block all file:// URLs even if same-origin (b/523743289).
         // Allowing local file access in trace AI risks leaking local system files
         // (such as /etc/passwd) via prompt injection across filesystem edge cases.
@@ -104,12 +147,15 @@ export class PerformanceTraceContext extends ConversationContext {
     /**
      * Returns the security origin for the performance trace.
      *
-     * Live traces use the origin of the main frame URL.
+     * If the recorded main frame had an opaque origin (for example, a CSP-sandboxed
+     * document whose URL still has an `https:` scheme), this method returns a unique
+     * opaque origin so the trace does not inherit the URL's tuple origin.
      *
-     * Imported traces use a custom scheme (`imported-trace://${host}`) to isolate
-     * them from live pages (such as `https://${host}`). This isolation prevents
-     * cross-origin prompt injection and requires a new conversation when switching
-     * between imported traces and live pages.
+     * Otherwise, live traces use the origin of the main frame URL, and imported
+     * traces use a custom scheme (`imported-trace://${host}`) to isolate them from
+     * live pages (such as `https://${host}`). This isolation prevents cross-origin
+     * prompt injection and requires a new conversation when switching between
+     * imported traces and live pages.
      *
      * If an imported trace origin does not contain a host, this method returns a
      * unique opaque origin.
@@ -118,7 +164,10 @@ export class PerformanceTraceContext extends ConversationContext {
      */
     getOrigin() {
         if (!this.#origin) {
-            if (this.isImported()) {
+            if (this.#focus.parsedTrace.data.Meta.mainFrameIsOpaqueOrigin) {
+                this.#origin = SDK.SecurityOrigin.SecurityOrigin.createUniqueOpaque();
+            }
+            else if (this.isImported()) {
                 this.#origin = SDK.SecurityOrigin.SecurityOrigin.createForImportedTrace(this.#focus.parsedTrace.data.Meta.mainFrameURL);
             }
             else {

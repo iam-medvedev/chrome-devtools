@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { after, beforeEach, describe, it } from 'mocha';
+import { after, afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
@@ -27,6 +27,7 @@ describe('AiConversation', () => {
     });
     let universe;
     beforeEach(() => {
+        AiAssistance.ListSources.ListSourcesTool.reset();
         universe = new TestUniverse();
         const { targetManager, workspace, settings, networkLog, ignoreListManager, debuggerWorkspaceBinding } = universe;
         sinon.stub(Workspace.Workspace.WorkspaceImpl, 'instance').returns(workspace);
@@ -36,6 +37,9 @@ describe('AiConversation', () => {
         sinon.stub(Workspace.IgnoreListManager.IgnoreListManager, 'instance').returns(ignoreListManager);
         sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
             .returns(debuggerWorkspaceBinding);
+    });
+    afterEach(() => {
+        AiAssistance.ListSources.ListSourcesTool.reset();
     });
     it('should be able to switch agent type based on context', async () => {
         updateHostConfig({ devToolsAiAssistanceContextSelectionAgent: { enabled: true } });
@@ -251,6 +255,61 @@ describe('AiConversation', () => {
         sinon.assert.calledOnce(aidaClient.doConversation);
         assert.isTrue(aidaClient.doConversation.firstCall.firstArg.metadata?.disable_user_content_logging);
     });
+    it('disables server-side logging after a V2 cookie tool call', async () => {
+        updateHostConfig({
+            devToolsAiV2Architecture: { enabled: true },
+            aidaAvailability: { disallowLogging: false },
+        });
+        const url = Platform.DevToolsPath.urlString `https://example.com/`;
+        const target = universe.createTarget({ url });
+        target.setInspectedURL(url);
+        const aidaClient = mockAidaClient([
+            [{
+                    explanation: '',
+                    functionCalls: [{ name: 'learnSkills', args: { skills: ['storage'] } }],
+                }],
+            [{
+                    explanation: '',
+                    functionCalls: [{ name: 'listCookies', args: {} }],
+                }],
+            [{ explanation: 'Cookies listed.' }],
+        ]);
+        const conversation = new AiAssistance.AiConversation.AiConversation({
+            type: "none" /* AiAssistance.AiHistoryStorage.ConversationType.NONE */,
+            aidaClient,
+        });
+        assert.isTrue(conversation.serverSideLoggingAllowed);
+        await Array.fromAsync(conversation.run('list cookies'));
+        sinon.assert.callCount(aidaClient.doConversation, 3);
+        assert.isFalse(aidaClient.doConversation.firstCall.firstArg.metadata?.disable_user_content_logging);
+        assert.isFalse(aidaClient.doConversation.secondCall.firstArg.metadata?.disable_user_content_logging);
+        assert.isTrue(aidaClient.doConversation.thirdCall.firstArg.metadata?.disable_user_content_logging);
+        assert.isFalse(conversation.serverSideLoggingAllowed);
+    });
+    it('always disables server-side logging when restoring a historic conversation', () => {
+        updateHostConfig({
+            aidaAvailability: { disallowLogging: false },
+        });
+        const restored = AiAssistance.AiConversation.AiConversation.fromSerializedConversation({
+            id: 'historic-id',
+            type: "freestyler" /* AiAssistance.AiHistoryStorage.ConversationType.STYLING */,
+            history: [],
+        });
+        assert.isFalse(restored.serverSideLoggingAllowed);
+    });
+    it('keeps server-side logging disabled when started under disallowLogging: true', () => {
+        updateHostConfig({
+            aidaAvailability: { disallowLogging: true },
+        });
+        const conversation = new AiAssistance.AiConversation.AiConversation({
+            type: "freestyler" /* AiAssistance.AiHistoryStorage.ConversationType.STYLING */,
+        });
+        assert.isFalse(conversation.serverSideLoggingAllowed);
+        updateHostConfig({
+            aidaAvailability: { disallowLogging: false },
+        });
+        assert.isFalse(conversation.serverSideLoggingAllowed);
+    });
     it('should be able to switch agent type when context is removed', async () => {
         updateHostConfig({ devToolsAiAssistanceContextSelectionAgent: { enabled: true } });
         const conversation = new AiAssistance.AiConversation.AiConversation({ type: "freestyler" /* AiAssistance.AiHistoryStorage.ConversationType.STYLING */ });
@@ -270,6 +329,7 @@ describe('AiConversation', () => {
             type: () => Workspace.Workspace.projectTypes.Network,
             uiSourceCodes: () => [file],
             fullDisplayName: () => 'script.js',
+            mimeType: () => 'application/javascript',
         };
         const file = new Workspace.UISourceCode.UISourceCode(project, Platform.DevToolsPath.urlString `https://example.com/script.js`, Common.ResourceType.resourceTypes.Script);
         sinon.stub(workspace, 'projects').returns([project]);

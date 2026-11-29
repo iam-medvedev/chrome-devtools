@@ -24,12 +24,27 @@ __export(NavigationGuard_exports, {
   NavigationGuard: () => NavigationGuard,
   collectAllowedNavigations: () => collectAllowedNavigations,
   hasSubframeSteps: () => hasSubframeSteps,
+  isDevToolsUrl: () => isDevToolsUrl,
   isNavigationAllowed: () => isNavigationAllowed
 });
 import * as Common from "../../../core/common/common.js";
+
+// ../../front_end/panels/recorder/models/Schema.ts
+var Schema_exports = {};
+__export(Schema_exports, {
+  AssertedEventType: () => AssertedEventType,
+  SelectorType: () => SelectorType,
+  StepType: () => StepType
+});
+import { AssertedEventType, SelectorType, StepType } from "../../../third_party/puppeteer-replay/puppeteer-replay.js";
+
+// ../../front_end/panels/recorder/models/NavigationGuard.ts
 var SESSION_ATTACHED = "sessionattached";
 var NON_INTERACTIVE_STEP_TYPES = /* @__PURE__ */ new Set(["setViewport", "emulateNetworkConditions"]);
 var REDIRECT_STATUS_CODES = /* @__PURE__ */ new Set([301, 302, 303, 307, 308]);
+function isDevToolsUrl(url) {
+  return Common.ParsedURL.schemeIs(url, "devtools:");
+}
 function addAllowedNavigation(allowed, url) {
   let parsed;
   try {
@@ -44,7 +59,7 @@ function addAllowedNavigation(allowed, url) {
   }
 }
 function shouldAllowCurrentUrl(flow, currentUrl) {
-  if (Common.ParsedURL.schemeIs(currentUrl, "devtools:")) {
+  if (isDevToolsUrl(currentUrl)) {
     return true;
   }
   for (const step of flow.steps) {
@@ -59,6 +74,17 @@ function shouldAllowCurrentUrl(flow, currentUrl) {
     }
   }
   return true;
+}
+function hasOtherTargetStepBeforeNavigate(flow) {
+  for (const step of flow.steps) {
+    if ("target" in step && step.target && step.target !== "main") {
+      return true;
+    }
+    if (step.type === StepType.Navigate) {
+      return false;
+    }
+  }
+  return false;
 }
 function isRedirectResponse(event) {
   if (event.responseStatusCode === void 0 || !REDIRECT_STATUS_CODES.has(event.responseStatusCode)) {
@@ -96,6 +122,17 @@ function canHaveFrames(session) {
     return type === "iframe" || type === "page";
   } catch {
     return true;
+  }
+}
+function oopifTargetUrl(frame, guardedPage) {
+  if (frame.client === guardedPage.mainFrame().client) {
+    return void 0;
+  }
+  try {
+    const targetInfo = frame.client.target()._getTargetInfo();
+    return targetInfo.type === "iframe" && targetInfo.targetId === frame._id ? targetInfo.url : void 0;
+  } catch {
+    return void 0;
   }
 }
 function collectAllowedNavigations(flow, currentUrl) {
@@ -140,7 +177,10 @@ function isNavigationAllowed(url, allowed) {
 var NavigationGuard = class {
   #allowedNavigations;
   #checkSubframes;
-  /** True if a step can send input to the page before the page navigates. */
+  /**
+   * True if a step can send input to the page, or to a frame of the page,
+   * before the page navigates.
+   */
   #replayUsesCurrentPage;
   #onError;
   #guardedPages = /* @__PURE__ */ new Set();
@@ -157,13 +197,16 @@ var NavigationGuard = class {
   #watchedBrowsers = /* @__PURE__ */ new Set();
   #errorOrDispose = Promise.withResolvers();
   /**
+   * @param currentUrl The URL of the inspected page. It must come from the
+   * target info of the browser process. Do not use `page.url()`, because
+   * Puppeteer sets that value from CDP messages that the renderer writes.
    * @param onError The guard calls it each time it blocks a navigation or
    * cannot enable the interception.
    */
   constructor(flow, currentUrl, onError) {
     this.#allowedNavigations = collectAllowedNavigations(flow, currentUrl);
     this.#checkSubframes = hasSubframeSteps(flow);
-    this.#replayUsesCurrentPage = shouldAllowCurrentUrl(flow, currentUrl);
+    this.#replayUsesCurrentPage = shouldAllowCurrentUrl(flow, currentUrl) || hasOtherTargetStepBeforeNavigate(flow);
     this.#onError = onError;
   }
   /** The first error of the guard, if a navigation was blocked. */
@@ -255,14 +298,24 @@ var NavigationGuard = class {
   }
   // Finds the documents that loaded without a paused response.
   #checkFrameUrl(frame, guardedPage) {
-    const url = frame.url();
     const isSubframe = frame !== guardedPage.mainFrame();
-    if (isSubframe && !this.#checkSubframes || !url || url.startsWith("about:") || url.startsWith("chrome-error:")) {
+    if (isSubframe && !this.#checkSubframes) {
       return;
     }
-    if (!isNavigationAllowed(url, this.#allowedNavigations)) {
+    const url = this.#disallowedFrameUrl(frame, guardedPage);
+    if (url !== void 0) {
       this.#block(url);
     }
+  }
+  /**
+   * Returns a URL of `frame` that is from an origin that is not in the
+   * recording, or undefined if there is no such URL. For the root frame of
+   * an OOPIF, the guard checks `frame.url()` and the URL from the target
+   * info, because a compromised renderer can forge `frame.url()`.
+   */
+  #disallowedFrameUrl(frame, guardedPage) {
+    const urls = [frame.url(), oopifTargetUrl(frame, guardedPage)];
+    return urls.find((url) => url !== void 0 && this.#isDisallowedUrl(url));
   }
   /**
    * Checks the document of a prerendered page from before the replay. A
@@ -343,7 +396,8 @@ var NavigationGuard = class {
   /**
    * Enables the guard on all frames of `guardedPage`. The guard also checks
    * the URLs that the frames have now, if `checkExistingFrames` is true or if
-   * a step can send input to the inspected page before the page navigates.
+   * a step can send input to the inspected page, or to a frame of the page,
+   * before the page navigates.
    * A later call with `checkExistingFrames` set to true does this check for a
    * page that has the guard already.
    */
@@ -436,27 +490,51 @@ var NavigationGuard = class {
    * an origin, the page first navigates to about:blank, so that the history
    * does not contain this document. The guard does not change the page if it
    * has an error or is disposed, because the replay does not run then.
+   *
+   * The URL of the current document comes from the session history of the
+   * browser process. `page.url()` and `frame.url()` come from CDP messages
+   * that the renderer writes, and a compromised renderer can forge them:
+   * - The guard does not use `page.url()`. A current document with an unknown
+   *   URL is not allowed.
+   * - If a step can send input to the current document, the guard stops the
+   *   replay for a current document that is not allowed.
+   *   `#checkExistingDocuments` cannot find this document if the renderer
+   *   forges the URL of the main frame.
+   * - If the guard checks subframes and no step uses the current page before
+   *   the page navigates, the page always navigates to about:blank.
+   * - If a step uses a frame of the current page first, the page must stay.
+   *   The history does not report the URLs of subframes. In this case, the
+   *   guard uses the target info for out-of-process iframes and `frame.url()`
+   *   for the other subframes. See `#disallowedFrameUrl`.
    */
   async #removeHistory(guardedPage, navigateAwayIfDisallowed) {
     if (this.#error || this.#disposed) {
       return;
     }
-    const url = guardedPage.url();
-    if (Common.ParsedURL.schemeIs(url, "devtools:")) {
+    const client = guardedPage.mainFrame().client;
+    const history = await client.send("Page.getNavigationHistory");
+    if (this.#error || this.#disposed) {
       return;
     }
-    const client = guardedPage.mainFrame().client;
-    if (!this.#checkSubframes) {
-      const history = await client.send("Page.getNavigationHistory");
-      if (this.#error || this.#disposed) {
+    const entries = history?.entries ?? [];
+    const currentUrl = entries[history?.currentIndex ?? -1]?.url;
+    if (currentUrl !== void 0 && isDevToolsUrl(currentUrl)) {
+      return;
+    }
+    if (!navigateAwayIfDisallowed || this.#replayUsesCurrentPage) {
+      if (currentUrl === void 0) {
+        this.#failGuard(new Error("The session history has no current entry"));
         return;
       }
-      const entries = history?.entries ?? [];
-      if (entries.length > 0 && entries.every((entry) => isNavigationAllowed(entry.url, this.#allowedNavigations))) {
+      if (this.#isDisallowedUrl(currentUrl)) {
+        this.#block(currentUrl);
         return;
       }
     }
-    const hasDisallowedDocument = this.#isDisallowedUrl(url) || this.#checkSubframes && guardedPage.frames().some((frame) => this.#isDisallowedUrl(frame.url()));
+    if (!this.#checkSubframes && entries.length > 0 && entries.every((entry) => isNavigationAllowed(entry.url, this.#allowedNavigations))) {
+      return;
+    }
+    const hasDisallowedDocument = currentUrl === void 0 || this.#isDisallowedUrl(currentUrl) || this.#checkSubframes && (!this.#replayUsesCurrentPage || guardedPage.frames().some((frame) => this.#disallowedFrameUrl(frame, guardedPage) !== void 0));
     if (navigateAwayIfDisallowed && hasDisallowedDocument) {
       await guardedPage.goto("about:blank");
       if (this.#error || this.#disposed) {
@@ -595,7 +673,7 @@ var ReplayResult = /* @__PURE__ */ ((ReplayResult2) => {
 })(ReplayResult || {});
 var defaultTimeout = 5e3;
 function isPageTarget(target) {
-  return Common2.ParsedURL.schemeIs(target.url, "devtools:") || target.type === "page" || target.type === "background_page" || target.type === "webview";
+  return isDevToolsUrl(target.url) || target.type === "page" || target.type === "background_page" || target.type === "webview";
 }
 function checkNavigationUrl(url) {
   const allowedSchemes = ["http:", "https:", "data:"];
@@ -661,7 +739,11 @@ var RecordingPlayer = class _RecordingPlayer extends Common2.ObjectWrapper.Objec
     if (!connection) {
       throw new Error("Expected root target to have a router");
     }
-    const mainTargetId = await childTargetManager.getParentTargetId();
+    const targetInfo = await childTargetManager.getTargetInfo();
+    if (!targetInfo) {
+      throw new Error("Could not get the target info of the primary page target");
+    }
+    const mainTargetId = targetInfo.targetId;
     const rootTargetId = await rootChildTargetManager.getParentTargetId();
     const { sessionId } = await rootTarget.targetAgent().invoke_attachToTarget({ targetId: rootTargetId, flatten: true });
     const { page, browser, puppeteerConnection } = await PuppeteerService.PuppeteerConnection.PuppeteerConnectionHelper.connectPuppeteerToConnectionViaTab(
@@ -675,23 +757,28 @@ var RecordingPlayer = class _RecordingPlayer extends Common2.ObjectWrapper.Objec
     if (!page) {
       throw new Error("could not find main page!");
     }
-    browser.on("targetdiscovered", (targetInfo) => {
-      if (targetInfo.type !== "page") {
+    browser.on("targetdiscovered", (targetInfo2) => {
+      if (targetInfo2.type !== "page") {
         return;
       }
-      if (targetInfo.targetId === mainTargetId) {
+      if (targetInfo2.targetId === mainTargetId) {
         return;
       }
-      if (targetInfo.openerId !== mainTargetId) {
+      if (targetInfo2.openerId !== mainTargetId) {
         return;
       }
       void puppeteerConnection._createSession(
-        targetInfo,
+        targetInfo2,
         /* emulateAutoAttach= */
         true
       );
     });
-    return { page, browser, connection: puppeteerConnection };
+    return {
+      page,
+      browser,
+      connection: puppeteerConnection,
+      targetUrl: targetInfo.url
+    };
   }
   static async disconnectPuppeteer(browser) {
     try {
@@ -715,9 +802,14 @@ var RecordingPlayer = class _RecordingPlayer extends Common2.ObjectWrapper.Objec
           await client2.send("Emulation.setAutomationOverride", { enabled: false });
         }
       }
-      await browser.disconnect();
     } catch (err) {
       console.error("Error disconnecting Puppeteer", err.message);
+    } finally {
+      try {
+        await browser.disconnect();
+      } catch (err) {
+        console.error("Error disconnecting Puppeteer", err.message);
+      }
     }
   }
   async stop() {
@@ -747,10 +839,11 @@ var RecordingPlayer = class _RecordingPlayer extends Common2.ObjectWrapper.Objec
     this.breakpointIndexes = breakpointIndexes;
   }
   async play() {
-    const { page, browser, connection } = await _RecordingPlayer.connectPuppeteer();
+    const { page, browser, connection, targetUrl } = await _RecordingPlayer.connectPuppeteer();
+    const isDevToolsTarget = isDevToolsUrl(targetUrl);
     this.aborted = false;
     const player = this;
-    const guard = new NavigationGuard(this.userFlow, page.url(), () => {
+    const guard = new NavigationGuard(this.userFlow, targetUrl, () => {
       if (guard.error) {
         connection.blockPageInput(guard.error);
       }
@@ -792,7 +885,7 @@ var RecordingPlayer = class _RecordingPlayer extends Common2.ObjectWrapper.Objec
         if (guard.error) {
           return;
         }
-        if (Common2.ParsedURL.schemeIs(page?.url(), "devtools:") && (step.type === "setViewport" || step.type === "navigate")) {
+        if (isDevToolsTarget && (step.type === "setViewport" || step.type === "navigate")) {
           return;
         }
         if (step.type === "navigate") {
@@ -857,15 +950,6 @@ var Events = /* @__PURE__ */ ((Events3) => {
   Events3["CONTINUE"] = "Continue";
   return Events3;
 })(Events || {});
-
-// ../../front_end/panels/recorder/models/Schema.ts
-var Schema_exports = {};
-__export(Schema_exports, {
-  AssertedEventType: () => AssertedEventType,
-  SelectorType: () => SelectorType,
-  StepType: () => StepType
-});
-import { AssertedEventType, SelectorType, StepType } from "../../../third_party/puppeteer-replay/puppeteer-replay.js";
 
 // ../../front_end/panels/recorder/models/RecorderSettings.ts
 var UIStrings = {

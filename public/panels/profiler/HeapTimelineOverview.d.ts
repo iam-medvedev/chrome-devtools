@@ -33,6 +33,10 @@ export declare class HeapTimelineOverview extends HeapTimelineOverviewBase {
     constructor(element?: HTMLElement, view?: View);
     start(): void;
     stop(): void;
+    get samples(): Samples;
+    set samples(samples: Samples);
+    get isRunning(): boolean;
+    set isRunning(running: boolean);
     setSamples(samples: Samples): void;
     drawOverviewCanvas(width: number, height: number): void;
     wasShown(): void;

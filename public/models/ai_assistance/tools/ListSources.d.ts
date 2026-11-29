@@ -1,4 +1,5 @@
 import * as Host from '../../../core/host/host.js';
+import type * as SDK from '../../../core/sdk/sdk.js';
 import * as Workspace from '../../workspace/workspace.js';
 import { type BaseToolCapability, type DataHandlerResult, type DataTool, type OriginLockCapability, type OriginLockState, PermissionPrompt, ToolName } from './Tool.js';
 /**
@@ -15,6 +16,13 @@ export declare class ListSourcesTool implements DataTool<Record<string, never>, 
     static idToUiSourceCode: Map<number, Workspace.UISourceCode.UISourceCode>;
     static reset(): void;
     /**
+     * Registers a readable, non-opaque `UISourceCode` in the session ID map and returns its numeric ID (reusing an
+     * existing ID if already registered). Intentionally omits origin-lock, ignore-list, and `Network`-project checks
+     * so explicitly selected files can receive IDs; `getSourceById()` enforces the origin lock on every read. Rejects
+     * opaque origins and binary files upfront so callers do not emit unusable IDs or retain them in the map.
+     */
+    static registerSource(uiSourceCode: Workspace.UISourceCode.UISourceCode): number | null;
+    /**
      * Collects readable text network `UISourceCode`s allowed by the origin lock, skipping ignore-listed and binary files.
      * Returns the deduplicated files alongside the count of distinct omitted binary URLs that have no readable counterpart.
      */
@@ -30,3 +38,11 @@ export declare class ListSourcesTool implements DataTool<Record<string, never>, 
     };
     handler(_params: Record<string, never>, context: BaseToolCapability & OriginLockCapability): Promise<DataHandlerResult<string>>;
 }
+/**
+ * Formats a source file name for the `listSources` and `searchInSources` outputs.
+ *
+ * `fullDisplayName()` already strips `https?://` for network files while keeping the host,
+ * and decodes URI sequences (`%0D`, `%0A`) into raw `\r` and `\n`. Re-encode carriage returns
+ * and newlines so filenames cannot break the line-delimited output.
+ */
+export declare function formatSourceName(file: Workspace.UISourceCode.UISourceCode, establishedOrigin: SDK.SecurityOrigin.SecurityOrigin): string;

@@ -536,6 +536,10 @@ text.animation-timeline-grid-label {
   }
 }
 
+.preview-ui-container > devtools-widget {
+  display: block;
+}
+
 .animation-group-preview-ui {
   position: relative;
 }
@@ -545,6 +549,7 @@ text.animation-timeline-grid-label {
 }
 
 .timeline-controls-resizer {
+  cursor: ew-resize;
   position: absolute;
   width: var(--sys-size-4);
   height: 100%;

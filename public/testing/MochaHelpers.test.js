@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { describe, it } from 'mocha';
-import { checkForDuplicateTests, createTestIdMap, duplicateTests, listContainsTestOrSuite, pruneSuite, } from './MochaHelpers.js';
+import { checkForDuplicateTests, createTestIdMap, duplicateTests, pruneSuite, } from './MochaHelpers.js';
 function createMockTest(options) {
     return {
         file: options.file,
@@ -127,33 +127,6 @@ describe('MochaHelpers', () => {
             };
             duplicateTests(suite, 3);
             assert.lengthOf(suite.tests, 3);
-        });
-    });
-    describe('listContainsTestOrSuite', () => {
-        it('returns true when exact test ID is present in an array', () => {
-            const list = ['base/test.ts:suite:test_1', 'base/test.ts:suite:test_2'];
-            assert.isTrue(listContainsTestOrSuite(list, 'base/test.ts:suite:test_1'));
-        });
-        it('returns true when exact test ID is present in a set', () => {
-            const set = new Set(['base/test.ts:suite:test_1', 'base/test.ts:suite:test_2']);
-            assert.isTrue(listContainsTestOrSuite(set, 'base/test.ts:suite:test_1'));
-        });
-        it('returns true when a suite prefix of test ID is present', () => {
-            const list = ['base/test.ts:suite'];
-            assert.isTrue(listContainsTestOrSuite(list, 'base/test.ts:suite:test_1'));
-            assert.isTrue(listContainsTestOrSuite(list, 'base/test.ts:suite:sub_suite:test_2'));
-        });
-        it('returns false when test ID is not present and no suite prefix matches', () => {
-            const list = ['base/test.ts:suite:test_2', 'base/other.ts:suite'];
-            assert.isFalse(listContainsTestOrSuite(list, 'base/test.ts:suite:test_1'));
-        });
-        it('returns false when item in list is only a prefix without colon separator', () => {
-            const list = ['base/test.ts:suite'];
-            assert.isFalse(listContainsTestOrSuite(list, 'base/test.ts:suite_extra:test_1'));
-        });
-        it('returns false when list is empty', () => {
-            assert.isFalse(listContainsTestOrSuite([], 'base/test.ts:suite:test_1'));
-            assert.isFalse(listContainsTestOrSuite(new Set(), 'base/test.ts:suite:test_1'));
         });
     });
 });

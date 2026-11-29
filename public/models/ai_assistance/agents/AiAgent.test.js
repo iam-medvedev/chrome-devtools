@@ -88,14 +88,14 @@ describe('AiAgent', () => {
         it('builds a request with logging', async () => {
             const agent = new AiAgentMock({
                 aidaClient: mockAidaClient(),
-                serverSideLoggingAllowed: true,
+                serverSideLogging: new AiAssistance.AiAgent.ServerSideLoggingPolicy(true),
             });
             assert.isFalse(agent.buildRequest({ text: 'test input' }, Host.AidaClient.Role.USER).metadata?.disable_user_content_logging);
         });
         it('builds a request without logging', async () => {
             const agent = new AiAgentMock({
                 aidaClient: mockAidaClient(),
-                serverSideLoggingAllowed: false,
+                serverSideLogging: new AiAssistance.AiAgent.ServerSideLoggingPolicy(false),
             });
             assert.isTrue(agent
                 .buildRequest({
@@ -103,10 +103,16 @@ describe('AiAgent', () => {
             }, Host.AidaClient.Role.USER)
                 .metadata?.disable_user_content_logging);
         });
+        it('disables logging by default when serverSideLogging is omitted', async () => {
+            const agent = new AiAgentMock({
+                aidaClient: mockAidaClient(),
+            });
+            assert.isTrue(agent.buildRequest({ text: 'test input' }, Host.AidaClient.Role.USER).metadata?.disable_user_content_logging);
+        });
         it('builds a request with input', async () => {
             const agent = new AiAgentMock({
                 aidaClient: mockAidaClient(),
-                serverSideLoggingAllowed: false,
+                serverSideLogging: new AiAssistance.AiAgent.ServerSideLoggingPolicy(false),
             });
             const request = agent.buildRequest({ text: 'test input' }, Host.AidaClient.Role.USER);
             assert.deepEqual(request.current_message?.parts[0], { text: 'test input' });
@@ -166,7 +172,7 @@ describe('AiAgent', () => {
                 aidaClient: mockAidaClient([[{
                             explanation: 'answer',
                         }]]),
-                serverSideLoggingAllowed: true,
+                serverSideLogging: new AiAssistance.AiAgent.ServerSideLoggingPolicy(true),
             });
             const fact = { text: 'This is a fact', metadata: { source: 'devtools' } };
             agent.addFact(fact);
@@ -179,7 +185,7 @@ describe('AiAgent', () => {
                 aidaClient: mockAidaClient([[{
                             explanation: 'answer',
                         }]]),
-                serverSideLoggingAllowed: true,
+                serverSideLogging: new AiAssistance.AiAgent.ServerSideLoggingPolicy(true),
             });
             const f1 = { text: 'f1', metadata: { source: 'devtools' } };
             const f2 = { text: 'f2', metadata: { source: 'devtools' } };
@@ -202,7 +208,7 @@ describe('AiAgent', () => {
                 aidaClient: mockAidaClient([[{
                             explanation: 'answer',
                         }]]),
-                serverSideLoggingAllowed: true,
+                serverSideLogging: new AiAssistance.AiAgent.ServerSideLoggingPolicy(true),
             });
             await Array.fromAsync(agent.run('question', { selected: null }));
             const request = agent.buildRequest({ text: 'test input' }, Host.AidaClient.Role.USER);
@@ -223,7 +229,7 @@ describe('AiAgent', () => {
                 aidaClient: mockAidaClient([[{
                             explanation: 'answer',
                         }]]),
-                serverSideLoggingAllowed: true,
+                serverSideLogging: new AiAssistance.AiAgent.ServerSideLoggingPolicy(true),
             });
             const controller = new AbortController();
             controller.abort();
@@ -237,17 +243,21 @@ describe('AiAgent', () => {
         it('disables server-side logging when called', async () => {
             const agent = new AiAgentMock({
                 aidaClient: mockAidaClient(),
-                serverSideLoggingAllowed: true,
+                serverSideLogging: new AiAssistance.AiAgent.ServerSideLoggingPolicy(true),
             });
             assert.isFalse(agent.buildRequest({ text: 'test input' }, Host.AidaClient.Role.USER).metadata?.disable_user_content_logging);
             agent.disableServerSideLoggingForTest();
             assert.isTrue(agent.buildRequest({ text: 'test input' }, Host.AidaClient.Role.USER).metadata?.disable_user_content_logging);
         });
-        it('keeps logging disabled when initialized with serverSideLoggingAllowed: false', async () => {
+        it('delegates to disable() when logging is already disallowed', async () => {
+            const serverSideLogging = new AiAssistance.AiAgent.ServerSideLoggingPolicy(false);
+            const disable = sinon.spy(serverSideLogging, 'disable');
             const agent = new AiAgentMock({
                 aidaClient: mockAidaClient(),
-                serverSideLoggingAllowed: false,
+                serverSideLogging,
             });
+            agent.disableServerSideLoggingForTest();
+            sinon.assert.calledOnce(disable);
             assert.isTrue(agent.buildRequest({ text: 'test input' }, Host.AidaClient.Role.USER).metadata?.disable_user_content_logging);
         });
     });
@@ -423,6 +433,7 @@ describe('AiAgent', () => {
             assert.exists(answer);
             assert.strictEqual(answer.text, 'Final answer');
             assert.deepEqual(answer.suggestions, ['Follow-up question']);
+            // The empty-text call and its response are not kept in history; the call is recorded with the answer.
             assert.deepEqual(agent.history, [
                 {
                     role: Host.AidaClient.Role.USER,
@@ -430,28 +441,144 @@ describe('AiAgent', () => {
                 },
                 {
                     role: Host.AidaClient.Role.MODEL,
-                    parts: [{
+                    parts: [
+                        { text: 'Final answer' },
+                        {
                             functionCall: {
                                 name: AiAssistance.AiAgent.SUGGEST_FOLLOW_UPS_FUNCTION_NAME,
                                 args: { suggestions: ['Follow-up question'] },
                                 thoughtSignature: 'sig-1',
                             },
-                        }],
+                        },
+                    ],
                 },
                 {
                     role: Host.AidaClient.Role.ROLE_UNSPECIFIED,
                     parts: [{
                             functionResponse: {
                                 name: AiAssistance.AiAgent.SUGGEST_FOLLOW_UPS_FUNCTION_NAME,
-                                response: {
-                                    result: 'Suggestions recorded, but your response text was empty. Provide your final Markdown answer to the user now.',
-                                },
+                                response: { result: 'Suggestions recorded.' },
                             },
                         }],
                 },
+            ]);
+        });
+        it('removes every empty-text suggestFollowUps step when the model repeats it before answering', async () => {
+            const aidaClient = mockAidaClient([
+                [{
+                        explanation: '',
+                        functionCalls: [{
+                                name: AiAssistance.AiAgent.SUGGEST_FOLLOW_UPS_FUNCTION_NAME,
+                                args: { suggestions: ['First attempt'] },
+                                thoughtSignature: 'sig-1',
+                            }],
+                    }],
+                [{
+                        explanation: '',
+                        functionCalls: [{
+                                name: AiAssistance.AiAgent.SUGGEST_FOLLOW_UPS_FUNCTION_NAME,
+                                args: { suggestions: ['Second attempt'] },
+                                thoughtSignature: 'sig-2',
+                            }],
+                    }],
+                [{
+                        explanation: 'Final answer',
+                    }],
+            ]);
+            const agent = new AiAgentMock({ aidaClient });
+            await Array.fromAsync(agent.run('query', { selected: mockConversationContext() }));
+            sinon.assert.calledThrice(aidaClient.doConversation);
+            assert.deepEqual(agent.history, [
+                {
+                    role: Host.AidaClient.Role.USER,
+                    parts: [{ text: 'query' }],
+                },
                 {
                     role: Host.AidaClient.Role.MODEL,
-                    parts: [{ text: 'Final answer' }],
+                    parts: [
+                        { text: 'Final answer' },
+                        {
+                            functionCall: {
+                                name: AiAssistance.AiAgent.SUGGEST_FOLLOW_UPS_FUNCTION_NAME,
+                                args: { suggestions: ['Second attempt'] },
+                                thoughtSignature: 'sig-2',
+                            },
+                        },
+                    ],
+                },
+                {
+                    role: Host.AidaClient.Role.ROLE_UNSPECIFIED,
+                    parts: [{
+                            functionResponse: {
+                                name: AiAssistance.AiAgent.SUGGEST_FOLLOW_UPS_FUNCTION_NAME,
+                                response: { result: 'Suggestions recorded.' },
+                            },
+                        }],
+                },
+            ]);
+        });
+        it('keeps tool calls made between an empty-text suggestFollowUps call and the answer', async () => {
+            const aidaClient = mockAidaClient([
+                [{
+                        explanation: '',
+                        functionCalls: [{
+                                name: AiAssistance.AiAgent.SUGGEST_FOLLOW_UPS_FUNCTION_NAME,
+                                args: { suggestions: ['Follow-up question'] },
+                            }],
+                    }],
+                [{
+                        explanation: '',
+                        functionCalls: [{ name: 'testFn', args: {} }],
+                    }],
+                [{
+                        explanation: 'Final answer',
+                    }],
+            ]);
+            const agent = new AiAgentMock({ aidaClient });
+            agent.declareFunctionForTest('testFn', {
+                description: 'test fn description',
+                parameters: {
+                    type: 6 /* Host.AidaClient.ParametersTypes.OBJECT */,
+                    description: 'test parameters',
+                    properties: {},
+                    required: [],
+                },
+                handler: async () => ({ result: 'tool result' }),
+            });
+            await Array.fromAsync(agent.run('query', { selected: mockConversationContext() }));
+            assert.deepEqual(agent.history, [
+                {
+                    role: Host.AidaClient.Role.USER,
+                    parts: [{ text: 'query' }],
+                },
+                {
+                    role: Host.AidaClient.Role.MODEL,
+                    parts: [{ functionCall: { name: 'testFn', args: {} } }],
+                },
+                {
+                    role: Host.AidaClient.Role.ROLE_UNSPECIFIED,
+                    parts: [{ functionResponse: { name: 'testFn', response: { result: 'tool result', widgets: undefined } } }],
+                },
+                {
+                    role: Host.AidaClient.Role.MODEL,
+                    parts: [
+                        { text: 'Final answer' },
+                        {
+                            functionCall: {
+                                name: AiAssistance.AiAgent.SUGGEST_FOLLOW_UPS_FUNCTION_NAME,
+                                args: { suggestions: ['Follow-up question'] },
+                            },
+                        },
+                    ],
+                },
+                {
+                    role: Host.AidaClient.Role.ROLE_UNSPECIFIED,
+                    parts: [{
+                            functionResponse: {
+                                name: AiAssistance.AiAgent.SUGGEST_FOLLOW_UPS_FUNCTION_NAME,
+                                response: { result: 'Suggestions recorded.' },
+                            },
+                        }],
                 },
             ]);
         });
@@ -485,7 +612,12 @@ describe('AiAgent', () => {
             assert.exists(answer);
             assert.strictEqual(answer.text, 'Final answer');
             assert.deepEqual(answer.suggestions, ['Latest']);
-            assert.deepEqual(agent.history.slice(-2), [
+            // The earlier empty-text step is removed, and the answer keeps its own `suggestFollowUps` calls.
+            assert.deepEqual(agent.history, [
+                {
+                    role: Host.AidaClient.Role.USER,
+                    parts: [{ text: 'query' }],
+                },
                 {
                     role: Host.AidaClient.Role.MODEL,
                     parts: [
@@ -764,7 +896,7 @@ describe('AiAgent', () => {
             }
             const agent = new DisableLoggingAgent({
                 aidaClient,
-                serverSideLoggingAllowed: true,
+                serverSideLogging: new AiAssistance.AiAgent.ServerSideLoggingPolicy(true),
             });
             await Array.fromAsync(agent.run('start', { selected: mockConversationContext() }));
             // We had 3 calls to doConversation.

@@ -16,11 +16,13 @@
     "../../../../../../front_end/panels/profiler/HeapDetachedElementsView.test.ts",
     "../../../../../../front_end/panels/profiler/HeapProfileView.test.ts",
     "../../../../../../front_end/panels/profiler/HeapSnapshotDataGrids.test.ts",
+    "../../../../../../front_end/panels/profiler/HeapSnapshotGridNodes.test.ts",
     "../../../../../../front_end/panels/profiler/HeapSnapshotView.test.ts",
     "../../../../../../front_end/panels/profiler/HeapTimelineOverview.test.ts",
     "../../../../../../front_end/panels/profiler/IsolateSelector.test.ts",
     "../../../../../../front_end/panels/profiler/ProfileFlameChartDataProvider.test.ts",
     "../../../../../../front_end/panels/profiler/ProfileSidebarTreeElement.test.ts",
+    "../../../../../../front_end/panels/profiler/ProfilesPanel.test.ts",
     "../../../../../../front_end/legacy/legacy-defs.d.ts",
     "../../../../../../front_end/global_typings/global_defs.d.ts",
     "../../../../../../node_modules/@types/filesystem/index.d.ts",
@@ -32,6 +34,12 @@
     },
     {
       "path": "../../core/common/bundle-tsconfig.ref.json"
+    },
+    {
+      "path": "../../core/host/bundle-tsconfig.ref.json"
+    },
+    {
+      "path": "../../core/platform/bundle-tsconfig.ref.json"
     },
     {
       "path": "../../core/sdk/bundle-tsconfig.ref.json"
@@ -52,10 +60,16 @@
       "path": "../../models/issues_manager/bundle-tsconfig.ref.json"
     },
     {
+      "path": "../../models/workspace/bundle-tsconfig.ref.json"
+    },
+    {
       "path": "../elements/bundle-tsconfig.ref.json"
     },
     {
       "path": "../../testing/testing-tsconfig.ref.json"
+    },
+    {
+      "path": "../../ui/components/buttons/bundle-tsconfig.ref.json"
     },
     {
       "path": "../../ui/legacy/bundle-tsconfig.ref.json"

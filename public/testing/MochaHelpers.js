@@ -1,7 +1,7 @@
 // Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-import { computeBuildTestId } from './TestIdGeneration.js';
+import { checkForDuplicateTestIds, computeBuildTestId, listContainsTestOrSuite, } from './TestIdGeneration.js';
 export function createTestIdMap(suite) {
     const map = new Map();
     function populate(s) {
@@ -20,21 +20,7 @@ export function createTestIdMap(suite) {
     return map;
 }
 export function checkForDuplicateTests(testIdMap) {
-    const seenTestIds = new Set();
-    for (const testId of testIdMap.values()) {
-        if (seenTestIds.has(testId)) {
-            throw new Error(`Duplicate test ${testId}`);
-        }
-        seenTestIds.add(testId);
-    }
-}
-export function listContainsTestOrSuite(list, testId) {
-    for (const item of list) {
-        if (testId === item || testId.startsWith(`${item}:`)) {
-            return true;
-        }
-    }
-    return false;
+    checkForDuplicateTestIds(testIdMap.values());
 }
 export function pruneSuite(suite, testIdMap, options = {}) {
     const skippedTests = options.skippedTests ?? [];

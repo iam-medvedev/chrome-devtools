@@ -12,7 +12,7 @@ import * as Trace from '../../models/trace/trace.js';
 import * as SourceMapsResolver from '../../models/trace_source_maps_resolver/trace_source_maps_resolver.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import * as Tracing from '../../services/tracing/tracing.js';
-import { dispatchClickEvent, raf, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
+import { dispatchClickEvent, raf, renderElementIntoDOM, stripLitHtmlCommentNodes, } from '../../testing/DOMHelpers.js';
 import { createTarget, describeWithEnvironment, expectConsoleLogs, } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
@@ -20,7 +20,10 @@ import { loadBasicSourceMapExample, setupPageResourceLoaderForSourceMap, } from 
 import { allThreadEntriesInTrace, getBaseTraceHandlerData, getMainThread, makeCompleteEvent, makeInstantEvent, makeMockRendererHandlerData, makeMockSamplesHandlerData, makeProfileCall, } from '../../testing/TraceHelpers.js';
 import { TraceLoader } from '../../testing/TraceLoader.js';
 import * as Components from '../../ui/legacy/components/utils/utils.js';
+import * as UI from '../../ui/legacy/legacy.js';
 import * as ThemeSupport from '../../ui/legacy/theme_support/theme_support.js';
+import { html, render } from '../../ui/lit/lit.js';
+import * as SettingsUI from '../../ui/settings/settings.js';
 import * as Timeline from './timeline.js';
 const { urlString } = Platform.DevToolsPath;
 function getInnerTextAcrossShadowRoots(root) {
@@ -36,14 +39,34 @@ function getInnerTextAcrossShadowRoots(root) {
     }
     return Array.from(root.childNodes).map(getInnerTextAcrossShadowRoots).join('');
 }
-function getRowDataForDetailsElement(details) {
+const renderedDetailsContainers = new WeakMap();
+/**
+ * Renders the details into the DOM (only once per fragment), and waits for
+ * the child widgets, such as the stack traces, to render.
+ */
+async function renderDetailsIntoDOM(details) {
+    let container = renderedDetailsContainers.get(details);
+    if (!container) {
+        container = document.createElement('div');
+        renderElementIntoDOM(container, { includeCommonStyles: true, allowMultipleChildren: true });
+        container.appendChild(details);
+        renderedDetailsContainers.set(details, container);
+    }
+    await UI.Widget.Widget.allUpdatesComplete;
+    return container;
+}
+/** Renders a template into a detached container. */
+function renderTemplate(template) {
     const container = document.createElement('div');
-    renderElementIntoDOM(container);
-    container.appendChild(details);
+    render(template, container);
+    return container;
+}
+async function getRowDataForDetailsElement(details) {
+    const container = await renderDetailsIntoDOM(details);
     return Array.from(container.querySelectorAll('.timeline-details-view-row')).map(row => {
         const title = row.querySelector('.timeline-details-view-row-title')?.innerText;
         const valueEl = row.querySelector('.timeline-details-view-row-value') ??
-            row.querySelector('div,span');
+            row.querySelector('div,span,devtools-widget');
         let value = valueEl?.innerText || '';
         if (!value && valueEl) {
             // Stack traces and renderEventJson have the contents within a shadowRoot.
@@ -52,8 +75,9 @@ function getRowDataForDetailsElement(details) {
         return { title, value };
     });
 }
-function getStackTraceForDetailsElement(details) {
-    const stackTraceContainer = details
+async function getStackTraceForDetailsElement(details) {
+    const container = await renderDetailsIntoDOM(details);
+    const stackTraceContainer = container
         .querySelector('.timeline-details-view-row.timeline-details-stack-values .stack-preview-container')
         ?.shadowRoot;
     if (!stackTraceContainer) {
@@ -99,6 +123,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
     const SCRIPT_ID_NUMBER = 1;
     const SCRIPT_ID_STRING = String(SCRIPT_ID_NUMBER);
     beforeEach(() => {
+        SettingsUI.SettingUIRegistration.register(SettingsUI.TimelineSettings.timelineCaptureSelectorStatsSettingDescriptor, {});
         connection = new MockCDPConnection();
         connection.setSuccessHandler('Debugger.enable', () => ({ debuggerId: 'DEBUGGER_ID' }));
         connection.setSuccessHandler('Debugger.setInstrumentationBreakpoint', () => ({}));
@@ -144,7 +169,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 throw new Error('Node was unexpectedly null');
             }
             // URL path
-            assert.strictEqual(node.textContent, 'test @ /test.js:1:1');
+            assert.strictEqual(renderTemplate(node).textContent, 'test @ /test.js:1:1');
         });
         it('makes the script location of a call frame a script name when the inspected target is the one the call frame was taken from', async function () {
             // The actual trace doesn't matter here, just need one so we can pass
@@ -173,7 +198,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
             if (!node) {
                 throw new Error('Node was unexpectedly null');
             }
-            assert.strictEqual(node.textContent, 'test @ /test.js:1:1');
+            assert.strictEqual(renderTemplate(node).textContent, 'test @ /test.js:1:1');
         });
     });
     describe('stripScriptIds', () => {
@@ -421,7 +446,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 throw new Error('Could not find expected event');
             }
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, interactionEvent, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details);
+            const rowData = await getRowDataForDetailsElement(details);
             assert.deepEqual(rowData, [
                 {
                     title: 'Warning',
@@ -455,7 +480,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 throw new Error('Could not find event.');
             }
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, event, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details);
+            const rowData = await getRowDataForDetailsElement(details);
             assert.deepEqual(rowData, [
                 { title: 'Duration', value: '0.22\xA0ms (self 0.20\xA0ms)' },
                 { title: 'eventKey', value: 'r-83' },
@@ -487,7 +512,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 throw new Error('Could not find update layout tree event');
             }
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, recalcStyleEvent, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details);
+            const rowData = await getRowDataForDetailsElement(details);
             assert.deepEqual(rowData, [
                 { title: 'Duration', value: '0.19\xA0ms' },
                 {
@@ -540,7 +565,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 throw new Error('Could not find expected event');
             }
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, mark, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details);
+            const rowData = await getRowDataForDetailsElement(details);
             assert.deepEqual(rowData, [
                 {
                     title: 'Timestamp',
@@ -555,7 +580,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
             const softNavStart = parsedTrace.data.PageLoadMetrics.allMarkerEvents.find(Trace.Types.Events.isSoftNavigationStart);
             assert.exists(softNavStart);
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, softNavStart, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details);
+            const rowData = await getRowDataForDetailsElement(details);
             const timestampRow = rowData.find(row => row.title === 'Timestamp');
             assert.exists(timestampRow);
             assert.isNotEmpty(timestampRow.value);
@@ -569,7 +594,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 throw new Error('Could not find expected event');
             }
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, measure, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details);
+            const rowData = await getRowDataForDetailsElement(details);
             assert.deepEqual(rowData, [
                 {
                     title: 'Timestamp',
@@ -589,7 +614,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 throw new Error('Could not find expected event');
             }
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, compileEvent, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details);
+            const rowData = await getRowDataForDetailsElement(details);
             assert.deepEqual(rowData, [
                 { title: 'Duration', value: '0.98\xA0ms (self 34\xA0μs)' },
                 {
@@ -700,7 +725,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 throw new Error('Could not find extension entry.');
             }
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, extensionEntry, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details).slice(0, 4);
+            const rowData = (await getRowDataForDetailsElement(details)).slice(0, 4);
             assert.deepEqual(rowData, [
                 { title: 'Timestamp', value: '1,614.0 ms' },
                 { title: 'Duration', value: '1.00\xA0s (self 400.50\xA0ms)' },
@@ -726,7 +751,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 },
             };
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, mutableEntry, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details).slice(0, 3);
+            const rowData = (await getRowDataForDetailsElement(details)).slice(0, 3);
             assert.deepEqual(rowData, [
                 { title: 'Timestamp', value: '1,614.0 ms' },
                 { title: 'Duration', value: '1.00\xA0s' },
@@ -740,7 +765,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 throw new Error('Could not find extension mark.');
             }
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, extensionMark, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details).slice(0, 2);
+            const rowData = (await getRowDataForDetailsElement(details)).slice(0, 2);
             assert.deepEqual(rowData, [
                 {
                     title: 'Timestamp',
@@ -761,7 +786,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 throw new Error('Could not find renderer events');
             }
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, profileCalls[0], new Components.Linkifier.Linkifier(), false, null);
-            const stackTraceData = getStackTraceForDetailsElement(details);
+            const stackTraceData = await getStackTraceForDetailsElement(details);
             assert.exists(stackTraceData);
             assert.strictEqual(stackTraceData[0], '(anonymous) @ www.google.com:21:17');
         });
@@ -772,9 +797,9 @@ describeWithEnvironment('TimelineUIUtils', function () {
             const [thread] = process.threads.values();
             const scheduleStyleRecalcs = thread.entries.filter(entry => Trace.Types.Events.isScheduleStyleRecalculation(entry));
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, scheduleStyleRecalcs[1], new Components.Linkifier.Linkifier(), false, null);
-            const stackTraceData = getStackTraceForDetailsElement(details);
+            const stackTraceData = await getStackTraceForDetailsElement(details);
             assert.deepEqual(stackTraceData, ['(anonymous) @ web.dev/js/app.js?v=1423cda3:1:183']);
-            const rowData = getRowDataForDetailsElement(details)[0];
+            const rowData = (await getRowDataForDetailsElement(details))[0];
             assert.deepEqual(rowData, {
                 title: 'Details',
                 value: 'web.dev/js/app.js?v=1423cda3:1:183',
@@ -787,7 +812,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
             const [thread] = process.threads.values();
             const stylesRecalc = thread.entries.filter(entry => entry.name === Trace.Types.Events.Name.RECALC_STYLE);
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, stylesRecalc[3], new Components.Linkifier.Linkifier(), false, null);
-            const stackTraceData = getStackTraceForDetailsElement(details);
+            const stackTraceData = await getStackTraceForDetailsElement(details);
             assert.deepEqual(stackTraceData, ['(anonymous) @ web.dev/js/app.js?v=1423cda3:1:183']);
         });
         async function basicStackTraceParsedTrace() {
@@ -834,7 +859,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 rawSourceEvent: mark,
             };
             const markerDetails = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, markerExtensionEntry, new Components.Linkifier.Linkifier(), false, null);
-            const markerStackTraceData = getStackTraceForDetailsElement(markerDetails);
+            const markerStackTraceData = await getStackTraceForDetailsElement(markerDetails);
             assert.exists(markerStackTraceData);
             assert.deepEqual(markerStackTraceData, [
                 `${function3.callFrame.functionName} @ (unknown)`,
@@ -853,7 +878,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 },
             };
             const trackEntryDetails = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, mockExtensionTrackEntry, new Components.Linkifier.Linkifier(), false, null);
-            const trackEntryStackTraceData = getStackTraceForDetailsElement(trackEntryDetails);
+            const trackEntryStackTraceData = await getStackTraceForDetailsElement(trackEntryDetails);
             assert.exists(trackEntryStackTraceData);
             assert.deepEqual(trackEntryStackTraceData, [
                 `${function2.callFrame.functionName} @ (unknown)`,
@@ -868,14 +893,14 @@ describeWithEnvironment('TimelineUIUtils', function () {
             assert.exists(mark);
             assert.exists(measure);
             const markerDetails = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, mark, new Components.Linkifier.Linkifier(), false, null);
-            const markerStackTraceData = getStackTraceForDetailsElement(markerDetails);
+            const markerStackTraceData = await getStackTraceForDetailsElement(markerDetails);
             assert.exists(markerStackTraceData);
             assert.deepEqual(markerStackTraceData, [
                 `${function3.callFrame.functionName} @ (unknown)`,
                 `${function1.callFrame.functionName} @ (unknown)`,
             ]);
             const trackEntryDetails = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, measure, new Components.Linkifier.Linkifier(), false, null);
-            const trackEntryStackTraceData = getStackTraceForDetailsElement(trackEntryDetails);
+            const trackEntryStackTraceData = await getStackTraceForDetailsElement(trackEntryDetails);
             assert.exists(trackEntryStackTraceData);
             assert.deepEqual(trackEntryStackTraceData, [
                 `${function2.callFrame.functionName} @ (unknown)`,
@@ -890,7 +915,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 throw new Error('Could not find Long Task event.');
             }
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, longTask, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details);
+            const rowData = await getRowDataForDetailsElement(details);
             assert.deepEqual(rowData, [
                 {
                     title: 'Warning',
@@ -907,7 +932,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
             });
             assert.isOk(requestIdleCallback);
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, requestIdleCallback, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details);
+            const rowData = await getRowDataForDetailsElement(details);
             assert.deepEqual(rowData.slice(0, 2), // Don't care about the stack trace or initiator
             [
                 {
@@ -925,7 +950,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 throw new Error('Could not find handshake event.');
             }
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, sendHandshake, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details);
+            const rowData = await getRowDataForDetailsElement(details);
             const expectedRowData = [
                 { title: 'URL', value: 'wss://socketsbay.com/wss/v2/1/demo/' },
                 // The 'First Invalidated' Stack trace
@@ -943,7 +968,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
                 throw new Error('Could not find handshake event.');
             }
             const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, sendHandshake, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(details);
+            const rowData = await getRowDataForDetailsElement(details);
             const expectedRowData = [
                 { title: 'URL', value: 'wss://socketsbay.com/wss/v2/1/demo/' },
                 // The initiator stack trace
@@ -978,7 +1003,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
             const scheduleEvent = allThreadEntriesInTrace(parsedTrace).find(Trace.Types.Events.isSchedulePostTaskCallback);
             assert(scheduleEvent, 'Could not find SchedulePostTaskCallback event');
             const scheduleDetails = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, scheduleEvent, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(scheduleDetails);
+            const rowData = await getRowDataForDetailsElement(scheduleDetails);
             assert.deepEqual(rowData, [
                 { title: 'Delay', value: '200\xA0ms' },
                 { title: 'Priority', value: 'user-visible' },
@@ -1034,7 +1059,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
             const runEvent = allThreadEntriesInTrace(parsedTrace).find(Trace.Types.Events.isRunPostTaskCallback);
             assert(runEvent, 'Could not find RunPostTaskCallback event');
             const runDetails = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, runEvent, new Components.Linkifier.Linkifier(), false, null);
-            const rowData = getRowDataForDetailsElement(runDetails);
+            const rowData = await getRowDataForDetailsElement(runDetails);
             assert.deepEqual(rowData, [
                 { title: 'Duration', value: '161.18\xA0ms (self 63\xA0μs)' },
                 { title: 'Delay', value: '200\xA0ms' },
@@ -1057,6 +1082,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
             const container = document.createElement('div');
             renderElementIntoDOM(container);
             container.appendChild(details);
+            await UI.Widget.Widget.allUpdatesComplete;
             const stackTraceContainer = container.querySelector('.stack-preview-container');
             const stackTracesElements = stackTraceContainer?.shadowRoot?.querySelector('.stack-preview-container')?.querySelectorAll('tbody');
             assert.exists(stackTracesElements);
@@ -1084,7 +1110,7 @@ describeWithEnvironment('TimelineUIUtils', function () {
             .find(e => Trace.Types.Events.isProfileCall(e) && e.callFrame.functionName === 'z');
         assert.exists(jsCall);
         const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, jsCall, new Components.Linkifier.Linkifier(), true, entityMapper);
-        const rowData = getRowDataForDetailsElement(details).find(row => row.title?.startsWith('Origin'));
+        const rowData = (await getRowDataForDetailsElement(details)).find(row => row.title?.startsWith('Origin'));
         assert.deepEqual(rowData, {
             title: 'Origin',
             value: 'www.google-analytics.com (Google Analytics)',
@@ -1322,62 +1348,52 @@ describeWithEnvironment('TimelineUIUtils', function () {
     describe('buildDetailsNodeForMarkerEvents', () => {
         it('builds the right link for an LCP Event', () => {
             const markLCPEvent = makeInstantEvent(Trace.Types.Events.Name.MARK_LCP_CANDIDATE, 0);
-            const html = Timeline.TimelineUIUtils.TimelineUIUtils.buildDetailsNodeForMarkerEvents(markLCPEvent);
-            const url = html.querySelector('devtools-link')?.getAttribute('href');
+            const container = renderTemplate(Timeline.TimelineUIUtils.TimelineUIUtils.buildDetailsNodeForMarkerEvents(markLCPEvent));
+            const url = container.querySelector('devtools-link')?.getAttribute('href');
             assert.strictEqual(url, 'https://web.dev/lcp/');
-            assert.strictEqual(html.innerText, 'Learn more about Largest Contentful Paint.');
+            assert.strictEqual(container.textContent, 'Learn more about Largest Contentful Paint.');
         });
         it('builds the right link for an FCP Event', () => {
             const markFCPEvent = makeInstantEvent(Trace.Types.Events.Name.MARK_FCP, 0);
-            const html = Timeline.TimelineUIUtils.TimelineUIUtils.buildDetailsNodeForMarkerEvents(markFCPEvent);
-            const url = html.querySelector('devtools-link')?.getAttribute('href');
+            const container = renderTemplate(Timeline.TimelineUIUtils.TimelineUIUtils.buildDetailsNodeForMarkerEvents(markFCPEvent));
+            const url = container.querySelector('devtools-link')?.getAttribute('href');
             assert.strictEqual(url, 'https://web.dev/first-contentful-paint/');
-            assert.strictEqual(html.innerText, 'Learn more about First Contentful Paint.');
+            assert.strictEqual(container.textContent, 'Learn more about First Contentful Paint.');
         });
         it('builds a generic event for other marker events', () => {
             const markLoadEvent = makeInstantEvent(Trace.Types.Events.Name.MARK_LOAD, 0);
-            const html = Timeline.TimelineUIUtils.TimelineUIUtils.buildDetailsNodeForMarkerEvents(markLoadEvent);
-            const url = html.querySelector('devtools-link')?.getAttribute('href');
+            const container = renderTemplate(Timeline.TimelineUIUtils.TimelineUIUtils.buildDetailsNodeForMarkerEvents(markLoadEvent));
+            const url = container.querySelector('devtools-link')?.getAttribute('href');
             assert.strictEqual(url, 'https://web.dev/user-centric-performance-metrics/');
-            assert.strictEqual(html.innerText, 'Learn more about page performance metrics.');
+            assert.strictEqual(container.textContent, 'Learn more about page performance metrics.');
         });
     });
     describe('parseStringForLinks', () => {
         it('should handle a string with no links', () => {
             const rawString = 'This is a string with no links.';
-            const fragment = Timeline.TimelineUIUtils.TimelineUIUtils.parseStringForLinks(rawString);
-            const container = document.createElement('div');
-            container.appendChild(fragment);
-            assert.strictEqual(container.innerHTML, 'This is a string with no links.');
+            const container = renderTemplate(Timeline.TimelineUIUtils.TimelineUIUtils.parseStringForLinks(rawString));
+            assert.strictEqual(stripLitHtmlCommentNodes(container.innerHTML), 'This is a string with no links.');
         });
         it('should handle a url and terminating punctuation', () => {
             const rawString = 'Check out: https://example.com.';
-            const fragment = Timeline.TimelineUIUtils.TimelineUIUtils.parseStringForLinks(rawString);
-            const container = document.createElement('div');
-            container.appendChild(fragment);
-            assert.strictEqual(container.innerHTML, 'Check out: <button role="link" class=" devtools-link text-button link-style " title="https://example.com" jslog="Link; context: url; track: click" tabindex="-1"></button>.');
+            const container = renderTemplate(Timeline.TimelineUIUtils.TimelineUIUtils.parseStringForLinks(rawString));
+            assert.strictEqual(stripLitHtmlCommentNodes(container.innerHTML), 'Check out: <button role="link" class=" devtools-link text-button link-style " title="https://example.com" jslog="Link; context: url; track: click" tabindex="-1"></button>.');
         });
         it('should handle URLs anywhere within the string', () => {
             const rawString = 'http://example.com at the beginning. http://example.com in the middle or at the end: http://example.com';
-            const fragment = Timeline.TimelineUIUtils.TimelineUIUtils.parseStringForLinks(rawString);
-            const container = document.createElement('div');
-            container.appendChild(fragment);
-            assert.strictEqual(container.innerHTML, `<button role="link" class=" devtools-link text-button link-style " title="http://example.com" jslog="Link; context: url; track: click" tabindex="-1"></button> at the beginning. <button role="link" class=" devtools-link text-button link-style " title="http://example.com" jslog="Link; context: url; track: click" tabindex="-1"></button> in the middle or at the end: <button role="link" class=" devtools-link text-button link-style " title="http://example.com" jslog="Link; context: url; track: click" tabindex="-1"></button>`
+            const container = renderTemplate(Timeline.TimelineUIUtils.TimelineUIUtils.parseStringForLinks(rawString));
+            assert.strictEqual(stripLitHtmlCommentNodes(container.innerHTML), `<button role="link" class=" devtools-link text-button link-style " title="http://example.com" jslog="Link; context: url; track: click" tabindex="-1"></button> at the beginning. <button role="link" class=" devtools-link text-button link-style " title="http://example.com" jslog="Link; context: url; track: click" tabindex="-1"></button> in the middle or at the end: <button role="link" class=" devtools-link text-button link-style " title="http://example.com" jslog="Link; context: url; track: click" tabindex="-1"></button>`
                 .replace(/\n/g, ' '));
         });
         it('does not linkify custom scheme URLs', () => {
             const rawString = 'Node: ext://node/123   Root Cause: ext://node/13566';
-            const fragment = Timeline.TimelineUIUtils.TimelineUIUtils.parseStringForLinks(rawString);
-            const container = document.createElement('div');
-            container.appendChild(fragment);
-            assert.strictEqual(container.innerHTML, 'Node: ext://node/123   Root Cause: ext://node/13566');
+            const container = renderTemplate(Timeline.TimelineUIUtils.TimelineUIUtils.parseStringForLinks(rawString));
+            assert.strictEqual(stripLitHtmlCommentNodes(container.innerHTML), 'Node: ext://node/123   Root Cause: ext://node/13566');
         });
         it('does not linkify data URI or www. prefixed text handle a data URI', () => {
             const rawString = 'so data:text/html,%3Cscript%3Ealert%28%27hi%27%29%3B%3C%2Fscript%3E and www.site.com remain plain';
-            const fragment = Timeline.TimelineUIUtils.TimelineUIUtils.parseStringForLinks(rawString);
-            const container = document.createElement('div');
-            container.appendChild(fragment);
-            assert.strictEqual(container.innerHTML, 'so data:text/html,%3Cscript%3Ealert%28%27hi%27%29%3B%3C%2Fscript%3E and www.site.com remain plain');
+            const container = renderTemplate(Timeline.TimelineUIUtils.TimelineUIUtils.parseStringForLinks(rawString));
+            assert.strictEqual(stripLitHtmlCommentNodes(container.innerHTML), 'so data:text/html,%3Cscript%3Ealert%28%27hi%27%29%3B%3C%2Fscript%3E and www.site.com remain plain');
         });
     });
     describe('isLinkifiableScheme', () => {
@@ -1513,7 +1529,7 @@ describeWithEnvironment('TimelineUIUtils - mapping to authored function name whe
         const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace);
         await resolver.install();
         const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, profileCall, new Components.Linkifier.Linkifier(), false, null);
-        const stackTraceData = getStackTraceForDetailsElement(details);
+        const stackTraceData = await getStackTraceForDetailsElement(details);
         assert.exists(stackTraceData);
         assert.strictEqual(stackTraceData[0], 'someFunction @ main.js:6:10');
     });
@@ -1556,7 +1572,7 @@ describeWithEnvironment('TimelineUIUtils - mapping to authored function name whe
         const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace);
         await resolver.install();
         const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, functionCall, new Components.Linkifier.Linkifier(), false, null);
-        const detailsData = getRowDataForDetailsElement(details).find(row => row.title?.startsWith('Function'));
+        const detailsData = (await getRowDataForDetailsElement(details)).find(row => row.title?.startsWith('Function'));
         assert.exists(detailsData);
         assert.deepEqual(detailsData, { title: 'Function', value: 'someFunction @ main.js:6:10' });
     });
@@ -1585,7 +1601,7 @@ describeWithEnvironment('TimelineUIUtils - mapping to authored function name whe
         const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace);
         await resolver.install();
         const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, profileCall, new Components.Linkifier.Linkifier(), false, null);
-        const stackTraceData = getStackTraceForDetailsElement(details);
+        const stackTraceData = await getStackTraceForDetailsElement(details);
         assert.exists(stackTraceData);
         assert.strictEqual(stackTraceData[0], 'minified @ gen.js:1:52');
     });
@@ -1596,7 +1612,7 @@ describeWithEnvironment('TimelineUIUtils - mapping to authored function name whe
         assert.exists(wasmCall);
         const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, wasmCall, new Components.Linkifier.Linkifier(), 
         /* canShowPieChart= */ true, null);
-        const rowData = getRowDataForDetailsElement(details);
+        const rowData = await getRowDataForDetailsElement(details);
         const durationRow = rowData.find(row => row.title === 'Duration');
         assert.exists(durationRow);
         assert.strictEqual(durationRow.value.replace(/\u00a0/g, ' '), '452.20 ms (self 27.18 ms)');
@@ -1607,7 +1623,7 @@ describeWithEnvironment('TimelineUIUtils - mapping to authored function name whe
         const removeChangeListener = sinon.stub(ignoreListManager, 'removeChangeListener');
         const activeListeners = () => addChangeListener.callCount - removeChangeListener.callCount;
         const helper = new Timeline.TimelineUIUtils.TimelineDetailsContentHelper(SDK.TargetManager.TargetManager.instance().primaryPageTarget(), new Components.Linkifier.Linkifier());
-        const stackTraceElement = await helper.createChildStackTraceElement({
+        const stackTrace = await helper.createChildStackTraceElement({
             callFrames: [{
                     functionName: 'fn',
                     scriptId: '1',
@@ -1616,16 +1632,103 @@ describeWithEnvironment('TimelineUIUtils - mapping to authored function name whe
                     columnNumber: 1,
                 }],
         });
-        assert.exists(stackTraceElement);
+        assert.exists(stackTrace);
+        helper.appendSectionWithBodyIfExists('Stack', { body: stackTrace });
+        const details = helper.fragment;
         assert.strictEqual(activeListeners(), 0);
         const container = document.createElement('div');
         renderElementIntoDOM(container);
-        container.appendChild(stackTraceElement);
+        container.appendChild(details);
         assert.strictEqual(activeListeners(), 1);
         const removed = expectCall(removeChangeListener);
-        container.removeChild(stackTraceElement);
+        container.remove();
         await removed;
         assert.strictEqual(activeListeners(), 0);
+    });
+});
+describe('TimelineDetailsContentHelper', function () {
+    function createHelperWithViewStub() {
+        const view = sinon.spy(() => { });
+        const helper = new Timeline.TimelineUIUtils.TimelineDetailsContentHelper(null, null, view);
+        return { helper, view };
+    }
+    it('passes collected sections, rows, and reveal callback to the view', () => {
+        const timelinePanel = sinon.createStubInstance(Timeline.TimelinePanel.TimelinePanel);
+        sinon.stub(Timeline.TimelinePanel.TimelinePanel, 'instance').callsFake(() => timelinePanel);
+        const event = makeCompleteEvent('RunTask', 0, 100);
+        const { helper, view } = createHelperWithViewStub();
+        helper.appendTextRow('Count', 3);
+        helper.addSection('Title', 'red', event);
+        helper.appendElementRow('Warning', 'Slow', true);
+        const fragment = helper.fragment;
+        sinon.assert.calledOnce(view);
+        const [input, output, target] = view.firstCall.args;
+        assert.isUndefined(output);
+        assert.strictEqual(target, fragment);
+        assert.deepEqual(input.sections[0], { title: '', rows: [{ type: 'text', title: 'Count', value: '3' }] });
+        assert.strictEqual(input.sections[1].title, 'Title');
+        assert.strictEqual(input.sections[1].swatchColor, 'red');
+        assert.deepEqual(input.sections[1].rows, [
+            { type: 'element', title: 'Warning', value: 'Slow', isWarning: true, isStacked: false },
+        ]);
+        input.sections[1].onRevealEntry?.();
+        sinon.assert.calledOnceWithExactly(timelinePanel.zoomEvent, event);
+    });
+    it('replaces an empty section when addSection is called', () => {
+        const { helper, view } = createHelperWithViewStub();
+        helper.addSection('Replaced');
+        helper.addSection('Kept');
+        helper.appendTextRow('Key', 'value');
+        void helper.fragment;
+        const [input] = view.firstCall.args;
+        assert.deepEqual(input.sections.map(s => s.title), ['Kept']);
+    });
+    it('skips null body sections in appendSectionWithBodyIfExists', () => {
+        const { helper, view } = createHelperWithViewStub();
+        helper.appendSectionWithBodyIfExists('Empty', { body: null });
+        const body = html `<div class="body"></div>`;
+        helper.appendSectionWithBodyIfExists('Stack', { body });
+        void helper.fragment;
+        const [input] = view.firstCall.args;
+        assert.deepEqual(input.sections.map(s => s.title), ['Stack']);
+        assert.deepEqual(input.sections[0].rows, [{ type: 'body', body }]);
+    });
+    describe('view', () => {
+        function renderView(sections) {
+            const target = document.createElement('div');
+            renderElementIntoDOM(target);
+            Timeline.TimelineUIUtils.DEFAULT_VIEW({ sections }, undefined, target);
+            return target;
+        }
+        it('renders section headers, reveal buttons, and text/element/body rows', () => {
+            const onRevealEntry = sinon.spy();
+            const target = renderView([
+                {
+                    title: 'Task',
+                    swatchColor: 'rgb(255, 0, 0)',
+                    onRevealEntry,
+                    rows: [
+                        { type: 'text', title: 'Count', value: '3' },
+                        { type: 'element', title: 'Details', value: html `<b>bold</b>`, isWarning: true, isStacked: true },
+                        { type: 'body', body: html `<div class="custom-body">stack</div>` },
+                    ],
+                },
+                { title: 'Plain', rows: [] },
+            ]);
+            const blocks = target.querySelectorAll(':scope > .timeline-details-view-block');
+            assert.lengthOf(blocks, 2);
+            const revealBtn = blocks[0].querySelector('button.timeline-details-chip-title-reveal-entry');
+            assert.strictEqual(revealBtn.textContent, 'Task');
+            revealBtn.click();
+            sinon.assert.calledOnce(onRevealEntry);
+            assert.strictEqual(blocks[1].querySelector('.timeline-details-chip-title span')?.textContent, 'Plain');
+            const rows = blocks[0].querySelectorAll('.timeline-details-view-row');
+            assert.lengthOf(rows, 2);
+            assert.strictEqual(rows[0].querySelector('.timeline-details-view-row-value')?.textContent, '3');
+            assert.isTrue(rows[1].classList.contains('timeline-details-warning'));
+            assert.isTrue(rows[1].classList.contains('timeline-details-stack-values'));
+            assert.strictEqual(blocks[0].querySelector('.custom-body')?.textContent, 'stack');
+        });
     });
 });
 //# sourceMappingURL=TimelineUIUtils.test.js.map

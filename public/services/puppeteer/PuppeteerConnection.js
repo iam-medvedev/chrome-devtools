@@ -1,6 +1,7 @@
 // Copyright 2022 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
+import * as ProtocolClient from '../../core/protocol_client/protocol_client.js';
 import * as puppeteer from '../../third_party/puppeteer/puppeteer.js';
 // Matches the ProtocolError found in node_modules/puppeteer-core/src/common/Errors.ts
 class ProtocolError extends Error {
@@ -31,6 +32,16 @@ const PAGE_INPUT_COMMANDS = new Set([
 function isPageInputCommand(method) {
     return method.startsWith('Input.') || PAGE_INPUT_COMMANDS.has(method);
 }
+function isNonEmptyString(value) {
+    return typeof value === 'string' && value.length > 0;
+}
+function isValidTargetInfo(targetInfo) {
+    if (!targetInfo || typeof targetInfo !== 'object' || Array.isArray(targetInfo)) {
+        return false;
+    }
+    const { targetId, type, url } = targetInfo;
+    return isNonEmptyString(targetId) && isNonEmptyString(type) && typeof url === 'string';
+}
 /**
  * This class serves as a puppeteer.Connection while sending/receiving CDP messages
  * over DevTools' own SessionRouter.
@@ -45,6 +56,9 @@ export class PuppeteerConnectionAdapter extends puppeteer.Connection {
     #sessionId;
     #pageInputError;
     constructor(connection, sessionId) {
+        if (!sessionId) {
+            throw new Error('PuppeteerConnectionAdapter requires a non-empty sessionId');
+        }
         // url is an empty string in this case parallel to:
         // https://github.com/puppeteer/puppeteer/blob/f63a123ecef86693e6457b07437a96f108f3e3c5/src/common/BrowserConnector.ts#L72
         // Pass a 'null' transport, it should never actually be used, otherwise we do something wrong overwriting connection.
@@ -68,8 +82,15 @@ export class PuppeteerConnectionAdapter extends puppeteer.Connection {
         if (this.#pageInputError && typeof method === 'string' && isPageInputCommand(method)) {
             return Promise.reject(this.#pageInputError);
         }
+        if (this._closed) {
+            return Promise.reject(new ProtocolError(`Session with given id not found: ${sessionId ?? this.#sessionId}`, ProtocolClient.CDPConnection.CDPErrorStatus.SESSION_NOT_FOUND));
+        }
+        if (sessionId !== undefined && (!sessionId || sessionId === this.#sessionId || !this._sessions.has(sessionId))) {
+            return Promise.reject(new ProtocolError(`Session with given id not found: ${sessionId}`, ProtocolClient.CDPConnection.CDPErrorStatus.SESSION_NOT_FOUND));
+        }
+        const targetSessionId = sessionId === undefined ? this.#sessionId : sessionId;
         return this.#connection
-            .send(method, params, sessionId ?? this.#sessionId)
+            .send(method, params, targetSessionId)
             .then(response => {
             if ('error' in response) {
                 throw new ProtocolError(response.error.message, response.error.code, response.error.data);
@@ -78,22 +99,51 @@ export class PuppeteerConnectionAdapter extends puppeteer.Connection {
         });
     }
     onEvent(event) {
+        if (this._closed) {
+            return;
+        }
         const { sessionId } = event;
+        let forwardedEvent = event;
         if (sessionId === this.#sessionId) {
             // Puppeteer is expecting to use the default session, but we give it a non-default session in #connection.
             // Replace that sessionId with undefined so Puppeteer treats it as default.
-            event.sessionId = undefined;
+            forwardedEvent = { ...event, sessionId: undefined };
         }
         else if (!sessionId || !this._sessions.has(sessionId)) {
             // Ignore the root session, or sessions puppeteer doesn't know about.
             return;
         }
-        void super.onMessage(JSON.stringify(event));
+        if (forwardedEvent.method === 'Target.attachedToTarget') {
+            const attachedParams = forwardedEvent.params;
+            if (!this.#isValidChildSessionId(attachedParams?.sessionId, sessionId) ||
+                !isValidTargetInfo(attachedParams?.targetInfo)) {
+                return;
+            }
+        }
+        void super.onMessage(JSON.stringify(forwardedEvent));
+    }
+    #isValidChildSessionId(childSessionId, parentSessionId) {
+        if (!isNonEmptyString(childSessionId)) {
+            return false;
+        }
+        if (childSessionId === this.#sessionId) {
+            return false;
+        }
+        if (childSessionId === parentSessionId) {
+            return false;
+        }
+        if (this._sessions.has(childSessionId)) {
+            return false;
+        }
+        return true;
     }
     onDisconnect() {
         this.dispose();
     }
     dispose() {
+        if (this._closed) {
+            return;
+        }
         super.dispose();
         this.#connection.unobserve(this);
         void this.#connection.send('Target.detachFromTarget', { sessionId: this.#sessionId }, this.#sessionId);

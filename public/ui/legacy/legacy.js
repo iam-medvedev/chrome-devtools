@@ -2202,21 +2202,59 @@ function widgetConfig(widgetClass, widgetParams) {
 }
 var currentUpdateQueue = null;
 var currentlyProcessed = /* @__PURE__ */ new Set();
+var inFlightUpdates = /* @__PURE__ */ new Set();
 var nextUpdateQueue = /* @__PURE__ */ new Map();
 var pendingAnimationFrames = /* @__PURE__ */ new WeakMap();
+var pendingMainWindowFrame;
 var overallUpdatePromise = null;
+function scheduleAnimationFrame(widgetWindow) {
+  if (widgetWindow === window) {
+    if (!pendingMainWindowFrame) {
+      let didRun = false;
+      const cancel = window.cancelAnimationFrame.bind(window);
+      const frameId = window.requestAnimationFrame(() => {
+        didRun = true;
+        pendingMainWindowFrame = void 0;
+        runNextUpdate();
+      });
+      if (!didRun) {
+        pendingMainWindowFrame = { frameId, cancel };
+      }
+    }
+    return;
+  }
+  if (!pendingAnimationFrames.has(widgetWindow)) {
+    let didRun = false;
+    const frameId = widgetWindow.requestAnimationFrame(() => {
+      didRun = true;
+      pendingAnimationFrames.delete(widgetWindow);
+      runNextUpdate();
+    });
+    if (!didRun) {
+      pendingAnimationFrames.set(widgetWindow, frameId);
+    }
+  }
+}
+function cancelAnimationFrameForWindow(widgetWindow) {
+  if (widgetWindow === window) {
+    if (pendingMainWindowFrame) {
+      const { frameId: frameId2, cancel } = pendingMainWindowFrame;
+      pendingMainWindowFrame = void 0;
+      cancel(frameId2);
+    }
+    return;
+  }
+  const frameId = pendingAnimationFrames.get(widgetWindow);
+  if (frameId !== void 0) {
+    pendingAnimationFrames.delete(widgetWindow);
+    widgetWindow.cancelAnimationFrame(frameId);
+  }
+}
 function enqueueIntoNextUpdateQueue(widget2) {
   const scheduledUpdate = nextUpdateQueue.get(widget2) ?? Promise.withResolvers();
   nextUpdateQueue.delete(widget2);
   nextUpdateQueue.set(widget2, scheduledUpdate);
-  const widgetWindow = widget2.contentElement.window() || window;
-  if (!pendingAnimationFrames.has(widgetWindow)) {
-    const frameId = widgetWindow.requestAnimationFrame(() => {
-      pendingAnimationFrames.delete(widgetWindow);
-      runNextUpdate();
-    });
-    pendingAnimationFrames.set(widgetWindow, frameId);
-  }
+  scheduleAnimationFrame(widget2.contentElement.window() || window);
   return scheduledUpdate.promise;
 }
 function enqueueWidgetUpdate(widget2) {
@@ -2244,12 +2282,38 @@ function cancelUpdate(widget2) {
   if (scheduledUpdate) {
     scheduledUpdate.resolve();
     nextUpdateQueue.delete(widget2);
+    const widgetWindow = widget2.contentElement.window() || window;
+    if (![...nextUpdateQueue.keys()].some((w) => (w.contentElement.window() || window) === widgetWindow)) {
+      cancelAnimationFrameForWindow(widgetWindow);
+    }
   }
+  resolveOverallUpdatePromise();
 }
 function resolveOverallUpdatePromise() {
   if (currentlyProcessed.size === 0 && (!currentUpdateQueue || currentUpdateQueue.size === 0) && nextUpdateQueue.size === 0 && overallUpdatePromise) {
     overallUpdatePromise.resolve();
     overallUpdatePromise = null;
+  }
+}
+async function runWidgetUpdate(widget2, resolve) {
+  try {
+    const controller = new AbortController();
+    widget2.addUpdateController(controller);
+    await widget2.performUpdate(controller.signal);
+  } catch (e) {
+    if (e.name !== "AbortError") {
+      console.error(`${widget2.constructor.name}.performUpdate failed: `, e);
+    }
+  } finally {
+    currentlyProcessed.delete(widget2);
+    const nextUpdate = nextUpdateQueue.get(widget2);
+    if (nextUpdate) {
+      void nextUpdate.promise.then(resolve);
+      scheduleAnimationFrame(widget2.contentElement.window() || window);
+    } else {
+      resolve();
+    }
+    resolveOverallUpdatePromise();
   }
 }
 function runNextUpdate() {
@@ -2269,34 +2333,10 @@ function runNextUpdate() {
     }
     const { resolve } = update;
     currentlyProcessed.add(widget2);
-    void (async () => {
-      try {
-        const controller = new AbortController();
-        widget2.addUpdateController(controller);
-        await widget2.performUpdate(controller.signal);
-      } finally {
-        currentlyProcessed.delete(widget2);
-        const nextUpdate = nextUpdateQueue.get(widget2);
-        if (nextUpdate) {
-          void nextUpdate.promise.then(resolve);
-          const widgetWindow = widget2.contentElement.window() || window;
-          if (!pendingAnimationFrames.has(widgetWindow)) {
-            const frameId = widgetWindow.requestAnimationFrame(() => {
-              pendingAnimationFrames.delete(widgetWindow);
-              runNextUpdate();
-            });
-            pendingAnimationFrames.set(widgetWindow, frameId);
-          }
-        } else {
-          resolve();
-        }
-        resolveOverallUpdatePromise();
-      }
-    })().catch((e) => {
-      if (e.name !== "AbortError") {
-        console.error(`${widget2.constructor.name}.performUpdate failed: `, e);
-      }
+    const updateTask = runWidgetUpdate(widget2, resolve).finally(() => {
+      inFlightUpdates.delete(updateTask);
     });
+    inFlightUpdates.add(updateTask);
   }
   currentUpdateQueue.clear();
   queueMicrotask(() => {
@@ -2314,6 +2354,10 @@ function registerWidgetConfig(element, config) {
     setUpLifecycleTracking(element);
   }
   widgetConfigs.set(element, config);
+  const widget2 = Widget.get(element);
+  if (element.isConnected && widget2 && !widget2.parentWidget()) {
+    connectWidget(element);
+  }
 }
 function instantiateWidget(element, widgetConfig2) {
   if (!widgetConfig2.widgetClass) {
@@ -2345,6 +2389,35 @@ function instantiateWidget(element, widgetConfig2) {
   return newWidget;
 }
 var trackerDetachingWidgets = /* @__PURE__ */ new WeakSet();
+function detachWidgetWithoutRemovingElementFromDOM(widget2) {
+  trackerDetachingWidgets.add(widget2);
+  try {
+    widget2.detach();
+  } finally {
+    trackerDetachingWidgets.delete(widget2);
+  }
+}
+function connectWidget(element) {
+  let widget2 = Widget.get(element);
+  if (!widget2) {
+    const config = widgetConfigs.get(element);
+    if (!config) {
+      throw new Error("No widgetConfig defined");
+    }
+    widget2 = instantiateWidget(element, config);
+  }
+  const parent = element.parentNode instanceof DocumentFragment ? element.parentNode : element.parentElementOrShadowHost();
+  if (!parent) {
+    widget2.markAsRoot();
+  } else if (!(parent instanceof WidgetElement && parent.controlsChildWidget(element))) {
+    widget2.show(
+      parent,
+      void 0,
+      /* suppressOrphanWidgetError= */
+      true
+    );
+  }
+}
 function setUpLifecycleTracking(element) {
   let tracker;
   if (element instanceof WidgetElement) {
@@ -2360,34 +2433,11 @@ function setUpLifecycleTracking(element) {
     }
     const widget2 = Widget.get(element);
     if (widget2) {
-      trackerDetachingWidgets.add(widget2);
-      try {
-        widget2.detach();
-      } finally {
-        trackerDetachingWidgets.delete(widget2);
-      }
+      detachWidgetWithoutRemovingElementFromDOM(widget2);
     }
   };
   tracker.onConnect = () => {
-    let widget2 = Widget.get(element);
-    if (!widget2) {
-      const config = widgetConfigs.get(element);
-      if (!config) {
-        throw new Error("No widgetConfig defined");
-      }
-      widget2 = instantiateWidget(element, config);
-    }
-    const parent = element.parentNode instanceof DocumentFragment ? element.parentNode : element.parentElementOrShadowHost();
-    if (!parent) {
-      widget2.markAsRoot();
-    } else if (!(parent instanceof WidgetElement && parent.controlsChildWidget(element))) {
-      widget2.show(
-        parent,
-        void 0,
-        /* suppressOrphanWidgetError= */
-        true
-      );
-    }
+    connectWidget(element);
   };
 }
 var WidgetElement = class extends HTMLElement {
@@ -2399,6 +2449,9 @@ var WidgetElement = class extends HTMLElement {
   }
   controlsChildWidget(_child) {
     return false;
+  }
+  resizerElement() {
+    return this;
   }
   connectedCallback() {
     if (this.#disconnectTimeout) {
@@ -2659,6 +2712,26 @@ var Widget = class _Widget {
     }
     return overallUpdatePromise.promise;
   }
+  static async flushPendingUpdatesForTesting() {
+    for (let i = 0; i < 20; i++) {
+      while (inFlightUpdates.size > 0) {
+        await Promise.all([...inFlightUpdates]);
+      }
+      if (currentUpdateQueue) {
+        await new Promise((resolve) => queueMicrotask(resolve));
+      }
+      if (nextUpdateQueue.size === 0 && !currentUpdateQueue && currentlyProcessed.size === 0) {
+        return;
+      }
+      if (nextUpdateQueue.size > 0 && !currentUpdateQueue) {
+        for (const widget2 of nextUpdateQueue.keys()) {
+          cancelAnimationFrameForWindow(widget2.contentElement.window() || window);
+        }
+        cancelAnimationFrameForWindow(window);
+        runNextUpdate();
+      }
+    }
+  }
   static getOrCreateWidget(element) {
     const widget2 = _Widget.get(element);
     if (widget2) {
@@ -2698,7 +2771,7 @@ var Widget = class _Widget {
     if (!this.element.parentElement) {
       return false;
     }
-    if (this.#hideOnDetach) {
+    if (this.#hideOnDetach || trackerDetachingWidgets.has(this)) {
       return true;
     }
     for (const child of this.#children) {
@@ -2906,7 +2979,7 @@ var Widget = class _Widget {
       return;
     }
     cancelUpdate(this);
-    const removeFromDOM = Boolean(overrideHideOnDetach) || !trackerDetachingWidgets.has(this) && !this.shouldHideOnDetach();
+    const removeFromDOM = Boolean(overrideHideOnDetach) || !this.shouldHideOnDetach();
     if (this.#visible) {
       this.#hideWidget(removeFromDOM);
     } else if (removeFromDOM) {
@@ -2929,7 +3002,11 @@ var Widget = class _Widget {
   detachChildWidgets() {
     const children = this.#children.slice();
     for (let i = 0; i < children.length; ++i) {
-      children[i].detach();
+      if (widgetConfigs.has(children[i].element)) {
+        detachWidgetWithoutRemovingElementFromDOM(children[i]);
+      } else {
+        children[i].detach();
+      }
     }
   }
   elementsToRestoreScrollPositionsFor() {
@@ -4002,6 +4079,7 @@ var SplitWidget = class extends SplitWidgetBase {
   #showMode = "Both" /* BOTH */;
   #savedShowMode;
   #autoAdjustOrientation = false;
+  #noDefaultSplitter = false;
   #zoomManager = ZoomManager.instance();
   constructor(isVertical, secondIsSidebar, settingName, defaultSidebarWidth, defaultSidebarHeight, constraintsInDip, element) {
     super(element, { useShadowDom: true });
@@ -4141,9 +4219,6 @@ var SplitWidget = class extends SplitWidgetBase {
   sidebarWidget() {
     return this.#sidebarWidget;
   }
-  sidebarElement() {
-    return this.#sidebarElement;
-  }
   childWasDetached(widget2) {
     if (this.#detaching) {
       return;
@@ -4269,7 +4344,7 @@ var SplitWidget = class extends SplitWidgetBase {
     this.#cancelAnimation();
     this.#mainElement.classList.remove("maximized", "hidden");
     this.#sidebarElement.classList.remove("maximized", "hidden");
-    this.#resizerElement.classList.remove("hidden");
+    this.#resizerElement.classList.toggle("hidden", this.#noDefaultSplitter);
     this.setResizable(true);
     this.suspendInvalidations();
     if (this.#sidebarWidget) {
@@ -4555,9 +4630,10 @@ var SplitWidget = class extends SplitWidgetBase {
     this.#resizeStartSizeDIP = 0;
   }
   hideDefaultResizer(noSplitter) {
-    this.#resizerElement.classList.toggle("hidden", Boolean(noSplitter));
+    this.#noDefaultSplitter = Boolean(noSplitter);
+    this.#resizerElement.classList.toggle("hidden", this.#showMode !== "Both" /* BOTH */ || this.#noDefaultSplitter);
     this.uninstallResizer(this.#resizerElement);
-    this.#sidebarElement.classList.toggle("no-default-splitter", Boolean(noSplitter));
+    this.#sidebarElement.classList.toggle("no-default-splitter", this.#noDefaultSplitter);
   }
   installResizer(resizerElement) {
     this.#resizerWidget.addElement(resizerElement);
@@ -4570,6 +4646,29 @@ var SplitWidget = class extends SplitWidgetBase {
       this.installResizer(resizer2);
     } else {
       this.uninstallResizer(resizer2);
+    }
+  }
+  setCustomResizers(elements, noSplitter = false) {
+    if (elements === null) {
+      for (const el of this.#resizerWidget.elements()) {
+        if (el !== this.#resizerElement) {
+          this.uninstallResizer(el);
+        }
+      }
+      this.#noDefaultSplitter = false;
+      this.#resizerElement.classList.toggle("hidden", this.#showMode !== "Both" /* BOTH */);
+      this.#sidebarElement.classList.remove("no-default-splitter");
+      this.installResizer(this.#resizerElement);
+      return;
+    }
+    this.hideDefaultResizer(noSplitter);
+    for (const el of this.#resizerWidget.elements()) {
+      if (!elements.includes(el)) {
+        this.uninstallResizer(el);
+      }
+    }
+    for (const el of elements) {
+      this.installResizer(el);
     }
   }
   #settingForOrientation() {
@@ -4687,10 +4786,19 @@ var SplitWidget = class extends SplitWidgetBase {
   }
 };
 var SplitWidgetElement = class extends WidgetElement {
-  static observedAttributes = ["direction", "sidebar-position", "sidebar-initial-size", "show"];
+  static observedAttributes = ["direction", "sidebar-position", "sidebar-initial-size", "show", "resizer", "no-splitter"];
+  #resizerObserver = new MutationObserver((records) => {
+    if (this.#hasRelevantResizerMutation(records)) {
+      this.#syncResizers();
+    }
+  });
+  #observedResizerTarget = null;
+  #resolvedResizerElements = /* @__PURE__ */ new Set();
+  #hasCustomResizers = false;
   constructor() {
     super();
     registerWidgetConfig(this, widgetConfig((element) => {
+      const splitElement = element;
       const vertical = element.getAttribute("direction") === "column";
       const autoAdjustOrientation = element.getAttribute("direction") === "auto";
       const secondIsSidebar = element.getAttribute("sidebar-position") === "second";
@@ -4708,7 +4816,7 @@ var SplitWidgetElement = class extends WidgetElement {
         defaultSidebarWidth,
         defaultSidebarHeight,
         element.hasAttribute("constraints-in-dip"),
-        element
+        splitElement
       );
       if (element.getAttribute("sidebar-initial-size") === "minimized") {
         widget2.setSidebarMinimized(true);
@@ -4722,13 +4830,141 @@ var SplitWidgetElement = class extends WidgetElement {
       } else if (show === "sidebar") {
         widget2.hideMain();
       }
+      splitElement.#syncResizers(widget2);
       widget2.addEventListener("ShowModeChanged" /* SHOW_MODE_CHANGED */, () => {
         element.dispatchEvent(new CustomEvent("change", { detail: widget2.showMode() }));
       });
       return widget2;
     }));
   }
+  connectedCallback() {
+    super.connectedCallback();
+    this.#syncResizers();
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.#disconnectResizerObserver();
+    this.#syncResizers();
+  }
+  #disconnectResizerObserver() {
+    this.#resizerObserver.disconnect();
+    this.#observedResizerTarget = null;
+  }
+  #updateResizerObserver(needsExternalScope) {
+    if (!this.isConnected || !this.hasAttribute("resizer")) {
+      this.#disconnectResizerObserver();
+      return;
+    }
+    const target = needsExternalScope ? this.parentElement?.closest("devtools-split-view") ?? this.getRootNode() : this;
+    if (this.#observedResizerTarget === target) {
+      return;
+    }
+    this.#resizerObserver.disconnect();
+    this.#observedResizerTarget = target;
+    this.#resizerObserver.observe(target, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeOldValue: true,
+      attributeFilter: ["id"]
+    });
+  }
+  #hasRelevantResizerMutation(records) {
+    const resizerAttr = this.getAttribute("resizer");
+    if (!resizerAttr) {
+      return false;
+    }
+    const ids = new Set(resizerAttr.split(/\s+/).filter(Boolean));
+    if (ids.size === 0) {
+      return false;
+    }
+    const selector = [...ids].map((id2) => `#${CSS.escape(id2)}`).join(",");
+    const nodeTouchesResizer = (node) => {
+      if (!(node instanceof Element)) {
+        return false;
+      }
+      if (node.id && ids.has(node.id) || this.#resolvedResizerElements.has(node)) {
+        return true;
+      }
+      for (const tracked of this.#resolvedResizerElements) {
+        if (node.contains(tracked)) {
+          return true;
+        }
+      }
+      return Boolean(node.querySelector(selector));
+    };
+    for (const record of records) {
+      if (record.type === "attributes") {
+        const target = record.target;
+        if (record.oldValue && ids.has(record.oldValue) || target instanceof Element && (target.id && ids.has(target.id) || this.#resolvedResizerElements.has(target))) {
+          return true;
+        }
+        continue;
+      }
+      for (const node of record.addedNodes) {
+        if (nodeTouchesResizer(node)) {
+          return true;
+        }
+      }
+      for (const node of record.removedNodes) {
+        if (nodeTouchesResizer(node)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  #syncResizers(widget2 = Widget.get(this)) {
+    if (!widget2) {
+      this.#updateResizerObserver(this.hasAttribute("resizer"));
+      return;
+    }
+    const resizerAttr = this.isConnected ? this.getAttribute("resizer") : null;
+    if (resizerAttr === null) {
+      this.#resolvedResizerElements.clear();
+      this.#disconnectResizerObserver();
+      if (this.#hasCustomResizers) {
+        this.#hasCustomResizers = false;
+        widget2.setCustomResizers(null);
+      }
+      return;
+    }
+    this.#hasCustomResizers = true;
+    const ids = resizerAttr.split(/\s+/).filter(Boolean);
+    const root = this.getRootNode();
+    const parentSplit = this.parentElement?.closest("devtools-split-view") ?? null;
+    const resolvedMatches = /* @__PURE__ */ new Set();
+    const elements = [];
+    let needsExternalScope = false;
+    for (const id2 of ids) {
+      const selector = `#${CSS.escape(id2)}`;
+      let match = this.querySelector(selector);
+      if (match && match.closest("devtools-split-view") !== this) {
+        match = null;
+      }
+      if (!match) {
+        needsExternalScope = true;
+        if (root instanceof Document || root instanceof ShadowRoot || root instanceof Element) {
+          const candidate = root.querySelector(selector);
+          if (candidate && candidate.closest("devtools-split-view") === parentSplit) {
+            match = candidate;
+          }
+        }
+      }
+      if (match) {
+        resolvedMatches.add(match);
+        elements.push(match instanceof WidgetElement ? match.resizerElement() : match);
+      }
+    }
+    this.#resolvedResizerElements = resolvedMatches;
+    this.#updateResizerObserver(needsExternalScope);
+    widget2.setCustomResizers(elements, this.hasAttribute("no-splitter"));
+  }
   attributeChangedCallback(name, _oldValue, newValue) {
+    if (name === "resizer" || name === "no-splitter") {
+      this.#syncResizers();
+      return;
+    }
     const widget2 = Widget.get(this);
     if (!widget2) {
       return;
@@ -5325,6 +5561,7 @@ var TabbedPane = class extends TabbedPaneBase {
   #leftToolbar;
   #rightToolbar;
   #trailingSlot;
+  #headerResizeObserver = new ResizeObserver(() => this.requestUpdate());
   #lastDispatchedHiddenTabIds = "";
   #zoomManager = ZoomManager.instance();
   allowTabReorder;
@@ -5364,7 +5601,6 @@ var TabbedPane = class extends TabbedPaneBase {
     this.#trailingSlot.classList.add("tabbed-pane-trailing-button");
     this.headerContentsElement.appendChild(this.#trailingSlot);
     this.#trailingSlot.addEventListener("slotchange", () => this.requestUpdate());
-    new ResizeObserver(() => this.requestUpdate()).observe(this.headerContentsElement);
     this.tabsElement.setAttribute("role", "tablist");
     this.tabsElement.addEventListener("keydown", this.keyDown.bind(this), false);
     this.#contentElement = this.contentElement.createChild("div", "tabbed-pane-content");
@@ -5732,6 +5968,7 @@ var TabbedPane = class extends TabbedPaneBase {
   }
   wasShown() {
     super.wasShown();
+    this.#headerResizeObserver.observe(this.headerContentsElement);
     this.#zoomManager.addEventListener("ZoomChanged" /* ZOOM_CHANGED */, this.zoomChanged, this);
     this.clearMeasuredWidths();
     const effectiveTab = this.currentTab || this.tabsHistory[0];
@@ -5743,6 +5980,7 @@ var TabbedPane = class extends TabbedPaneBase {
   }
   willHide() {
     super.willHide();
+    this.#headerResizeObserver.disconnect();
     this.#zoomManager.removeEventListener("ZoomChanged" /* ZOOM_CHANGED */, this.zoomChanged, this);
   }
   wasHidden() {
@@ -6761,7 +6999,9 @@ var TabbedPaneElement = class extends WidgetElement {
     const widget2 = this.getWidget();
     if (widget2 && tabId) {
       this.#updateTabs(widget2);
-      widget2.selectTab(tabId);
+      if (widget2.selectedTabId !== tabId) {
+        widget2.selectTab(tabId);
+      }
     }
   }
   controlsChildWidget(child) {
@@ -6887,6 +7127,10 @@ var TabbedPaneElement = class extends WidgetElement {
       this.selectedTab = newValue;
     }
   }
+  resizerElement() {
+    const widget2 = Widget.getOrCreateWidget(this);
+    return widget2.headerElement();
+  }
   connectedCallback() {
     super.connectedCallback();
     this.#syncTabs();
@@ -6967,6 +7211,7 @@ var TabbedPaneElement = class extends WidgetElement {
         }
       }
       this.#managedTabIds = newIds;
+      const selectedTabId = widget2.selectedTabId;
       const autoSelect = widget2.autoSelectFirstItemOnShow;
       if (tabs.some((tab) => tab.selected)) {
         widget2.setAutoSelectFirstItemOnShow(false);
@@ -7012,7 +7257,7 @@ var TabbedPaneElement = class extends WidgetElement {
         if (tab.enabled !== void 0) {
           widget2.setTabEnabled(tab.id, tab.enabled);
         }
-        if (tab.selected) {
+        if (tab.selected && tab.id !== selectedTabId && widget2.selectedTabId !== tab.id) {
           widget2.selectTab(tab.id);
         }
         ++index;
@@ -22832,6 +23077,16 @@ var SearchableView = class extends VBox {
     this.#placeholder = placeholder;
     this.performUpdate();
   }
+  get searchAriaLabel() {
+    return this.#searchAriaLabel;
+  }
+  set searchAriaLabel(ariaLabel) {
+    if (this.#searchAriaLabel === ariaLabel) {
+      return;
+    }
+    this.#searchAriaLabel = ariaLabel;
+    this.requestUpdate();
+  }
   setReplaceable(replaceable) {
     this.replaceable = replaceable;
   }
@@ -25529,6 +25784,7 @@ var TreeViewElement = class _TreeViewElement extends HTMLElementWithLightDOMTemp
   static observedAttributes = ["navigation-variant", "hide-overflow", "dense", "show-selection-on-keyboard-focus", "disclosure-class"];
   #treeOutline = new TreeOutlineInShadow(void 0, this, true);
   #syncedTreeClasses = /* @__PURE__ */ new Set();
+  #treeNodesWithTitleChildMutations = /* @__PURE__ */ new Set();
   constructor() {
     super();
     this.#treeOutline.contentElement.removeAttribute("jslog");
@@ -25615,6 +25871,20 @@ var TreeViewElement = class _TreeViewElement extends HTMLElementWithLightDOMTemp
     const expanded = treeElement ? treeElement.expanded : hasBooleanAttribute(subtreeRoot.parentElement, "open");
     return treeElement ? { expanded, treeElement, classes: subtreeRoot.classList, attributes: subtreeRoot.attributes } : null;
   }
+  onChange(mutationList) {
+    this.#treeNodesWithTitleChildMutations.clear();
+    for (const mutation of mutationList) {
+      if (mutation.type !== "childList" || !(mutation.target instanceof HTMLLIElement) || mutation.target.role !== "treeitem") {
+        continue;
+      }
+      const hasNonGroupChild = [...mutation.addedNodes, ...mutation.removedNodes].some(
+        (node) => !(node instanceof HTMLUListElement && node.role === "group") && node.nodeType !== Node.COMMENT_NODE
+      );
+      if (hasNonGroupChild) {
+        this.#treeNodesWithTitleChildMutations.add(mutation.target);
+      }
+    }
+  }
   updateNode(node, attributeName) {
     if (node instanceof HTMLUListElement && node.role === "tree") {
       if (attributeName === null || attributeName === "class") {
@@ -25651,10 +25921,13 @@ var TreeViewElement = class _TreeViewElement extends HTMLElementWithLightDOMTemp
       if (attributeName === "selected" && hasBooleanAttribute(treeNode, "selected")) {
         treeElement.revealAndSelect(!this.hasFocus());
       }
+      if (attributeName === "toggle-on-click") {
+        treeElement.toggleOnClick = hasBooleanAttribute(treeNode, "toggle-on-click");
+      }
+      if (attributeName === null && this.#treeNodesWithTitleChildMutations.has(treeNode)) {
+        treeElement.refreshSoon();
+      }
       return;
-    }
-    if (node === treeNode && attributeName === "toggle-on-click") {
-      treeElement.toggleOnClick = hasBooleanAttribute(treeNode, "toggle-on-click");
     }
     treeElement.refreshSoon();
   }

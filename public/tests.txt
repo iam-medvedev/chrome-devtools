@@ -17,7 +17,6 @@ core/common/ResolverBase.test.js
 core/common/ResourceType.test.js
 core/common/Revealer.test.js
 core/common/SegmentedRange.test.js
-core/common/SettingRegistration.test.js
 core/common/Settings.test.js
 core/common/SimpleHistoryManager.test.js
 core/common/Srcset.test.js
@@ -194,6 +193,7 @@ models/ai_assistance/tools/ListStorageKeys.test.js
 models/ai_assistance/tools/RecordPerformanceTrace.test.js
 models/ai_assistance/tools/ResolveDevtoolsNodePath.test.js
 models/ai_assistance/tools/RunLighthouse.test.js
+models/ai_assistance/tools/SearchInSources.test.js
 models/ai_assistance/tools/SelectTraceEventByKey.test.js
 models/ai_assistance/tools/SetElementStyles.test.js
 models/ai_assistance/tools/Tool.test.js
@@ -230,11 +230,13 @@ models/cpu_profile/CPUProfileDataModel.test.js
 models/crux-manager/CrUXManager.test.js
 models/devtools_state/StateManager.test.js
 models/devtools_state/providers/CPUThrottlingStateProvider.test.js
+models/devtools_state/providers/NetworkStateProvider.test.js
 models/devtools_state/providers/SettingsStateProvider.test.js
 models/elements/DOMChanges.test.js
 models/elements/StyleChanges.test.js
 models/emulation/DeviceModeModel.test.js
 models/emulation/EmulatedDevices.test.js
+models/emulation/UserAgentGroups.test.js
 models/extensions/ExtensionEndpoint.test.js
 models/extensions/HostUrlPattern.test.js
 models/extensions/LanguageExtensionEndpoint.test.js
@@ -398,6 +400,7 @@ models/extensions/ExtensionAPI.test.js
 panels/accessibility/ARIAAttributesView.test.js
 panels/accessibility/AccessibilityAnnouncementRecordingListView.test.js
 panels/accessibility/AccessibilityAnnouncementRecordingView.test.js
+panels/accessibility/AccessibilityNodeView.test.js
 panels/accessibility/AccessibilitySidebarView.test.js
 panels/ai_assistance/AiAssistancePanel.test.js
 panels/ai_assistance/ExportConversation.test.js
@@ -470,6 +473,7 @@ panels/application/preloading/components/UsedPreloadingView.test.js
 panels/autofill/AutofillView.test.js
 panels/browser_debugger/CategorizedBreakpointsSidebarPane.test.js
 panels/browser_debugger/DOMBreakpointsSidebarPane.test.js
+panels/browser_debugger/EventListenerBreakpointsSidebarPane.test.js
 panels/browser_debugger/ObjectEventListenersSidebarPane.test.js
 panels/browser_debugger/XHRBreakpointsSidebarPane.test.js
 panels/browser_debugger/browser_debugger.test.js
@@ -554,6 +558,7 @@ panels/elements/components/StylePropertyEditor.test.js
 panels/emulation/AdvancedApp.test.js
 panels/emulation/DeviceModeToolbar.test.js
 panels/emulation/DeviceModeView.test.js
+panels/emulation/InspectedPagePlaceholder.test.js
 panels/emulation/MediaQueryInspector.test.js
 panels/event_listeners/EventListenersView.test.js
 panels/explain/components/ConsoleInsight.test.js
@@ -567,6 +572,7 @@ panels/issues/IssueView.test.js
 panels/issues/IssuesPane.test.js
 panels/layer_viewer/LayerTreeOutline.test.js
 panels/layer_viewer/layer_viewer.test.js
+panels/layers/LayerTreeModel.test.js
 panels/layers/LayersPanel.test.js
 panels/lighthouse/LighthouseController.test.js
 panels/lighthouse/LighthousePanel.test.js
@@ -603,6 +609,7 @@ panels/network/NetworkConfigView.test.js
 panels/network/NetworkDataGridNode.test.js
 panels/network/NetworkItemView.test.js
 panels/network/NetworkLogView.test.js
+panels/network/NetworkLogViewColumns.test.js
 panels/network/NetworkManageCustomHeadersView.test.js
 panels/network/NetworkOverview.test.js
 panels/network/NetworkPanel.test.js
@@ -632,11 +639,13 @@ panels/performance_monitor/PerformanceMonitor.test.js
 panels/profiler/HeapDetachedElementsView.test.js
 panels/profiler/HeapProfileView.test.js
 panels/profiler/HeapSnapshotDataGrids.test.js
+panels/profiler/HeapSnapshotGridNodes.test.js
 panels/profiler/HeapSnapshotView.test.js
 panels/profiler/HeapTimelineOverview.test.js
 panels/profiler/IsolateSelector.test.js
 panels/profiler/ProfileFlameChartDataProvider.test.js
 panels/profiler/ProfileSidebarTreeElement.test.js
+panels/profiler/ProfilesPanel.test.js
 panels/protocol_monitor/JSONEditor.test.js
 panels/protocol_monitor/ProtocolMonitor.test.js
 panels/recorder/CreateRecordingView.test.js
@@ -682,6 +691,7 @@ panels/settings/emulation/DevicesSettingsTab.test.js
 panels/settings/emulation/components/UserAgentClientHintsForm.test.js
 panels/settings/emulation/utils/StructuredHeaders.test.js
 panels/settings/emulation/utils/UserAgentMetadata.test.js
+panels/snippets/EvaluateScriptSnippet.test.js
 panels/snippets/ScriptSnippetFileSystem.test.js
 panels/sources/AiCodeCompletionPlugin.test.js
 panels/sources/BreakpointEditDialog.test.js
@@ -719,6 +729,7 @@ panels/timeline/Initiators.test.js
 panels/timeline/ModificationsManager.test.js
 panels/timeline/RecordingMetadata.test.js
 panels/timeline/SaveFileFormatter.test.js
+panels/timeline/TargetForEvent.test.js
 panels/timeline/ThirdPartyTreeView.test.js
 panels/timeline/TimelineCommentContext.test.js
 panels/timeline/TimelineCommentController.test.js
@@ -736,6 +747,7 @@ panels/timeline/TimelineMiniMap.test.js
 panels/timeline/TimelinePaintProfilerView.test.js
 panels/timeline/TimelinePanel.test.js
 panels/timeline/TimelineSelection.test.js
+panels/timeline/TimelineSelectorStatsView.test.js
 panels/timeline/TimelineTreeView.test.js
 panels/timeline/TimelineUIUtils.test.js
 panels/timeline/TraceSnapshotSerializer.test.js
@@ -770,6 +782,7 @@ panels/timeline/components/insights/NetworkDependencyTree.test.js
 panels/timeline/components/insights/NodeLink.test.js
 panels/timeline/components/insights/Table.test.js
 panels/timeline/overlays/OverlaysImpl.test.js
+panels/timeline/overlays/components/EntriesLinkOverlay.test.js
 panels/timeline/overlays/components/TimeRangeOverlay.test.js
 panels/timeline/overlays/components/TimespanBreakdownOverlay.test.js
 panels/timeline/track_appenders/AnimationsTrackAppender.test.js

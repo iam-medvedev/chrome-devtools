@@ -127,8 +127,9 @@ describeWithEnvironment('AnimationTimeline', () => {
         view = Animation.AnimationTimeline.AnimationTimeline.instance({ forceNew: true });
         view.markAsRoot();
         renderElementIntoDOM(view);
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await view.updateComplete;
         const previewContainer = view.contentElement.querySelector('.animation-timeline-buffer');
+        assert.exists(previewContainer);
         await model.animationStarted({
             id: 'id',
             name: 'name',
@@ -146,6 +147,7 @@ describeWithEnvironment('AnimationTimeline', () => {
         });
         if (inScope) {
             await expectCall(sinon.stub(view, 'previewsCreatedForTest'));
+            await view.updateComplete;
         }
         const preview = await waitForAll('.animation-buffer-preview', previewContainer);
         assert.strictEqual(preview.length || 0, inScope ? 1 : 0);
@@ -155,12 +157,24 @@ describeWithEnvironment('AnimationTimeline', () => {
     describe('suspended animation inspection', () => {
         let targetManager;
         let allTargetsSuspended;
-        beforeEach(() => {
+        beforeEach(async () => {
             targetManager = SDK.TargetManager.TargetManager.instance();
             allTargetsSuspended = sinon.stub(targetManager, 'allTargetsSuspended').returns(false);
             view = Animation.AnimationTimeline.AnimationTimeline.instance({ forceNew: true });
             renderElementIntoDOM(view);
+            await view.updateComplete;
         });
+        const setSuspended = async (suspended) => {
+            allTargetsSuspended.returns(suspended);
+            targetManager.dispatchEventToListeners("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */);
+            await view.updateComplete;
+        };
+        const resetAnimationModel = async () => {
+            const animationModel = target.model(SDK.AnimationModel.AnimationModel);
+            assert.exists(animationModel);
+            animationModel.dispatchEventToListeners(SDK.AnimationModel.Events.ModelReset);
+            await view.updateComplete;
+        };
         const assertControlsDisabled = (disabled) => {
             const toolbar = view.contentElement.querySelector('.animation-timeline-toolbar');
             assert.exists(toolbar);
@@ -175,10 +189,9 @@ describeWithEnvironment('AnimationTimeline', () => {
                 assert.strictEqual(button.disabled, disabled);
             }
         };
-        it('disables clear, pause, and speed controls while suspended and restores them on resume', () => {
+        it('disables clear, pause, and speed controls while suspended and restores them on resume', async () => {
             assertControlsDisabled(false);
-            allTargetsSuspended.returns(true);
-            targetManager.dispatchEventToListeners("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */);
+            await setSuspended(true);
             assertControlsDisabled(true);
             const animationModel = target.model(SDK.AnimationModel.AnimationModel);
             assert.exists(animationModel);
@@ -192,13 +205,12 @@ describeWithEnvironment('AnimationTimeline', () => {
                 button.click();
             }
             sinon.assert.notCalled(setPlaybackRate);
-            animationModel.dispatchEventToListeners(SDK.AnimationModel.Events.ModelReset);
+            await resetAnimationModel();
             assertControlsDisabled(true);
-            allTargetsSuspended.returns(false);
-            targetManager.dispatchEventToListeners("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */);
+            await setSuspended(false);
             assertControlsDisabled(false);
         });
-        it('shows a paused status during suspension and restores the preview bar on resume', () => {
+        it('shows a paused status during suspension and restores the preview bar on resume', async () => {
             const previewBar = view.contentElement.querySelector('.animation-timeline-buffer');
             const pausedStatus = view.contentElement.querySelector('.animation-timeline-paused');
             const playbackArea = view.contentElement.querySelector('.animation-timeline-header');
@@ -208,41 +220,39 @@ describeWithEnvironment('AnimationTimeline', () => {
             assert.exists(playbackArea);
             assert.exists(waitingHint);
             assert.isTrue(previewBar.checkVisibility({ visibilityProperty: true }));
-            assert.isTrue(pausedStatus.classList.contains('hidden'));
+            assert.isTrue(pausedStatus.hidden);
             assert.isTrue(playbackArea.checkVisibility({ visibilityProperty: true }));
             assert.isTrue(waitingHint.checkVisibility({ visibilityProperty: true }));
-            allTargetsSuspended.returns(true);
-            targetManager.dispatchEventToListeners("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */);
+            await setSuspended(true);
             assert.isFalse(previewBar.checkVisibility({ visibilityProperty: true }));
-            assert.isFalse(pausedStatus.classList.contains('hidden'));
+            assert.isFalse(pausedStatus.hidden);
             assert.isFalse(playbackArea.checkVisibility({ visibilityProperty: true }));
             assert.isFalse(waitingHint.checkVisibility({ visibilityProperty: true }));
             assert.strictEqual(pausedStatus.getAttribute('role'), 'status');
-            const animationModel = target.model(SDK.AnimationModel.AnimationModel);
-            assert.exists(animationModel);
-            animationModel.dispatchEventToListeners(SDK.AnimationModel.Events.ModelReset);
-            assert.isFalse(pausedStatus.classList.contains('hidden'));
-            allTargetsSuspended.returns(false);
-            targetManager.dispatchEventToListeners("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */);
+            await resetAnimationModel();
+            assert.isFalse(pausedStatus.hidden);
+            await setSuspended(false);
             assert.isTrue(previewBar.checkVisibility({ visibilityProperty: true }));
-            assert.isTrue(pausedStatus.classList.contains('hidden'));
+            assert.isTrue(pausedStatus.hidden);
             assert.isTrue(playbackArea.checkVisibility({ visibilityProperty: true }));
             assert.isTrue(waitingHint.checkVisibility({ visibilityProperty: true }));
         });
-        it('refreshes the paused status when shown after the suspension state changes while hidden', () => {
+        it('refreshes the paused status when shown after the suspension state changes while hidden', async () => {
             view.detach();
             allTargetsSuspended.returns(true);
             targetManager.dispatchEventToListeners("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */);
             renderElementIntoDOM(view);
+            await view.updateComplete;
             const pausedStatus = view.contentElement.querySelector('.animation-timeline-paused');
             assert.exists(pausedStatus);
-            assert.isFalse(pausedStatus.classList.contains('hidden'));
+            assert.isFalse(pausedStatus.hidden);
             assertControlsDisabled(true);
             view.detach();
             allTargetsSuspended.returns(false);
             targetManager.dispatchEventToListeners("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */);
             renderElementIntoDOM(view);
-            assert.isTrue(pausedStatus.classList.contains('hidden'));
+            await view.updateComplete;
+            assert.isTrue(pausedStatus.hidden);
             assertControlsDisabled(false);
         });
     });
@@ -258,7 +268,7 @@ describeWithEnvironment('AnimationTimeline', () => {
             view = new Animation.AnimationTimeline.AnimationTimeline();
             view.markAsRoot();
             renderElementIntoDOM(view);
-            const button = view.contentElement.querySelector('devtools-button[aria-label="Clear all"]');
+            const button = view.contentElement.querySelector('devtools-button[title="Clear all"]');
             assert.exists(button);
             clearButton = button;
             previewsCreated = sinon.stub(view, 'previewsCreatedForTest');
@@ -268,8 +278,16 @@ describeWithEnvironment('AnimationTimeline', () => {
             assert.lengthOf(view.groupBuffer, 1);
             group = view.groupBuffer[0];
         });
+        const getPreviews = async () => {
+            await view.updateComplete;
+            return [...view.contentElement.querySelectorAll('.preview-ui-container > devtools-widget')].map(element => {
+                const preview = UI.Widget.Widget.get(element);
+                assert.exists(preview);
+                return preview;
+            });
+        };
         const closeGroup = async () => {
-            const preview = view.previewMap.get(group);
+            const [preview] = await getPreviews();
             assert.exists(preview);
             await waitFor('.animation-remove-button', preview.contentElement);
             const removeButton = preview.contentElement.querySelector('.animation-remove-button');
@@ -282,8 +300,9 @@ describeWithEnvironment('AnimationTimeline', () => {
         // Wait for child previews to render, then verify state and DOM agree so stale or duplicate previews cannot hide.
         const assertPreviewCount = async (count) => {
             assert.lengthOf(view.groupBuffer, count);
-            assert.strictEqual(view.previewMap.size, count);
-            for (const preview of view.previewMap.values()) {
+            const previews = await getPreviews();
+            assert.lengthOf(previews, count);
+            for (const preview of previews) {
                 await waitFor('.animation-buffer-preview', preview.contentElement);
             }
             assert.lengthOf(view.contentElement.querySelectorAll('.animation-buffer-preview'), count);
@@ -293,7 +312,7 @@ describeWithEnvironment('AnimationTimeline', () => {
         ]) {
             describe(description, () => {
                 it('restores the preview when a known animation runs again', async () => {
-                    const previousPreview = view.previewMap.get(group);
+                    const [previousPreview] = await getPreviews();
                     const releaseAnimations = sinon.spy(model.agent, 'invoke_releaseAnimations');
                     await close();
                     await assertPreviewCount(0);
@@ -306,7 +325,7 @@ describeWithEnvironment('AnimationTimeline', () => {
                     assert.lengthOf(view.groupBuffer, 1);
                     const restoredGroup = view.groupBuffer[0];
                     assert.notStrictEqual(restoredGroup, group);
-                    const restoredPreview = view.previewMap.get(restoredGroup);
+                    const [restoredPreview] = await getPreviews();
                     assert.exists(restoredPreview);
                     assert.notStrictEqual(restoredPreview, previousPreview);
                     await assertPreviewCount(1);
@@ -346,7 +365,7 @@ describeWithEnvironment('AnimationTimeline', () => {
             void model.animationUpdated({ ...TIME_ANIMATION_PAYLOAD, startTime: 100 });
             void model.animationUpdated({ ...TIME_ANIMATION_PAYLOAD, startTime: 100 });
             sinon.assert.notCalled(previewsCreated);
-            assert.strictEqual(view.previewMap.size, 0);
+            assert.lengthOf(view.groupBuffer, 0);
             await previewCreated;
             assert.lengthOf(view.groupBuffer, 1);
             assert.notStrictEqual(view.groupBuffer[0], group);
@@ -368,7 +387,7 @@ describeWithEnvironment('AnimationTimeline', () => {
             void model.animationUpdated({ ...TIME_ANIMATION_PAYLOAD, startTime: 200 });
             void model.animationUpdated({ ...secondPayload, startTime: 300 });
             sinon.assert.notCalled(previewsCreated);
-            assert.strictEqual(view.previewMap.size, 0);
+            assert.lengthOf(view.groupBuffer, 0);
             await previewCreated;
             assert.lengthOf(view.groupBuffer, 2);
             for (const restoredGroup of view.groupBuffer) {
@@ -382,7 +401,7 @@ describeWithEnvironment('AnimationTimeline', () => {
             let previewCreated = expectCall(previewsCreated);
             model.dispatchEventToListeners(SDK.AnimationModel.Events.AnimationGroupUpdated, group);
             sinon.assert.notCalled(previewsCreated);
-            assert.strictEqual(view.previewMap.size, 0);
+            assert.lengthOf(view.groupBuffer, 0);
             clearGroups();
             await previewCreated;
             await assertPreviewCount(0);
@@ -471,20 +490,22 @@ describeWithEnvironment('AnimationTimeline', () => {
                 const preview = await waitFor('.animation-buffer-preview', view.element.shadowRoot);
                 preview.click();
                 await waitForAnimationGroupSelectedPromise.wait();
+                await view.updateComplete;
                 const gridHeader = view.element.shadowRoot.querySelector('.animation-grid-header');
                 assert.exists(gridHeader);
                 assert.isTrue(gridHeader.classList.contains('scrubber-enabled'));
                 const scrubber = view.element.shadowRoot.querySelector('.animation-scrubber');
                 assert.exists(scrubber);
-                assert.isFalse(scrubber.classList.contains('hidden'));
-                const controlButton = view.element.shadowRoot.querySelector('.animation-controls-toolbar')?.querySelector('.toolbar-button');
+                assert.isFalse(scrubber.hidden);
+                const controlButton = view.element.shadowRoot.querySelector('.animation-controls-toolbar devtools-button');
                 assert.exists(controlButton);
                 assert.isFalse(controlButton.disabled);
                 const currentTime = view.element.shadowRoot.querySelector('.animation-timeline-current-time');
                 assert.exists(currentTime);
                 domModel.dispatchEventToListeners(SDK.DOMModel.Events.NodeRemoved, { node: domNode, parent: contentDocument });
+                await view.updateComplete;
                 assert.isFalse(gridHeader.classList.contains('scrubber-enabled'));
-                assert.isTrue(scrubber.classList.contains('hidden'));
+                assert.isTrue(scrubber.hidden);
                 assert.isTrue(controlButton.disabled);
                 assert.strictEqual(currentTime.textContent, '');
             });
@@ -502,6 +523,7 @@ describeWithEnvironment('AnimationTimeline', () => {
                 preview.click();
                 await waitForAnimationGroupSelectedPromise.wait();
                 // Wait for the animation group to be fully selected and scrubber enabled.
+                await view.updateComplete;
                 const gridHeader = view.element.shadowRoot.querySelector('.animation-grid-header');
                 assert.exists(gridHeader);
                 assert.isTrue(gridHeader.classList.contains('scrubber-enabled'));
@@ -511,11 +533,11 @@ describeWithEnvironment('AnimationTimeline', () => {
                 assert.strictEqual(animationNodeRow.getAttribute('data-target-id'), target.id());
                 assert.isFalse(animationNodeRow.classList.contains('animation-node-removed'));
                 domModel.dispatchEventToListeners(SDK.DOMModel.Events.NodeRemoved, { node: domNode, parent: contentDocument });
+                await view.updateComplete;
                 assert.isTrue(animationNodeRow.classList.contains('animation-node-removed'));
             });
-            it('sets data-backend-node-id and data-target-id on the row element when node is resolved', () => {
-                const effect = sinon.createStubInstance(SDK.AnimationModel.AnimationEffect);
-                const nodeUi = new Animation.AnimationTimeline.NodeUI(effect);
+            it('passes the backend node id and target id of the resolved node to the view', () => {
+                const nodeUi = new Animation.AnimationTimeline.NodeUI();
                 const domNode = SDK.DOMModel.DOMNode.create(domModel, contentDocument, false, {
                     nodeId: 2,
                     backendNodeId: 123,
@@ -525,8 +547,29 @@ describeWithEnvironment('AnimationTimeline', () => {
                     nodeValue: '',
                 });
                 nodeUi.nodeResolved(domNode);
-                assert.strictEqual(nodeUi.element.getAttribute('data-backend-node-id'), '123');
-                assert.strictEqual(nodeUi.element.getAttribute('data-target-id'), target.id());
+                const nodeRow = nodeUi.toViewInput(123);
+                assert.strictEqual(nodeRow.node, domNode);
+                assert.strictEqual(nodeRow.backendNodeId, '123');
+                assert.strictEqual(nodeRow.targetId, target.id());
+                assert.isFalse(nodeRow.removed);
+            });
+            it('falls back to an unresolved node only if no animation of the row resolved it', () => {
+                const unresolvedNodeUi = new Animation.AnimationTimeline.NodeUI();
+                assert.isUndefined(unresolvedNodeUi.toViewInput(1).node);
+                unresolvedNodeUi.nodeResolved(null);
+                assert.isNull(unresolvedNodeUi.toViewInput(1).node);
+                const resolvedNodeUi = new Animation.AnimationTimeline.NodeUI();
+                const domNode = SDK.DOMModel.DOMNode.create(domModel, contentDocument, false, {
+                    nodeId: 3,
+                    backendNodeId: 124,
+                    nodeType: Node.ELEMENT_NODE,
+                    nodeName: 'div',
+                    localName: 'div',
+                    nodeValue: '',
+                });
+                resolvedNodeUi.nodeResolved(domNode);
+                resolvedNodeUi.nodeResolved(null);
+                assert.strictEqual(resolvedNodeUi.toViewInput(124).node, domNode);
             });
         });
         describe('when the animation group is not selected and the nodes are removed', () => {
@@ -544,13 +587,14 @@ describeWithEnvironment('AnimationTimeline', () => {
                 const preview = await waitFor('.animation-buffer-preview', view.element.shadowRoot);
                 preview.click();
                 await waitForAnimationGroupSelectedPromise.wait();
+                await view.updateComplete;
                 const gridHeader = view.element.shadowRoot.querySelector('.animation-grid-header');
                 assert.exists(gridHeader);
                 assert.isFalse(gridHeader.classList.contains('scrubber-enabled'));
                 const scrubber = view.element.shadowRoot.querySelector('.animation-scrubber');
                 assert.exists(scrubber);
-                assert.isTrue(scrubber.classList.contains('hidden'));
-                const controlButton = view.element.shadowRoot.querySelector('.animation-controls-toolbar')?.querySelector('.toolbar-button');
+                assert.isTrue(scrubber.hidden);
+                const controlButton = view.element.shadowRoot.querySelector('.animation-controls-toolbar devtools-button');
                 assert.exists(controlButton);
                 assert.isTrue(controlButton.disabled);
                 const currentTime = view.element.shadowRoot.querySelector('.animation-timeline-current-time');
@@ -765,6 +809,7 @@ describeWithEnvironment('AnimationTimeline', () => {
             const preview = await waitFor('.animation-buffer-preview', view.element.shadowRoot);
             preview.click();
             await waitForAnimationGroupSelectedPromise.wait();
+            await view.updateComplete;
             const currentTimeElement = view.element.shadowRoot.querySelector('.animation-timeline-current-time');
             assert.isTrue(currentTimeElement.textContent?.includes('px'));
         });
@@ -772,6 +817,7 @@ describeWithEnvironment('AnimationTimeline', () => {
             const preview = await waitFor('.animation-buffer-preview', view.element.shadowRoot);
             preview.click();
             await waitForAnimationGroupSelectedPromise.wait();
+            await view.updateComplete;
             const labelElements = [...view.element.shadowRoot.querySelectorAll('.animation-timeline-grid-label')];
             assert.isTrue(labelElements.every(el => el.textContent?.includes('px')), 'Label is expected to be a pixel value but it is not');
         });
@@ -818,6 +864,7 @@ describeWithEnvironment('AnimationTimeline', () => {
                 const SCROLL_TOP = 5;
                 stubbedAnimationDOMNode.scrollTop.resolves(SCROLL_TOP);
                 const preview = await waitFor('.animation-buffer-preview', view.element.shadowRoot);
+                await view.updateComplete;
                 const currentTimeElement = view.element.shadowRoot.querySelector('.animation-timeline-current-time');
                 assert.isNotNull(currentTimeElement);
                 assert.isNotNull(preview);
@@ -825,17 +872,20 @@ describeWithEnvironment('AnimationTimeline', () => {
                 await waitForAnimationGroupSelectedPromise.wait();
                 void animationModel.animationUpdated(SDA_ANIMATION_PAYLOAD);
                 await waitForScheduleRedrawAfterAnimationGroupUpdated.wait();
+                await view.updateComplete;
                 assert.strictEqual(currentTimeElement.textContent, '5px');
             });
             it('should update scrubber position if the scroll top is changed on animationGroupUpdated', async () => {
                 const SCROLL_TOP = 5;
                 stubbedAnimationDOMNode.scrollTop.resolves(SCROLL_TOP);
                 const preview = await waitFor('.animation-buffer-preview', view.element.shadowRoot);
+                await view.updateComplete;
                 const timelineScrubberElement = view.element.shadowRoot.querySelector('.animation-scrubber');
                 preview.click();
                 await waitForAnimationGroupSelectedPromise.wait();
                 void animationModel.animationUpdated(SDA_ANIMATION_PAYLOAD);
                 await waitForScheduleRedrawAfterAnimationGroupUpdated.wait();
+                await view.updateComplete;
                 const translateX = Number.parseFloat(timelineScrubberElement.style.transform.match(/translateX\((.*)px\)/)[1]);
                 assert.closeTo(translateX, SCROLL_TOP * view.pixelTimeRatio(), 0.5);
             });
@@ -880,6 +930,7 @@ describeWithEnvironment('AnimationTimeline', () => {
             previewUpdatePromise.resolve();
         });
         await previewUpdatePromise.wait();
+        await view.updateComplete;
         const placeholder = view.contentElement.querySelector('.animation-timeline-rows-hint');
         assert.exists(placeholder);
         assert.deepEqual(window.getComputedStyle(placeholder).display, 'flex');

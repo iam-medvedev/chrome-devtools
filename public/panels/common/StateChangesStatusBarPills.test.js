@@ -19,6 +19,7 @@ import * as PanelCommon from './common.js';
 const { StateChangesStatusBarPills, DEFAULT_VIEW } = PanelCommon.StateChangesStatusBarPills;
 describe('StateChangesStatusBarPills', () => {
     setupLocaleHooks();
+    setupRuntimeHooks();
     let universe;
     let cacheDisabledSetting;
     beforeEach(() => {
@@ -41,14 +42,26 @@ describe('StateChangesStatusBarPills', () => {
     });
     it('shows a pill for each state change', async () => {
         universe.cpuThrottlingManager.setCPUThrottlingRate(4);
+        universe.multitargetNetworkManager.setCustomUserAgentOverride('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)');
         cacheDisabledSetting.set(true);
         universe.settings.resolve(SDK.SDKSettings.javaScriptDisabledSettingDescriptor).set(true);
         const { view } = await createWidget();
         assert.deepEqual(view.input.pills.map(({ id, title, resetTitle }) => ({ id, title, resetTitle })), [
             { id: 'cpu-throttling', title: 'CPU (4×)', resetTitle: 'Stop CPU throttling' },
+            { id: 'user-agent', title: 'User agent (Googlebot)', resetTitle: 'Reset user agent' },
             { id: 'cache-disabled', title: 'Cache disabled', resetTitle: 'Enable cache' },
             { id: 'java-script-disabled', title: 'JavaScript disabled', resetTitle: 'Enable JavaScript' },
         ]);
+    });
+    it('shows the preset name when the user agent matches a preset', async () => {
+        universe.multitargetNetworkManager.setCustomUserAgentOverride('Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Galaxy Nexus Build/ICL53F) AppleWebKit/534.30 (KHTML, like Gecko) Version/4.0 Mobile Safari/534.30');
+        const { view } = await createWidget();
+        assert.deepEqual(pillTitles(view.input), ['User agent (Android (4.0.2) Browser \u2014 Galaxy Nexus)']);
+    });
+    it('shows Custom when the user agent does not match a preset', async () => {
+        universe.multitargetNetworkManager.setCustomUserAgentOverride('MyCustomAgent/1.0');
+        const { view } = await createWidget();
+        assert.deepEqual(pillTitles(view.input), ['User agent (Custom)']);
     });
     it('shows one fraction digit of a fractional CPU throttling rate', async () => {
         universe.cpuThrottlingManager.setCPUThrottlingRate(2.74);
@@ -78,6 +91,13 @@ describe('StateChangesStatusBarPills', () => {
         assert.isEmpty((await view.nextInput).pills);
         assert.strictEqual(universe.cpuThrottlingManager.cpuThrottlingRate(), 1);
         assert.isFalse(cacheDisabledSetting.get());
+    });
+    it('reveals the state change of a pill', async () => {
+        const revealStub = sinon.stub(universe.stateManager, 'reveal').resolves();
+        universe.cpuThrottlingManager.setCPUThrottlingRate(4);
+        const { view } = await createWidget();
+        view.input.pills[0].onReveal();
+        sinon.assert.calledOnceWithExactly(revealStub, "cpu-throttling" /* DevToolsState.State.StateKind.CPU_THROTTLING */);
     });
     it('stops listening to state changes when it is hidden', async () => {
         const { widget } = await createWidget();
@@ -143,18 +163,32 @@ describe('StateChangesStatusBarPills', () => {
         assert.lengthOf(widget.contentElement.querySelectorAll('.pill:not(.collapsed)'), 1);
         assert.lengthOf(widget.contentElement.querySelectorAll('.pill.collapsed'), 1);
     });
+    it('sets showMoreMenuOpen to true when the show more menu opens', async () => {
+        const { view } = await createWidget();
+        assert.isFalse(view.input.showMoreMenuOpen);
+        view.input.onShowMoreMenuOpen();
+        assert.isTrue((await view.nextInput).showMoreMenuOpen);
+    });
+    it('sets showMoreMenuOpen to false when the show more menu closes', async () => {
+        const { view } = await createWidget();
+        view.input.onShowMoreMenuOpen();
+        await view.nextInput;
+        view.input.onShowMoreMenuClosed();
+        assert.isFalse((await view.nextInput).showMoreMenuOpen);
+    });
     describe('view', () => {
-        function createPill(id, title, onReset = sinon.spy(), resetTitle = 'Enable cache') {
+        function createPill(id, title, onReset = sinon.spy(), onReveal = sinon.spy(), resetTitle = 'Enable cache') {
             return {
                 id,
                 title: i18n.i18n.lockedString(title),
                 resetTitle: i18n.i18n.lockedString(resetTitle),
+                onReveal,
                 onReset,
             };
         }
-        function renderView(pills, onResetAll = sinon.spy(), width = 600, visiblePillCount = pills.length, output = {}) {
+        function renderView(pills, onResetAll = sinon.spy(), width = 600, visiblePillCount = pills.length, output = {}, showMoreMenuOpen = false, onShowMoreMenuOpen = sinon.spy(), onShowMoreMenuClosed = sinon.spy()) {
             const target = renderElementIntoDOM(document.createElement('div'), { includeCommonStyles: true, width });
-            DEFAULT_VIEW({ pills, visiblePillCount, onResetAll }, output, target);
+            DEFAULT_VIEW({ pills, visiblePillCount, showMoreMenuOpen, onResetAll, onShowMoreMenuOpen, onShowMoreMenuClosed }, output, target);
             return target;
         }
         it('renders only the styles when there are no pills', () => {
@@ -162,37 +196,76 @@ describe('StateChangesStatusBarPills', () => {
             assert.isNull(target.querySelector(':scope > :not(style)'));
         });
         it('sets the tooltip and accessible name of the reset button', () => {
-            const target = renderView([createPill('cache-disabled', 'Cache disabled', sinon.spy(), 'Enable cache')]);
+            const target = renderView([createPill('cache-disabled', 'Cache disabled', sinon.spy(), sinon.spy(), 'Enable cache')]);
             const resetButton = target.querySelector('.pill devtools-button');
             assert.exists(resetButton);
             assert.strictEqual(resetButton.title, 'Enable cache');
             assert.strictEqual(resetButton.accessibleLabel, 'Enable cache');
         });
+        it('reveals a pill when the user clicks its label without resetting it', () => {
+            const onReset = sinon.spy();
+            const onReveal = sinon.spy();
+            const target = renderView([createPill('cache-disabled', 'Cache disabled', onReset, onReveal)]);
+            target.querySelector('.pill-label')?.click();
+            sinon.assert.calledOnce(onReveal);
+            sinon.assert.notCalled(onReset);
+        });
         it('resets a pill when the user clicks its reset button', () => {
             const onReset = sinon.spy();
-            const target = renderView([createPill('cache-disabled', 'Cache disabled', onReset)]);
+            const onReveal = sinon.spy();
+            const target = renderView([createPill('cache-disabled', 'Cache disabled', onReset, onReveal)]);
             target.querySelector('.pill devtools-button')?.click();
             sinon.assert.calledOnce(onReset);
+            sinon.assert.notCalled(onReveal);
         });
         it('moves focus to the next pill when resetting a focused pill', () => {
             const secondPill = createPill('cache-disabled', 'Cache disabled');
             const target = renderElementIntoDOM(document.createElement('div'), { includeCommonStyles: true });
             const firstPill = createPill('cpu-throttling', 'CPU (4×)', () => {
-                DEFAULT_VIEW({ pills: [secondPill], visiblePillCount: 1, onResetAll: sinon.spy() }, {}, target);
+                DEFAULT_VIEW({
+                    pills: [secondPill],
+                    visiblePillCount: 1,
+                    showMoreMenuOpen: false,
+                    onResetAll: sinon.spy(),
+                    onShowMoreMenuOpen: sinon.spy(),
+                    onShowMoreMenuClosed: sinon.spy(),
+                }, {}, target);
             });
-            DEFAULT_VIEW({ pills: [firstPill, secondPill], visiblePillCount: 2, onResetAll: sinon.spy() }, {}, target);
-            const [firstButton, secondButton] = target.querySelectorAll('.pill devtools-button');
-            firstButton.focus();
-            firstButton.click();
-            assert.strictEqual(document.activeElement, secondButton);
+            DEFAULT_VIEW({
+                pills: [firstPill, secondPill],
+                visiblePillCount: 2,
+                showMoreMenuOpen: false,
+                onResetAll: sinon.spy(),
+                onShowMoreMenuOpen: sinon.spy(),
+                onShowMoreMenuClosed: sinon.spy(),
+            }, {}, target);
+            const [firstResetButton] = target.querySelectorAll('.pill devtools-button');
+            const [, secondPillLabel] = target.querySelectorAll('.pill .pill-label');
+            firstResetButton.focus();
+            firstResetButton.click();
+            assert.strictEqual(document.activeElement, secondPillLabel);
         });
         it('moves focus to "Reset all" when resetting the last focused pill', () => {
             const firstPill = createPill('cpu-throttling', 'CPU (4×)');
             const target = renderElementIntoDOM(document.createElement('div'), { includeCommonStyles: true });
             const secondPill = createPill('cache-disabled', 'Cache disabled', () => {
-                DEFAULT_VIEW({ pills: [firstPill], visiblePillCount: 1, onResetAll: sinon.spy() }, {}, target);
+                DEFAULT_VIEW({
+                    pills: [firstPill],
+                    visiblePillCount: 1,
+                    showMoreMenuOpen: false,
+                    onResetAll: sinon.spy(),
+                    onShowMoreMenuOpen: sinon.spy(),
+                    onShowMoreMenuClosed: sinon.spy(),
+                }, {}, target);
             });
-            DEFAULT_VIEW({ pills: [firstPill, secondPill], visiblePillCount: 2, onResetAll: sinon.spy() }, {}, target);
+            DEFAULT_VIEW({
+                pills: [firstPill, secondPill],
+                visiblePillCount: 2,
+                showMoreMenuOpen: false,
+                onResetAll: sinon.spy(),
+                onShowMoreMenuOpen: sinon.spy(),
+                onShowMoreMenuClosed: sinon.spy(),
+            }, {}, target);
             const [, secondButton] = target.querySelectorAll('.pill devtools-button');
             const resetAllButton = target.querySelector('.reset-all');
             secondButton.focus();
@@ -203,9 +276,23 @@ describe('StateChangesStatusBarPills', () => {
             const secondPill = createPill('cache-disabled', 'Cache disabled');
             const target = renderElementIntoDOM(document.createElement('div'), { includeCommonStyles: true });
             const firstPill = createPill('cpu-throttling', 'CPU (4×)', () => {
-                DEFAULT_VIEW({ pills: [secondPill], visiblePillCount: 1, onResetAll: sinon.spy() }, {}, target);
+                DEFAULT_VIEW({
+                    pills: [secondPill],
+                    visiblePillCount: 1,
+                    showMoreMenuOpen: false,
+                    onResetAll: sinon.spy(),
+                    onShowMoreMenuOpen: sinon.spy(),
+                    onShowMoreMenuClosed: sinon.spy(),
+                }, {}, target);
             });
-            DEFAULT_VIEW({ pills: [firstPill, secondPill], visiblePillCount: 1, onResetAll: sinon.spy() }, {}, target);
+            DEFAULT_VIEW({
+                pills: [firstPill, secondPill],
+                visiblePillCount: 1,
+                showMoreMenuOpen: false,
+                onResetAll: sinon.spy(),
+                onShowMoreMenuOpen: sinon.spy(),
+                onShowMoreMenuClosed: sinon.spy(),
+            }, {}, target);
             const [firstButton] = target.querySelectorAll('.pill devtools-button');
             const resetAllButton = target.querySelector('.reset-all');
             firstButton.focus();
@@ -227,6 +314,7 @@ describe('StateChangesStatusBarPills', () => {
             const pill = target.querySelector('.pill');
             assert.exists(pill);
             assert.strictEqual(pill.getAttribute('jslog'), 'Item; context: cache-disabled');
+            assert.strictEqual(pill.querySelector('.pill-label')?.getAttribute('jslog'), 'Action; context: reveal; track: click');
             assert.strictEqual(pill.querySelector('devtools-button')?.jslogContext, 'reset');
             assert.strictEqual(target.querySelector('.reset-all')?.jslogContext, 'state-reset-all');
         });
@@ -246,24 +334,46 @@ describe('StateChangesStatusBarPills', () => {
             assert.isAbove(output.moreButtonWidth?.() ?? 0, 0);
             assert.isAbove(output.resetAllButtonWidth?.() ?? 0, 0);
         });
-        it('shows collapsed pills in an overflow menu', async () => {
+        it('shows collapsed pills as submenus in the overflow menu', async () => {
             const onReset = sinon.spy();
-            const pills = [createPill('cpu-throttling', 'CPU (4×)'), createPill('cache-disabled', 'Cache disabled', onReset)];
-            const target = renderView(pills, sinon.spy(), 300, 1);
+            const onReveal = sinon.spy();
+            const onShowMoreMenuOpen = sinon.spy();
+            const pills = [
+                createPill('cpu-throttling', 'CPU (4×)'),
+                createPill('cache-disabled', 'Cache disabled', onReset, onReveal),
+            ];
+            const target = renderView(pills, sinon.spy(), 300, 1, {}, false, onShowMoreMenuOpen);
             const moreButton = target.querySelector('devtools-button.more-pills:not(.collapsed)');
             assert.exists(moreButton);
-            assert.strictEqual(moreButton.title, 'More changed settings');
+            assert.strictEqual(moreButton.title, 'Show more');
+            assert.strictEqual(moreButton.accessibleLabel, 'Show more');
+            assert.isFalse(moreButton.accessibleExpanded);
             const menu = getMenu(() => moreButton.click());
-            assert.deepEqual(getMenuItemLabels(menu.defaultSection()), ['Enable cache']);
-            const item = findMenuItemWithLabel(menu.defaultSection(), 'Enable cache');
-            assert.exists(item);
-            menu.invokeHandler(item.id());
+            sinon.assert.calledOnce(onShowMoreMenuOpen);
+            assert.deepEqual(getMenuItemLabels(menu.defaultSection()), ['Cache disabled']);
+            const subMenu = findMenuItemWithLabel(menu.defaultSection(), 'Cache disabled');
+            assert.instanceOf(subMenu, UI.ContextMenu.SubMenu);
+            assert.deepEqual(getMenuItemLabels(subMenu.defaultSection()), ['Inspect', 'Reset']);
+            const inspectItem = findMenuItemWithLabel(subMenu.defaultSection(), 'Inspect');
+            assert.exists(inspectItem);
+            menu.invokeHandler(inspectItem.id());
+            sinon.assert.calledOnce(onReveal);
+            sinon.assert.notCalled(onReset);
+            const resetItem = findMenuItemWithLabel(subMenu.defaultSection(), 'Reset');
+            assert.exists(resetItem);
+            menu.invokeHandler(resetItem.id());
             sinon.assert.calledOnce(onReset);
             await assertScreenshot('status_bar/state_changes_pills_narrow.png');
         });
+        it('marks the overflow button as expanded when showMoreMenuOpen is true', () => {
+            const pills = [createPill('cpu-throttling', 'CPU (4×)'), createPill('cache-disabled', 'Cache disabled')];
+            const target = renderView(pills, sinon.spy(), 300, 1, {}, true);
+            const moreButton = target.querySelector('devtools-button.more-pills:not(.collapsed)');
+            assert.exists(moreButton);
+            assert.isTrue(moreButton.accessibleExpanded);
+        });
     });
     describe('in the status bar', () => {
-        setupRuntimeHooks();
         setupSettingsHooks();
         beforeEach(() => {
             UI.ViewManager.resetViewRegistration();

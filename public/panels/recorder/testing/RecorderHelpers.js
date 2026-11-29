@@ -61,7 +61,10 @@ export const installMocksForRecordingPlayer = () => {
         on: (_event, listener) => tabSessionListeners.add(listener),
         off: (_event, listener) => tabSessionListeners.delete(listener),
     };
-    const client = { send: sinon.stub().resolves(), on, off, detached: false, parentSession: () => tabSession };
+    const send = sinon.stub().resolves();
+    // The browser process reports the session history of the inspected page.
+    send.withArgs('Page.getNavigationHistory').resolves({ currentIndex: 0, entries: [{ url: 'about:blank' }] });
+    const client = { send, on, off, detached: false, parentSession: () => tabSession };
     const mainFrame = { _id: 'main-frame', client, url: () => '', goto: sinon.stub().resolves() };
     const frames = [mainFrame];
     const page = {
@@ -100,6 +103,7 @@ export const installMocksForRecordingPlayer = () => {
     const blockPageInput = sinon.stub();
     const mock = {
         page,
+        targetUrl: '',
         connection: { blockPageInput },
         browser: {
             pages: () => Promise.resolve(pages),
@@ -116,6 +120,9 @@ export const installMocksForRecordingPlayer = () => {
     sinon.stub(Models.RecordingPlayer.RecordingPlayer, 'connectPuppeteer').resolves(mock);
     return {
         send: client.send,
+        setTargetUrl: (url) => {
+            mock.targetUrl = url;
+        },
         blockPageInput,
         tabSession,
         tabChildTargets,

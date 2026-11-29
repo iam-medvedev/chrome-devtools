@@ -27,9 +27,9 @@ export interface ViewInput {
     webpFormatDisabledSetting: Common.Settings.Setting<boolean>;
 }
 export type ViewOutput = undefined;
-export type View = (input: ViewInput, output: ViewOutput, target: HTMLElement) => void;
+export type View = (input: ViewInput, output: ViewOutput, target: HTMLElement | DocumentFragment) => void;
 export declare const DEFAULT_VIEW: View;
-export declare class RenderingOptionsView extends UI.Widget.VBox {
+export declare class RenderingOptionsView extends UI.Widget.VBox<ShadowRoot> {
     #private;
     constructor(element?: HTMLElement, view?: View);
     wasShown(): void;

@@ -1297,9 +1297,21 @@ describe('NetworkManager', () => {
             const connection = new MockCDPConnection();
             const networkManager = new SDK.NetworkManager.NetworkManager(universe.createTarget({ connection }));
             const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            const frameId = 'main-frame';
+            // Provide a default execution context for the issuing frame.
+            const runtimeModel = networkManager.target().model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            runtimeModel.executionContextCreated({
+                id: 1,
+                origin: 'https://example.test',
+                name: 'top',
+                uniqueId: 'ctx-1',
+                auxData: { frameId, isDefault: true },
+            });
             networkManager.dispatcher.requestWillBeSent({
                 requestId: 'fetch-req',
                 loaderId: 'loader-1',
+                frameId,
                 documentURL: 'https://example.test/',
                 request: {
                     url: 'https://example.test/data.json',
@@ -1322,21 +1334,15 @@ describe('NetworkManager', () => {
             });
             const { request } = await requestStartedPromise;
             let evaluatedExpression;
+            let evaluatedUniqueContextId;
             connection.setSuccessHandler('Runtime.evaluate', params => {
                 evaluatedExpression = params.expression;
+                evaluatedUniqueContextId = params.uniqueContextId;
                 return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
-            });
-            // Provide a default execution context for the runtime model.
-            const runtimeModel = networkManager.target().model(SDK.RuntimeModel.RuntimeModel);
-            assert.exists(runtimeModel);
-            runtimeModel.executionContextCreated({
-                id: 1,
-                origin: 'https://example.test',
-                name: 'top',
-                uniqueId: 'ctx-1',
             });
             await SDK.NetworkManager.NetworkManager.resendRequest(request);
             assert.isDefined(evaluatedExpression);
+            assert.strictEqual(evaluatedUniqueContextId, 'ctx-1');
             assert.include(evaluatedExpression, 'fetch(');
             assert.include(evaluatedExpression, 'https://example.test/data.json');
             assert.include(evaluatedExpression, '"credentials":"include"');
@@ -1347,6 +1353,727 @@ describe('NetworkManager', () => {
             assert.notInclude(evaluatedExpression, '"cookie"');
             // Allowed headers are included.
             assert.include(evaluatedExpression, '"accept"');
+        });
+        it('refuses to resend when the frame navigated to a different origin with the same frameId', async () => {
+            const universe = new TestUniverse();
+            const connection = new MockCDPConnection();
+            const networkManager = new SDK.NetworkManager.NetworkManager(universe.createTarget({ connection }));
+            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            const frameId = 'reused-frame-id';
+            const runtimeModel = networkManager.target().model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            runtimeModel.executionContextCreated({
+                id: 1,
+                origin: 'https://origin-a.test',
+                name: 'top',
+                uniqueId: 'ctx-origin-a',
+                auxData: { frameId, isDefault: true },
+            });
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'fetch-cross-origin',
+                loaderId: 'loader-1',
+                frameId,
+                documentURL: 'https://origin-a.test/',
+                request: {
+                    url: 'https://origin-b.test/api/action',
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            // Simulate cross-site navigation: old context cleared, new origin context created with same frameId.
+            runtimeModel.executionContextsCleared();
+            runtimeModel.executionContextCreated({
+                id: 2,
+                origin: 'https://origin-b.test',
+                name: 'top',
+                uniqueId: 'ctx-origin-b',
+                auxData: { frameId, isDefault: true },
+            });
+            let evaluatedExpression;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedExpression = params.expression;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.isUndefined(evaluatedExpression);
+        });
+        it('refuses to resend when the issuing context was replaced even with the same frameId and URL origin', async () => {
+            const universe = new TestUniverse();
+            const connection = new MockCDPConnection();
+            const target = universe.createTarget({ connection });
+            const networkManager = new SDK.NetworkManager.NetworkManager(target);
+            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            const frameId = 'sandbox-frame';
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const resourceTreeModel = target.model(SDK.ResourceTreeModel.ResourceTreeModel);
+            assert.exists(runtimeModel);
+            assert.exists(resourceTreeModel);
+            sinon.stub(resourceTreeModel, 'frameForId').withArgs(frameId).returns({
+                loaderId: 'loader-1',
+            });
+            // Issuing document was sandboxed (opaque origin), then replaced by an unsandboxed document.
+            runtimeModel.executionContextCreated({
+                id: 1,
+                origin: 'null',
+                name: 'sandbox',
+                uniqueId: 'ctx-sandbox',
+                auxData: { frameId, isDefault: true },
+            });
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'fetch-sandbox',
+                loaderId: 'loader-1',
+                frameId,
+                documentURL: 'https://example.test/sandboxed.html',
+                request: {
+                    url: 'https://example.test/api',
+                    method: 'POST',
+                    headers: {},
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            let evaluatedUniqueContextId;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedUniqueContextId = params.uniqueContextId;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            // While the sandboxed context is still alive, resend evaluates in ctx-sandbox.
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.strictEqual(evaluatedUniqueContextId, 'ctx-sandbox');
+            // Once replaced by an unsandboxed context on the same frameId, resend must be refused.
+            evaluatedUniqueContextId = undefined;
+            runtimeModel.executionContextDestroyed(1);
+            runtimeModel.executionContextCreated({
+                id: 2,
+                origin: 'https://example.test',
+                name: 'unsandboxed',
+                uniqueId: 'ctx-unsandboxed',
+                auxData: { frameId, isDefault: true },
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.isUndefined(evaluatedUniqueContextId);
+        });
+        it('resends requests from about:blank iframes when loaderId matches the inherited context', async () => {
+            const universe = new TestUniverse();
+            const connection = new MockCDPConnection();
+            const target = universe.createTarget({ connection });
+            const networkManager = new SDK.NetworkManager.NetworkManager(target);
+            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            const frameId = 'about-blank-frame';
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const resourceTreeModel = target.model(SDK.ResourceTreeModel.ResourceTreeModel);
+            assert.exists(runtimeModel);
+            assert.exists(resourceTreeModel);
+            sinon.stub(resourceTreeModel, 'frameForId').withArgs(frameId).returns({
+                loaderId: 'blank-loader',
+            });
+            runtimeModel.executionContextCreated({
+                id: 1,
+                origin: 'https://example.test',
+                name: 'about-blank',
+                uniqueId: 'ctx-about-blank',
+                auxData: { frameId, isDefault: true },
+            });
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'fetch-about-blank',
+                loaderId: 'blank-loader',
+                frameId,
+                documentURL: 'about:blank',
+                request: {
+                    url: 'https://example.test/api',
+                    method: 'GET',
+                    headers: {},
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            let evaluatedUniqueContextId;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedUniqueContextId = params.uniqueContextId;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.strictEqual(evaluatedUniqueContextId, 'ctx-about-blank');
+        });
+        it('refuses to resend when context was not yet captured and current frame origin differs', async () => {
+            const universe = new TestUniverse();
+            const connection = new MockCDPConnection();
+            const networkManager = new SDK.NetworkManager.NetworkManager(universe.createTarget({ connection }));
+            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            const frameId = 'early-frame';
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'fetch-early',
+                loaderId: 'loader-1',
+                frameId,
+                documentURL: 'https://origin-a.test/',
+                request: {
+                    url: 'https://origin-b.test/api',
+                    method: 'POST',
+                    headers: {},
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            const runtimeModel = networkManager.target().model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            runtimeModel.executionContextCreated({
+                id: 2,
+                origin: 'https://origin-b.test',
+                name: 'top',
+                uniqueId: 'ctx-origin-b',
+                auxData: { frameId, isDefault: true },
+            });
+            let evaluatedExpression;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedExpression = params.expression;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.isUndefined(evaluatedExpression);
+        });
+        it('does not fall back to the top-level execution context when the issuing frame context is gone', async () => {
+            const universe = new TestUniverse();
+            const connection = new MockCDPConnection();
+            const networkManager = new SDK.NetworkManager.NetworkManager(universe.createTarget({ connection }));
+            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            const runtimeModel = networkManager.target().model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            runtimeModel.executionContextCreated({
+                id: 1,
+                origin: 'https://origin-b.test',
+                name: 'top',
+                uniqueId: 'ctx-top',
+                auxData: { frameId: 'top-frame', isDefault: true },
+            });
+            runtimeModel.executionContextCreated({
+                id: 2,
+                origin: 'https://origin-a.test',
+                name: 'subframe',
+                uniqueId: 'ctx-subframe',
+                auxData: { frameId: 'removed-subframe', isDefault: true },
+            });
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'fetch-detached-subframe',
+                loaderId: 'loader-1',
+                frameId: 'removed-subframe',
+                documentURL: 'https://origin-a.test/',
+                request: {
+                    url: 'https://origin-b.test/api',
+                    method: 'POST',
+                    headers: {},
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            // Destroy the previously captured subframe context, leaving only the top-level context.
+            runtimeModel.executionContextDestroyed(2);
+            let evaluatedExpression;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedExpression = params.expression;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.isUndefined(evaluatedExpression);
+        });
+        it('resends fetch requests from worker targets using the worker execution context', async () => {
+            const universe = new TestUniverse();
+            void universe.multitargetNetworkManager;
+            const connection = new MockCDPConnection();
+            const workerTarget = universe.createTarget({ connection, type: SDK.Target.Type.Worker });
+            const networkManager = workerTarget.model(SDK.NetworkManager.NetworkManager);
+            assert.exists(networkManager);
+            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            const runtimeModel = workerTarget.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            runtimeModel.executionContextCreated({
+                id: 1,
+                origin: 'https://example.test',
+                name: 'worker',
+                uniqueId: 'ctx-worker',
+                auxData: { isDefault: true },
+            });
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'worker-fetch',
+                loaderId: 'loader-1',
+                documentURL: 'https://example.test/worker.js',
+                request: {
+                    url: 'https://example.test/data.json',
+                    method: 'GET',
+                    headers: {},
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            let evaluatedUniqueContextId;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedUniqueContextId = params.uniqueContextId;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.strictEqual(evaluatedUniqueContextId, 'ctx-worker');
+        });
+        it('refuses to resend when the execution context is destroyed while awaiting requestFormData', async () => {
+            const universe = new TestUniverse();
+            const connection = new MockCDPConnection();
+            const networkManager = new SDK.NetworkManager.NetworkManager(universe.createTarget({ connection }));
+            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            const frameId = 'pending-body-frame';
+            const runtimeModel = networkManager.target().model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            runtimeModel.executionContextCreated({
+                id: 1,
+                origin: 'https://example.test',
+                name: 'top',
+                uniqueId: 'ctx-1',
+                auxData: { frameId, isDefault: true },
+            });
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'fetch-pending-body',
+                loaderId: 'loader-1',
+                frameId,
+                documentURL: 'https://example.test/',
+                request: {
+                    url: 'https://example.test/api',
+                    method: 'POST',
+                    headers: {},
+                    hasPostData: true,
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            // Destroy and replace the execution context while requestFormData is in flight.
+            sinon.stub(request, 'requestFormData').callsFake(async () => {
+                runtimeModel.executionContextDestroyed(1);
+                runtimeModel.executionContextCreated({
+                    id: 1,
+                    origin: 'https://other.test',
+                    name: 'top',
+                    uniqueId: 'ctx-2',
+                    auxData: { frameId, isDefault: true },
+                });
+                return '{"a":1}';
+            });
+            let evaluatedExpression;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedExpression = params.expression;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.isUndefined(evaluatedExpression);
+        });
+        it('propagates captured execution context across redirects', async () => {
+            const universe = new TestUniverse();
+            const connection = new MockCDPConnection();
+            const networkManager = new SDK.NetworkManager.NetworkManager(universe.createTarget({ connection }));
+            const requestRedirectedPromise = networkManager.once(SDK.NetworkManager.Events.RequestRedirected);
+            const frameId = 'redirect-frame';
+            const runtimeModel = networkManager.target().model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            runtimeModel.executionContextCreated({
+                id: 1,
+                origin: 'https://example.test',
+                name: 'top',
+                uniqueId: 'ctx-redirect',
+                auxData: { frameId, isDefault: true },
+            });
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'redirect-fetch',
+                loaderId: 'loader-1',
+                frameId,
+                documentURL: 'https://example.test/',
+                request: {
+                    url: 'https://example.test/a',
+                    method: 'GET',
+                    headers: {},
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'redirect-fetch',
+                loaderId: 'loader-1',
+                frameId,
+                documentURL: 'https://example.test/',
+                request: {
+                    url: 'https://example.test/b',
+                    method: 'GET',
+                    headers: {},
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 2,
+                wallTime: 2,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+                redirectResponse: {
+                    url: 'https://example.test/a',
+                    status: 302,
+                    statusText: 'Found',
+                    headers: {},
+                    mimeType: 'application/json',
+                    charset: '',
+                    connectionReused: false,
+                    connectionId: 0,
+                    encodedDataLength: 0,
+                    securityState: "secure" /* Protocol.Security.SecurityState.Secure */,
+                },
+            });
+            const redirectedRequest = await requestRedirectedPromise;
+            let evaluatedUniqueContextId;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedUniqueContextId = params.uniqueContextId;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(redirectedRequest);
+            assert.strictEqual(evaluatedUniqueContextId, 'ctx-redirect');
+            // After navigation replaces the context, resending the redirected request must be refused.
+            evaluatedUniqueContextId = undefined;
+            runtimeModel.executionContextsCleared();
+            runtimeModel.executionContextCreated({
+                id: 2,
+                origin: 'https://other.test',
+                name: 'top',
+                uniqueId: 'ctx-other',
+                auxData: { frameId, isDefault: true },
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(redirectedRequest);
+            assert.isUndefined(evaluatedUniqueContextId);
+        });
+        it('does not bind a late cross-origin requestWillBeSent to the new origin context on the same frameId', async () => {
+            const universe = new TestUniverse();
+            const connection = new MockCDPConnection();
+            const networkManager = new SDK.NetworkManager.NetworkManager(universe.createTarget({ connection }));
+            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            const frameId = 'raced-frame';
+            const runtimeModel = networkManager.target().model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            // RuntimeModel already holds the new origin's context before the old document's requestWillBeSent arrives.
+            runtimeModel.executionContextCreated({
+                id: 2,
+                origin: 'https://origin-b.test',
+                name: 'top',
+                uniqueId: 'ctx-origin-b',
+                auxData: { frameId, isDefault: true },
+            });
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'late-cross-origin',
+                loaderId: 'old-loader',
+                frameId,
+                documentURL: 'https://origin-a.test/',
+                request: {
+                    url: 'https://origin-b.test/api',
+                    method: 'POST',
+                    headers: {},
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            let evaluatedExpression;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedExpression = params.expression;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.isUndefined(evaluatedExpression);
+        });
+        it('refuses to resend an uncaptured frame request even when a same-URL-origin context later appears', async () => {
+            const universe = new TestUniverse();
+            const connection = new MockCDPConnection();
+            const networkManager = new SDK.NetworkManager.NetworkManager(universe.createTarget({ connection }));
+            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            const frameId = 'uncaptured-sandbox-frame';
+            // Request arrives before any execution context is registered (e.g. sandboxed iframe with same URL origin).
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'uncaptured-sandbox-fetch',
+                loaderId: 'loader-1',
+                frameId,
+                documentURL: 'https://example.test/sandboxed.html',
+                request: {
+                    url: 'https://example.test/api',
+                    method: 'POST',
+                    headers: {},
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            // Later, an unsandboxed document with the same URL origin occupies the frameId.
+            const runtimeModel = networkManager.target().model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            runtimeModel.executionContextCreated({
+                id: 2,
+                origin: 'https://example.test',
+                name: 'unsandboxed',
+                uniqueId: 'ctx-unsandboxed',
+                auxData: { frameId, isDefault: true },
+            });
+            let evaluatedExpression;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedExpression = params.expression;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.isUndefined(evaluatedExpression);
+        });
+        it('does not bind an opaque documentURL request to a non-opaque execution context', async () => {
+            const universe = new TestUniverse();
+            const connection = new MockCDPConnection();
+            const networkManager = new SDK.NetworkManager.NetworkManager(universe.createTarget({ connection }));
+            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            const frameId = 'opaque-race-frame';
+            const runtimeModel = networkManager.target().model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            runtimeModel.executionContextCreated({
+                id: 2,
+                origin: 'https://victim.test',
+                name: 'top',
+                uniqueId: 'ctx-victim',
+                auxData: { frameId, isDefault: true },
+            });
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'opaque-doc-req',
+                loaderId: 'old-loader',
+                frameId,
+                documentURL: 'data:text/html,hi',
+                request: {
+                    url: 'https://victim.test/api',
+                    method: 'POST',
+                    headers: {},
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            let evaluatedExpression;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedExpression = params.expression;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.isUndefined(evaluatedExpression);
+        });
+        it('does not bind when ResourceTreeModel frame loaderId does not match request loaderId', async () => {
+            const universe = new TestUniverse();
+            const connection = new MockCDPConnection();
+            const target = universe.createTarget({ connection });
+            const networkManager = new SDK.NetworkManager.NetworkManager(target);
+            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            const frameId = 'loader-mismatch-frame';
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const resourceTreeModel = target.model(SDK.ResourceTreeModel.ResourceTreeModel);
+            assert.exists(runtimeModel);
+            assert.exists(resourceTreeModel);
+            sinon.stub(resourceTreeModel, 'frameForId').withArgs(frameId).returns({
+                loaderId: 'new-loader',
+            });
+            runtimeModel.executionContextCreated({
+                id: 2,
+                origin: 'https://example.test',
+                name: 'top',
+                uniqueId: 'ctx-new-load',
+                auxData: { frameId, isDefault: true },
+            });
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'stale-loader-req',
+                loaderId: 'old-loader',
+                frameId,
+                documentURL: 'https://example.test/',
+                request: {
+                    url: 'https://example.test/api',
+                    method: 'POST',
+                    headers: {},
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            let evaluatedExpression;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedExpression = params.expression;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.isUndefined(evaluatedExpression);
+        });
+        it('falls back to same-origin default context on worker targets when context was not yet captured', async () => {
+            const universe = new TestUniverse();
+            void universe.multitargetNetworkManager;
+            const connection = new MockCDPConnection();
+            const workerTarget = universe.createTarget({ connection, type: SDK.Target.Type.Worker });
+            const networkManager = workerTarget.model(SDK.NetworkManager.NetworkManager);
+            assert.exists(networkManager);
+            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            // Request arrives before worker executionContextCreated.
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: 'worker-early-fetch',
+                loaderId: 'loader-1',
+                documentURL: 'https://example.test/worker.js',
+                request: {
+                    url: 'https://example.test/data.json',
+                    method: 'GET',
+                    headers: {},
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            const runtimeModel = workerTarget.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            runtimeModel.executionContextCreated({
+                id: 1,
+                origin: 'https://example.test',
+                name: 'worker',
+                uniqueId: 'ctx-worker-late',
+                auxData: { isDefault: true },
+            });
+            let evaluatedUniqueContextId;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedUniqueContextId = params.uniqueContextId;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.strictEqual(evaluatedUniqueContextId, 'ctx-worker-late');
+        });
+        it('clears parent execution context when worker adopts main resource request', async () => {
+            const universe = new TestUniverse();
+            void universe.multitargetNetworkManager;
+            const pageConnection = new MockCDPConnection();
+            const pageTarget = universe.createTarget({ connection: pageConnection });
+            const pageNetworkManager = pageTarget.model(SDK.NetworkManager.NetworkManager);
+            assert.exists(pageNetworkManager);
+            const frameId = 'parent-frame';
+            const pageRuntimeModel = pageTarget.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(pageRuntimeModel);
+            pageRuntimeModel.executionContextCreated({
+                id: 1,
+                origin: 'https://example.test',
+                name: 'page',
+                uniqueId: 'ctx-page',
+                auxData: { frameId, isDefault: true },
+            });
+            const workerScriptId = 'worker-script-id';
+            const requestStartedPromise = pageNetworkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            pageNetworkManager.dispatcher.requestWillBeSent({
+                requestId: workerScriptId,
+                loaderId: workerScriptId,
+                frameId,
+                documentURL: 'https://example.test/',
+                request: {
+                    url: 'https://example.test/worker.js',
+                    method: 'GET',
+                    headers: {},
+                    initialPriority: "High" /* Protocol.Network.ResourcePriority.High */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Script" /* Protocol.Network.ResourceType.Script */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            const workerConnection = new MockCDPConnection();
+            const workerTarget = universe.createTarget({ connection: workerConnection, type: SDK.Target.Type.Worker });
+            const workerNetworkManager = workerTarget.model(SDK.NetworkManager.NetworkManager);
+            const workerRuntimeModel = workerTarget.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(workerNetworkManager);
+            assert.exists(workerRuntimeModel);
+            workerRuntimeModel.executionContextCreated({
+                id: 1,
+                origin: 'https://example.test',
+                name: 'worker',
+                uniqueId: 'ctx-adopted-worker',
+                auxData: { isDefault: true },
+            });
+            // Trigger maybeAdoptMainResourceRequest on the worker's NetworkDispatcher.
+            workerNetworkManager.dispatcher.loadingFinished({
+                requestId: workerScriptId,
+                timestamp: 2,
+                encodedDataLength: 10,
+            });
+            let evaluatedUniqueContextId;
+            workerConnection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluatedUniqueContextId = params.uniqueContextId;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            assert.strictEqual(evaluatedUniqueContextId, 'ctx-adopted-worker');
         });
     });
 });
@@ -1389,6 +2116,59 @@ describe('MultitargetNetworkManager', () => {
                 userAgent: 'foobar with %s inside',
                 userAgentMetadata: undefined,
             });
+        });
+        it('emits CUSTOM_USER_AGENT_CHANGED when custom user agent changes', () => {
+            const listener = sinon.spy();
+            universe.multitargetNetworkManager.addEventListener("CustomUserAgentChanged" /* SDK.NetworkManager.MultitargetNetworkManager.Events.CUSTOM_USER_AGENT_CHANGED */, listener);
+            universe.multitargetNetworkManager.setCustomUserAgentOverride('CustomAgent');
+            sinon.assert.calledOnce(listener);
+        });
+        it('does not emit CUSTOM_USER_AGENT_CHANGED when setting the same custom user agent', () => {
+            universe.multitargetNetworkManager.setCustomUserAgentOverride('CustomAgent');
+            const listener = sinon.spy();
+            universe.multitargetNetworkManager.addEventListener("CustomUserAgentChanged" /* SDK.NetworkManager.MultitargetNetworkManager.Events.CUSTOM_USER_AGENT_CHANGED */, listener);
+            universe.multitargetNetworkManager.setCustomUserAgentOverride('CustomAgent');
+            sinon.assert.notCalled(listener);
+        });
+        it('does not emit USER_AGENT_CHANGED when custom user agent changes', () => {
+            const listener = sinon.spy();
+            universe.multitargetNetworkManager.addEventListener("UserAgentChanged" /* SDK.NetworkManager.MultitargetNetworkManager.Events.USER_AGENT_CHANGED */, listener);
+            universe.multitargetNetworkManager.setCustomUserAgentOverride('CustomAgent');
+            sinon.assert.notCalled(listener);
+        });
+        it('does not emit CUSTOM_USER_AGENT_CHANGED when clearing an unset custom user agent', () => {
+            const listener = sinon.spy();
+            universe.multitargetNetworkManager.addEventListener("CustomUserAgentChanged" /* SDK.NetworkManager.MultitargetNetworkManager.Events.CUSTOM_USER_AGENT_CHANGED */, listener);
+            universe.multitargetNetworkManager.setCustomUserAgentOverride('');
+            sinon.assert.notCalled(listener);
+        });
+        it('returns the active custom user agent independently of the emulated override', () => {
+            assert.strictEqual(universe.multitargetNetworkManager.customUserAgent(), '');
+            universe.multitargetNetworkManager.setUserAgentOverride('EmulatedAgent', null);
+            assert.strictEqual(universe.multitargetNetworkManager.customUserAgent(), '');
+            universe.multitargetNetworkManager.setCustomUserAgentOverride('CustomAgent');
+            assert.strictEqual(universe.multitargetNetworkManager.customUserAgent(), 'CustomAgent');
+            universe.multitargetNetworkManager.setCustomUserAgentOverride('');
+            assert.strictEqual(universe.multitargetNetworkManager.customUserAgent(), '');
+        });
+        it('clears the custom user agent override when disabled', () => {
+            universe.multitargetNetworkManager.setCustomUserAgentOverride('CustomAgent');
+            assert.isTrue(universe.multitargetNetworkManager.customUserAgentEnabled());
+            universe.multitargetNetworkManager.setCustomUserAgentEnabled(false);
+            assert.isFalse(universe.multitargetNetworkManager.customUserAgentEnabled());
+            assert.strictEqual(universe.multitargetNetworkManager.currentUserAgent(), '');
+        });
+        it('keeps custom user agent enabled when the override string is cleared', () => {
+            universe.multitargetNetworkManager.setCustomUserAgentEnabled(true);
+            universe.multitargetNetworkManager.setCustomUserAgentOverride('');
+            assert.isTrue(universe.multitargetNetworkManager.customUserAgentEnabled());
+        });
+        it('emits CUSTOM_USER_AGENT_CHANGED when enabled state changes', () => {
+            const listener = sinon.spy();
+            universe.multitargetNetworkManager.addEventListener("CustomUserAgentChanged" /* SDK.NetworkManager.MultitargetNetworkManager.Events.CUSTOM_USER_AGENT_CHANGED */, listener);
+            universe.multitargetNetworkManager.setCustomUserAgentEnabled(true);
+            universe.multitargetNetworkManager.setCustomUserAgentEnabled(true);
+            sinon.assert.calledOnce(listener);
         });
     });
     describe('Trust Token done event', () => {
@@ -1997,6 +2777,13 @@ describe('NetworkDispatcher', () => {
             assert.exists(redirectedRequest);
             assert.strictEqual(redirectedRequest.statusCode, 200);
             assert.strictEqual(redirectedRequest.statusText, 'OK');
+        });
+        it('returns all requests matching a URL ignoring fragments via requestsForURL', () => {
+            networkDispatcher.requestWillBeSent({ requestId: 'req-1', request: { url: 'https://example.com/app.js' } });
+            networkDispatcher.requestWillBeSent({ requestId: 'req-2', request: { url: 'https://example.com/app.js#v1' } });
+            networkDispatcher.requestWillBeSent({ requestId: 'req-other', request: { url: 'https://example.com/other.js' } });
+            const matches = networkDispatcher.requestsForURL(urlString `https://example.com/app.js#v2`);
+            assert.deepEqual(matches.map(r => r.requestId()), ['req-1', 'req-2']);
         });
         it('raw headers are processed when response fails', () => {
             networkDispatcher.requestWillBeSent({ requestId: 'mockId', request: { url: 'http://example.com' } });
