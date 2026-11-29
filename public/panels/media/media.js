@@ -24,26 +24,28 @@ var eventDisplayTable_css_default = `/*
  * found in the LICENSE file.
  */
 
-devtools-data-grid.no-border-top-datagrid {
-  /* make sure there is no top border, it ruins the menu view */
-  border-top: 0;
-}
+@scope to (devtools-widget > *) {
+  devtools-data-grid.no-border-top-datagrid {
+    /* make sure there is no top border, it ruins the menu view */
+    border-top: 0;
+  }
 
-devtools-data-grid.event-display-table-contents-table-container {
-  height: 100%;
-}
+  devtools-data-grid.event-display-table-contents-table-container {
+    height: 100%;
+  }
 
-.event-display-table-basic-text-table-entry {
-  line-height: 26px;
-}
+  .event-display-table-basic-text-table-entry {
+    line-height: 26px;
+  }
 
-.event-display-table-contents-json-wrapper > devtools-widget.json-view {
-  overflow: visible;
-}
+  .event-display-table-contents-json-wrapper > devtools-widget.json-view {
+    overflow: visible;
+  }
 
-.data-grid > .data-container > table.data {
-  height: auto;
-  table-layout: auto;
+  .data-grid > .data-container > table.data {
+    height: auto;
+    table-layout: auto;
+  }
 }
 
 /*# sourceURL=${import.meta.resolve("./eventDisplayTable.css")} */`;
@@ -1479,60 +1481,62 @@ var playerPropertiesView_css_default = `/*
  * found in the LICENSE file.
  */
 
-.media-attributes-view {
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-}
-
-.media-property-renderer {
-  line-height: var(--sys-size-9);
-  min-height: var(--sys-size-12);
-  padding: var(--sys-size-3) var(--sys-size-5);
-  display: block;
-  overflow: hidden;
-
-  &:hover {
-    background: var(--sys-color-state-hover-on-subtle);
+@scope to (devtools-widget > *) {
+  .media-attributes-view {
+    border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
   }
-}
 
-.media-property-renderer:nth-child(even of :not(.media-property-renderer-hidden)):not(:hover) {
-  background: var(--sys-color-surface1);
-}
-
-.media-property-renderer:has(.json-view) {
-  padding-bottom: 0;
-}
-
-.media-property-renderer:has(.json-view > .expanded) {
-  padding-bottom: var(--sys-size-3);
-}
-
-.media-property-renderer-hidden {
-  display: none;
-}
-
-.media-property-renderer-title {
-  font-size: var(--sys-typescale-body4-size);
-  float: left;
-  width: var(--sys-size-23);
-}
-
-.media-property-renderer-title::first-letter {
-  text-transform: uppercase;
-}
-
-.media-property-renderer-contents {
-  position: relative;
-
-  & > .json-view {
+  .media-property-renderer {
+    line-height: var(--sys-size-9);
+    min-height: var(--sys-size-12);
+    padding: var(--sys-size-3) var(--sys-size-5);
+    display: block;
     overflow: hidden;
-    padding: 0;
-  }
-}
 
-.media-properties-frame {
-  display: block;
-  overflow-x: hidden;
+    &:hover {
+      background: var(--sys-color-state-hover-on-subtle);
+    }
+  }
+
+  .media-property-renderer:nth-child(even of :not(.media-property-renderer-hidden)):not(:hover) {
+    background: var(--sys-color-surface1);
+  }
+
+  .media-property-renderer:has(.json-view) {
+    padding-bottom: 0;
+  }
+
+  .media-property-renderer:has(.json-view > .expanded) {
+    padding-bottom: var(--sys-size-3);
+  }
+
+  .media-property-renderer-hidden {
+    display: none;
+  }
+
+  .media-property-renderer-title {
+    font-size: var(--sys-typescale-body4-size);
+    float: left;
+    width: var(--sys-size-23);
+  }
+
+  .media-property-renderer-title::first-letter {
+    text-transform: uppercase;
+  }
+
+  .media-property-renderer-contents {
+    position: relative;
+
+    & > .json-view {
+      overflow: hidden;
+      padding: 0;
+    }
+  }
+
+  :scope.media-properties-frame {
+    display: block;
+    overflow-x: hidden;
+  }
 }
 
 /*# sourceURL=${import.meta.resolve("./playerPropertiesView.css")} */`;
@@ -1996,8 +2000,8 @@ var PlayerPropertiesView = class extends UI4.Widget.VBox {
     return this.#properties;
   }
   onProperty(property) {
-    if (!(property.name in this.#properties)) {
-      throw new Error(`Player property '${property.name}' not supported.`);
+    if (!Object.hasOwn(this.#properties, property.name)) {
+      return;
     }
     this.#properties[property.name].data = property.value;
     this.requestUpdate();
@@ -2098,18 +2102,15 @@ var PlayerDetailView = class extends UI5.TabbedPane.TabbedPane {
     for (const [name, value] of data.properties) {
       this.onProperty({ name, value });
     }
-    for (let i = this.#processedEventsCount; i < data.events.length; i++) {
-      this.onEvent(data.events[i]);
+    while (this.#processedEventsCount < data.events.length) {
+      this.onEvent(data.events[this.#processedEventsCount++]);
     }
-    this.#processedEventsCount = data.events.length;
-    for (let i = this.#processedMessagesCount; i < data.messages.length; i++) {
-      this.onMessage(data.messages[i]);
+    while (this.#processedMessagesCount < data.messages.length) {
+      this.onMessage(data.messages[this.#processedMessagesCount++]);
     }
-    this.#processedMessagesCount = data.messages.length;
-    for (let i = this.#processedErrorsCount; i < data.errors.length; i++) {
-      this.onError(data.errors[i]);
+    while (this.#processedErrorsCount < data.errors.length) {
+      this.onError(data.errors[this.#processedErrorsCount++]);
     }
-    this.#processedErrorsCount = data.errors.length;
   }
   onProperty(property) {
     this.propertyView.onProperty(property);
@@ -2321,11 +2322,12 @@ var PlayerListView = class extends UI6.Widget.VBox {
       for (const [name, value] of data.properties) {
         this.onProperty(playerID, { name, value });
       }
-      const prevCount = this.#processedEventCounts.get(playerID) ?? 0;
-      for (let i = prevCount; i < data.events.length; i++) {
-        this.onEvent(playerID, data.events[i]);
+      let processedEvents = this.#processedEventCounts.get(playerID) ?? 0;
+      while (processedEvents < data.events.length) {
+        const event = data.events[processedEvents++];
+        this.#processedEventCounts.set(playerID, processedEvents);
+        this.onEvent(playerID, event);
       }
-      this.#processedEventCounts.set(playerID, data.events.length);
     }
   }
   set selectedPlayerID(playerID) {
@@ -2450,9 +2452,17 @@ var PlayerListView = class extends UI6.Widget.VBox {
     this.requestUpdate();
   }
   onEvent(playerID, event) {
-    const parsed = JSON.parse(event.value);
-    const eventType = parsed.event;
+    let parsed;
+    try {
+      parsed = JSON.parse(event.value);
+    } catch {
+      return;
+    }
+    const eventType = parsed?.event;
     if (eventType === "kLoad") {
+      if (typeof parsed.url !== "string") {
+        return;
+      }
       const url = parsed.url;
       const videoName = url.substring(url.lastIndexOf("/") + 1);
       this.formatAndEvaluate(playerID, this.setMediaElementPlayerTitle, videoName, 1, 20);
@@ -2473,8 +2483,11 @@ var PlayerListView = class extends UI6.Widget.VBox {
   }
   onProperty(playerID, property) {
     if (property.name === "kFrameUrl" /* FRAME_URL */) {
-      const frameTitle = new URL(property.value).hostname;
-      this.formatAndEvaluate(playerID, this.setMediaElementFrameTitle, frameTitle, 1, 20);
+      try {
+        const frameTitle = new URL(property.value).hostname;
+        this.formatAndEvaluate(playerID, this.setMediaElementFrameTitle, frameTitle, 1, 20);
+      } catch {
+      }
       return;
     }
     if (property.name === "kFrameTitle" /* FRAME_TITLE */ && property.value) {

@@ -3,15 +3,19 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { after, before, describe, it } from 'mocha';
-import { assertElements, dispatchClickEvent, doubleRaf, renderElementIntoDOM, waitForScrollLeft, } from '../../../testing/DOMHelpers.js';
+import sinon from 'sinon';
+import * as SDK from '../../../core/sdk/sdk.js';
+import { dispatchClickEvent, doubleRaf, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
 import { deinitializeGlobalVars, initializeGlobalVars, } from '../../../testing/EnvironmentHelpers.js';
 import { withNoMutations } from '../../../testing/MutationHelpers.js';
-import * as RenderCoordinator from '../../../ui/components/render_coordinator/render_coordinator.js';
+import { createViewFunctionStub } from '../../../testing/ViewFunctionHelpers.js';
+import * as UI from '../../../ui/legacy/legacy.js';
 import * as ElementsComponents from './components.js';
 const makeCrumb = (overrides = {}) => {
     const attributes = overrides.attributes || {};
     const newCrumb = {
         id: (overrides.id || 1),
+        parentNode: overrides.parentNode ?? null,
         nodeType: () => overrides.nodeType ?? Node.ELEMENT_NODE,
         pseudoType: () => overrides.pseudoType ?? '',
         shadowRootType: () => overrides.shadowRootType ?? '',
@@ -22,6 +26,37 @@ const makeCrumb = (overrides = {}) => {
     };
     return newCrumb;
 };
+const documentCrumb = makeCrumb({
+    nodeType: Node.DOCUMENT_NODE,
+    id: 1,
+    nodeName: 'document',
+    nodeNameNicelyCased: 'document',
+});
+const bodyCrumb = makeCrumb({
+    nodeType: Node.ELEMENT_NODE,
+    id: 2,
+    nodeName: 'body',
+    nodeNameNicelyCased: 'body',
+    parentNode: documentCrumb,
+});
+const divCrumb = makeCrumb({
+    nodeType: Node.ELEMENT_NODE,
+    id: 3,
+    nodeName: 'div',
+    nodeNameNicelyCased: 'div',
+    attributes: {
+        id: 'test-id',
+    },
+    parentNode: bodyCrumb,
+});
+/**
+ * Resolves once the (smooth) scroll of `element` has fully finished. Polling
+ * `scrollLeft` is not reliable here: on slow bots a smooth scroll can stall
+ * between two polls and look finished while it is still moving.
+ */
+function waitForScrollEnd(element) {
+    return new Promise(resolve => element.addEventListener('scrollend', () => resolve(), { once: true }));
+}
 describe('ElementsBreadcrumbs', () => {
     before(async () => {
         await initializeGlobalVars();
@@ -122,18 +157,6 @@ describe('ElementsBreadcrumbs', () => {
             assert.deepEqual(result, []);
         });
         it('excludes the document node', () => {
-            const documentCrumb = makeCrumb({
-                nodeType: Node.DOCUMENT_NODE,
-                id: 1,
-                nodeName: 'document',
-                nodeNameNicelyCased: 'document',
-            });
-            const bodyCrumb = makeCrumb({
-                nodeType: Node.ELEMENT_NODE,
-                id: 2,
-                nodeName: 'body',
-                nodeNameNicelyCased: 'body',
-            });
             const result = ElementsComponents.ElementsBreadcrumbsUtils.crumbsToRender([documentCrumb, bodyCrumb], bodyCrumb);
             assert.deepEqual(result, [
                 {
@@ -147,68 +170,186 @@ describe('ElementsBreadcrumbs', () => {
             ]);
         });
     });
-    describe('rendering breadcrumbs', () => {
-        async function renderBreadcrumbs(data) {
-            const component = new ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs();
-            renderElementIntoDOM(component);
-            component.data = data;
-            await RenderCoordinator.done();
-            assert.isNotNull(component.shadowRoot);
-            return {
-                component,
-                shadowRoot: component.shadowRoot,
-            };
+    describe('presenter', () => {
+        function createPresenter() {
+            const view = createViewFunctionStub(ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs);
+            const component = new ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs(undefined, view);
+            return { view, component };
         }
-        const bodyCrumb = makeCrumb({
-            nodeType: Node.ELEMENT_NODE,
-            id: 2,
-            nodeName: 'body',
-            nodeNameNicelyCased: 'body',
+        it('derives the crumbs from the selected node and its ancestors', async () => {
+            const { view, component } = createPresenter();
+            component.selectedNode = divCrumb;
+            await view.nextInput;
+            // The document node is excluded, and the crumbs are ordered from the root down.
+            assert.lengthOf(view.input.crumbs, 2);
+            assert.strictEqual(view.input.crumbs[0].node, bodyCrumb);
+            assert.isFalse(view.input.crumbs[0].selected);
+            assert.strictEqual(view.input.crumbs[1].node, divCrumb);
+            assert.isTrue(view.input.crumbs[1].selected);
         });
-        const divCrumb = makeCrumb({
-            nodeType: Node.ELEMENT_NODE,
-            id: 3,
-            nodeName: 'div',
-            nodeNameNicelyCased: 'div',
-            attributes: {
-                id: 'test-id',
-            },
-        });
-        it('renders all the breadcrumbs provided', async () => {
-            const { shadowRoot } = await renderBreadcrumbs({
-                crumbs: [divCrumb, bodyCrumb],
-                selectedNode: bodyCrumb,
+        it('dispatches NodeSelectedEvent when a crumb is clicked', async () => {
+            const { view, component } = createPresenter();
+            component.selectedNode = divCrumb;
+            await view.nextInput;
+            let selectedNode = null;
+            component.element.addEventListener('breadcrumbsnodeselected', event => {
+                selectedNode = event.node;
             });
-            const crumbs = Array.from(shadowRoot.querySelectorAll('[data-crumb]'));
+            view.input.onCrumbClick(bodyCrumb);
+            assert.strictEqual(selectedNode, bodyCrumb);
+        });
+        it('highlights and hides highlight on mouse/focus events', async () => {
+            const { view, component } = createPresenter();
+            const highlightSpy = sinon.spy(bodyCrumb, 'highlight');
+            const hideHighlightSpy = sinon.spy(SDK.OverlayModel.OverlayModel, 'hideDOMNodeHighlight');
+            component.selectedNode = bodyCrumb;
+            await view.nextInput;
+            view.input.onCrumbMouseMove(bodyCrumb);
+            sinon.assert.calledOnce(highlightSpy);
+            view.input.onCrumbMouseLeave();
+            sinon.assert.calledOnce(hideHighlightSpy);
+            view.input.onCrumbFocus(bodyCrumb);
+            sinon.assert.calledTwice(highlightSpy);
+            view.input.onCrumbBlur();
+            sinon.assert.calledTwice(hideHighlightSpy);
+        });
+        it('computes the overflow and scroll button state from the viewport', async () => {
+            const { view, component } = createPresenter();
+            component.selectedNode = divCrumb;
+            await view.nextInput;
+            assert.isFalse(view.input.overflowing);
+            view.input.onViewportChange({ windowWidth: 100, contentWidth: 300, scrollLeft: 0 });
+            let input = await view.nextInput;
+            assert.isTrue(input.overflowing);
+            assert.isFalse(input.canScrollLeft);
+            assert.isTrue(input.canScrollRight);
+            view.input.onViewportChange({ windowWidth: 100, contentWidth: 300, scrollLeft: 200 });
+            input = await view.nextInput;
+            assert.isTrue(input.canScrollLeft);
+            assert.isFalse(input.canScrollRight);
+        });
+        it('only asks to scroll to the selected crumb when the selection changes or the crumbs start to overflow', async () => {
+            const { view, component } = createPresenter();
+            component.selectedNode = divCrumb;
+            assert.isTrue((await view.nextInput).scrollSelectedCrumbIntoView);
+            // A DOM tree update re-renders with the same selection.
+            component.requestUpdate();
+            assert.isFalse((await view.nextInput).scrollSelectedCrumbIntoView);
+            view.input.onViewportChange({ windowWidth: 100, contentWidth: 300, scrollLeft: 0 });
+            assert.isTrue((await view.nextInput).scrollSelectedCrumbIntoView);
+            // Scrolling keeps the overflow state, so it does not trigger another auto-scroll.
+            view.input.onViewportChange({ windowWidth: 100, contentWidth: 300, scrollLeft: 50 });
+            assert.isFalse((await view.nextInput).scrollSelectedCrumbIntoView);
+        });
+        it('treats the end of a short scroll range as the end', async () => {
+            const { view, component } = createPresenter();
+            component.selectedNode = divCrumb;
+            await view.nextInput;
+            // The content only overflows by 5px, and the user scrolled all the way.
+            view.input.onViewportChange({ windowWidth: 100, contentWidth: 105, scrollLeft: 5 });
+            const input = await view.nextInput;
+            assert.isTrue(input.canScrollLeft);
+            assert.isFalse(input.canScrollRight);
+        });
+        it('keeps the overflow state and scrolls to the selected crumb in the first render after re-show', async () => {
+            const view = createViewFunctionStub(ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs);
+            const component = new ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs(undefined, view);
+            const wrapper = renderElementIntoDOM(document.createElement('div'));
+            component.markAsRoot();
+            component.show(wrapper);
+            component.selectedNode = divCrumb;
+            await view.nextInput;
+            view.input.onViewportChange({ windowWidth: 100, contentWidth: 300, scrollLeft: 200 });
+            assert.isTrue((await view.nextInput).overflowing);
+            component.detach();
+            component.show(wrapper);
+            // A single render settles the re-show: the overflow buttons stay visible,
+            // and the view scrolls straight to the selected crumb.
+            const input = await view.nextInput;
+            assert.isTrue(input.overflowing);
+            assert.isTrue(input.scrollSelectedCrumbIntoView);
+        });
+        it('does not overflow when the crumbs are empty or hidden', async () => {
+            const { view, component } = createPresenter();
+            component.selectedNode = divCrumb;
+            await view.nextInput;
+            view.input.onViewportChange({ windowWidth: 100, contentWidth: 300, scrollLeft: 0 });
+            await view.nextInput;
+            view.input.onViewportChange({ windowWidth: 0, contentWidth: 0, scrollLeft: 0 });
+            const input = await view.nextInput;
+            assert.isFalse(input.overflowing);
+            assert.isFalse(input.canScrollLeft);
+            assert.isFalse(input.canScrollRight);
+        });
+    });
+    describe('rendering breadcrumbs', () => {
+        /**
+         * Waits until the widget has rendered and reacted to the ResizeObserver
+         * and scroll notifications that the rendering triggers.
+         */
+        async function settle(component) {
+            for (let i = 0; i < 2; i++) {
+                await component.updateComplete;
+                await doubleRaf();
+            }
+            await component.updateComplete;
+        }
+        async function renderBreadcrumbs(selectedNode, width) {
+            const wrapper = document.createElement('div');
+            if (width) {
+                wrapper.style.width = width;
+            }
+            renderElementIntoDOM(wrapper);
+            const component = new ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs();
+            component.markAsRoot();
+            component.show(wrapper);
+            component.selectedNode = selectedNode;
+            await settle(component);
+            return { component, wrapper };
+        }
+        function getOverflowButtons(component) {
+            const leftButton = component.contentElement.querySelector('button.overflow.left');
+            assert.instanceOf(leftButton, HTMLButtonElement);
+            const rightButton = component.contentElement.querySelector('button.overflow.right');
+            assert.instanceOf(rightButton, HTMLButtonElement);
+            return { leftButton, rightButton };
+        }
+        it('renders as soon as it is shown', async () => {
+            const wrapper = document.createElement('div');
+            renderElementIntoDOM(wrapper);
+            const component = new ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs();
+            component.markAsRoot();
+            component.show(wrapper);
+            await component.updateComplete;
+            assert.isNotNull(component.contentElement.querySelector('nav.crumbs'));
+        });
+        it('renders all the breadcrumbs', async () => {
+            const { component } = await renderBreadcrumbs(divCrumb);
+            const crumbs = component.contentElement.querySelectorAll('[data-crumb]');
             assert.lengthOf(crumbs, 2);
         });
         it('highlights the active breadcrumb', async () => {
-            const { shadowRoot } = await renderBreadcrumbs({
-                crumbs: [divCrumb, bodyCrumb],
-                selectedNode: bodyCrumb,
-            });
-            const activeCrumbs = shadowRoot.querySelectorAll('.crumb.selected');
+            const { component } = await renderBreadcrumbs(divCrumb);
+            const activeCrumbs = component.contentElement.querySelectorAll('.crumb.selected');
             assert.lengthOf(activeCrumbs, 1);
+            assert.strictEqual(activeCrumbs[0].getAttribute('data-node-id'), String(divCrumb.id));
         });
         it('updates the text if a crumb\'s title changes', async () => {
-            const { component, shadowRoot } = await renderBreadcrumbs({
-                crumbs: [divCrumb, bodyCrumb],
-                selectedNode: bodyCrumb,
-            });
-            await withNoMutations(shadowRoot, async (shadowRoot) => {
-                const newDiv = makeCrumb({ nodeName: 'span', nodeNameNicelyCased: 'span' });
-                component.data = {
-                    crumbs: [newDiv, bodyCrumb],
-                    selectedNode: bodyCrumb,
-                };
-                await RenderCoordinator.done();
-                const renderedTextForUpdatedCrumb = shadowRoot.querySelector('.crumb:last-child devtools-node-text');
+            const options = { id: 4, nodeName: 'div', nodeNameNicelyCased: 'div', parentNode: bodyCrumb };
+            const node = makeCrumb(options);
+            const { component } = await renderBreadcrumbs(node);
+            await withNoMutations(component.contentElement, async (contentElement) => {
+                // ElementsPanel calls requestUpdate() when the DOM tree changes while the selection stays the same.
+                options.nodeNameNicelyCased = 'span';
+                component.requestUpdate();
+                await component.updateComplete;
+                const renderedTextForUpdatedCrumb = contentElement.querySelector('.crumb:last-child devtools-node-text');
                 assert.instanceOf(renderedTextForUpdatedCrumb, HTMLElement);
                 assert.strictEqual(renderedTextForUpdatedCrumb.dataset.nodeTitle, 'span');
             });
         });
         describe('when the breadcrumbs overflow', () => {
-            const bodyCrumb = makeCrumb({
+            const longBodyCrumb = makeCrumb({
                 nodeType: Node.ELEMENT_NODE,
                 id: 2,
                 nodeName: 'body',
@@ -217,7 +358,7 @@ describe('ElementsBreadcrumbs', () => {
                     class: 'test-class-1 test-class-2 test-class-3',
                 },
             });
-            const divCrumb = makeCrumb({
+            const longDivCrumb = makeCrumb({
                 nodeType: Node.ELEMENT_NODE,
                 id: 3,
                 nodeName: 'div',
@@ -225,126 +366,129 @@ describe('ElementsBreadcrumbs', () => {
                 attributes: {
                     id: 'test-id-with-a-really-long-name',
                 },
+                parentNode: longBodyCrumb,
             });
-            it('shows the scrolling icons if the crumbs do not fit in their container', async () => {
-                const thinWrapper = document.createElement('div');
-                thinWrapper.style.width = '400px';
-                const component = new ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs();
-                thinWrapper.appendChild(component);
-                renderElementIntoDOM(thinWrapper);
-                component.data = {
-                    crumbs: [divCrumb, bodyCrumb],
-                    selectedNode: bodyCrumb,
-                };
-                await RenderCoordinator.done();
-                assert.isNotNull(component.shadowRoot);
-                const scrollButtons = component.shadowRoot.querySelectorAll('button.overflow');
-                assertElements(scrollButtons, HTMLButtonElement);
-                assert.lengthOf(scrollButtons, 2, 'there are two scroll buttons');
-                const leftButton = scrollButtons[0];
-                const rightButton = scrollButtons[1];
-                assert.isTrue(leftButton.disabled);
-                assert.isFalse(rightButton.disabled);
-            });
-            it('disables the right button once the user has scrolled to the end', async () => {
-                const thinWrapper = document.createElement('div');
-                thinWrapper.style.width = '400px';
-                const component = new ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs();
-                thinWrapper.appendChild(component);
-                renderElementIntoDOM(thinWrapper);
-                component.data = {
-                    crumbs: [divCrumb, bodyCrumb],
-                    selectedNode: bodyCrumb,
-                };
-                await RenderCoordinator.done();
-                assert.isNotNull(component.shadowRoot);
-                const rightButton = component.shadowRoot.querySelector('button.overflow.right');
-                assert.instanceOf(rightButton, HTMLButtonElement);
-                assert.isFalse(rightButton.disabled);
-                await withNoMutations(component.shadowRoot, async (shadowRoot) => {
-                    dispatchClickEvent(rightButton);
-                    const scrollWrapper = shadowRoot.querySelector('.crumbs-window');
-                    assert.instanceOf(scrollWrapper, HTMLDivElement);
-                    await waitForScrollLeft(scrollWrapper, 100);
-                    await RenderCoordinator.done();
-                    assert.isTrue(rightButton.disabled);
-                });
-            });
-            it('hides the overflow buttons should the user resize the window to be large enough', async () => {
-                const thinWrapper = document.createElement('div');
-                thinWrapper.style.width = '400px';
-                const component = new ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs();
-                thinWrapper.appendChild(component);
-                renderElementIntoDOM(thinWrapper);
-                component.data = {
-                    crumbs: [divCrumb, bodyCrumb],
-                    selectedNode: bodyCrumb,
-                };
-                await RenderCoordinator.done();
-                assert.isNotNull(component.shadowRoot);
-                const leftButton = component.shadowRoot.querySelector('button.overflow.left');
-                assert.instanceOf(leftButton, HTMLButtonElement);
-                const rightButton = component.shadowRoot.querySelector('button.overflow.right');
-                assert.instanceOf(rightButton, HTMLButtonElement);
+            it('shows the overflow buttons and scrolls the selected crumb into view', async () => {
+                const { component } = await renderBreadcrumbs(longDivCrumb, '400px');
+                const { leftButton, rightButton } = getOverflowButtons(component);
                 assert.isFalse(leftButton.classList.contains('hidden'));
                 assert.isFalse(rightButton.classList.contains('hidden'));
-                thinWrapper.style.width = '800px';
-                // Changing the width should trigger the resize observer, so we need to wait for that to happen.
+                // The selected node is the last crumb, so the crumbs are scrolled to the end.
+                assert.isFalse(leftButton.disabled);
+                assert.isTrue(rightButton.disabled);
+            });
+            it('disables the left button once the user has scrolled to the start', async () => {
+                const { component } = await renderBreadcrumbs(longDivCrumb, '400px');
+                const { leftButton, rightButton } = getOverflowButtons(component);
+                const crumbsWindow = component.contentElement.querySelector('.crumbs-window');
+                assert.instanceOf(crumbsWindow, HTMLDivElement);
+                await withNoMutations(component.contentElement, async () => {
+                    const scrollEnd = waitForScrollEnd(crumbsWindow);
+                    dispatchClickEvent(leftButton);
+                    await scrollEnd;
+                    await component.updateComplete;
+                    assert.isTrue(leftButton.disabled);
+                    assert.isFalse(rightButton.disabled);
+                });
+            });
+            it('keeps the manual scroll position when the DOM tree updates', async () => {
+                const { component } = await renderBreadcrumbs(longDivCrumb, '400px');
+                const { leftButton } = getOverflowButtons(component);
+                const crumbsWindow = component.contentElement.querySelector('.crumbs-window');
+                assert.instanceOf(crumbsWindow, HTMLDivElement);
+                const scrollEnd = waitForScrollEnd(crumbsWindow);
+                dispatchClickEvent(leftButton);
+                await scrollEnd;
+                const scrollLeftAfterManualScroll = crumbsWindow.scrollLeft;
+                // ElementsPanel re-renders the crumbs on every DOM tree update, while the selection stays the same.
+                component.selectedNode = longDivCrumb;
+                component.requestUpdate();
+                await settle(component);
+                assert.strictEqual(crumbsWindow.scrollLeft, scrollLeftAfterManualScroll);
+            });
+            it('scrolls the selected crumb into view again after a parent widget is detached and re-attached', async () => {
+                const wrapper = document.createElement('div');
+                wrapper.style.width = '400px';
+                renderElementIntoDOM(wrapper);
+                const parentWidget = new UI.Widget.Widget();
+                parentWidget.markAsRoot();
+                parentWidget.show(wrapper);
+                const component = new ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs();
+                component.show(parentWidget.contentElement);
+                component.selectedNode = longDivCrumb;
+                await settle(component);
+                // The selected node is the last crumb, so the crumbs start scrolled to the end.
+                assert.isTrue(getOverflowButtons(component).rightButton.disabled);
+                // Like switching panels: the ancestor is removed from the DOM, which resets
+                // the scroll position, and the breadcrumbs only get willHide()/wasShown().
+                parentWidget.detach();
+                parentWidget.show(wrapper);
+                await settle(component);
+                const crumbsWindow = component.contentElement.querySelector('.crumbs-window');
+                assert.instanceOf(crumbsWindow, HTMLDivElement);
+                assert.isAbove(crumbsWindow.scrollLeft, 0);
+                assert.isTrue(getOverflowButtons(component).rightButton.disabled);
+            });
+            it('does not hide or toggle the overflow buttons when a parent widget is re-shown', async () => {
+                const wrapper = document.createElement('div');
+                wrapper.style.width = '400px';
+                renderElementIntoDOM(wrapper);
+                const parentWidget = new UI.Widget.Widget();
+                parentWidget.markAsRoot();
+                parentWidget.show(wrapper);
+                const component = new ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs();
+                component.show(parentWidget.contentElement);
+                component.selectedNode = longDivCrumb;
+                await settle(component);
+                const { leftButton, rightButton } = getOverflowButtons(component);
+                const changedAttributes = [];
+                const observer = new MutationObserver(records => {
+                    changedAttributes.push(...records.map(record => record.attributeName));
+                });
+                for (const button of [leftButton, rightButton]) {
+                    observer.observe(button, { attributes: true, attributeFilter: ['class', 'disabled'] });
+                }
+                parentWidget.detach();
+                parentWidget.show(wrapper);
+                await settle(component);
+                changedAttributes.push(...observer.takeRecords().map(record => record.attributeName));
+                observer.disconnect();
+                assert.deepEqual(changedAttributes, []);
+            });
+            it('does not keep re-rendering once the overflow state has settled', async () => {
+                const { component } = await renderBreadcrumbs(longDivCrumb, '400px');
+                const performUpdateSpy = sinon.spy(component, 'performUpdate');
                 await doubleRaf();
-                await RenderCoordinator.done();
+                await doubleRaf();
+                sinon.assert.notCalled(performUpdateSpy);
+            });
+            it('hides the overflow buttons should the user resize the window to be large enough', async () => {
+                const { component, wrapper } = await renderBreadcrumbs(longDivCrumb, '400px');
+                const { leftButton, rightButton } = getOverflowButtons(component);
+                assert.isFalse(leftButton.classList.contains('hidden'));
+                assert.isFalse(rightButton.classList.contains('hidden'));
+                wrapper.style.width = '800px';
+                await settle(component);
                 assert.isTrue(leftButton.classList.contains('hidden'));
                 assert.isTrue(rightButton.classList.contains('hidden'));
             });
-            it('hides the overflow should the list of nodes change so the crumbs no longer overflow', async () => {
-                const thinWrapper = document.createElement('div');
-                thinWrapper.style.width = '400px';
-                const component = new ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs();
-                thinWrapper.appendChild(component);
-                renderElementIntoDOM(thinWrapper);
-                component.data = {
-                    crumbs: [divCrumb, bodyCrumb],
-                    selectedNode: bodyCrumb,
-                };
-                await RenderCoordinator.done();
-                assert.isNotNull(component.shadowRoot);
-                const leftButton = component.shadowRoot.querySelector('button.overflow.left');
-                assert.instanceOf(leftButton, HTMLButtonElement);
-                const rightButton = component.shadowRoot.querySelector('button.overflow.right');
-                assert.instanceOf(rightButton, HTMLButtonElement);
-                // Ensure the buttons are visible now
+            it('hides the overflow buttons should the selection change so the crumbs no longer overflow', async () => {
+                const { component } = await renderBreadcrumbs(longDivCrumb, '400px');
+                const { leftButton, rightButton } = getOverflowButtons(component);
                 assert.isFalse(leftButton.classList.contains('hidden'));
                 assert.isFalse(rightButton.classList.contains('hidden'));
-                component.data = {
-                    crumbs: [bodyCrumb],
-                    selectedNode: bodyCrumb,
-                };
-                await RenderCoordinator.done();
-                // The buttons are hidden now the list is no longer overflowing
+                component.selectedNode = longBodyCrumb;
+                await settle(component);
                 assert.isTrue(leftButton.classList.contains('hidden'));
                 assert.isTrue(rightButton.classList.contains('hidden'));
             });
             it('shows the overflow buttons should the user resize the window down to be small', async () => {
-                const thinWrapper = document.createElement('div');
-                thinWrapper.style.width = '800px';
-                const component = new ElementsComponents.ElementsBreadcrumbs.ElementsBreadcrumbs();
-                thinWrapper.appendChild(component);
-                renderElementIntoDOM(thinWrapper);
-                component.data = {
-                    crumbs: [divCrumb, bodyCrumb],
-                    selectedNode: bodyCrumb,
-                };
-                await RenderCoordinator.done();
-                assert.isNotNull(component.shadowRoot);
-                const leftButton = component.shadowRoot.querySelector('button.overflow.left');
-                assert.instanceOf(leftButton, HTMLButtonElement);
-                const rightButton = component.shadowRoot.querySelector('button.overflow.right');
-                assert.instanceOf(rightButton, HTMLButtonElement);
+                const { component, wrapper } = await renderBreadcrumbs(longDivCrumb, '800px');
+                const { leftButton, rightButton } = getOverflowButtons(component);
                 assert.isTrue(leftButton.classList.contains('hidden'));
                 assert.isTrue(rightButton.classList.contains('hidden'));
-                thinWrapper.style.width = '400px';
-                // Give the resize observer time to fire.
-                await doubleRaf();
-                await RenderCoordinator.done();
+                wrapper.style.width = '400px';
+                await settle(component);
                 assert.isFalse(leftButton.classList.contains('hidden'));
                 assert.isFalse(rightButton.classList.contains('hidden'));
             });

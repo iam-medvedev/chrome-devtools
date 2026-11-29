@@ -1,3 +1,4 @@
+import type * as Platform from '../../../core/platform/platform.js';
 import * as SDK from '../../../core/sdk/sdk.js';
 import * as Tracing from '../../../services/tracing/tracing.js';
 import * as Bindings from '../../bindings/bindings.js';
@@ -6,6 +7,7 @@ import { type AiWidget, type ContextDetail, ConversationContext, type Conversati
 import { PerformanceTraceFormatter } from '../data_formatters/PerformanceTraceFormatter.js';
 import type { AICallTree } from '../performance/AICallTree.js';
 import { AgentFocus } from '../performance/AIContext.js';
+type UrlString = Platform.DevToolsPath.UrlString;
 /**
  * Labels used to identify specific periods or categories in the trace for getting main thread summary.
  * Supports hardcoded phases, dynamic navigation IDs (`NAVIGATION_X`), and insight models.
@@ -28,8 +30,9 @@ export declare class PerformanceTraceContext extends ConversationContext<AgentFo
      * code from source maps using the active page target.
      *
      * Note: Function code resolution from source maps is only supported for fresh
-     * recordings (recorded in the current session on the active target page). For
-     * imported traces, it returns null to prevent mismatched source resolution.
+     * recordings (recorded in the current session on the active target page) and
+     * same-origin or mapped sources permitted by `canAccessFunctionSource()`. For imported traces
+     * or inaccessible origins, it returns null.
      */
     createFormatter(): PerformanceTraceFormatter;
     /**
@@ -47,14 +50,26 @@ export declare class PerformanceTraceContext extends ConversationContext<AgentFo
      */
     canAccessResource(url: string): boolean;
     /**
+     * Checks whether the AI can resolve function source code at the specified URL.
+     *
+     * Allows URLs that pass `canAccessResource(url)` as well as authored source-map
+     * URLs (such as `webpack:///src/app.ts`) backed by a `Network` project
+     * `UISourceCode` on the active `primaryPageTarget()` whose `securityOrigin()`
+     * matches the trace origin on a fresh, non-opaque, non-`file:` recording.
+     */
+    canAccessFunctionSource(url: UrlString): boolean;
+    /**
      * Returns the security origin for the performance trace.
      *
-     * Live traces use the origin of the main frame URL.
+     * If the recorded main frame had an opaque origin (for example, a CSP-sandboxed
+     * document whose URL still has an `https:` scheme), this method returns a unique
+     * opaque origin so the trace does not inherit the URL's tuple origin.
      *
-     * Imported traces use a custom scheme (`imported-trace://${host}`) to isolate
-     * them from live pages (such as `https://${host}`). This isolation prevents
-     * cross-origin prompt injection and requires a new conversation when switching
-     * between imported traces and live pages.
+     * Otherwise, live traces use the origin of the main frame URL, and imported
+     * traces use a custom scheme (`imported-trace://${host}`) to isolate them from
+     * live pages (such as `https://${host}`). This isolation prevents cross-origin
+     * prompt injection and requires a new conversation when switching between
+     * imported traces and live pages.
      *
      * If an imported trace origin does not contain a host, this method returns a
      * unique opaque origin.
@@ -104,3 +119,4 @@ export declare class PerformanceTraceContext extends ConversationContext<AgentFo
     getLabelName(label: MainThreadSectionLabel): string;
     createBounds(min?: number, max?: number): Trace.Types.Timing.TraceWindowMicro | null;
 }
+export {};

@@ -46,6 +46,7 @@ export declare class NetworkManager extends SDKModel<EventTypes> {
     static connectionType(conditions: Conditions): Protocol.Network.ConnectionType;
     static lowercaseHeaders(headers: Protocol.Network.Headers): Protocol.Network.Headers;
     requestForURL(url: Platform.DevToolsPath.UrlString): NetworkRequest | null;
+    requestsForURL(url: Platform.DevToolsPath.UrlString): NetworkRequest[];
     requestForId(id: string): NetworkRequest | null;
     requestForLoaderId(loaderId: Protocol.Network.LoaderId): NetworkRequest | null;
     private cacheDisabledSettingChanged;
@@ -127,6 +128,7 @@ export declare class NetworkDispatcher implements ProtocolProxyApi.NetworkDispat
     private updateNetworkRequestWithResponse;
     requestForId(id: string): NetworkRequest | null;
     requestForURL(url: Platform.DevToolsPath.UrlString): NetworkRequest | null;
+    requestsForURL(url: Platform.DevToolsPath.UrlString): NetworkRequest[];
     requestForLoaderId(loaderId: Protocol.Network.LoaderId): NetworkRequest | null;
     resourceChangedPriority({ requestId, newPriority }: Protocol.Network.ResourceChangedPriorityEvent): void;
     signedExchangeReceived({ requestId, info }: Protocol.Network.SignedExchangeReceivedEvent): void;
@@ -283,6 +285,9 @@ export declare class MultitargetNetworkManager extends Common.ObjectWrapper.Obje
     networkConditions(): Conditions;
     private updateNetworkConditions;
     setExtraHTTPHeaders(headers: Protocol.Network.Headers): void;
+    customUserAgent(): string;
+    customUserAgentEnabled(): boolean;
+    setCustomUserAgentEnabled(enabled: boolean): void;
     currentUserAgent(): string;
     private updateUserAgentOverride;
     setUserAgentOverride(userAgent: string, userAgentMetadataOverride: Protocol.Emulation.UserAgentMetadata | null): void;
@@ -304,6 +309,9 @@ export declare namespace MultitargetNetworkManager {
     const enum Events {
         BLOCKED_PATTERNS_CHANGED = "BlockedPatternsChanged",
         CONDITIONS_CHANGED = "ConditionsChanged",
+        /** Fired when the custom user agent changes (set from the Network Conditions panel). */
+        CUSTOM_USER_AGENT_CHANGED = "CustomUserAgentChanged",
+        /** Fired when the user agent changes (set from device emulation). */
         USER_AGENT_CHANGED = "UserAgentChanged",
         INTERCEPTORS_CHANGED = "InterceptorsChanged",
         REQUEST_INTERCEPTED = "RequestIntercepted",
@@ -312,11 +320,24 @@ export declare namespace MultitargetNetworkManager {
     interface EventTypes {
         [Events.BLOCKED_PATTERNS_CHANGED]: void;
         [Events.CONDITIONS_CHANGED]: void;
+        [Events.CUSTOM_USER_AGENT_CHANGED]: void;
         [Events.USER_AGENT_CHANGED]: void;
         [Events.INTERCEPTORS_CHANGED]: void;
         [Events.REQUEST_INTERCEPTED]: string;
         [Events.REQUEST_FULFILLED]: Platform.DevToolsPath.UrlString;
     }
+}
+/**
+ * Passed to `Common.Revealer.reveal` to open and highlight the user
+ * agent setting in the Network Conditions drawer.
+ */
+export declare class RevealableCustomUserAgent {
+}
+/**
+ * Passed to `Common.Revealer.reveal` to open and highlight the
+ * throttling control in the Network panel.
+ */
+export declare class RevealableNetworkThrottling {
 }
 export declare class InterceptedRequest {
     #private;

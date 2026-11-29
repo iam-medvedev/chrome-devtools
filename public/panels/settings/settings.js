@@ -148,6 +148,7 @@ div:has(.settings-select) + div:has(.settings-select) {
 }
 
 .settings-card-container-wrapper setting-checkbox { /* stylelint-disable-line selector-type-no-unknown */
+  display: block;
   min-height: var(--sys-size-13);
   position: relative;
   left: calc(var(--sys-size-4) * -1);
@@ -330,6 +331,7 @@ var SettingsScreen = class _SettingsScreen extends UI.Widget.VBox {
     return settingsScreenInstance;
   }
   static removeInstanceForTesting() {
+    settingsScreenInstance?.detach();
     settingsScreenInstance = void 0;
   }
   static revealSettingsScreen() {
@@ -470,16 +472,8 @@ var SettingsScreen = class _SettingsScreen extends UI.Widget.VBox {
   }
 };
 var GENERIC_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
-  const settingToControl = /* @__PURE__ */ new Map();
+  const sectionContainers = /* @__PURE__ */ new Map();
   let syncSection;
-  output.highlightSetting = (setting) => {
-    const element = settingToControl.get(setting);
-    if (element) {
-      PanelUtils.highlightElement(element);
-    } else if (setting.name === "receive-gdp-badges") {
-      void syncSection?.highlightReceiveBadgesSetting();
-    }
-  };
   render(
     html`
         <div class="settings-card-container-wrapper">
@@ -493,18 +487,10 @@ var GENERIC_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
     })}>
                       </devtools-widget>` : html`
                       <div ${ref((el) => {
-      if (!el) {
-        return;
-      }
-      let childIndex = 0;
-      for (const setting of section2.settings) {
-        if (setting.type() !== Common.Settings.SettingType.BOOLEAN && setting.type() !== Common.Settings.SettingType.ENUM) {
-          continue;
-        }
-        const child = el.children[childIndex++];
-        if (child instanceof HTMLElement) {
-          settingToControl.set(setting, child);
-        }
+      if (el) {
+        sectionContainers.set(section2, el);
+      } else {
+        sectionContainers.delete(section2);
       }
     })}>
                         ${section2.settings.map((setting) => SettingsUI.SettingsUI.renderControlForSetting(setting))}
@@ -533,6 +519,24 @@ var GENERIC_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
       }
     }
   );
+  output.highlightSetting = (setting) => {
+    for (const [section2, el] of sectionContainers) {
+      let childIndex = 0;
+      for (const s of section2.settings) {
+        if (s.type() !== Common.Settings.SettingType.BOOLEAN && s.type() !== Common.Settings.SettingType.ENUM) {
+          continue;
+        }
+        const child = el.children[childIndex++];
+        if (s === setting && child instanceof HTMLElement) {
+          PanelUtils.highlightElement(child);
+          return;
+        }
+      }
+    }
+    if (setting.name === "receive-gdp-badges") {
+      void syncSection?.highlightReceiveBadgesSetting();
+    }
+  };
 };
 var GenericSettingsTab = class _GenericSettingsTab extends UI.Widget.VBox {
   #sections = [];
@@ -1819,11 +1823,17 @@ var AISettingsTab = class extends UI2.Widget.VBox {
         Common2.Settings.Settings.instance().createSetting("console-insights-skip-reminder", true, Common2.Settings.SettingStorageType.SESSION).set(true);
       }
     } else if (settingName === "ai-assistance-enabled") {
-      if (!setting.get()) {
+      const newSettingValue = setting.get();
+      if (!newSettingValue) {
         void AiAssistanceModel.AiHistoryStorage.AiHistoryStorage.instance().deleteAll();
-      }
-      if (setting.get()) {
+        if (oldSettingValue === true && newSettingValue === false) {
+          Host2.userMetrics.actionTaken(Host2.UserMetrics.Action.AiAssistanceOptedOut);
+        }
+      } else {
         Common2.Settings.Settings.instance().resolve(AiAssistanceModel.AiUtils.aiAssistanceV2OptInChangeDialogSeenSettingDescriptor).set(true);
+        if (oldSettingValue === false) {
+          Host2.userMetrics.aiAssistanceOptIn(Host2.UserMetrics.AiAssistanceOptIn.SETTINGS);
+        }
       }
     }
     this.requestUpdate();

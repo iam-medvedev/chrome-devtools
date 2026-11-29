@@ -144,6 +144,7 @@ export class SettingsScreen extends UI.Widget.VBox {
         return settingsScreenInstance;
     }
     static removeInstanceForTesting() {
+        settingsScreenInstance?.detach();
         settingsScreenInstance = undefined;
     }
     static revealSettingsScreen() {
@@ -284,17 +285,8 @@ export class SettingsScreen extends UI.Widget.VBox {
     }
 }
 export const GENERIC_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
-    const settingToControl = new Map();
+    const sectionContainers = new Map();
     let syncSection;
-    output.highlightSetting = (setting) => {
-        const element = settingToControl.get(setting);
-        if (element) {
-            PanelUtils.highlightElement(element);
-        }
-        else if (setting.name === 'receive-gdp-badges') {
-            void syncSection?.highlightReceiveBadgesSetting();
-        }
-    };
     // clang-format off
     render(html `
         <div class="settings-card-container-wrapper">
@@ -308,19 +300,11 @@ export const GENERIC_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
                       </devtools-widget>`
         : html `
                       <div ${ref(el => {
-            if (!el) {
-                return;
+            if (el) {
+                sectionContainers.set(section, el);
             }
-            let childIndex = 0;
-            for (const setting of section.settings) {
-                if (setting.type() !== "boolean" /* Common.Settings.SettingType.BOOLEAN */ &&
-                    setting.type() !== "enum" /* Common.Settings.SettingType.ENUM */) {
-                    continue;
-                }
-                const child = el.children[childIndex++];
-                if (child instanceof HTMLElement) {
-                    settingToControl.set(setting, child);
-                }
+            else {
+                sectionContainers.delete(section);
             }
         })}>
                         ${section.settings.map(setting => SettingsUI.SettingsUI.renderControlForSetting(setting))}
@@ -349,6 +333,24 @@ export const GENERIC_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
         },
     });
     // clang-format on
+    output.highlightSetting = (setting) => {
+        for (const [section, el] of sectionContainers) {
+            let childIndex = 0;
+            for (const s of section.settings) {
+                if (s.type() !== "boolean" /* Common.Settings.SettingType.BOOLEAN */ && s.type() !== "enum" /* Common.Settings.SettingType.ENUM */) {
+                    continue;
+                }
+                const child = el.children[childIndex++];
+                if (s === setting && child instanceof HTMLElement) {
+                    PanelUtils.highlightElement(child);
+                    return;
+                }
+            }
+        }
+        if (setting.name === 'receive-gdp-badges') {
+            void syncSection?.highlightReceiveBadgesSetting();
+        }
+    };
 };
 export class GenericSettingsTab extends UI.Widget.VBox {
     #sections = [];

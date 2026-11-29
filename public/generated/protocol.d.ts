@@ -1626,6 +1626,18 @@ export declare namespace Audits {
         frameId: Page.FrameId;
     }
     /**
+     * Details for issues about a page that declares viewport-fit=cover, receives
+     * a non-zero top safe-area inset (e.g. a device cutout or system status bar),
+     * but does not consume env(safe-area-inset-top) anywhere in its CSS while
+     * having DOM content likely to be occluded by that inset.
+     */
+    interface ViewportFitCoverMissingSafeAreaInsetTopIssueDetails {
+        /**
+         * The frame that triggered the issue.
+         */
+        frameId: Page.FrameId;
+    }
+    /**
      * A unique identifier for the type of issue. Each type may use one of the
      * optional fields in InspectorIssueDetails to convey more specific
      * information about the kind of issue.
@@ -1661,7 +1673,8 @@ export declare namespace Audits {
         SelectivePermissionsInterventionIssue = "SelectivePermissionsInterventionIssue",
         EmailVerificationRequestIssue = "EmailVerificationRequestIssue",
         LazyLoadImageIssue = "LazyLoadImageIssue",
-        WebInstallIssue = "WebInstallIssue"
+        WebInstallIssue = "WebInstallIssue",
+        ViewportFitCoverMissingSafeAreaInsetTopIssue = "ViewportFitCoverMissingSafeAreaInsetTopIssue"
     }
     /**
      * This struct holds a list of optional fields with additional information
@@ -1703,6 +1716,7 @@ export declare namespace Audits {
         emailVerificationRequestIssueDetails?: EmailVerificationRequestIssueDetails;
         lazyLoadImageIssueDetails?: LazyLoadImageIssueDetails;
         webInstallIssueDetails?: WebInstallIssueDetails;
+        viewportFitCoverMissingSafeAreaInsetTopIssueDetails?: ViewportFitCoverMissingSafeAreaInsetTopIssueDetails;
     }
     /**
      * A unique id for a DevTools inspector issue. Allows other entities (e.g.
@@ -2488,6 +2502,9 @@ export declare namespace Browser {
          * DevTools session. Different sessions can use the same identifier
          * without replacing each other's cameras. This is not the
          * MediaDeviceInfo.deviceId exposed to the page.
+         * An identifier that is already registered or being registered in this
+         * session is rejected. The existing camera or registration attempt is
+         * left unchanged, including any active streams.
          */
         deviceId: string;
     }
@@ -6944,9 +6961,6 @@ export declare namespace Emulation {
     interface SetSafeAreaInsetsOverrideRequest {
         insets: SafeAreaInsets;
     }
-    interface SetVirtualKeyboardGeometryOverrideRequest {
-        keyboardRect?: DOM.Rect;
-    }
     const enum SetDeviceMetricsOverrideRequestScrollbarType {
         Overlay = "overlay",
         Default = "default"
@@ -9652,6 +9666,7 @@ export declare namespace Network {
         CSPViolationReport = "CSPViolationReport",
         Preflight = "Preflight",
         FedCM = "FedCM",
+        EmailVerification = "EmailVerification",
         Other = "Other"
     }
     /**
@@ -9929,6 +9944,11 @@ export declare namespace Network {
          * True when the resource request is ad-related.
          */
         isAdRelated?: boolean;
+        /**
+         * The provenance of an ad resource request, if it is ad-related and
+         * provenance is available.
+         */
+        adProvenance?: AdProvenance;
     }
     /**
      * Details of a signed certificate timestamp (SCT).
@@ -10379,6 +10399,7 @@ export declare namespace Network {
         SignedExchange = "SignedExchange",
         Preflight = "preflight",
         FedCM = "FedCM",
+        EmailVerification = "EmailVerification",
         Other = "other"
     }
     /**
@@ -15155,6 +15176,13 @@ export declare namespace Page {
          * reloading an unintended target in case there's a racing navigation.
          */
         loaderId?: Network.LoaderId;
+        /**
+         * If true and the page has POST data, the browser shows the form
+         * resubmission dialog before the reload. The command returns after the
+         * user responds to the dialog. If the user cancels the dialog, the
+         * command returns an error. The default value is false.
+         */
+        checkForRepost?: boolean;
     }
     interface RemoveScriptToEvaluateOnLoadRequest {
         identifier: ScriptIdentifier;
@@ -16267,7 +16295,8 @@ export declare namespace Preload {
         FormSubmitWhenPrerendering = "FormSubmitWhenPrerendering",
         CrossDocumentRestart = "CrossDocumentRestart",
         PrefetchFailedCrossOriginSubframe = "PrefetchFailedCrossOriginSubframe",
-        UnexpectedMainFrameNavigation = "UnexpectedMainFrameNavigation"
+        UnexpectedMainFrameNavigation = "UnexpectedMainFrameNavigation",
+        AudioOutput = "AudioOutput"
     }
     /**
      * Preloading status values, see also PreloadingTriggeringOutcome. This

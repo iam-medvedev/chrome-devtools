@@ -5,6 +5,36 @@ import * as DataGrid from '../../ui/legacy/components/data_grid/data_grid.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import { type AllocationDataGrid, type HeapSnapshotConstructorsDataGrid, type HeapSnapshotDiffDataGrid, type HeapSnapshotSortableDataGrid } from './HeapSnapshotDataGrids.js';
 import type { DataDisplayDelegate } from './ProfileHeader.js';
+/**
+ * A numeric cell showing a value, optionally followed by its percentage of the snapshot total size.
+ */
+export interface ValueCellViewInput {
+    type: 'value';
+    /** `null` if the snapshot has no total size, in which case the cell stays empty. */
+    value: string | null;
+    percent?: string;
+    tooltip?: string;
+    accessibleName?: string;
+}
+/**
+ * A plain text cell, used for the constructor and diff nodes.
+ */
+export interface TextCellViewInput {
+    type: 'text';
+    columnId: string;
+    text: string;
+    numeric: boolean;
+    disclosure: boolean;
+    indent: number;
+    /** The number of objects shown after the constructor name, or `null` if it is not shown. */
+    objectsCount: string | null;
+}
+export type CellViewInput = ValueCellViewInput | TextCellViewInput;
+export interface ViewInput {
+    cells: readonly CellViewInput[];
+}
+export type View = (input: ViewInput, output: undefined, target: HTMLElement) => void;
+export declare const DEFAULT_VIEW: View;
 declare class HeapSnapshotGridNodeRawBase extends DataGrid.DataGrid.DataGridNode<HeapSnapshotGridNode> {
 }
 declare const HeapSnapshotGridNodeBase: Common.ObjectWrapper.EventMixin<HeapSnapshotGridNode.EventTypes, typeof HeapSnapshotGridNodeRawBase>;
@@ -35,7 +65,6 @@ export declare class HeapSnapshotGridNode extends HeapSnapshotGridNodeBase {
         snapshotNodeId: number | undefined;
     } | null;
     provider(): HeapSnapshotModel.ChildrenProvider.ChildrenProvider;
-    createCell(columnId: string): HTMLElement;
     collapse(): void;
     expand(): void;
     dispose(): void;
@@ -50,6 +79,9 @@ export declare class HeapSnapshotGridNode extends HeapSnapshotGridNodeBase {
     allChildren(): HeapSnapshotGridNode[];
     removeChildByIndex(index: number): void;
     childForPosition(nodePosition: number): HeapSnapshotGridNode | null;
+    protected createCellsWithView(element: Element): void;
+    cellViewInput(columnId: string): CellViewInput;
+    protected valueCellViewInput(columnId: string): ValueCellViewInput;
     createValueCell(columnId: string): HTMLElement;
     populate(): void;
     expandWithoutPopulate(): Promise<void>;
@@ -164,7 +196,8 @@ export declare class HeapSnapshotConstructorNode extends HeapSnapshotGridNode {
     createProvider(): HeapSnapshotModel.HeapSnapshotProxy.HeapSnapshotProviderProxy;
     populateNodeBySnapshotObjectId(snapshotObjectId: number): Promise<HeapSnapshotGridNode[]>;
     filteredOut(filterValue: string): boolean;
-    createCell(columnId: string): HTMLElement;
+    createCells(element: Element): void;
+    cellViewInput(columnId: string): CellViewInput;
     createChildNode(item: HeapSnapshotModel.HeapSnapshotModel.Node | HeapSnapshotModel.HeapSnapshotModel.Edge): HeapSnapshotInstanceNode;
     comparator(): HeapSnapshotModel.HeapSnapshotModel.ComparatorConfig;
 }

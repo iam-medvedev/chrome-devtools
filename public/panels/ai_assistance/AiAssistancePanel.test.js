@@ -17,7 +17,7 @@ import * as Workspace from '../../models/workspace/workspace.js';
 import { mockAidaClient, stripId, } from '../../testing/AiAssistanceHelpers.js';
 import { findMenuItemWithLabel } from '../../testing/ContextMenuHelpers.js';
 import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, deinitializeGlobalVars, describeWithEnvironment, initializeGlobalVars, registerNoopActions, updateHostConfig, } from '../../testing/EnvironmentHelpers.js';
+import { beforeEachWithTeardown, createTarget, deinitializeGlobalVars, describeWithEnvironment, initializeGlobalVars, registerNoopActions, updateHostConfig, } from '../../testing/EnvironmentHelpers.js';
 import { expectCall, expectCalled } from '../../testing/ExpectStubCall.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
 import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
@@ -392,6 +392,113 @@ describeWithEnvironment('AI Assistance Panel', () => {
                 },
                 disable_user_content_logging: true,
             });
+        });
+    });
+    describe('server-side logging', () => {
+        beforeEachWithTeardown(async () => {
+            AiAssistanceModel.AiHistoryStorage.AiHistoryStorage.instance({ forceNew: true });
+            await enableAllFeatureAndSetting();
+            updateHostConfig({
+                aidaAvailability: {
+                    enabled: true,
+                    disallowLogging: false,
+                },
+            });
+        }, () => {
+            AiAssistanceModel.AiHistoryStorage.AiHistoryStorage.removeInstance();
+        });
+        it('disables logging for a cookie conversation without leaking into a new conversation', async () => {
+            const aidaClient = mockAidaClient([
+                [{ explanation: 'Cookie answer.' }],
+                [{ explanation: 'Cookie summary.' }],
+                [{ explanation: 'Stale cookie summary.' }],
+                [{ explanation: 'New chat summary.' }],
+            ]);
+            const origin = 'https://example.com';
+            const cookieItem = new AiAssistanceModel.StorageItem.CookieItem(origin, origin, 'session_id');
+            UI.Context.Context.instance().setFlavor(AiAssistanceModel.StorageItem.StorageItem, cookieItem);
+            const { panel, view } = await createAiAssistancePanel({ aidaClient });
+            void panel.handleAction('ai-assistance.storage-floating-button');
+            let nextInput = await view.nextInput;
+            assert(nextInput.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            nextInput.props.onTextSubmit('Inspect this cookie');
+            nextInput = await waitForLoadingToFinish(view);
+            assert(nextInput.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            await nextInput.props.generateConversationSummary(nextInput.props.conversationMarkdown);
+            const summaryRequest = aidaClient.doConversation.lastCall.firstArg;
+            assert.strictEqual(summaryRequest.client_feature, Host.AidaClient.ClientFeature.CHROME_CONVERSATION_SUMMARY_AGENT);
+            assert.isTrue(summaryRequest.metadata?.disable_user_content_logging);
+            nextInput.props.onFeedbackSubmit(1, "POSITIVE" /* Host.AidaClient.Rating.POSITIVE */);
+            assert.isTrue(aidaClient.registerClientEvent.lastCall.firstArg.disable_user_content_logging);
+            const cookieChatViewProps = nextInput.props;
+            UI.Context.Context.instance().setFlavor(AiAssistanceModel.StorageItem.StorageItem, null);
+            nextInput.props.onNewConversation();
+            nextInput = await view.nextInput;
+            assert(nextInput.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            await cookieChatViewProps.generateConversationSummary('stale cookie chat');
+            assert.isTrue(aidaClient.doConversation.lastCall.firstArg.metadata?.disable_user_content_logging);
+            cookieChatViewProps.onFeedbackSubmit(2, "POSITIVE" /* Host.AidaClient.Rating.POSITIVE */);
+            assert.isTrue(aidaClient.registerClientEvent.lastCall.firstArg.disable_user_content_logging);
+            await nextInput.props.generateConversationSummary('fresh chat');
+            assert.isFalse(aidaClient.doConversation.lastCall.firstArg.metadata?.disable_user_content_logging);
+            nextInput.props.onFeedbackSubmit(3, "POSITIVE" /* Host.AidaClient.Rating.POSITIVE */);
+            assert.isFalse(aidaClient.registerClientEvent.lastCall.firstArg.disable_user_content_logging);
+        });
+        it('disables logging for summary and feedback when reopening a historic conversation', async () => {
+            await AiAssistanceModel.AiHistoryStorage.AiHistoryStorage.instance().upsertHistoryEntry({
+                id: 'historic-chat-1',
+                type: "freestyler" /* AiAssistanceModel.AiHistoryStorage.ConversationType.STYLING */,
+                history: [
+                    {
+                        type: "user-query" /* AiAssistanceModel.AiAgent.ResponseType.USER_QUERY */,
+                        query: 'Historic question',
+                    },
+                    {
+                        type: "answer" /* AiAssistanceModel.AiAgent.ResponseType.ANSWER */,
+                        text: 'Historic answer',
+                        complete: true,
+                    },
+                ],
+            });
+            const aidaClient = mockAidaClient([
+                [{ explanation: 'Historic summary.' }],
+            ]);
+            const { view } = await createAiAssistancePanel({ aidaClient });
+            assert(view.input.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            const { contextMenu, id } = openHistoryContextMenu(view.input, 'Historic question');
+            assert.isDefined(id);
+            contextMenu.invokeHandler(id);
+            const historicView = await view.nextInput;
+            assert(historicView.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            await historicView.props.generateConversationSummary(historicView.props.conversationMarkdown);
+            assert.isTrue(aidaClient.doConversation.lastCall.firstArg.metadata?.disable_user_content_logging);
+            historicView.props.onFeedbackSubmit(4, "POSITIVE" /* Host.AidaClient.Rating.POSITIVE */);
+            assert.isTrue(aidaClient.registerClientEvent.lastCall.firstArg.disable_user_content_logging);
+        });
+        it('picks up updated disallowLogging when starting a new conversation', async () => {
+            const aidaClient = mockAidaClient([
+                [{ explanation: 'Initial summary.' }],
+                [{ explanation: 'Later summary.' }],
+            ]);
+            const { view } = await createAiAssistancePanel({ aidaClient });
+            assert(view.input.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            await view.input.props.generateConversationSummary('before flip');
+            assert.isFalse(aidaClient.doConversation.lastCall.firstArg.metadata?.disable_user_content_logging);
+            view.input.props.onFeedbackSubmit(5, "POSITIVE" /* Host.AidaClient.Rating.POSITIVE */);
+            assert.isFalse(aidaClient.registerClientEvent.lastCall.firstArg.disable_user_content_logging);
+            updateHostConfig({
+                aidaAvailability: {
+                    enabled: true,
+                    disallowLogging: true,
+                },
+            });
+            view.input.props.onNewConversation();
+            const nextInput = await view.nextInput;
+            assert(nextInput.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            await nextInput.props.generateConversationSummary('after flip');
+            assert.isTrue(aidaClient.doConversation.lastCall.firstArg.metadata?.disable_user_content_logging);
+            nextInput.props.onFeedbackSubmit(6, "POSITIVE" /* Host.AidaClient.Rating.POSITIVE */);
+            assert.isTrue(aidaClient.registerClientEvent.lastCall.firstArg.disable_user_content_logging);
         });
     });
     describe('contexts', () => {
@@ -830,6 +937,89 @@ describeWithEnvironment('AI Assistance Panel', () => {
             sinon.assert.calledOnce(recordFunctionCallStub);
             // But AiAssistanceQuerySubmitted must be called on turn 2 (twice total).
             sinon.assert.callCount(querySubmittedSpy, 2);
+        });
+        it('scrolls to bottom on follow-up turns without selected context in AI V2', async () => {
+            updateHostConfig({
+                devToolsAiV2Architecture: {
+                    enabled: true,
+                },
+            });
+            const chatView = sinon.createStubInstance(AiAssistancePanel.ChatView);
+            const { panel, view } = await createAiAssistancePanel({
+                chatView,
+                aidaClient: mockAidaClient([
+                    [{ explanation: 'turn 1 answer' }],
+                    [{ explanation: 'turn 2 answer' }],
+                ]),
+            });
+            void panel.handleAction('freestyler.elements-floating-button');
+            const nextInput = await view.nextInput;
+            assert(nextInput.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            assert.isNull(nextInput.props.context);
+            // Turn 1.
+            nextInput.props.onTextSubmit('turn 1');
+            const turn1Finished = await waitForLoadingToFinish(view);
+            sinon.assert.calledOnce(chatView.scrollToBottom);
+            // Turn 2.
+            assert(turn1Finished.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            turn1Finished.props.onTextSubmit('turn 2');
+            await waitForLoadingToFinish(view);
+            sinon.assert.calledTwice(chatView.scrollToBottom);
+        });
+        it('does not trigger a second scrollToBottom on context events', async () => {
+            const continueAfterUserQuery = Promise.withResolvers();
+            sinon.stub(AiAssistanceModel.StylingAgent.StylingAgent.prototype, 'run').returns((async function* () {
+                await continueAfterUserQuery.promise;
+                yield {
+                    type: "context" /* AiAssistanceModel.AiAgent.ResponseType.CONTEXT */,
+                    details: [{ title: 'DOM', text: '<div></div>' }],
+                };
+                yield {
+                    type: "answer" /* AiAssistanceModel.AiAgent.ResponseType.ANSWER */,
+                    text: 'Done',
+                    complete: true,
+                };
+            })());
+            const chatView = sinon.createStubInstance(AiAssistancePanel.ChatView);
+            const { panel, view } = await createAiAssistancePanel({ chatView });
+            void panel.handleAction('freestyler.elements-floating-button');
+            const nextInput = await view.nextInput;
+            assert(nextInput.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            nextInput.props.onTextSubmit('test');
+            await view.nextInput;
+            sinon.assert.calledOnce(chatView.scrollToBottom);
+            continueAfterUserQuery.resolve();
+            await waitForLoadingToFinish(view);
+            sinon.assert.calledOnce(chatView.scrollToBottom);
+        });
+        it('scrolls to bottom when a side-effect confirmation is yielded', async () => {
+            const confirmPromise = Promise.withResolvers();
+            sinon.stub(AiAssistanceModel.StylingAgent.StylingAgent.prototype, 'run').returns((async function* () {
+                yield { type: "querying" /* AiAssistanceModel.AiAgent.ResponseType.QUERYING */ };
+                yield { type: "title" /* AiAssistanceModel.AiAgent.ResponseType.TITLE */, title: 'Updating element', callId: 'a' };
+                yield {
+                    type: "side-effect" /* AiAssistanceModel.AiAgent.ResponseType.SIDE_EFFECT */,
+                    description: null,
+                    confirm: confirmPromise.resolve,
+                    callId: 'a',
+                };
+                await confirmPromise.promise;
+                yield {
+                    type: "answer" /* AiAssistanceModel.AiAgent.ResponseType.ANSWER */,
+                    text: 'Done',
+                    complete: true,
+                };
+            })());
+            const chatView = sinon.createStubInstance(AiAssistancePanel.ChatView);
+            const { panel, view } = await createAiAssistancePanel({ chatView });
+            void panel.handleAction('freestyler.elements-floating-button');
+            const nextInput = await view.nextInput;
+            assert(nextInput.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            nextInput.props.onTextSubmit('test');
+            await waitForSideEffectDialog(view);
+            sinon.assert.calledTwice(chatView.scrollToBottom);
+            confirmPromise.resolve("reject" /* AiAssistanceModel.Tool.PermissionDecision.REJECT */);
+            await waitForLoadingToFinish(view);
         });
     });
     describe('context changes', () => {
@@ -4012,6 +4202,163 @@ describeWithEnvironment('AI Assistance Panel', () => {
                 assert.strictEqual(nextInput.props.walkthrough.activeSidebarMessage, msg2);
             });
         });
+    });
+    describe('multimodal input gating', () => {
+        beforeEach(async () => {
+            await enableAllFeatureAndSetting();
+        });
+        const v2GatingCases = [
+            {
+                title: 'disables multimodal input in V2 default first-run config without multimodal flags',
+                devToolsFreestyler: undefined,
+                expectedMultimodalInputEnabled: false,
+                expectedUploadImageInputEnabled: false,
+            },
+            {
+                title: 'disables multimodal input in V2 when upload flag is set without base multimodal flag',
+                devToolsFreestyler: {
+                    enabled: true,
+                    multimodal: false,
+                    multimodalUploadInput: true,
+                },
+                expectedMultimodalInputEnabled: false,
+                expectedUploadImageInputEnabled: false,
+            },
+            {
+                title: 'enables screenshot input only in V2 when upload flag is disabled and no element is selected',
+                devToolsFreestyler: {
+                    enabled: true,
+                    multimodal: true,
+                    multimodalUploadInput: false,
+                },
+                expectedMultimodalInputEnabled: true,
+                expectedUploadImageInputEnabled: false,
+            },
+        ];
+        for (const { title, devToolsFreestyler, expectedMultimodalInputEnabled, expectedUploadImageInputEnabled, } of v2GatingCases) {
+            it(title, async () => {
+                viewManagerIsViewVisibleStub.returns(false);
+                updateHostConfig({
+                    devToolsAiV2Architecture: { enabled: true },
+                    devToolsFreestyler,
+                });
+                const { view } = await createAiAssistancePanel();
+                assert(view.input.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+                assert.strictEqual(view.input.props.conversationType, "none" /* AiAssistanceModel.AiHistoryStorage.ConversationType.NONE */);
+                assert.strictEqual(view.input.props.multimodalInputEnabled, expectedMultimodalInputEnabled);
+                assert.strictEqual(view.input.props.uploadImageInputEnabled, expectedUploadImageInputEnabled);
+            });
+        }
+        it('enables screenshot and upload input in V2 without selected element and on non-styling context', async () => {
+            viewManagerIsViewVisibleStub.returns(false);
+            updateHostConfig({
+                devToolsAiV2Architecture: { enabled: true },
+                devToolsFreestyler: {
+                    enabled: true,
+                    multimodal: true,
+                    multimodalUploadInput: true,
+                },
+            });
+            const { view } = await createAiAssistancePanel();
+            assert(view.input.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            assert.strictEqual(view.input.props.conversationType, "none" /* AiAssistanceModel.AiHistoryStorage.ConversationType.NONE */);
+            assert.isTrue(view.input.props.multimodalInputEnabled);
+            assert.isTrue(view.input.props.uploadImageInputEnabled);
+            viewManagerIsViewVisibleStub.callsFake(viewName => viewName === 'network');
+            const networkRequest = createNetworkRequest({
+                url: urlString `https://example.com`,
+                documentURL: urlString `https://example.com`,
+            });
+            UI.Context.Context.instance().setFlavor(SDK.NetworkRequest.NetworkRequest, networkRequest);
+            const nextInput = await view.nextInput;
+            assert(nextInput.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            assert.strictEqual(nextInput.props.conversationType, "drjones-network-request" /* AiAssistanceModel.AiHistoryStorage.ConversationType.NETWORK */);
+            assert.isTrue(nextInput.props.multimodalInputEnabled);
+            assert.isTrue(nextInput.props.uploadImageInputEnabled);
+        });
+        it('preserves V1 gating for non-styling versus styling conversations', async () => {
+            updateHostConfig({
+                devToolsAiV2Architecture: { enabled: false },
+                devToolsFreestyler: {
+                    enabled: true,
+                    multimodal: true,
+                    multimodalUploadInput: true,
+                },
+            });
+            const { panel, view } = await createAiAssistancePanel();
+            void panel.handleAction('drjones.network-floating-button');
+            const networkInput = await view.nextInput;
+            assert(networkInput.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            assert.strictEqual(networkInput.props.conversationType, "drjones-network-request" /* AiAssistanceModel.AiHistoryStorage.ConversationType.NETWORK */);
+            assert.isFalse(networkInput.props.multimodalInputEnabled);
+            assert.isFalse(networkInput.props.uploadImageInputEnabled);
+            void panel.handleAction('freestyler.elements-floating-button');
+            const stylingInput = await view.nextInput;
+            assert(stylingInput.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            assert.strictEqual(stylingInput.props.conversationType, "freestyler" /* AiAssistanceModel.AiHistoryStorage.ConversationType.STYLING */);
+            assert.isTrue(stylingInput.props.multimodalInputEnabled);
+            assert.isTrue(stylingInput.props.uploadImageInputEnabled);
+        });
+        const imageInput = {
+            inlineData: { data: 'imageinputbytes', mimeType: 'image/jpeg' },
+        };
+        const uploadDisabledSubmitCases = [
+            {
+                title: 'drops uploaded image on submit when multimodalUploadInput is disabled',
+                inputType: "uploaded-image" /* AiAssistanceModel.AiAgent.MultimodalInputType.UPLOADED_IMAGE */,
+                expectedAnswer: 'Answer without uploaded image',
+                expectedMessageImageInput: undefined,
+                expectedHasInlineDataPart: false,
+            },
+            {
+                title: 'includes screenshot on submit when multimodalUploadInput is disabled',
+                inputType: "screenshot" /* AiAssistanceModel.AiAgent.MultimodalInputType.SCREENSHOT */,
+                expectedAnswer: 'Answer with screenshot',
+                expectedMessageImageInput: imageInput,
+                expectedHasInlineDataPart: true,
+            },
+        ];
+        for (const { title, inputType, expectedAnswer, expectedMessageImageInput, expectedHasInlineDataPart, } of uploadDisabledSubmitCases) {
+            it(title, async () => {
+                viewManagerIsViewVisibleStub.returns(false);
+                updateHostConfig({
+                    devToolsAiV2Architecture: { enabled: true },
+                    devToolsFreestyler: {
+                        enabled: true,
+                        multimodal: true,
+                        multimodalUploadInput: false,
+                    },
+                });
+                const aidaClient = mockAidaClient([
+                    [{ explanation: expectedAnswer }],
+                ]);
+                const { view } = await createAiAssistancePanel({ aidaClient });
+                assert(view.input.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+                view.input.props.onTextSubmit('question', imageInput, inputType);
+                const nextInput = await waitForLoadingToFinish(view);
+                assert(nextInput.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+                assert.deepEqual(nextInput.props.messages.map(stripId), [
+                    {
+                        entity: "user" /* AiAssistancePanel.ChatMessage.ChatMessageEntity.USER */,
+                        text: 'question',
+                        imageInput: expectedMessageImageInput,
+                    },
+                    {
+                        parts: [
+                            {
+                                type: 'answer',
+                                text: expectedAnswer,
+                            },
+                        ],
+                        entity: "model" /* AiAssistancePanel.ChatMessage.ChatMessageEntity.MODEL */,
+                        rpcId: undefined,
+                    },
+                ]);
+                const request = aidaClient.doConversation.getCall(0).args[0];
+                assert.isOk(request.current_message);
+                assert.strictEqual(request.current_message.parts.some(part => 'inlineData' in part), expectedHasInlineDataPart);
+            });
+        }
     });
 });
 describe('AiAssistancePanel.ActionDelegate', () => {

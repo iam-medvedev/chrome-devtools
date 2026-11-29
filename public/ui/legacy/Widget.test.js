@@ -180,14 +180,47 @@ describeWithEnvironment('Widget', () => {
             sinon.assert.calledOnce(parentWillHide);
         });
         it('cancels pending updates', async () => {
+            const cancelAnimationFrameSpy = sinon.spy(window, 'cancelAnimationFrame');
             const widget = new Widget();
             const performUpdate = sinon.spy(widget, 'performUpdate');
             widget.markAsRoot();
             widget.show(renderElementIntoDOM(document.createElement('main')));
             widget.requestUpdate();
+            const allUpdates = Widget.allUpdatesComplete;
             widget.detach();
             await widget.updateComplete;
+            await allUpdates;
             assert.strictEqual(performUpdate.callCount, 0, 'Expected no calls to `performUpdate`');
+            sinon.assert.calledOnce(cancelAnimationFrameSpy);
+        });
+        it('flushes updates stuck behind a stalled requestAnimationFrame via flushPendingUpdatesForTesting', async () => {
+            const rafStub = sinon.stub(window, 'requestAnimationFrame').returns(42);
+            const cancelStub = sinon.stub(window, 'cancelAnimationFrame');
+            const widget = new Widget();
+            const performUpdate = sinon.spy(widget, 'performUpdate');
+            renderElementIntoDOM(widget);
+            widget.requestUpdate();
+            sinon.assert.notCalled(performUpdate);
+            await Widget.flushPendingUpdatesForTesting();
+            rafStub.restore();
+            cancelStub.restore();
+            sinon.assert.calledOnce(performUpdate);
+            sinon.assert.calledWith(cancelStub, 42);
+        });
+        it('cancels native animation frames scheduled before sinon.useFakeTimers without warning', async () => {
+            const widget = new Widget();
+            const performUpdate = sinon.spy(widget, 'performUpdate');
+            renderElementIntoDOM(widget);
+            widget.requestUpdate();
+            const clock = sinon.useFakeTimers();
+            try {
+                widget.detach();
+            }
+            finally {
+                clock.restore();
+            }
+            await widget.updateComplete;
+            sinon.assert.notCalled(performUpdate);
         });
     });
     describe('performUpdate', () => {
@@ -580,6 +613,7 @@ describeWithEnvironment('Widget', () => {
     describe('WidgetDirective', () => {
         let attachedCount = 0;
         let detachedCount = 0;
+        let onDetachCount = 0;
         let fooSetterCount = 0;
         let barSetterCount = 0;
         class TestWidget extends UI.Widget.Widget {
@@ -591,6 +625,9 @@ describeWithEnvironment('Widget', () => {
             wasHidden() {
                 detachedCount++;
             }
+            onDetach() {
+                onDetachCount++;
+            }
             set foo(_value) {
                 fooSetterCount++;
             }
@@ -601,6 +638,7 @@ describeWithEnvironment('Widget', () => {
         beforeEach(() => {
             attachedCount = 0;
             detachedCount = 0;
+            onDetachCount = 0;
             fooSetterCount = 0;
             barSetterCount = 0;
         });
@@ -664,9 +702,11 @@ describeWithEnvironment('Widget', () => {
             await new Promise(resolve => setTimeout(resolve, 0));
             assert.strictEqual(attachedCount, 1);
             assert.strictEqual(detachedCount, 0);
+            assert.strictEqual(onDetachCount, 0);
             Lit.render(html `<div></div>`, container);
             await new Promise(resolve => setTimeout(resolve, 0));
             assert.strictEqual(detachedCount, 1);
+            assert.strictEqual(onDetachCount, 1, 'expected onDetach() to be called when Lit removes the widget element');
         });
         it('only calls setters for changed widget parameters', async () => {
             const container = document.createElement('div');
@@ -681,6 +721,66 @@ describeWithEnvironment('Widget', () => {
             renderWidget('2', '1');
             await new Promise(resolve => setTimeout(resolve, 0));
             assert.strictEqual(fooSetterCount, 2, 'fooSetterCount 2nd');
+        });
+        it('removes the element from the DOM when the widget itself is detached', () => {
+            const parent = renderElementIntoDOM(new UI.Widget.Widget());
+            Lit.render(html `<devtools-widget ${UI.Widget.widget(TestWidget)}></devtools-widget>`, parent.contentElement);
+            const element = parent.contentElement.querySelector('devtools-widget');
+            assert.exists(element);
+            const child = UI.Widget.Widget.get(element);
+            assert.instanceOf(child, TestWidget);
+            child.detach();
+            assert.isNull(child.parentWidget());
+            assert.isFalse(element.isConnected);
+        });
+        it('keeps the element in the DOM when the parent widget detaches its child widgets', () => {
+            const parent = renderElementIntoDOM(new UI.Widget.Widget());
+            const renderChild = () => {
+                Lit.render(html `<devtools-widget ${UI.Widget.widget(TestWidget)}></devtools-widget>`, parent.contentElement);
+            };
+            renderChild();
+            const element = parent.contentElement.querySelector('devtools-widget');
+            assert.exists(element);
+            const child = UI.Widget.Widget.get(element);
+            assert.instanceOf(child, TestWidget);
+            assert.strictEqual(child.parentWidget(), parent);
+            parent.detachChildWidgets();
+            assert.isNull(child.parentWidget());
+            assert.strictEqual(element.parentElement, parent.contentElement);
+            assert.strictEqual(detachedCount, 1);
+            assert.isFalse(parent.shouldHideOnDetach());
+            renderChild();
+            assert.strictEqual(parent.contentElement.querySelector('devtools-widget'), element);
+            assert.strictEqual(child.parentWidget(), parent);
+            assert.isTrue(child.isShowing());
+            assert.isFalse(element.classList.contains('hidden'));
+            assert.strictEqual(attachedCount, 2);
+        });
+        it('shows the widget again when its detached element is connected again', () => {
+            const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            try {
+                const parent = renderElementIntoDOM(new UI.Widget.Widget());
+                const section = document.createElement('div');
+                Lit.render(html `<devtools-widget ${UI.Widget.widget(TestWidget)}></devtools-widget>`, section);
+                parent.contentElement.appendChild(section);
+                const element = section.querySelector('devtools-widget');
+                assert.exists(element);
+                const child = UI.Widget.Widget.get(element);
+                assert.instanceOf(child, TestWidget);
+                assert.strictEqual(attachedCount, 1);
+                parent.detachChildWidgets();
+                parent.contentElement.removeChildren();
+                clock.tick(0);
+                assert.strictEqual(element.parentElement, section);
+                parent.contentElement.appendChild(section);
+                assert.strictEqual(child.parentWidget(), parent);
+                assert.isTrue(child.isShowing());
+                assert.isFalse(element.classList.contains('hidden'));
+                assert.strictEqual(attachedCount, 2);
+            }
+            finally {
+                clock.restore();
+            }
         });
     });
     describe('WidgetElement', () => {
@@ -700,6 +800,7 @@ describeWithEnvironment('Widget', () => {
     describe('WidgetDirective (non-devtools-widget elements)', () => {
         let attachedCount = 0;
         let detachedCount = 0;
+        let onDetachCount = 0;
         let fooSetterCount = 0;
         let barSetterCount = 0;
         class TestWidget extends UI.Widget.Widget {
@@ -711,6 +812,9 @@ describeWithEnvironment('Widget', () => {
             wasHidden() {
                 detachedCount++;
             }
+            onDetach() {
+                onDetachCount++;
+            }
             set foo(_value) {
                 fooSetterCount++;
             }
@@ -721,6 +825,7 @@ describeWithEnvironment('Widget', () => {
         beforeEach(() => {
             attachedCount = 0;
             detachedCount = 0;
+            onDetachCount = 0;
             fooSetterCount = 0;
             barSetterCount = 0;
         });
@@ -776,9 +881,11 @@ describeWithEnvironment('Widget', () => {
             Lit.render(html `<span ${UI.Widget.widget(TestWidget)}></span>`, container);
             assert.strictEqual(attachedCount, 1);
             assert.strictEqual(detachedCount, 0);
+            assert.strictEqual(onDetachCount, 0);
             Lit.render(html `<div></div>`, container);
             await new Promise(resolve => setTimeout(resolve, 0));
             assert.strictEqual(detachedCount, 1);
+            assert.strictEqual(onDetachCount, 1, 'expected onDetach() to be called when Lit removes the widget element');
         });
         it('only calls setters for changed widget parameters', async () => {
             const container = document.createElement('div');

@@ -51,38 +51,50 @@ describe('NetworkPersistenceManager API Test', () => {
     setup({
         targetUrl: 'about:blank',
     });
-    it('binds existing override files when an overrides project is added', async ({ inspectedPage, universe }) => {
-        const { persistence, workspace, isolatedFileSystemManager, settings } = universe;
-        // Eagerly initialize NetworkPersistenceManager and FileSystemWorkspaceBinding so they observe workspace changes.
-        void universe.fileSystemWorkspaceBinding;
-        const networkPersistenceManager = universe.networkPersistenceManager;
-        const resourceUrl = urlString `${inspectedPage.domain()}/test/e2e/resources/empty.html`;
-        const networkUISourceCodePromise = new Promise(resolve => {
-            const listener = (event) => {
-                if (event.data.url() === resourceUrl) {
-                    workspace.removeEventListener(Workspace.Workspace.Events.UISourceCodeAdded, listener);
-                    resolve(event.data);
-                }
-            };
-            workspace.addEventListener(Workspace.Workspace.Events.UISourceCodeAdded, listener);
+    for (const testPlatform of ['linux', 'windows']) {
+        it(`binds existing override files when an overrides project is added (${testPlatform})`, async ({ inspectedPage, universe }) => {
+            const originalPlatform = Host.Platform.platform();
+            try {
+                Host.Platform.setPlatformForTests(testPlatform);
+                const { persistence, workspace, isolatedFileSystemManager, settings } = universe;
+                // Eagerly initialize NetworkPersistenceManager and FileSystemWorkspaceBinding
+                // so they observe workspace changes.
+                void universe.fileSystemWorkspaceBinding;
+                const networkPersistenceManager = universe.networkPersistenceManager;
+                const resourceUrl = urlString `${inspectedPage.domain()}/test/e2e/resources/empty.html`;
+                const networkUISourceCodePromise = new Promise(resolve => {
+                    const listener = (event) => {
+                        if (event.data.url() === resourceUrl) {
+                            workspace.removeEventListener(Workspace.Workspace.Events.UISourceCodeAdded, listener);
+                            resolve(event.data);
+                        }
+                    };
+                    workspace.addEventListener(Workspace.Workspace.Events.UISourceCodeAdded, listener);
+                });
+                await inspectedPage.goToResource('empty.html');
+                const networkUISourceCode = await networkUISourceCodePromise;
+                assert.strictEqual(networkUISourceCode.project().type(), Workspace.Workspace.projectTypes.Network);
+                const bindingPromise = persistence.once(Persistence.Persistence.Events.BindingCreated);
+                const host = new URL(resourceUrl).host;
+                assert.include(host, ':');
+                const baseDirectory = Host.Platform.isWin() ? host.replace(':', '%3A') : host;
+                const relativeFilePath = Common.ParsedURL.ParsedURL.rawPathToEncodedPathString(`${baseDirectory}/test/e2e/resources/empty.html`);
+                const fileSystemPath = urlString `file:///tmp`;
+                const fileSystem = new OverridePlatformFileSystem(fileSystemPath, new Map([[relativeFilePath, 'New Content']]));
+                isolatedFileSystemManager.addPlatformFileSystem(fileSystemPath, fileSystem);
+                const enabledSetting = settings.resolve(Persistence.NetworkPersistenceManager.persistenceNetworkOverridesEnabledSettingDescriptor);
+                enabledSetting.set(true);
+                const binding = await bindingPromise;
+                assert.isTrue(networkPersistenceManager.active());
+                assert.strictEqual(persistence.binding(networkUISourceCode), binding);
+                assert.strictEqual(binding.network.url(), resourceUrl);
+                const expectedHost = testPlatform === 'windows' ? host.replace(':', '%253A') : host;
+                assert.strictEqual(binding.fileSystem.url(), `file:///tmp/${expectedHost}/test/e2e/resources/empty.html`);
+            }
+            finally {
+                Host.Platform.setPlatformForTests(originalPlatform);
+            }
         });
-        await inspectedPage.goToResource('empty.html');
-        const networkUISourceCode = await networkUISourceCodePromise;
-        assert.strictEqual(networkUISourceCode.project().type(), Workspace.Workspace.projectTypes.Network);
-        const bindingPromise = persistence.once(Persistence.Persistence.Events.BindingCreated);
-        const host = new URL(resourceUrl).host;
-        const baseDirectory = Host.Platform.isWin() ? host.replace(':', '%3A') : host;
-        const relativeFilePath = `${baseDirectory}/test/e2e/resources/empty.html`;
-        const fileSystemPath = urlString `file:///tmp`;
-        const fileSystem = new OverridePlatformFileSystem(fileSystemPath, new Map([[relativeFilePath, 'New Content']]));
-        isolatedFileSystemManager.addPlatformFileSystem(fileSystemPath, fileSystem);
-        const enabledSetting = settings.resolve(Persistence.NetworkPersistenceManager.persistenceNetworkOverridesEnabledSettingDescriptor);
-        enabledSetting.set(true);
-        const binding = await bindingPromise;
-        assert.isTrue(networkPersistenceManager.active());
-        assert.strictEqual(persistence.binding(networkUISourceCode), binding);
-        assert.strictEqual(binding.network.url(), resourceUrl);
-        assert.strictEqual(binding.fileSystem.url().replace('%253A', ':'), `file:///tmp/${host}/test/e2e/resources/empty.html`);
-    });
+    }
 });
 //# sourceMappingURL=NetworkPersistenceManager.test.api.js.map

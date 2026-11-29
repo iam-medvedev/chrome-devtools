@@ -2,14 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, beforeEach, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
+import * as Common from '../../core/common/common.js';
+import * as Host from '../../core/host/host.js';
 import * as ProtocolClient from '../../core/protocol_client/protocol_client.js';
 import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { createTarget, describeWithEnvironment, } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
+import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
+import { TestUniverse } from '../../testing/TestUniverse.js';
+import * as UI from '../../ui/legacy/legacy.js';
 import * as InspectorMain from './inspector_main.js';
 describeWithEnvironment('FocusDebuggeeActionDelegate', () => {
     afterEach(() => {
@@ -191,6 +198,115 @@ describeWithEnvironment('InspectorMainImpl', () => {
         assert.notStrictEqual(prerenderTarget.name(), 'Main');
         assert.strictEqual(mainFrameTarget.name(), 'Main');
         Root.Runtime.Runtime.setQueryParamForTesting('targetType', '');
+    });
+    it('checks for a form repost if the host requests a reload of the inspected page', async () => {
+        const reloadAllPages = sinon.stub(SDK.ResourceTreeModel.ResourceTreeModel, 'reloadAllPages');
+        const inspectorMain = new InspectorMain.InspectorMain.InspectorMainImpl();
+        await inspectorMain.run();
+        Host.InspectorFrontendHost.InspectorFrontendHostInstance.events.dispatchEventToListeners(Host.InspectorFrontendHostAPI.Events.ReloadInspectedPage, true);
+        sinon.assert.called(reloadAllPages);
+        sinon.assert.alwaysCalledWithExactly(reloadAllPages, SDK.TargetManager.TargetManager.instance(), true, undefined, true);
+    });
+});
+describe('ReloadActionDelegate', () => {
+    let universe;
+    beforeEach(() => {
+        universe = new TestUniverse();
+        sinon.stub(SDK.TargetManager.TargetManager, 'instance').returns(universe.targetManager);
+    });
+    afterEach(() => {
+        universe.dispose();
+    });
+    for (const { actionId, bypassCache } of [{ actionId: 'inspector-main.reload', bypassCache: false },
+        { actionId: 'inspector-main.hard-reload', bypassCache: true },
+    ]) {
+        it(`checks for a form repost for ${actionId}`, () => {
+            const reloadAllPages = sinon.stub(SDK.ResourceTreeModel.ResourceTreeModel, 'reloadAllPages');
+            const delegate = new InspectorMain.InspectorMain.ReloadActionDelegate();
+            assert.isTrue(delegate.handleAction(UI.Context.Context.instance({ forceNew: true }), actionId));
+            sinon.assert.calledOnceWithExactly(reloadAllPages, universe.targetManager, bypassCache, undefined, true);
+        });
+    }
+});
+describe('BackendSettingsSync', () => {
+    setupLocaleHooks();
+    setupSettingsHooks();
+    setupRuntimeHooks();
+    let universe;
+    beforeEach(() => {
+        universe = new TestUniverse();
+        sinon.stub(Common.Settings.Settings, 'instance').returns(universe.settings);
+        sinon.stub(SDK.TargetManager.TargetManager, 'instance').returns(universe.targetManager);
+    });
+    afterEach(() => {
+        universe.dispose();
+    });
+    function setupSyncWithTargets() {
+        const connection = new MockCDPConnection();
+        const setFocusEmulationEnabled = sinon.spy();
+        const setAdBlockingEnabled = sinon.spy();
+        connection.setSuccessHandler('Emulation.setFocusEmulationEnabled', setFocusEmulationEnabled);
+        connection.setSuccessHandler('Page.setAdBlockingEnabled', setAdBlockingEnabled);
+        const tabTarget = universe.createTarget({ id: 'tab', type: SDK.Target.Type.TAB, connection });
+        const primaryTarget = universe.createTarget({ id: 'primary', parentTarget: tabTarget });
+        universe.createTarget({ id: 'iframe', parentTarget: primaryTarget });
+        universe.createTarget({
+            id: 'worker',
+            type: SDK.Target.Type.Worker,
+            parentTarget: primaryTarget,
+        });
+        universe.createTarget({
+            id: 'service-worker',
+            type: SDK.Target.Type.ServiceWorker,
+            parentTarget: tabTarget,
+        });
+        new InspectorMain.InspectorMain.BackendSettingsSync();
+        return {
+            setFocusEmulationEnabled,
+            setAdBlockingEnabled,
+            tabTarget,
+            primaryTarget,
+        };
+    }
+    it('syncs emulate-page-focus setting changes only to the outermost frame target', () => {
+        const { setFocusEmulationEnabled, setAdBlockingEnabled } = setupSyncWithTargets();
+        const emulatePageFocusSetting = universe.settings.resolve(SDK.SDKSettings.emulatePageFocusSettingDescriptor);
+        assert.isFalse(emulatePageFocusSetting.get());
+        assert.deepEqual(setFocusEmulationEnabled.args, [[{ enabled: false }, 'primary']]);
+        assert.deepEqual(setAdBlockingEnabled.args, [[{ enabled: false }, 'primary']]);
+        emulatePageFocusSetting.set(true);
+        assert.deepEqual(setFocusEmulationEnabled.args, [
+            [{ enabled: false }, 'primary'],
+            [{ enabled: true }, 'primary'],
+        ]);
+        assert.deepEqual(setAdBlockingEnabled.args, [
+            [{ enabled: false }, 'primary'],
+            [{ enabled: false }, 'primary'],
+        ]);
+        emulatePageFocusSetting.set(false);
+        assert.deepEqual(setFocusEmulationEnabled.args, [
+            [{ enabled: false }, 'primary'],
+            [{ enabled: true }, 'primary'],
+            [{ enabled: false }, 'primary'],
+        ]);
+    });
+    it('applies current focus emulation setting only to newly added outermost frame targets', () => {
+        const { tabTarget, primaryTarget, setFocusEmulationEnabled, setAdBlockingEnabled } = setupSyncWithTargets();
+        const emulatePageFocusSetting = universe.settings.resolve(SDK.SDKSettings.emulatePageFocusSettingDescriptor);
+        emulatePageFocusSetting.set(true);
+        setFocusEmulationEnabled.resetHistory();
+        setAdBlockingEnabled.resetHistory();
+        universe.createTarget({ id: 'new-iframe', parentTarget: primaryTarget });
+        universe.createTarget({
+            id: 'new-worker',
+            type: SDK.Target.Type.Worker,
+            parentTarget: primaryTarget,
+        });
+        sinon.assert.notCalled(setFocusEmulationEnabled);
+        sinon.assert.notCalled(setAdBlockingEnabled);
+        universe.createTarget({ id: 'prerender', parentTarget: tabTarget, subtype: 'prerender' });
+        assert.deepEqual(setFocusEmulationEnabled.args, [[{ enabled: true }, 'prerender']]);
+        assert.deepEqual(setAdBlockingEnabled.args, [[{ enabled: false }, 'prerender']]);
     });
 });
 //# sourceMappingURL=InspectorMain.test.js.map

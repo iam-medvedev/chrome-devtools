@@ -23,7 +23,7 @@ import { TraceLoader } from '../../../testing/TraceLoader.js';
 import * as Bindings from '../../bindings/bindings.js';
 import * as Logs from '../../logs/logs.js';
 import * as Trace from '../../trace/trace.js';
-import { AICallTree, PerformanceAgent, PerformanceTraceContext, PerformanceTraceFormatter, } from '../ai_assistance.js';
+import { AiAgent, AICallTree, PerformanceAgent, PerformanceTraceContext, PerformanceTraceFormatter, } from '../ai_assistance.js';
 /**
  * Widget data can be huge (e.g. an entire perf trace) and if we snapshot or
  * try to assert on these, it is not useful and also can crash Karma etc with
@@ -107,7 +107,7 @@ describe('PerformanceAgent', function () {
             sinon.stub(crypto, 'randomUUID').returns('sessionId');
             const agent = new PerformanceAgent.PerformanceAgent({
                 aidaClient: mockAidaClient([[{ explanation: 'answer' }]]),
-                serverSideLoggingAllowed: true,
+                serverSideLogging: new AiAgent.ServerSideLoggingPolicy(true),
             });
             await Array.fromAsync(agent.run('question', { selected: null }));
             setUserAgentForTesting();

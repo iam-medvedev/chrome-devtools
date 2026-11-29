@@ -10,6 +10,7 @@ __export(PuppeteerConnection_exports, {
   PuppeteerConnectionAdapter: () => PuppeteerConnectionAdapter,
   PuppeteerConnectionHelper: () => PuppeteerConnectionHelper
 });
+import * as ProtocolClient from "../../core/protocol_client/protocol_client.js";
 import * as puppeteer from "../../third_party/puppeteer/puppeteer.js";
 var ProtocolError = class extends Error {
   constructor(message, code, data) {
@@ -35,11 +36,24 @@ var PAGE_INPUT_COMMANDS = /* @__PURE__ */ new Set([
 function isPageInputCommand(method) {
   return method.startsWith("Input.") || PAGE_INPUT_COMMANDS.has(method);
 }
+function isNonEmptyString(value) {
+  return typeof value === "string" && value.length > 0;
+}
+function isValidTargetInfo(targetInfo) {
+  if (!targetInfo || typeof targetInfo !== "object" || Array.isArray(targetInfo)) {
+    return false;
+  }
+  const { targetId, type, url } = targetInfo;
+  return isNonEmptyString(targetId) && isNonEmptyString(type) && typeof url === "string";
+}
 var PuppeteerConnectionAdapter = class extends puppeteer.Connection {
   #connection;
   #sessionId;
   #pageInputError;
   constructor(connection, sessionId) {
+    if (!sessionId) {
+      throw new Error("PuppeteerConnectionAdapter requires a non-empty sessionId");
+    }
     super(
       "",
       { close: () => void 0 },
@@ -66,10 +80,23 @@ var PuppeteerConnectionAdapter = class extends puppeteer.Connection {
     if (this.#pageInputError && typeof method === "string" && isPageInputCommand(method)) {
       return Promise.reject(this.#pageInputError);
     }
+    if (this._closed) {
+      return Promise.reject(new ProtocolError(
+        `Session with given id not found: ${sessionId ?? this.#sessionId}`,
+        ProtocolClient.CDPConnection.CDPErrorStatus.SESSION_NOT_FOUND
+      ));
+    }
+    if (sessionId !== void 0 && (!sessionId || sessionId === this.#sessionId || !this._sessions.has(sessionId))) {
+      return Promise.reject(new ProtocolError(
+        `Session with given id not found: ${sessionId}`,
+        ProtocolClient.CDPConnection.CDPErrorStatus.SESSION_NOT_FOUND
+      ));
+    }
+    const targetSessionId = sessionId === void 0 ? this.#sessionId : sessionId;
     return this.#connection.send(
       method,
       params,
-      sessionId ?? this.#sessionId
+      targetSessionId
     ).then((response) => {
       if ("error" in response) {
         throw new ProtocolError(response.error.message, response.error.code, response.error.data);
@@ -78,18 +105,46 @@ var PuppeteerConnectionAdapter = class extends puppeteer.Connection {
     });
   }
   onEvent(event) {
+    if (this._closed) {
+      return;
+    }
     const { sessionId } = event;
+    let forwardedEvent = event;
     if (sessionId === this.#sessionId) {
-      event.sessionId = void 0;
+      forwardedEvent = { ...event, sessionId: void 0 };
     } else if (!sessionId || !this._sessions.has(sessionId)) {
       return;
     }
-    void super.onMessage(JSON.stringify(event));
+    if (forwardedEvent.method === "Target.attachedToTarget") {
+      const attachedParams = forwardedEvent.params;
+      if (!this.#isValidChildSessionId(attachedParams?.sessionId, sessionId) || !isValidTargetInfo(attachedParams?.targetInfo)) {
+        return;
+      }
+    }
+    void super.onMessage(JSON.stringify(forwardedEvent));
+  }
+  #isValidChildSessionId(childSessionId, parentSessionId) {
+    if (!isNonEmptyString(childSessionId)) {
+      return false;
+    }
+    if (childSessionId === this.#sessionId) {
+      return false;
+    }
+    if (childSessionId === parentSessionId) {
+      return false;
+    }
+    if (this._sessions.has(childSessionId)) {
+      return false;
+    }
+    return true;
   }
   onDisconnect() {
     this.dispose();
   }
   dispose() {
+    if (this._closed) {
+      return;
+    }
     super.dispose();
     this.#connection.unobserve(this);
     void this.#connection.send("Target.detachFromTarget", { sessionId: this.#sessionId }, this.#sessionId);

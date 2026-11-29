@@ -73,7 +73,6 @@ describe('CrUXManager', () => {
                     syncedStorage: dummyStorage,
                     globalStorage,
                     localStorage: dummyStorage,
-                    settingRegistrations: Common.SettingRegistration.getRegisteredSettings(),
                 },
             }).cruxManager;
             manager.getConfigSetting().set({ enabled: true });
@@ -87,7 +86,6 @@ describe('CrUXManager', () => {
                     syncedStorage: dummyStorage,
                     globalStorage: dummyStorage,
                     localStorage: dummyStorage,
-                    settingRegistrations: Common.SettingRegistration.getRegisteredSettings(),
                 },
             }).cruxManager;
             manager.getConfigSetting().set({ enabled: true });

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, describe, it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
@@ -25,48 +25,25 @@ describe('Persistence', () => {
             const { AutomaticFileSystemManager } = Persistence.AutomaticFileSystemManager;
             const root = '/path/to/bar';
             const uuid = '549bbf9b-48b2-4af7-aebd-d3ba68993094';
-            afterEach(() => {
-                AutomaticFileSystemManager.removeInstance();
-            });
             it('initially doesn\'t report an automatic file system', () => {
                 const { inspectorFrontendHost, projectSettingsModel } = createStubInstances('available', {});
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const manager = AutomaticFileSystemManager.instance({
-                    forceNew: true,
-                    inspectorFrontendHost,
-                    projectSettingsModel,
-                });
+                const manager = new AutomaticFileSystemManager(inspectorFrontendHost, projectSettingsModel);
                 assert.isNull(manager.automaticFileSystem);
             });
             it('listens to FileSystemRemoved events', () => {
                 const { inspectorFrontendHost, projectSettingsModel } = createStubInstances('available', {});
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const automaticFileSystemManager = AutomaticFileSystemManager.instance({
-                    forceNew: true,
-                    inspectorFrontendHost,
-                    projectSettingsModel,
-                });
+                const automaticFileSystemManager = new AutomaticFileSystemManager(inspectorFrontendHost, projectSettingsModel);
                 sinon.assert.calledOnceWithMatch(inspectorFrontendHost.events.addEventListener, Host.InspectorFrontendHostAPI.Events.FileSystemRemoved, sinon.match.func, automaticFileSystemManager);
             });
             it('attempts to automatically connect the file system initially', () => {
                 const { inspectorFrontendHost, projectSettingsModel } = createStubInstances('available', { workspace: { root, uuid } });
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const manager = AutomaticFileSystemManager.instance({
-                    forceNew: true,
-                    inspectorFrontendHost,
-                    projectSettingsModel,
-                });
+                const manager = new AutomaticFileSystemManager(inspectorFrontendHost, projectSettingsModel);
                 assert.deepEqual(manager.automaticFileSystem, { root, uuid, state: 'connecting' });
                 sinon.assert.calledOnceWithMatch(inspectorFrontendHost.connectAutomaticFileSystem, root, uuid, false, sinon.match.func);
             });
             it('reflects state correctly when automatic connection succeeds', async () => {
                 const { inspectorFrontendHost, projectSettingsModel } = createStubInstances('available', { workspace: { root, uuid } });
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const manager = AutomaticFileSystemManager.instance({
-                    forceNew: true,
-                    inspectorFrontendHost,
-                    projectSettingsModel,
-                });
+                const manager = new AutomaticFileSystemManager(inspectorFrontendHost, projectSettingsModel);
                 const [, , , setupCallback] = inspectorFrontendHost.connectAutomaticFileSystem.lastCall.args;
                 setupCallback({ success: true });
                 const automaticFileSystem = await manager.once(AUTOMATIC_FILE_SYSTEM_CHANGED);
@@ -75,12 +52,7 @@ describe('Persistence', () => {
             });
             it('reflects state correctly when automatic connection fails', async () => {
                 const { inspectorFrontendHost, projectSettingsModel } = createStubInstances('available', { workspace: { root, uuid } });
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const manager = AutomaticFileSystemManager.instance({
-                    forceNew: true,
-                    inspectorFrontendHost,
-                    projectSettingsModel,
-                });
+                const manager = new AutomaticFileSystemManager(inspectorFrontendHost, projectSettingsModel);
                 const [, , , setupCallback] = inspectorFrontendHost.connectAutomaticFileSystem.lastCall.args;
                 setupCallback({ success: false });
                 const automaticFileSystem = await manager.once(AUTOMATIC_FILE_SYSTEM_CHANGED);
@@ -89,12 +61,7 @@ describe('Persistence', () => {
             });
             it('performs first-time setup of automatic file system correctly', async () => {
                 const { inspectorFrontendHost, projectSettingsModel } = createStubInstances('available', { workspace: { root, uuid } });
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const manager = AutomaticFileSystemManager.instance({
-                    forceNew: true,
-                    inspectorFrontendHost,
-                    projectSettingsModel,
-                });
+                const manager = new AutomaticFileSystemManager(inspectorFrontendHost, projectSettingsModel);
                 const [, , , setupCallback] = inspectorFrontendHost.connectAutomaticFileSystem.lastCall.args;
                 setupCallback({ success: false });
                 await manager.once(AUTOMATIC_FILE_SYSTEM_CHANGED);
@@ -113,12 +80,7 @@ describe('Persistence', () => {
             });
             it('correctly disconnects automatic file systems', async () => {
                 const { inspectorFrontendHost, projectSettingsModel } = createStubInstances('available', { workspace: { root, uuid } });
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const manager = AutomaticFileSystemManager.instance({
-                    forceNew: true,
-                    inspectorFrontendHost,
-                    projectSettingsModel,
-                });
+                const manager = new AutomaticFileSystemManager(inspectorFrontendHost, projectSettingsModel);
                 const [, , , setupCallback] = inspectorFrontendHost.connectAutomaticFileSystem.lastCall.args;
                 setupCallback({ success: true });
                 await manager.once(AUTOMATIC_FILE_SYSTEM_CHANGED);
@@ -131,12 +93,7 @@ describe('Persistence', () => {
             });
             it('reflects disconnected state correctly when the file system is removed', async () => {
                 const { inspectorFrontendHost, projectSettingsModel } = createStubInstances('available', { workspace: { root, uuid } });
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const manager = AutomaticFileSystemManager.instance({
-                    forceNew: true,
-                    inspectorFrontendHost,
-                    projectSettingsModel,
-                });
+                const manager = new AutomaticFileSystemManager(inspectorFrontendHost, projectSettingsModel);
                 const [, fileSystemRemoved] = inspectorFrontendHost.events.addEventListener.lastCall.args;
                 const [, , , setupCallback] = inspectorFrontendHost.connectAutomaticFileSystem.lastCall.args;
                 setupCallback({ success: true });
@@ -149,22 +106,12 @@ describe('Persistence', () => {
             });
             it('reports available when project settings are available', () => {
                 const { inspectorFrontendHost, projectSettingsModel } = createStubInstances('available', {});
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const manager = AutomaticFileSystemManager.instance({
-                    forceNew: true,
-                    inspectorFrontendHost,
-                    projectSettingsModel,
-                });
+                const manager = new AutomaticFileSystemManager(inspectorFrontendHost, projectSettingsModel);
                 assert.strictEqual(manager.availability, 'available');
             });
             it('reports unavailable when project settings are unavailable', () => {
                 const { inspectorFrontendHost, projectSettingsModel } = createStubInstances('unavailable', {});
-                // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                const manager = AutomaticFileSystemManager.instance({
-                    forceNew: true,
-                    inspectorFrontendHost,
-                    projectSettingsModel,
-                });
+                const manager = new AutomaticFileSystemManager(inspectorFrontendHost, projectSettingsModel);
                 assert.strictEqual(manager.availability, 'unavailable');
             });
         });

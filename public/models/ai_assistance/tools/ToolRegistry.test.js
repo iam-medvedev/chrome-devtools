@@ -42,6 +42,12 @@ describe('ToolRegistry', () => {
         assert.instanceOf(tool, AiAssistance.GetTraceResourceContent.GetTraceResourceContentTool);
         assert.strictEqual(tool?.name, "getTraceResourceContent" /* AiAssistance.Tool.ToolName.GET_TRACE_RESOURCE_CONTENT */);
     });
+    it('can retrieve searchInSources tool by name', () => {
+        const tool = AiAssistance.ToolRegistry.ToolRegistry.get("searchInSources" /* AiAssistance.Tool.ToolName.SEARCH_IN_SOURCES */);
+        assert.exists(tool);
+        assert.instanceOf(tool, AiAssistance.SearchInSources.SearchInSourcesTool);
+        assert.strictEqual(tool?.name, "searchInSources" /* AiAssistance.Tool.ToolName.SEARCH_IN_SOURCES */);
+    });
     it('returns undefined for non-existent tools', () => {
         const tool = AiAssistance.ToolRegistry.ToolRegistry.get('nonExistentTool');
         assert.isUndefined(tool);
@@ -104,6 +110,7 @@ describe('ToolRegistry', () => {
                 "recordPerformanceTrace" /* AiAssistance.Tool.ToolName.RECORD_PERFORMANCE_TRACE */,
                 "resolveDevtoolsNodePath" /* AiAssistance.Tool.ToolName.RESOLVE_DEVTOOLS_NODE_PATH */,
                 "runLighthouse" /* AiAssistance.Tool.ToolName.RUN_LIGHTHOUSE */,
+                "searchInSources" /* AiAssistance.Tool.ToolName.SEARCH_IN_SOURCES */,
                 "selectTraceEventByKey" /* AiAssistance.Tool.ToolName.SELECT_TRACE_EVENT_BY_KEY */,
                 "setElementStyles" /* AiAssistance.Tool.ToolName.SET_ELEMENT_STYLES */,
             ].sort();

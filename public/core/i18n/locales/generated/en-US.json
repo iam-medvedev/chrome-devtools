@@ -1328,9 +1328,6 @@
   "generated/Deprecation.ts | RangeExpand": {
     "message": "Range.expand() is deprecated. Please use Selection.modify() instead."
   },
-  "generated/Deprecation.ts | RelatedWebsiteSets": {
-    "message": "Related Website Sets is deprecated and will be removed. See https://privacysandbox.com/news/update-on-plans-for-privacy-sandbox-technologies/ for more details."
-  },
   "generated/Deprecation.ts | RequestedSubresourceWithEmbeddedCredentials": {
     "message": "Subresource requests whose URLs contain embedded credentials (e.g. https://user:pass@host/) are blocked."
   },
@@ -3848,6 +3845,9 @@
   "panels/application/components/AdsView.ts | showIframeDetails": {
     "message": "Show iframe details"
   },
+  "panels/application/components/AdsView.ts | subframes": {
+    "message": "Subframes"
+  },
   "panels/application/components/AdsView.ts | totalCpuUsage": {
     "message": "Total CPU usage by ads"
   },
@@ -3912,7 +3912,7 @@
     "message": "Pages containing plugins aren’t currently eligible for back/forward cache"
   },
   "panels/application/components/BackForwardCacheStrings.ts | contentDiscarded": {
-    "message": "Undefined"
+    "message": "The page couldn’t be restored from back/forward cache because Chrome discarded the page"
   },
   "panels/application/components/BackForwardCacheStrings.ts | contentFileChooser": {
     "message": "Pages that use FileChooser API aren’t eligible for back/forward cache"
@@ -6785,11 +6785,17 @@
   "panels/common/CommentThreadWidget.ts | deleteQueuedComment": {
     "message": "Delete queued comment"
   },
+  "panels/common/CommentThreadWidget.ts | editQueuedComment": {
+    "message": "Edit queued comment"
+  },
   "panels/common/CommentThreadWidget.ts | elementNoLongerAvailable": {
     "message": "The element is no longer available"
   },
   "panels/common/CommentThreadWidget.ts | queueComment": {
     "message": "Queue comment"
+  },
+  "panels/common/CommentThreadWidget.ts | queueCommentAriaDescription": {
+    "message": "Press {PH1}+Enter to queue the comment"
   },
   "panels/common/CommentThreadWidget.ts | queueCommentsPlaceholder": {
     "message": "{PH1} + ↵ to queue comments"
@@ -6899,23 +6905,38 @@
   "panels/common/StateChangesStatusBarPills.ts | cpuThrottling": {
     "message": "CPU ({PH1}×)"
   },
+  "panels/common/StateChangesStatusBarPills.ts | customUserAgent": {
+    "message": "Custom"
+  },
   "panels/common/StateChangesStatusBarPills.ts | enableCache": {
     "message": "Enable cache"
   },
   "panels/common/StateChangesStatusBarPills.ts | enableJavaScript": {
     "message": "Enable JavaScript"
   },
+  "panels/common/StateChangesStatusBarPills.ts | inspectMenuItem": {
+    "message": "Inspect"
+  },
   "panels/common/StateChangesStatusBarPills.ts | javaScriptDisabled": {
     "message": "JavaScript disabled"
   },
   "panels/common/StateChangesStatusBarPills.ts | morePills": {
-    "message": "More changed settings"
+    "message": "Show more"
   },
   "panels/common/StateChangesStatusBarPills.ts | resetAll": {
     "message": "Reset all"
   },
+  "panels/common/StateChangesStatusBarPills.ts | resetMenuItem": {
+    "message": "Reset"
+  },
+  "panels/common/StateChangesStatusBarPills.ts | resetUserAgent": {
+    "message": "Reset user agent"
+  },
   "panels/common/StateChangesStatusBarPills.ts | stopCpuThrottling": {
     "message": "Stop CPU throttling"
+  },
+  "panels/common/StateChangesStatusBarPills.ts | userAgent": {
+    "message": "User agent ({PH1})"
   },
   "panels/console_counters/WarningErrorCounter.ts | openConsoleToViewS": {
     "message": "Open Console to view {PH1}"
@@ -7157,6 +7178,9 @@
   "panels/console/ConsoleView.ts | doNotClearLogOnPageReload": {
     "message": "Don’t clear log on page reload / navigation"
   },
+  "panels/console/ConsoleView.ts | eagerEvaluation": {
+    "message": "Eager evaluation"
+  },
   "panels/console/ConsoleView.ts | eagerlyEvaluateTextInThePrompt": {
     "message": "Eagerly evaluate text in the prompt"
   },
@@ -7165,6 +7189,9 @@
   },
   "panels/console/ConsoleView.ts | errors": {
     "message": "Errors"
+  },
+  "panels/console/ConsoleView.ts | evaluateTriggersUserActivation": {
+    "message": "Treat code evaluation as user action"
   },
   "panels/console/ConsoleView.ts | expandAll": {
     "message": "Expand all"
@@ -12344,6 +12371,9 @@
   "panels/profiler/HeapSnapshotGridNodes.ts | internalNodeSummary": {
     "message": "An object allocated by a component other than V8, such as C++ objects defined by Blink"
   },
+  "panels/profiler/HeapSnapshotGridNodes.ts | levelS": {
+    "message": "Level {PH1}"
+  },
   "panels/profiler/HeapSnapshotGridNodes.ts | mapSummary": {
     "message": "An internal object representing the shape of a JavaScript Object (not a JavaScript Map)"
   },
@@ -17174,6 +17204,9 @@
   "panels/timeline/TimelineTreeView.ts | hideHeaviestStack": {
     "message": "Hide heaviest stack"
   },
+  "panels/timeline/TimelineTreeView.ts | levelS": {
+    "message": "Level {PH1}"
+  },
   "panels/timeline/TimelineTreeView.ts | matchCase": {
     "message": "Match case"
   },
@@ -17329,9 +17362,6 @@
   },
   "panels/timeline/TimelineUIUtils.ts | elementsAffected": {
     "message": "Elements affected"
-  },
-  "panels/timeline/TimelineUIUtils.ts | emptyPlaceholder": {
-    "message": "{PH1}"
   },
   "panels/timeline/TimelineUIUtils.ts | entryIsHidden": {
     "message": "(entry is hidden)"

@@ -1,3 +1,4 @@
+import '../../ui/legacy/components/inline_editor/inline_editor.js';
 import '../../ui/legacy/legacy.js';
 import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
@@ -5,7 +6,7 @@ import * as ComputedStyleModule from '../../models/computed_style/computed_style
 import * as TreeOutline from '../../ui/components/tree_outline/tree_outline.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import { type Category } from './PropertyNameCategories.js';
-type ComputedStyleData = {
+export type ComputedStyleData = {
     tag: 'property';
     propertyName: string;
     propertyValue: string;
@@ -19,24 +20,25 @@ type ComputedStyleData = {
     tag: 'category';
     name: string;
 };
-interface ComputedStyleWidgetInput {
-    computedStylesTree: TreeOutline.TreeOutline.TreeOutline<ComputedStyleData>;
+export interface ComputedStyleWidgetInput {
+    treeData: TreeOutline.TreeOutline.TreeOutlineData<ComputedStyleData>;
+    isNarrow: boolean;
     hasMatches: boolean;
     showInheritedComputedStylePropertiesSetting: Common.Settings.Setting<boolean>;
     groupComputedStylesSetting: Common.Settings.Setting<boolean>;
-    onFilterChanged: (event: CustomEvent<string>) => void;
+    onFilterChanged: (filterText: string) => void;
     filterText: string;
     filterIsRegex: boolean;
-    onRegexToggled: (event: CustomEvent<boolean>) => void;
+    onRegexToggled: (isRegex: boolean) => void;
     includeToolbar: boolean;
 }
-type View = (input: ComputedStyleWidgetInput, output: null, target: HTMLElement) => void;
+export interface ViewOutput {
+    expandGroupLists?: () => Promise<void>;
+}
+export type View = (input: ComputedStyleWidgetInput, output: ViewOutput, target: HTMLElement) => void;
 export declare const DEFAULT_VIEW: View;
 export declare class ComputedStyleWidget extends UI.Widget.VBox {
     #private;
-    private readonly showInheritedComputedStylePropertiesSetting;
-    private readonly groupComputedStylesSetting;
-    private filterRegex;
     private readonly linkifier;
     private readonly imagePreviewPopover;
     constructor(element?: HTMLElement, view?: View);
@@ -56,17 +58,10 @@ export declare class ComputedStyleWidget extends UI.Widget.VBox {
     set matchedStyles(matchedStyles: SDK.CSSMatchedStyles.CSSMatchedStyles | null);
     set propertyTraces(propertyTraces: Map<string, SDK.CSSProperty.CSSProperty[]> | null);
     performUpdate(): Promise<void>;
-    private rebuildAlphabeticalList;
-    private rebuildGroupedList;
     private buildTraceNode;
     private createTreeNodeRenderer;
     private buildTreeNode;
     private handleContextMenuEvent;
-    private onRegexToggled;
-    private onFilterChanged;
     filterComputedStyles(regex: RegExp | null): Promise<void>;
     private nodeFilter;
-    private filterAlphabeticalList;
-    private filterGroupLists;
 }
-export {};

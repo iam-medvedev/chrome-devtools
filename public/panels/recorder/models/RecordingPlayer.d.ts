@@ -1,4 +1,5 @@
 import * as Common from '../../../core/common/common.js';
+import type * as Platform from '../../../core/platform/platform.js';
 import * as PuppeteerService from '../../../services/puppeteer/puppeteer.js';
 import type * as puppeteer from '../../../third_party/puppeteer/puppeteer.js';
 import type { Step, UserFlow } from './Schema.js';
@@ -29,6 +30,14 @@ export declare class RecordingPlayer extends Common.ObjectWrapper.ObjectWrapper<
         page: puppeteer.Page;
         browser: puppeteer.Browser;
         connection: Pick<PuppeteerService.PuppeteerConnection.PuppeteerConnectionAdapter, 'blockPageInput'>;
+        /**
+         * The URL of the inspected page from Target.getTargetInfo. The browser
+         * process sends this value. Use it for security checks, and not
+         * `page.url()`: Puppeteer sets that value from CDP messages that the
+         * renderer writes (Page.frameNavigated, Page.navigatedWithinDocument and
+         * the Page.getFrameTree reply), and a compromised renderer can forge them.
+         */
+        targetUrl: Platform.DevToolsPath.UrlString;
     }>;
     static disconnectPuppeteer(browser: puppeteer.Browser): Promise<void>;
     stop(): Promise<void>;

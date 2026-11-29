@@ -218,7 +218,8 @@ export declare enum Action {
     AiCodeCompletionFreCompletedFromSources = 207,
     AiAssistanceOpenedFromApplicationPanelFloatingButton = 208,
     AiAssistanceOpenedFromApplicationPanel = 209,
-    MAX_VALUE = 210
+    AiAssistanceOptedOut = 210,
+    MAX_VALUE = 211
 }
 export declare enum PanelCodes {
     elements = 1,
@@ -723,74 +724,6 @@ export declare enum SyncSetting {
     DEVTOOLS_SYNC_SETTING_ENABLED = 4,
     MAX_VALUE = 5
 }
-export declare enum RecordingToggled {
-    RECORDING_STARTED = 1,
-    RECORDING_FINISHED = 2,
-    MAX_VALUE = 3
-}
-export declare enum RecordingAssertion {
-    ASSERTION_ADDED = 1,
-    PROPERTY_ASSERTION_EDITED = 2,
-    ATTRIBUTE_ASSERTION_EDITED = 3,
-    MAX_VALUE = 4
-}
-export declare enum RecordingReplayFinished {
-    SUCCESS = 1,
-    TIMEOUT_ERROR_SELECTORS = 2,
-    TIMEOUT_ERROR_TARGET = 3,
-    OTHER_ERROR = 4,
-    MAX_VALUE = 5
-}
-export declare enum RecordingReplaySpeed {
-    NORMAL = 1,
-    SLOW = 2,
-    VERY_SLOW = 3,
-    EXTREMELY_SLOW = 4,
-    MAX_VALUE = 5
-}
-export declare enum RecordingReplayStarted {
-    REPLAY_ONLY = 1,
-    REPLAY_WITH_PERFORMANCE_TRACING = 2,
-    REPLAY_VIA_EXTENSION = 3,
-    MAX_VALUE = 4
-}
-export declare enum RecordingEdited {
-    SELECTOR_PICKER_USED = 1,
-    STEP_ADDED = 2,
-    STEP_REMOVED = 3,
-    SELECTOR_ADDED = 4,
-    SELECTOR_REMOVED = 5,
-    SELECTOR_PART_ADDED = 6,
-    SELECTOR_PART_EDITED = 7,
-    SELECTOR_PART_REMOVED = 8,
-    TYPE_CHANGED = 9,
-    OTHER_EDITING = 10,
-    MAX_VALUE = 11
-}
-export declare enum RecordingExported {
-    TO_PUPPETEER = 1,
-    TO_JSON = 2,
-    TO_PUPPETEER_REPLAY = 3,
-    TO_EXTENSION = 4,
-    TO_LIGHTHOUSE = 5,
-    MAX_VALUE = 6
-}
-export declare enum RecordingCodeToggled {
-    CODE_SHOWN = 1,
-    CODE_HIDDEN = 2,
-    MAX_VALUE = 3
-}
-export declare enum RecordingCopiedToClipboard {
-    COPIED_RECORDING_WITH_PUPPETEER = 1,
-    COPIED_RECORDING_WITH_JSON = 2,
-    COPIED_RECORDING_WITH_REPLAY = 3,
-    COPIED_RECORDING_WITH_EXTENSION = 4,
-    COPIED_STEP_WITH_PUPPETEER = 5,
-    COPIED_STEP_WITH_JSON = 6,
-    COPIED_STEP_WITH_REPLAY = 7,
-    COPIED_STEP_WITH_EXTENSION = 8,
-    MAX_VALUE = 9
-}
 export declare enum ManifestSectionCodes {
     OtherSection = 0,
     Identity = 1,
@@ -913,4 +846,13 @@ export declare enum AiClientRequestResult {
     BLOCKED_BY_SAFETY_OR_RECITATION = 15,
     UNKNOWN_ERROR = 16,
     MAX_VALUE = 17
+}
+/**
+ * Maps to the `DevTools.AiAssistance.OptIn` UMA histogram.
+ * Values are persisted to logs and must remain append-only in sync with `enums.xml`.
+ */
+export declare enum AiAssistanceOptIn {
+    SETTINGS = 0,
+    FIRST_PROMPT_DIALOG = 1,
+    MAX_VALUE = 2
 }

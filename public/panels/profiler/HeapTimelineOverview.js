@@ -58,6 +58,7 @@ export class HeapTimelineOverview extends HeapTimelineOverviewBase {
     #viewOutput = {};
     #onWindowChangedBound = this.onWindowChanged.bind(this);
     #onThemeChanged = () => this.update();
+    #resizeObserver = new ResizeObserver(() => this.scheduleUpdate());
     constructor(element, view = DEFAULT_VIEW) {
         super(element);
         this.#view = view;
@@ -97,6 +98,30 @@ export class HeapTimelineOverview extends HeapTimelineOverviewBase {
     }
     stop() {
         this.running = false;
+    }
+    get samples() {
+        return this.profileSamples;
+    }
+    set samples(samples) {
+        if (this.profileSamples === samples) {
+            return;
+        }
+        this.setSamples(samples);
+        this.updateGrid();
+    }
+    get isRunning() {
+        return Boolean(this.running);
+    }
+    set isRunning(running) {
+        if (Boolean(this.running) === running) {
+            return;
+        }
+        if (running) {
+            this.start();
+        }
+        else {
+            this.stop();
+        }
     }
     setSamples(samples) {
         this.profileSamples = samples;
@@ -216,11 +241,13 @@ export class HeapTimelineOverview extends HeapTimelineOverviewBase {
     wasShown() {
         super.wasShown();
         ThemeSupport.ThemeSupport.instance().addEventListener(ThemeSupport.ThemeChangeEvent.eventName, this.#onThemeChanged);
+        this.#resizeObserver.observe(this.overviewContainer);
         // Theme changes are only observed while shown, so repaint in case the
         // theme changed while the overview was hidden.
         this.scheduleUpdate();
     }
     willHide() {
+        this.#resizeObserver.disconnect();
         ThemeSupport.ThemeSupport.instance().removeEventListener(ThemeSupport.ThemeChangeEvent.eventName, this.#onThemeChanged);
         super.willHide();
     }

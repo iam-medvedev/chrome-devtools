@@ -11,3 +11,5 @@ export declare function generateExactTestId(genDir: string, file: string, titleP
     caseName: string;
 };
 export declare function formatFailedTestsSummary(failedTestIds: Iterable<string>): string;
+export declare function checkForDuplicateTestIds(testIds: Iterable<string>): void;
+export declare function listContainsTestOrSuite(list: Iterable<string>, testId: string): boolean;

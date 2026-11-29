@@ -598,6 +598,7 @@ var Audits;
     InspectorIssueCode2["EmailVerificationRequestIssue"] = "EmailVerificationRequestIssue";
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
+    InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -1227,6 +1228,7 @@ var Network;
     ResourceType6["CSPViolationReport"] = "CSPViolationReport";
     ResourceType6["Preflight"] = "Preflight";
     ResourceType6["FedCM"] = "FedCM";
+    ResourceType6["EmailVerification"] = "EmailVerification";
     ResourceType6["Other"] = "Other";
   })(ResourceType5 = Network3.ResourceType || (Network3.ResourceType = {}));
   let ErrorReason;
@@ -1404,6 +1406,7 @@ var Network;
     InitiatorType2["SignedExchange"] = "SignedExchange";
     InitiatorType2["Preflight"] = "preflight";
     InitiatorType2["FedCM"] = "FedCM";
+    InitiatorType2["EmailVerification"] = "EmailVerification";
     InitiatorType2["Other"] = "other";
   })(InitiatorType = Network3.InitiatorType || (Network3.InitiatorType = {}));
   let SetCookieBlockedReason;
@@ -2308,6 +2311,7 @@ var Preload;
     PrerenderFinalStatus2["CrossDocumentRestart"] = "CrossDocumentRestart";
     PrerenderFinalStatus2["PrefetchFailedCrossOriginSubframe"] = "PrefetchFailedCrossOriginSubframe";
     PrerenderFinalStatus2["UnexpectedMainFrameNavigation"] = "UnexpectedMainFrameNavigation";
+    PrerenderFinalStatus2["AudioOutput"] = "AudioOutput";
   })(PrerenderFinalStatus = Preload2.PrerenderFinalStatus || (Preload2.PrerenderFinalStatus = {}));
   let PreloadingStatus;
   ((PreloadingStatus2) => {
@@ -2897,7 +2901,7 @@ import * as Lit from "../../ui/lit/lit.js";
 var { html } = Lit;
 var ApplicationPanelTreeElement = class _ApplicationPanelTreeElement extends UI.TreeOutline.TreeElement {
   resourcesPanel;
-  customItemURL;
+  #customItemURL;
   aiButtonContainer;
   constructor(resourcesPanel, title, expandable, jslogContext) {
     super(title, expandable, jslogContext);
@@ -2910,13 +2914,13 @@ var ApplicationPanelTreeElement = class _ApplicationPanelTreeElement extends UI.
     this.listItemElement.tabIndex = -1;
   }
   get itemURL() {
-    if (this.customItemURL) {
-      return this.customItemURL;
+    if (this.#customItemURL) {
+      return this.#customItemURL;
     }
     throw new Error("Unimplemented Method");
   }
   set itemURL(value) {
-    this.customItemURL = value;
+    this.#customItemURL = value;
   }
   onselect(selectedByUser) {
     if (!selectedByUser) {
@@ -2982,7 +2986,7 @@ var ExpandableApplicationPanelTreeElement = class extends ApplicationPanelTreeEl
   emptyCategoryHeadline;
   categoryDescription;
   settingsKey;
-  wasDescendantSelected = false;
+  #wasDescendantSelected = false;
   constructor(resourcesPanel, categoryName, emptyCategoryHeadline, categoryDescription, settingsKey, settingsDefault = false) {
     super(resourcesPanel, categoryName, false, settingsKey);
     this.settingsKey = settingsKey;
@@ -3021,27 +3025,27 @@ var ExpandableApplicationPanelTreeElement = class extends ApplicationPanelTreeEl
   select(omitFocus, selectedByUser) {
     if (this.selected && selectedByUser && !this.expanded && this.childCount() > 0) {
       this.expand();
-      const childToSelect = this.findChildToAutoSelect();
+      const childToSelect = this.#findChildToAutoSelect();
       if (childToSelect) {
         childToSelect.select(omitFocus, true);
       }
       return false;
     }
     const previousSelected = this.treeOutline?.selectedTreeElement ?? null;
-    this.wasDescendantSelected = Boolean(previousSelected?.hasAncestor(this));
+    this.#wasDescendantSelected = Boolean(previousSelected?.hasAncestor(this));
     try {
       return super.select(omitFocus, selectedByUser);
     } finally {
-      this.wasDescendantSelected = false;
+      this.#wasDescendantSelected = false;
     }
   }
   onselect(selectedByUser) {
     super.onselect(selectedByUser);
-    if (selectedByUser && !this.wasDescendantSelected && this.childCount() > 0) {
+    if (selectedByUser && !this.#wasDescendantSelected && this.childCount() > 0) {
       if (!this.expanded) {
         this.expand();
       }
-      const childToSelect = this.findChildToAutoSelect();
+      const childToSelect = this.#findChildToAutoSelect();
       if (childToSelect) {
         childToSelect.select(
           /* omitFocus= */
@@ -3052,15 +3056,15 @@ var ExpandableApplicationPanelTreeElement = class extends ApplicationPanelTreeEl
         return false;
       }
     }
-    this.updateCategoryView();
+    this.#updateCategoryView();
     const item4 = this.createGenericStorageAiContext();
     UI.Context.Context.instance().setFlavor(AiAssistance.StorageItem.StorageItem, item4);
     return false;
   }
-  isOriginStorageCategory() {
+  #isOriginStorageCategory() {
     return this.settingsKey === "cookies" || this.settingsKey === "local-storage" || this.settingsKey === "session-storage";
   }
-  getMainPageOrigin() {
+  #getMainPageOrigin() {
     const target = SDK.TargetManager.TargetManager.instance().primaryPageTarget();
     if (!target) {
       return "";
@@ -3069,15 +3073,15 @@ var ExpandableApplicationPanelTreeElement = class extends ApplicationPanelTreeEl
     const url = mainFrame?.unreachableUrl() || mainFrame?.url || target.inspectedURL();
     return url ? Common.ParsedURL.ParsedURL.extractOrigin(url) : "";
   }
-  findChildToAutoSelect() {
-    if (!this.isOriginStorageCategory()) {
+  #findChildToAutoSelect() {
+    if (!this.#isOriginStorageCategory()) {
       return null;
     }
     const selectableChildren = this.children().filter((child) => child.selectable && !child.isExpandable());
     if (selectableChildren.length === 0) {
       return null;
     }
-    const mainPageOrigin = this.getMainPageOrigin();
+    const mainPageOrigin = this.#getMainPageOrigin();
     if (mainPageOrigin) {
       const matchingChild = selectableChildren.find((child) => child.titleAsText() === mainPageOrigin);
       if (matchingChild) {
@@ -3086,20 +3090,20 @@ var ExpandableApplicationPanelTreeElement = class extends ApplicationPanelTreeEl
     }
     return selectableChildren.length === 1 ? selectableChildren[0] : null;
   }
-  updateCategoryView() {
+  #updateCategoryView() {
     const headline = this.childCount() === 0 ? this.emptyCategoryHeadline : this.categoryName;
     this.resourcesPanel.showCategoryView(this.categoryName, headline, this.categoryDescription, this.categoryLink);
   }
   appendChild(child, comparator) {
     super.appendChild(child, comparator);
     if (this.selected && this.childCount() === 1) {
-      this.updateCategoryView();
+      this.#updateCategoryView();
     }
   }
   removeChild(child) {
     super.removeChild(child);
     if (this.selected && this.childCount() === 0) {
-      this.updateCategoryView();
+      this.#updateCategoryView();
     }
   }
   onattach() {
@@ -9408,14 +9412,14 @@ function applyFilterText(filterText, rows) {
   if (trimmedFilter === "") {
     return rows;
   }
-  const FILTER_KEYS = ["url", "action", "status"];
-  const parser = new TextUtils.TextUtils.FilterParser([...FILTER_KEYS]);
+  const FILTER_KEYS2 = ["url", "action", "status"];
+  const parser = new TextUtils.TextUtils.FilterParser([...FILTER_KEYS2]);
   const query = parser.parse(filterText.toLowerCase());
   const lastTerm = query.at(-1);
   if (!lastTerm) {
     return rows;
   }
-  const isKeyWithNoValue = (lastTerm.key === void 0 || lastTerm.key === null) && FILTER_KEYS.some((key) => lastTerm.text === `${key}:`);
+  const isKeyWithNoValue = (lastTerm.key === void 0 || lastTerm.key === null) && FILTER_KEYS2.some((key) => lastTerm.text === `${key}:`);
   if (isKeyWithNoValue) {
     query.pop();
   }
@@ -10055,6 +10059,7 @@ import * as Common9 from "../../core/common/common.js";
 import * as i18n23 from "../../core/i18n/i18n.js";
 import * as Platform5 from "../../core/platform/platform.js";
 import * as SDK12 from "../../core/sdk/sdk.js";
+import * as TextUtils3 from "../../core/text_utils/text_utils.js";
 import * as Buttons6 from "../../ui/components/buttons/buttons.js";
 import * as UI12 from "../../ui/legacy/legacy.js";
 import { Directives as Directives5, html as html9, render as render9 } from "../../ui/lit/lit.js";
@@ -10088,6 +10093,10 @@ var privateVerificationTokensView_css_default = `/*
   flex: none;
 }
 
+.pvt-toolbar devtools-toolbar-input {
+  flex-grow: 0.4;
+}
+
 .table-container {
   display: flex;
   flex-direction: column;
@@ -10104,6 +10113,18 @@ devtools-data-grid {
 
 // ../../front_end/panels/application/PrivateVerificationTokensView.ts
 var { repeat: repeat2 } = Directives5;
+var FILTER_KEYS = [
+  "issuer",
+  "is-issuer",
+  "is-redeemer",
+  "id",
+  "key-id",
+  "expiration",
+  "creation-time",
+  "version",
+  "token"
+];
+var filterParser = new TextUtils3.TextUtils.FilterParser(FILTER_KEYS);
 var UIStrings12 = {
   /**
    * @description Text for the issuer of an item.
@@ -10161,6 +10182,17 @@ function renderView(input) {
   return html9`
     <div class="pvt-view" jslog=${VisualLogging6.pane("private-verification-tokens")}>
       <devtools-toolbar class="pvt-toolbar" jslog=${VisualLogging6.toolbar()}>
+        <devtools-toolbar-input type="filter"
+                                list="filter-suggestions"
+                                @change=${(e) => input.onFilterChanged(e.detail)}>
+          <datalist id="filter-suggestions">
+            ${FILTER_KEYS.map((key) => html9`
+              <option value=${key + ":"}></option>
+              <option value=${"-" + key + ":"}></option>
+            `)}
+          </datalist>
+        </devtools-toolbar-input>
+        <div role="separator" class="toolbar-divider"></div>
         <devtools-button class="clear-all-button"
                          .disabled=${!hasTokens}
                          .iconName=${"clear"}
@@ -10180,6 +10212,7 @@ function renderView(input) {
       <div class="table-container">
         ${hasTokens ? html9`
           <devtools-data-grid striped inline deletable
+                              .filters=${input.filters}
                               @deselect=${input.onDeselect}>
             <table>
               <tr>
@@ -10229,6 +10262,7 @@ var PrivateVerificationTokensView = class extends UI12.Widget.VBox {
   #tokens = [];
   #fetchGeneration = 0;
   #selectedTokenId = null;
+  #filters = [];
   #view;
   constructor(element, view = DEFAULT_VIEW5) {
     super(element, { useShadowDom: true });
@@ -10295,7 +10329,7 @@ var PrivateVerificationTokensView = class extends UI12.Widget.VBox {
   }
   /**
    * Fetches tokens from the backend and caches them, so that local view state
-   * changes (such as selection) re-render without additional CDP round-trips.
+   * changes (filtering, selection) re-render without additional CDP round-trips.
    * Responses from superseded fetches are discarded.
    */
   async #refreshTokens() {
@@ -10326,12 +10360,21 @@ var PrivateVerificationTokensView = class extends UI12.Widget.VBox {
     this.#view(
       {
         tokens: this.#tokens,
+        filters: this.#filters,
         selectedTokenId: this.#selectedTokenId,
+        onFilterChanged: (filterText) => {
+          this.#filters = filterParser.parse(filterText);
+          this.#selectedTokenId = null;
+          this.requestUpdate();
+        },
         onSelect: (tokenId) => {
           this.#selectedTokenId = tokenId;
           this.requestUpdate();
         },
         onDeselect: () => {
+          if (this.#selectedTokenId === null) {
+            return;
+          }
           this.#selectedTokenId = null;
           this.requestUpdate();
         },
@@ -10902,7 +10945,7 @@ devtools-icon.navigator-font-tree-item {
   right: var(--sys-size-3);
 }
 
-.tree-outline li:hover .ai-button-container {
+.tree-outline li:is(:hover, .hovered) .ai-button-container {
   display: inline-flex;
 }
 
@@ -10938,7 +10981,7 @@ import * as Common10 from "../../core/common/common.js";
 import * as i18n31 from "../../core/i18n/i18n.js";
 import * as Platform7 from "../../core/platform/platform.js";
 import * as SDK15 from "../../core/sdk/sdk.js";
-import * as TextUtils3 from "../../core/text_utils/text_utils.js";
+import * as TextUtils5 from "../../core/text_utils/text_utils.js";
 import * as Buttons8 from "../../ui/components/buttons/buttons.js";
 import * as Geometry from "../../ui/geometry/geometry.js";
 import * as UI16 from "../../ui/legacy/legacy.js";
@@ -11368,7 +11411,7 @@ var ServiceWorkerCacheView = class extends UI16.View.SimpleView {
     if (!response) {
       return { error: "No cached response found" };
     }
-    return new TextUtils3.ContentData.ContentData(
+    return new TextUtils5.ContentData.ContentData(
       response.body,
       /* isBase64=*/
       true,
@@ -11672,200 +11715,202 @@ var serviceWorkersView_css_default = `/*
  * found in the LICENSE file.
  */
 
-.service-worker-version {
-  display: flex;
-  /* The status string can be long, allow this line of the report to wrap. */
-  align-items: baseline;
-  flex-wrap: wrap;
+@scope to (devtools-widget > *) {
+  .service-worker-version {
+    display: flex;
+    /* The status string can be long, allow this line of the report to wrap. */
+    align-items: baseline;
+    flex-wrap: wrap;
 
-  devtools-button {
-    margin-left: var(--sys-size-3);
+    devtools-button {
+      margin-left: var(--sys-size-3);
+    }
   }
-}
 
-.service-worker-version-stack {
-  position: relative;
-}
+  .service-worker-version-stack {
+    position: relative;
+  }
 
-.service-worker-version-stack-bar {
-  position: absolute;
-  top: var(--sys-size-6);
-  bottom: var(--sys-size-9);
-  left: var(--sys-size-3);
-  content: "";
-  border-left: var(--sys-size-1) solid var(--sys-color-divider);
-  z-index: 0;
-}
+  .service-worker-version-stack-bar {
+    position: absolute;
+    top: var(--sys-size-6);
+    bottom: var(--sys-size-9);
+    left: var(--sys-size-3);
+    content: "";
+    border-left: var(--sys-size-1) solid var(--sys-color-divider);
+    z-index: 0;
+  }
 
-.service-worker-version:not(:last-child) {
-  margin-bottom: var(--sys-size-4);
-}
+  .service-worker-version:not(:last-child) {
+    margin-bottom: var(--sys-size-4);
+  }
 
-.service-worker-version-string {
-  /* This label contains important information that needs to be legible at all
-     times. Don't shrink it. */
-  flex-shrink: 0;
-}
+  .service-worker-version-string {
+    /* This label contains important information that needs to be legible at all
+       times. Don't shrink it. */
+    flex-shrink: 0;
+  }
 
-.service-worker-active-circle,
-.service-worker-redundant-circle,
-.service-worker-waiting-circle,
-.service-worker-installing-circle {
-  position: relative;
-  display: inline-block;
-  /* Center the --sys-size-1 stack bar (left: var(--sys-size-3)) under the circle. */
-  width: calc(2 * var(--sys-size-3) + var(--sys-size-1));
-  height: calc(2 * var(--sys-size-3) + var(--sys-size-1));
-  z-index: 10;
-  margin-right: var(--sys-size-4);
-  border-radius: var(--sys-shape-corner-full);
-  border: var(--sys-size-1) solid var(--sys-color-token-subtle);
-  align-self: baseline;
-  /* The circle should not shrink, to avoid risking becoming invisible. */
-  flex-shrink: 0;
-}
+  .service-worker-active-circle,
+  .service-worker-redundant-circle,
+  .service-worker-waiting-circle,
+  .service-worker-installing-circle {
+    position: relative;
+    display: inline-block;
+    /* Center the --sys-size-1 stack bar (left: var(--sys-size-3)) under the circle. */
+    width: calc(2 * var(--sys-size-3) + var(--sys-size-1));
+    height: calc(2 * var(--sys-size-3) + var(--sys-size-1));
+    z-index: 10;
+    margin-right: var(--sys-size-4);
+    border-radius: var(--sys-shape-corner-full);
+    border: var(--sys-size-1) solid var(--sys-color-token-subtle);
+    align-self: baseline;
+    /* The circle should not shrink, to avoid risking becoming invisible. */
+    flex-shrink: 0;
+  }
 
-.service-worker-active-circle {
-  background-color: var(--sys-color-green-bright);
-}
+  .service-worker-active-circle {
+    background-color: var(--sys-color-green-bright);
+  }
 
-.service-worker-waiting-circle {
-  background-color: var(--sys-color-yellow-bright);
-}
+  .service-worker-waiting-circle {
+    background-color: var(--sys-color-yellow-bright);
+  }
 
-.service-worker-installing-circle {
-  background-color: var(--sys-color-cdt-base-container);
-}
+  .service-worker-installing-circle {
+    background-color: var(--sys-color-cdt-base-container);
+  }
 
-.service-worker-redundant-circle {
-  background-color: var(--sys-color-neutral-bright);
-}
+  .service-worker-redundant-circle {
+    background-color: var(--sys-color-neutral-bright);
+  }
 
-.service-worker-subtitle {
-  padding-left: var(--sys-size-7);
-  line-height: var(--sys-typescale-body4-line-height);
-  color: var(--sys-color-state-disabled);
-}
+  .service-worker-subtitle {
+    padding-left: var(--sys-size-7);
+    line-height: var(--sys-typescale-body4-line-height);
+    color: var(--sys-color-state-disabled);
+  }
 
-.link {
-  margin-left: var(--sys-size-4);
-}
+  .link {
+    margin-left: var(--sys-size-4);
+  }
 
-.service-worker-editor-with-button {
-  align-items: baseline;
-  display: flex;
-}
+  .service-worker-editor-with-button {
+    align-items: baseline;
+    display: flex;
+  }
 
-.service-worker-notification-editor {
-  border: var(--sys-size-1) solid var(--sys-color-divider);
-  display: flex;
-  flex: auto;
-  margin-right: var(--sys-size-3);
-  max-width: var(--sys-size-32);
-  min-width: var(--sys-size-19);
-}
+  .service-worker-notification-editor {
+    border: var(--sys-size-1) solid var(--sys-color-divider);
+    display: flex;
+    flex: auto;
+    margin-right: var(--sys-size-3);
+    max-width: var(--sys-size-32);
+    min-width: var(--sys-size-19);
+  }
 
-.report-field-value-filename,
-.service-worker-client-string {
-  max-width: var(--sys-size-32);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+  .report-field-value-filename,
+  .service-worker-client-string {
+    max-width: var(--sys-size-32);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-.report-field-value-filename {
-  display: contents;
-}
+  .report-field-value-filename {
+    display: contents;
+  }
 
-.report-field-value-subtitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+  .report-field-value-subtitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-.service-worker-client {
-  display: flex;
-}
+  .service-worker-client {
+    display: flex;
+  }
 
-.service-worker-client-focus-link {
-  flex: none;
-  margin-left: var(--sys-size-2);
-  align-self: center;
-}
+  .service-worker-client-focus-link {
+    flex: none;
+    margin-left: var(--sys-size-2);
+    align-self: center;
+  }
 
-.service-worker-notification-editor.source-code {
-  /** Simulate CodeMirror that is shown above */
-  padding: var(--sys-size-3);
-}
+  .service-worker-notification-editor.source-code {
+    /** Simulate CodeMirror that is shown above */
+    padding: var(--sys-size-3);
+  }
 
-.service-worker-list {
-  background-color: var(--sys-color-cdt-base-container);
-  overflow: auto;
-}
+  :scope.service-worker-list {
+    background-color: var(--sys-color-cdt-base-container);
+    overflow: auto;
+  }
 
-.service-workers-this-origin {
-  flex-shrink: 0;
-  flex-grow: 0;
-}
+  .service-workers-this-origin {
+    flex-shrink: 0;
+    flex-grow: 0;
+  }
 
-.devtools-link {
-  line-height: var(--sys-typescale-body4-line-height);
-  align-self: center;
-  padding: var(--sys-size-1);
-}
+  .devtools-link {
+    line-height: var(--sys-typescale-body4-line-height);
+    align-self: center;
+    padding: var(--sys-size-1);
+  }
 
-button.link {
-  padding: var(--sys-size-1);
-}
+  button.link {
+    padding: var(--sys-size-1);
+  }
 
-button.link:focus-visible {
-  background-color: inherit;
-}
+  button.link:focus-visible {
+    background-color: inherit;
+  }
 
-devtools-icon.error-icon {
-  color: var(--sys-color-error-bright);
-  height: var(--sys-size-7);
-  margin-right: var(--sys-size-2);
-  vertical-align: bottom;
-  width: var(--sys-size-7);
-}
+  devtools-icon.error-icon {
+    color: var(--sys-color-error-bright);
+    height: var(--sys-size-7);
+    margin-right: var(--sys-size-2);
+    vertical-align: bottom;
+    width: var(--sys-size-7);
+  }
 
-.service-worker-toolbar {
-  margin-left: var(--sys-size-4);
-}
+  .service-worker-toolbar {
+    margin-left: var(--sys-size-4);
+  }
 
-.report-field {
-  display: flex;
-  padding: var(--sys-size-3) 0;
-}
+  .report-field {
+    display: flex;
+    padding: var(--sys-size-3) 0;
+  }
 
-.report-field-name {
-  font: var(--sys-typescale-body5-medium);
-  color: var(--sys-color-on-surface-subtle);
-  flex: 0 0 var(--sys-size-21);
-  text-align: left;
-  white-space: pre-wrap;
-}
+  .report-field-name {
+    font: var(--sys-typescale-body5-medium);
+    color: var(--sys-color-on-surface-subtle);
+    flex: 0 0 var(--sys-size-21);
+    text-align: left;
+    white-space: pre-wrap;
+  }
 
-.report-field-value {
-  font: var(--sys-typescale-body4-regular);
-  flex: auto;
-  padding: 0 var(--sys-size-6);
-  white-space: normal;
-  user-select: text;
-}
+  .report-field-value {
+    font: var(--sys-typescale-body4-regular);
+    flex: auto;
+    padding: 0 var(--sys-size-6);
+    white-space: normal;
+    user-select: text;
+  }
 
-.service-worker-section {
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-  grid-column: 1 / 3;
-  /* 12px section bottom spacing (--sys-size-6) minus 1px bottom border (--sys-size-1). */
-  padding: 0 var(--sys-size-9) calc(var(--sys-size-6) - var(--sys-size-1)) var(--sys-size-9);
-}
+  .service-worker-section {
+    border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
+    grid-column: 1 / 3;
+    /* 12px section bottom spacing (--sys-size-6) minus 1px bottom border (--sys-size-1). */
+    padding: 0 var(--sys-size-9) calc(var(--sys-size-6) - var(--sys-size-1)) var(--sys-size-9);
+  }
 
-.service-worker-section-container {
-  display: contents;
-}
+  .service-worker-section-container {
+    display: contents;
+  }
 
-devtools-widget {
-  display: block;
+  devtools-widget {
+    display: block;
+  }
 }
 
 /*# sourceURL=${import.meta.resolve("./serviceWorkersView.css")} */`;
@@ -15005,7 +15050,7 @@ __export(DOMStorageItemsView_exports, {
 import * as Common14 from "../../core/common/common.js";
 import * as i18n49 from "../../core/i18n/i18n.js";
 import * as SDK21 from "../../core/sdk/sdk.js";
-import * as TextUtils4 from "../../core/text_utils/text_utils.js";
+import * as TextUtils6 from "../../core/text_utils/text_utils.js";
 import * as AiAssistanceModel2 from "../../models/ai_assistance/ai_assistance.js";
 import * as SourceFrame3 from "../../ui/legacy/components/source_frame/source_frame.js";
 import * as UI24 from "../../ui/legacy/legacy.js";
@@ -15434,7 +15479,7 @@ var DOMStorageItemsView = class extends KeyValueStorageItemsView {
   createPreview(key, value) {
     const protocol = this.domStorage.isLocalStorage ? "localstorage" : "sessionstorage";
     const url = `${protocol}://${key}`;
-    const provider = TextUtils4.StaticContentProvider.StaticContentProvider.fromString(
+    const provider = TextUtils6.StaticContentProvider.StaticContentProvider.fromString(
       url,
       Common14.ResourceType.resourceTypes.XHR,
       value
@@ -15585,7 +15630,7 @@ __export(ExtensionStorageItemsView_exports, {
 });
 import * as Common15 from "../../core/common/common.js";
 import * as i18n51 from "../../core/i18n/i18n.js";
-import * as TextUtils5 from "../../core/text_utils/text_utils.js";
+import * as TextUtils7 from "../../core/text_utils/text_utils.js";
 import * as JSON5 from "../../third_party/json5/json5.js";
 import * as SourceFrame4 from "../../ui/legacy/components/source_frame/source_frame.js";
 import * as UI25 from "../../ui/legacy/legacy.js";
@@ -15653,7 +15698,7 @@ var ExtensionStorageItemsView = class extends KeyValueStorageItemsView {
   }
   createPreview(key, value) {
     const url = "extension-storage://" + this.#extensionStorage.extensionId + "/" + this.#extensionStorage.storageArea + "/preview/" + key;
-    const provider = TextUtils5.StaticContentProvider.StaticContentProvider.fromString(
+    const provider = TextUtils7.StaticContentProvider.StaticContentProvider.fromString(
       url,
       Common15.ResourceType.resourceTypes.XHR,
       value

@@ -14,11 +14,14 @@ import * as Workspace from '../../models/workspace/workspace.js';
 import * as TraceBounds from '../../services/trace_bounds/trace_bounds.js';
 import * as Tracing from '../../services/tracing/tracing.js';
 import { dispatchClickEvent, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
-import { createTarget, deinitializeGlobalVars, initializeGlobalVars, registerNoopActions, } from '../../testing/EnvironmentHelpers.js';
+import { createTarget, deinitializeGlobalVars, initializeGlobalVars, registerNoopActions, registerTestTeardown, } from '../../testing/EnvironmentHelpers.js';
 import { stubFileManager } from '../../testing/FileManagerHelpers.js';
 import { makeCompleteEvent } from '../../testing/TraceHelpers.js';
 import { TraceLoader } from '../../testing/TraceLoader.js';
+import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../ui/legacy/legacy.js';
+import * as SettingsUI from '../../ui/settings/settings.js';
+import * as PanelUtils from '../utils/utils.js';
 import * as TimelineComponents from './components/components.js';
 import * as Timeline from './timeline.js';
 async function contentDataToFile(contentData) {
@@ -45,6 +48,15 @@ describe('TimelinePanel', function () {
     let targetManager;
     let isolateManager;
     beforeEach(() => {
+        registerTestTeardown(SettingsUI.SettingUIRegistration.resetSettings);
+        for (const descriptor of [SettingsUI.TimelineSettings.timelineCaptureSelectorStatsSettingDescriptor,
+            SettingsUI.TimelineSettings.timelineCaptureLayersAndPicturesSettingDescriptor,
+            SettingsUI.TimelineSettings.timelineDisableJsSamplingSettingDescriptor,
+            SettingsUI.TimelineSettings.timelineScreenshotCaptureModeSettingDescriptor,
+            SettingsUI.TimelineSettings.timelineShowExtensionDataSettingDescriptor,
+        ]) {
+            SettingsUI.SettingUIRegistration.register(descriptor, {});
+        }
         registerNoopActions(['timeline.toggle-recording', 'timeline.record-reload', 'timeline.show-history', 'components.collect-garbage']);
         targetManager = SDK.TargetManager.TargetManager.instance();
         isolateManager = SDK.IsolateManager.IsolateManager.instance();
@@ -71,8 +83,9 @@ describe('TimelinePanel', function () {
         });
         renderElementIntoDOM(timeline);
     });
-    afterEach(() => {
+    afterEach(async () => {
         timeline.detach(/* overrideHideOnDetach= */ true);
+        await RenderCoordinator.done();
         Timeline.TimelinePanel.TimelinePanel.removeInstance();
         Workspace.IgnoreListManager.IgnoreListManager.removeInstance();
         Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.removeInstance();
@@ -736,6 +749,147 @@ describe('TimelinePanel', function () {
         window.dispatchEvent(new MessageEvent('message', { data: { type: 'REHYDRATING_WINDOW_READY' }, source: window }));
         sinon.assert.calledOnce(postMessageStub);
         assert.deepEqual(postMessageStub.firstCall.args[0], { type: 'REHYDRATING_TRACE_FILE', traceJson });
+    });
+    it('reveals CPU throttling in the capture settings pane', async function () {
+        const showViewStub = sinon.stub(UI.ViewManager.ViewManager.instance(), 'showView').resolves();
+        const highlightStub = sinon.stub(PanelUtils.PanelUtils, 'highlightElement');
+        const settingsPane = timeline.element.querySelector('.timeline-settings-pane');
+        assert.isOk(settingsPane);
+        const cpuThrottlingSelect = settingsPane.querySelector('select[jslog*="cpu-throttling"]');
+        assert.isOk(cpuThrottlingSelect);
+        assert.isTrue(settingsPane.hidden);
+        try {
+            const revealer = new Timeline.TimelinePanel.CPUThrottlingRevealer();
+            await revealer.reveal();
+            sinon.assert.calledOnceWithExactly(showViewStub, 'timeline');
+            assert.isFalse(settingsPane.hidden);
+            assert.strictEqual(document.activeElement, cpuThrottlingSelect);
+            sinon.assert.calledOnceWithExactly(highlightStub, cpuThrottlingSelect);
+        }
+        finally {
+            Common.Settings.Settings.instance().createSetting('timeline-show-settings-toolbar', false).set(false);
+        }
+    });
+    it('updates shortcuts dialog when flamechartSelectedNavigation changes externally', async function () {
+        const events = await TraceLoader.rawEvents(this, 'web-dev.json.gz');
+        await timeline.loadingComplete(events, null, null);
+        await timeline.updateComplete;
+        const navSetting = Common.Settings.Settings.instance().resolve(SettingsUI.TimelineSettings.flamechartSelectedNavigationSettingDescriptor);
+        navSetting.set('modern');
+        await timeline.updateComplete;
+        const dialog = timeline.element.querySelector('devtools-shortcut-dialog');
+        assert.exists(dialog);
+        const radios = dialog.querySelectorAll('input[type="radio"]');
+        assert.lengthOf(radios, 2);
+        assert.isTrue(radios[0].checked);
+        assert.isFalse(radios[1].checked);
+        assert.notDeepEqual(dialog.data.shortcuts[0]?.rows[0], [{ key: 'Scroll ↕' }]);
+        navSetting.set('classic');
+        await timeline.updateComplete;
+        assert.isFalse(radios[0].checked);
+        assert.isTrue(radios[1].checked);
+        assert.deepEqual(dialog.data.shortcuts[0]?.rows[0], [{ key: 'Scroll ↕' }]);
+    });
+    describe('views', () => {
+        it('renders settings pane checkboxes and file input in DEFAULT_SETTINGS_PANE_VIEW', () => {
+            const host = new UI.Widget.Widget();
+            host.markAsRoot();
+            renderElementIntoDOM(host, { allowMultipleChildren: true });
+            const output = {};
+            const boolSetting = Common.Settings.Settings.instance().createSetting('test-timeline-bool-setting', true);
+            Timeline.TimelinePanel.DEFAULT_SETTINGS_PANE_VIEW({
+                isNode: false,
+                canRecord: true,
+                uiControlsEnabled: true,
+                showSettingsPane: true,
+                showScreenshots: true,
+                captureSelectorStatsSetting: boolSetting,
+                captureSelectorStatsTitle: 'Enable CSS selector stats (slow)',
+                captureLayersAndPicturesSetting: boolSetting,
+                captureLayersAndPicturesTitle: 'Enable advanced paint instrumentation (slow)',
+                disableCaptureJSProfileSetting: boolSetting,
+                disableCaptureJSProfileTitle: 'Disable JavaScript samples',
+                screenshotCaptureModeTitle: 'Screenshot resolution',
+                selectedScreenshotCaptureMode: 'auto',
+                thirdPartyTracksSetting: boolSetting,
+                thirdPartyTracksTitle: 'Show custom tracks',
+                onScreenshotPresetChange: () => { },
+                onLoadFromFile: () => { },
+            }, output, host.contentElement);
+            const pane = host.contentElement.querySelector('.timeline-settings-pane');
+            assert.isNotNull(pane);
+            assert.isFalse(pane.hidden);
+            assert.lengthOf(pane.querySelectorAll('devtools-checkbox'), 4);
+            assert.isFunction(output.openFileSelector);
+            host.detach();
+        });
+        function renderRightToolbar(overrides = {}) {
+            const target = document.createElement('div');
+            Timeline.TimelinePanel.DEFAULT_RIGHT_TOOLBAR_VIEW({
+                isNode: false,
+                canRecord: true,
+                isLoading: false,
+                settingsToggle: {
+                    toggled: false,
+                    checked: false,
+                    title: 'Capture settings',
+                    onToggle: () => { },
+                },
+                navigationSettingInitialized: true,
+                isNavClassic: false,
+                shortcutsDialogTitle: 'Shortcuts',
+                shortcuts: [],
+                shortcutsDialogOpen: false,
+                onNavRadioChange: () => { },
+                ...overrides,
+            }, undefined, target);
+            return target;
+        }
+        it('renders the shortcuts dialog and settings toggle in DEFAULT_RIGHT_TOOLBAR_VIEW', () => {
+            const target = renderRightToolbar();
+            assert.isNotNull(target.querySelector('devtools-shortcut-dialog'));
+            const toggle = target.querySelector('devtools-button');
+            assert.exists(toggle);
+            assert.isTrue(toggle.classList.contains('timeline-settings-toggle'));
+            assert.isFalse(toggle.toggled);
+            assert.strictEqual(toggle.accessibleLabel, 'Capture settings');
+        });
+        it('reflects settings toggle state in DEFAULT_RIGHT_TOOLBAR_VIEW', () => {
+            const onToggle = sinon.spy();
+            const target = renderRightToolbar({
+                isLoading: true,
+                settingsToggle: { toggled: true, checked: true, title: 'CPU throttling is enabled', onToggle },
+            });
+            const toggle = target.querySelector('devtools-button');
+            assert.exists(toggle);
+            assert.isTrue(toggle.classList.contains('timeline-settings-toggle'));
+            assert.isTrue(toggle.toggled);
+            assert.isTrue(toggle.disabled);
+            assert.strictEqual(toggle.accessibleLabel, 'CPU throttling is enabled');
+        });
+        it('calls onToggle when the settings toggle is clicked in DEFAULT_RIGHT_TOOLBAR_VIEW', () => {
+            const onToggle = sinon.spy();
+            const target = renderRightToolbar({
+                settingsToggle: { toggled: false, checked: false, title: 'Capture settings', onToggle },
+            });
+            const toggle = target.querySelector('devtools-button');
+            assert.exists(toggle);
+            assert.isTrue(toggle.classList.contains('timeline-settings-toggle'));
+            toggle.click();
+            sinon.assert.calledOnce(onToggle);
+        });
+        it('omits the settings toggle when there is none in DEFAULT_RIGHT_TOOLBAR_VIEW', () => {
+            const target = renderRightToolbar({ settingsToggle: null });
+            assert.isNull(target.querySelector('.timeline-settings-toggle'));
+        });
+        it('calls onNavRadioChange when a navigation radio changes in DEFAULT_RIGHT_TOOLBAR_VIEW', () => {
+            const onNavRadioChange = sinon.spy();
+            const target = renderRightToolbar({ onNavRadioChange });
+            const radios = target.querySelectorAll('input[type="radio"]');
+            assert.lengthOf(radios, 2);
+            radios[1].dispatchEvent(new Event('change'));
+            sinon.assert.calledOnceWithExactly(onNavRadioChange, 'classic');
+        });
     });
 });
 //# sourceMappingURL=TimelinePanel.test.js.map

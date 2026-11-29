@@ -258,6 +258,10 @@ var UIStrings = {
    */
   network: "Network",
   /**
+   * @description Column header for the number of frames nested under each ad iframe (at any depth) in the ad iframes table in the ads view of the Application panel.
+   */
+  subframes: "Subframes",
+  /**
    * @description Accessible name for the ad iframes table in the ads view of the Application panel.
    */
   adIframes: "Ad iframes",
@@ -468,6 +472,7 @@ var DEFAULT_VIEW = (input, output, target) => {
               <th id="initialOrigin" weight="2" sortable>${i18nString(UIStrings.initialOrigin)}</th>
               <th id="cpuTime" weight="1" sortable type="numeric">${i18nString(UIStrings.cpu)}</th>
               <th id="networkBytes" weight="1" sortable type="numeric">${i18nString(UIStrings.network)}</th>
+              <th id="subframeCount" weight="1" sortable type="numeric">${i18nString(UIStrings.subframes)}</th>
             </tr>
             ${repeat(input.adFrames, (frame) => frame.frameId, (frame) => html`
               <tr
@@ -476,6 +481,7 @@ var DEFAULT_VIEW = (input, output, target) => {
                 <td title=${frame.initialOrigin}>${frame.initialOrigin}</td>
                 <td title=${frame.cpuTime} data-value=${frame.rawCpuTime}>${frame.cpuTime}</td>
                 <td title=${frame.networkBytes} data-value=${frame.rawNetworkBytes}>${frame.networkBytes}</td>
+                <td title=${frame.subframeCount}>${frame.subframeCount}</td>
               </tr>
             `)}
           </table>
@@ -570,6 +576,7 @@ var AdsView = class extends UI.Widget.Widget {
   #isPolling = false;
   #pollSessionId = 0;
   #view;
+  #isListeningForPrimaryPageChanges = false;
   #adFrames = /* @__PURE__ */ new Map();
   // Maps an ad frame ID to its resolved owner element, or null if it has none
   // or couldn't be resolved.
@@ -597,23 +604,27 @@ var AdsView = class extends UI.Widget.Widget {
   }
   wasShown() {
     super.wasShown();
+    this.#listenForPrimaryPageChanges();
     this.#startPolling();
+  }
+  willHide() {
+    this.#stopPolling();
+    super.willHide();
+  }
+  // The backend starts over when the primary page changes, and a change that
+  // the view misses can't be detected later. So the view has to listen while
+  // it has data, even when hidden.
+  #listenForPrimaryPageChanges() {
+    if (this.#isListeningForPrimaryPageChanges) {
+      return;
+    }
+    this.#isListeningForPrimaryPageChanges = true;
     SDK.TargetManager.TargetManager.instance().addModelListener(
       SDK.ResourceTreeModel.ResourceTreeModel,
       SDK.ResourceTreeModel.Events.PrimaryPageChanged,
       this.#onPrimaryPageChanged,
       this
     );
-  }
-  willHide() {
-    this.#stopPolling();
-    SDK.TargetManager.TargetManager.instance().removeModelListener(
-      SDK.ResourceTreeModel.ResourceTreeModel,
-      SDK.ResourceTreeModel.Events.PrimaryPageChanged,
-      this.#onPrimaryPageChanged,
-      this
-    );
-    super.willHide();
   }
   #startPolling() {
     if (this.#isPolling) {
@@ -638,31 +649,45 @@ var AdsView = class extends UI.Widget.Widget {
     if (target) {
       const adsAgent = target.adsAgent();
       if (adsAgent) {
-        const [metricsResponse, scriptsResponse] = await Promise.all([
-          adsAgent.invoke_getAdMetrics(),
-          adsAgent.invoke_getAdScripts()
+        await Promise.all([
+          adsAgent.invoke_getAdMetrics().then((response) => this.#onAdMetricsResponse(response, target)),
+          adsAgent.invoke_getAdScripts().then((response) => this.#onAdScriptsResponse(response, target))
         ]);
-        if (!this.#isPolling || this.#pollSessionId !== sessionId) {
-          return;
-        }
-        let needsUpdate = false;
-        if (!metricsResponse.getError()) {
-          this.#currentMetrics = metricsResponse.metrics;
-          this.#processAdFrames(metricsResponse.metrics);
-          needsUpdate = true;
-        }
-        if (!scriptsResponse.getError()) {
-          this.#processAdScripts(scriptsResponse.newScripts || []);
-          needsUpdate = true;
-        }
-        if (needsUpdate) {
-          this.requestUpdate();
-        }
       }
     }
     if (this.#isPolling && this.#pollSessionId === sessionId) {
       this.#pollTimer = window.setTimeout(() => this.#pollMetrics(sessionId), 500);
     }
+  }
+  #onAdMetricsResponse(response, target) {
+    if (response.getError() || !this.#isPrimaryPageTarget(target) || this.#isForPreviousPage(response.metrics)) {
+      return;
+    }
+    this.#currentMetrics = response.metrics;
+    this.#processAdFrames(response.metrics);
+    this.#onDataChanged();
+  }
+  #onAdScriptsResponse(response, target) {
+    if (response.getError() || !this.#isPrimaryPageTarget(target)) {
+      return;
+    }
+    this.#processAdScripts(response.newScripts || []);
+    this.#onDataChanged();
+  }
+  // The primary page can move to another target while a request is in flight,
+  // e.g. when a prerendered page is activated.
+  #isPrimaryPageTarget(target) {
+    return target === SDK.TargetManager.TargetManager.instance().primaryPageTarget();
+  }
+  // Right after a page change, the browser can still answer for the previous
+  // page. That shows in an update without the initial origin for a frame that
+  // the view doesn't know, as a frame's first update always has the origin.
+  #isForPreviousPage(metrics) {
+    return (metrics.updateAdFrames || []).some((frame) => frame.initialOrigin === void 0 && !this.#adFrames.has(frame.frameId));
+  }
+  #onDataChanged() {
+    this.#listenForPrimaryPageChanges();
+    this.requestUpdate();
   }
   #processAdFrames(metrics) {
     for (const frameId of metrics.removeAdFrames || []) {
@@ -764,6 +789,24 @@ var AdsView = class extends UI.Widget.Widget {
     }
     return void 0;
   }
+  // Returns the number of frames nested under each ad frame at any depth,
+  // derived from the frame tree that DevTools already tracks. A frame only
+  // knows its children within its own target, so this walks up from every
+  // frame instead: `parentFrame()` also crosses target boundaries (OOPIFs).
+  #computeSubframeCounts() {
+    const subframeCounts = /* @__PURE__ */ new Map();
+    if (this.#adFrames.size === 0) {
+      return subframeCounts;
+    }
+    for (const frame of SDK.FrameManager.FrameManager.instance().getAllFrames()) {
+      for (let ancestor = frame.parentFrame(); ancestor; ancestor = ancestor.parentFrame()) {
+        if (this.#adFrames.has(ancestor.id)) {
+          subframeCounts.set(ancestor.id, (subframeCounts.get(ancestor.id) ?? 0) + 1);
+        }
+      }
+    }
+    return subframeCounts;
+  }
   // Offers the same "Show iframe details" item as the context menu of an
   // <iframe> node in the Elements panel.
   #populateAdFrameContextMenu(contextMenu, frameId) {
@@ -804,10 +847,20 @@ var AdsView = class extends UI.Widget.Widget {
     this.#urlToLinkElement.clear();
     this.#reconstructedProvenance.clear();
     this.requestUpdate();
+    if (!this.isShowing()) {
+      this.#isListeningForPrimaryPageChanges = false;
+      SDK.TargetManager.TargetManager.instance().removeModelListener(
+        SDK.ResourceTreeModel.ResourceTreeModel,
+        SDK.ResourceTreeModel.Events.PrimaryPageChanged,
+        this.#onPrimaryPageChanged,
+        this
+      );
+    }
   }
   performUpdate() {
     const target = SDK.TargetManager.TargetManager.instance().primaryPageTarget();
     const debuggerModel = target?.model(SDK.DebuggerModel.DebuggerModel);
+    const subframeCounts = this.#computeSubframeCounts();
     const adFramesArray = [];
     for (const [frameId, frame] of this.#adFrames) {
       const ownerNode = this.#adIframeOwners.get(frameId);
@@ -820,7 +873,8 @@ var AdsView = class extends UI.Widget.Widget {
         cpuTime: formatCpu(frame.cpuTime),
         rawCpuTime: frame.cpuTime ?? -1,
         networkBytes: formatNetwork(frame.networkBytes),
-        rawNetworkBytes: frame.networkBytes ?? -1
+        rawNetworkBytes: frame.networkBytes ?? -1,
+        subframeCount: subframeCounts.get(frameId) ?? 0
       });
     }
     for (const scriptId of this.#unresolvedScriptIds) {
@@ -1436,6 +1490,7 @@ var Audits;
     InspectorIssueCode2["EmailVerificationRequestIssue"] = "EmailVerificationRequestIssue";
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
+    InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -2065,6 +2120,7 @@ var Network;
     ResourceType2["CSPViolationReport"] = "CSPViolationReport";
     ResourceType2["Preflight"] = "Preflight";
     ResourceType2["FedCM"] = "FedCM";
+    ResourceType2["EmailVerification"] = "EmailVerification";
     ResourceType2["Other"] = "Other";
   })(ResourceType = Network2.ResourceType || (Network2.ResourceType = {}));
   let ErrorReason;
@@ -2242,6 +2298,7 @@ var Network;
     InitiatorType2["SignedExchange"] = "SignedExchange";
     InitiatorType2["Preflight"] = "preflight";
     InitiatorType2["FedCM"] = "FedCM";
+    InitiatorType2["EmailVerification"] = "EmailVerification";
     InitiatorType2["Other"] = "other";
   })(InitiatorType = Network2.InitiatorType || (Network2.InitiatorType = {}));
   let SetCookieBlockedReason;
@@ -3146,6 +3203,7 @@ var Preload;
     PrerenderFinalStatus2["CrossDocumentRestart"] = "CrossDocumentRestart";
     PrerenderFinalStatus2["PrefetchFailedCrossOriginSubframe"] = "PrefetchFailedCrossOriginSubframe";
     PrerenderFinalStatus2["UnexpectedMainFrameNavigation"] = "UnexpectedMainFrameNavigation";
+    PrerenderFinalStatus2["AudioOutput"] = "AudioOutput";
   })(PrerenderFinalStatus = Preload2.PrerenderFinalStatus || (Preload2.PrerenderFinalStatus = {}));
   let PreloadingStatus;
   ((PreloadingStatus2) => {
@@ -4062,11 +4120,10 @@ var UIStrings2 = {
    * @description Description text in the back/forward cache view of the Application panel explaining why a page could not be restored from the back/forward cache.
    */
   injectedStyleSheet: "Pages that a `StyleSheet` is injected into by extensions aren\u2019t currently eligible for back/forward cache",
-  // TODO(tluk): Please provide meaningful description.
   /**
    * @description Description text in the back/forward cache view of the Application panel explaining why a page could not be restored from the back/forward cache.
    */
-  contentDiscarded: "Undefined",
+  contentDiscarded: "The page couldn\u2019t be restored from back/forward cache because Chrome discarded the page",
   /**
    * @description Description text in the back/forward cache view of the Application panel explaining why a page could not be restored from the back/forward cache.
    */

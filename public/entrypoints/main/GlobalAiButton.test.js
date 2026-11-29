@@ -13,6 +13,9 @@ import * as Main from './main.js';
 const CLICK_COUNT_LIMIT = 2;
 const DELAY_BEFORE_PROMOTION_COLLAPSE_IN_MS = 5000;
 const { GlobalAiButton } = Main.GlobalAiButton;
+function getClickCountSetting() {
+    return Common.Settings.Settings.instance().createSetting('global-ai-button-click-count', 0, "Synced" /* Common.Settings.SettingStorageType.SYNCED */);
+}
 describe('GlobalAiButton', () => {
     before(async () => {
         await initializeGlobalVars();
@@ -22,7 +25,7 @@ describe('GlobalAiButton', () => {
     });
     let clock;
     beforeEach(() => {
-        Common.Settings.Settings.instance().settingForTest('global-ai-button-click-count').set(0);
+        getClickCountSetting().set(0);
     });
     async function createWidget() {
         const view = createViewFunctionStub(GlobalAiButton);
@@ -52,7 +55,7 @@ describe('GlobalAiButton', () => {
         });
         it('shows freestyler in drawer and increases click count', async () => {
             const { view } = await createWidget();
-            const setting = Common.Settings.Settings.instance().settingForTest('global-ai-button-click-count');
+            const setting = getClickCountSetting();
             setting.set(0);
             view.input.onClick();
             sinon.assert.calledOnceWithExactly(showViewStub, 'freestyler', 'drawer-view');
@@ -102,7 +105,7 @@ describe('GlobalAiButton', () => {
                 },
             });
             clock = sinon.useFakeTimers({ now: new Date('2025-01-01'), toFake: ['setTimeout', 'Date'] });
-            Common.Settings.Settings.instance().settingForTest('global-ai-button-click-count').set(CLICK_COUNT_LIMIT - 1);
+            getClickCountSetting().set(CLICK_COUNT_LIMIT - 1);
             const { view } = await createWidget();
             assert.strictEqual(view.input.state, Main.GlobalAiButton.GlobalAiButtonState.PROMOTION);
         });
@@ -113,7 +116,7 @@ describe('GlobalAiButton', () => {
                 },
             });
             clock = sinon.useFakeTimers({ now: new Date('2025-01-01'), toFake: ['setTimeout', 'Date'] });
-            Common.Settings.Settings.instance().settingForTest('global-ai-button-click-count').set(CLICK_COUNT_LIMIT - 1);
+            getClickCountSetting().set(CLICK_COUNT_LIMIT - 1);
             const { view } = await createWidget();
             clock.tick(DELAY_BEFORE_PROMOTION_COLLAPSE_IN_MS);
             const finalInput = await view.nextInput;
@@ -126,7 +129,7 @@ describe('GlobalAiButton', () => {
                 },
             });
             clock = sinon.useFakeTimers({ now: new Date('2025-01-01'), toFake: ['setTimeout', 'Date'] });
-            Common.Settings.Settings.instance().settingForTest('global-ai-button-click-count').set(CLICK_COUNT_LIMIT - 1);
+            getClickCountSetting().set(CLICK_COUNT_LIMIT - 1);
             const { view } = await createWidget();
             assert.strictEqual(view.input.state, Main.GlobalAiButton.GlobalAiButtonState.DEFAULT);
         });
@@ -140,7 +143,7 @@ describe('GlobalAiButton', () => {
                 now: new Date('2026-10-01'), // After 2026-09-30
                 toFake: ['setTimeout', 'Date'],
             });
-            Common.Settings.Settings.instance().settingForTest('global-ai-button-click-count').set(CLICK_COUNT_LIMIT - 1);
+            getClickCountSetting().set(CLICK_COUNT_LIMIT - 1);
             const { view } = await createWidget();
             assert.strictEqual(view.input.state, Main.GlobalAiButton.GlobalAiButtonState.DEFAULT);
         });
@@ -151,7 +154,7 @@ describe('GlobalAiButton', () => {
                 },
             });
             clock = sinon.useFakeTimers({ now: new Date('2025-01-01'), toFake: ['setTimeout', 'Date'] });
-            Common.Settings.Settings.instance().settingForTest('global-ai-button-click-count').set(CLICK_COUNT_LIMIT);
+            getClickCountSetting().set(CLICK_COUNT_LIMIT);
             const { view } = await createWidget();
             assert.strictEqual(view.input.state, Main.GlobalAiButton.GlobalAiButtonState.DEFAULT);
         });
@@ -169,7 +172,7 @@ describe('GlobalAiButton', () => {
                 },
             });
             clock = sinon.useFakeTimers({ now: new Date('2025-01-01'), toFake: ['setTimeout', 'Date'] });
-            Common.Settings.Settings.instance().settingForTest('global-ai-button-click-count').set(CLICK_COUNT_LIMIT - 1);
+            getClickCountSetting().set(CLICK_COUNT_LIMIT - 1);
             const { view } = await createWidget();
             assert.strictEqual(view.input.state, Main.GlobalAiButton.GlobalAiButtonState.PROMOTION);
             // Simulate hovering over the toolbar.

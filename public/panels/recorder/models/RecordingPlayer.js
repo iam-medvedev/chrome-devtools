@@ -7,7 +7,7 @@ import * as Common from '../../../core/common/common.js';
 import * as SDK from '../../../core/sdk/sdk.js';
 import * as PuppeteerService from '../../../services/puppeteer/puppeteer.js';
 import * as PuppeteerReplay from '../../../third_party/puppeteer-replay/puppeteer-replay.js';
-import { NavigationGuard } from './NavigationGuard.js';
+import { isDevToolsUrl, NavigationGuard } from './NavigationGuard.js';
 export var PlayRecordingSpeed;
 (function (PlayRecordingSpeed) {
     PlayRecordingSpeed["NORMAL"] = "normal";
@@ -29,7 +29,7 @@ export var ReplayResult;
 export const defaultTimeout = 5000; // ms
 function isPageTarget(target) {
     // Treat DevTools targets as page targets too.
-    return (Common.ParsedURL.schemeIs(target.url, 'devtools:') || target.type === 'page' ||
+    return (isDevToolsUrl(target.url) || target.type === 'page' ||
         target.type === 'background_page' || target.type === 'webview');
 }
 function checkNavigationUrl(url) {
@@ -91,7 +91,13 @@ export class RecordingPlayer extends Common.ObjectWrapper.ObjectWrapper {
         if (!connection) {
             throw new Error('Expected root target to have a router');
         }
-        const mainTargetId = await childTargetManager.getParentTargetId();
+        // Get the target info before Puppeteer connects. If the command fails,
+        // there is no Puppeteer connection to disconnect.
+        const targetInfo = await childTargetManager.getTargetInfo();
+        if (!targetInfo) {
+            throw new Error('Could not get the target info of the primary page target');
+        }
+        const mainTargetId = targetInfo.targetId;
         const rootTargetId = await rootChildTargetManager.getParentTargetId();
         const { sessionId } = await rootTarget.targetAgent().invoke_attachToTarget({ targetId: rootTargetId, flatten: true });
         const { page, browser, puppeteerConnection } = await PuppeteerService.PuppeteerConnection.PuppeteerConnectionHelper.connectPuppeteerToConnectionViaTab({
@@ -119,7 +125,12 @@ export class RecordingPlayer extends Common.ObjectWrapper.ObjectWrapper {
             void puppeteerConnection._createSession(targetInfo, 
             /* emulateAutoAttach= */ true);
         });
-        return { page, browser, connection: puppeteerConnection };
+        return {
+            page,
+            browser,
+            connection: puppeteerConnection,
+            targetUrl: targetInfo.url,
+        };
     }
     static async disconnectPuppeteer(browser) {
         try {
@@ -143,10 +154,17 @@ export class RecordingPlayer extends Common.ObjectWrapper.ObjectWrapper {
                     await client.send('Emulation.setAutomationOverride', { enabled: false });
                 }
             }
-            await browser.disconnect();
         }
         catch (err) {
             console.error('Error disconnecting Puppeteer', err.message);
+        }
+        finally {
+            try {
+                await browser.disconnect();
+            }
+            catch (err) {
+                console.error('Error disconnecting Puppeteer', err.message);
+            }
         }
     }
     async stop() {
@@ -176,10 +194,11 @@ export class RecordingPlayer extends Common.ObjectWrapper.ObjectWrapper {
         this.breakpointIndexes = breakpointIndexes;
     }
     async play() {
-        const { page, browser, connection } = await RecordingPlayer.connectPuppeteer();
+        const { page, browser, connection, targetUrl } = await RecordingPlayer.connectPuppeteer();
+        const isDevToolsTarget = isDevToolsUrl(targetUrl);
         this.aborted = false;
         const player = this;
-        const guard = new NavigationGuard(this.userFlow, page.url(), () => {
+        const guard = new NavigationGuard(this.userFlow, targetUrl, () => {
             // The step in progress must not send more input, because the page can
             // be at an origin that is not in the recording.
             if (guard.error) {
@@ -222,8 +241,8 @@ export class RecordingPlayer extends Common.ObjectWrapper.ObjectWrapper {
                 }
                 // When replaying on a DevTools target we skip setViewport and navigate steps
                 // because navigation and viewport changes are not supported there.
-                if (Common.ParsedURL.schemeIs(page?.url(), 'devtools:') &&
-                    (step.type === 'setViewport' || step.type === 'navigate')) {
+                // Note: the renderer controls `page.url()`, thus this check must not use it.
+                if (isDevToolsTarget && (step.type === 'setViewport' || step.type === 'navigate')) {
                     return;
                 }
                 if (step.type === 'navigate') {
@@ -257,7 +276,8 @@ export class RecordingPlayer extends Common.ObjectWrapper.ObjectWrapper {
         let error;
         try {
             // The guard checks the frames that the inspected page has now only if a
-            // step can send input to the page before the page navigates.
+            // step can send input to the page, or to a frame of the page, before
+            // the page navigates.
             await guard.guardPage(page, /* checkExistingFrames= */ false);
             this.#runner = await PuppeteerReplay.createRunner(this.userFlow, extension);
             // `run()` resets the abort state of the runner.

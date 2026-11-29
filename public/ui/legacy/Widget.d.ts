@@ -36,6 +36,7 @@ export declare class WidgetElement<WidgetT extends AnyWidget> extends HTMLElemen
     onConnect?: () => void;
     getWidget(): WidgetT | undefined;
     controlsChildWidget(_child: HTMLElement): boolean;
+    resizerElement(): Element;
     connectedCallback(): void;
     disconnectedCallback(): void;
     appendChild<T extends Node>(child: T): T;
@@ -134,6 +135,7 @@ export declare class Widget<ContentTypeT extends HTMLElement | DocumentFragment 
      */
     static get(node: Node): Widget | undefined;
     static get allUpdatesComplete(): Promise<void>;
+    static flushPendingUpdatesForTesting(): Promise<void>;
     static getOrCreateWidget(element: HTMLElement): Widget;
     get contentElement(): ContentTypeT;
     protected set contentElement(contentElement: ContentTypeT);

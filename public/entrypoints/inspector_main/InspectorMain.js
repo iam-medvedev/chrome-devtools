@@ -93,7 +93,7 @@ export class InspectorMainImpl {
         new BackendSettingsSync();
         new MobileThrottling.NetworkPanelIndicator.NetworkPanelIndicator();
         Host.InspectorFrontendHost.InspectorFrontendHostInstance.events.addEventListener(Host.InspectorFrontendHostAPI.Events.ReloadInspectedPage, ({ data: hard }) => {
-            SDK.ResourceTreeModel.ResourceTreeModel.reloadAllPages(SDK.TargetManager.TargetManager.instance(), hard);
+            SDK.ResourceTreeModel.ResourceTreeModel.reloadAllPages(SDK.TargetManager.TargetManager.instance(), hard, undefined, /* checkForRepost */ true);
         });
     }
 }
@@ -101,10 +101,10 @@ export class ReloadActionDelegate {
     handleAction(_context, actionId) {
         switch (actionId) {
             case 'inspector-main.reload':
-                SDK.ResourceTreeModel.ResourceTreeModel.reloadAllPages(SDK.TargetManager.TargetManager.instance(), false);
+                SDK.ResourceTreeModel.ResourceTreeModel.reloadAllPages(SDK.TargetManager.TargetManager.instance(), false, undefined, /* checkForRepost */ true);
                 return true;
             case 'inspector-main.hard-reload':
-                SDK.ResourceTreeModel.ResourceTreeModel.reloadAllPages(SDK.TargetManager.TargetManager.instance(), true);
+                SDK.ResourceTreeModel.ResourceTreeModel.reloadAllPages(SDK.TargetManager.TargetManager.instance(), true, undefined, /* checkForRepost */ true);
                 return true;
         }
         return false;

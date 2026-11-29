@@ -10,9 +10,12 @@ import * as Root from '../root/root.js';
 import * as TextUtils from '../text_utils/text_utils.js';
 import { Cookie } from './Cookie.js';
 import { DirectSocketChunkType, DirectSocketStatus, DirectSocketType, Events as NetworkRequestEvents, NetworkRequest, } from './NetworkRequest.js';
+import { ResourceTreeModel } from './ResourceTreeModel.js';
 import { RuntimeModel } from './RuntimeModel.js';
 import { SDKModel } from './SDKModel.js';
 import { cacheDisabledSettingDescriptor, customNetworkConditionsSettingDescriptor, monitoringXHREnabledSettingDescriptor, preserveNetworkLogSettingDescriptor, requestBlockingEnabledSettingDescriptor, } from './SDKSettings.js';
+import { SecurityOrigin } from './SecurityOrigin.js';
+import { Type } from './Target.js';
 import { TargetManager } from './TargetManager.js';
 const UIStrings = {
     /**
@@ -101,6 +104,7 @@ const str_ = i18n.i18n.registerUIStrings('core/sdk/NetworkManager.ts', UIStrings
 const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
 const i18nLazyString = i18n.i18n.getLazilyComputedLocalizedString.bind(undefined, str_);
 const requestToManagerMap = new WeakMap();
+const requestToExecutionContextMap = new WeakMap();
 /** Resource types eligible for resend with full fidelity. */
 const FULL_FIDELITY_RESEND_TYPES = new Set([
     Common.ResourceType.resourceTypes.XHR,
@@ -217,21 +221,28 @@ export class NetworkManager extends SDKModel {
         if (!runtimeModel) {
             return;
         }
-        // Resolve execution context: prefer the frame's default context.
+        // Resolve execution context: require the exact issuing execution context on frame targets
+        // (mirroring Network.replayXHR). For non-frame targets (e.g. workers), fall back to the
+        // default context only when its origin matches the non-opaque initiator origin.
         let executionContext = null;
-        const frameId = request.frameId;
-        if (frameId) {
-            executionContext = runtimeModel.executionContexts().find(ctx => ctx.frameId === frameId && ctx.isDefault) ?? null;
+        const capturedContext = requestToExecutionContextMap.get(request);
+        if (capturedContext) {
+            executionContext = runtimeModel.executionContexts().find(ctx => ctx.uniqueId === capturedContext.uniqueId &&
+                ctx.origin === capturedContext.origin) ??
+                null;
         }
-        const usesFallbackContext = !executionContext;
-        if (!executionContext) {
-            executionContext = runtimeModel.defaultExecutionContext();
+        else if (target.type() !== Type.FRAME) {
+            const requestOrigin = request.initiatorSecurityOrigin();
+            if (!requestOrigin.isOpaque()) {
+                const defaultContext = runtimeModel.defaultExecutionContext();
+                if (defaultContext && requestOrigin.isSameOriginWith(SecurityOrigin.create(defaultContext.origin))) {
+                    executionContext = defaultContext;
+                }
+            }
         }
         if (!executionContext) {
+            runtimeModel.target().targetManager().getConsole().error(`Resend failed for ${request.url()}: the original execution context is no longer available.`);
             return;
-        }
-        if (usesFallbackContext) {
-            runtimeModel.target().targetManager().getConsole().warn('Resend: original execution context unavailable, using top-level context.');
         }
         // Build the fetch expression.
         const method = request.requestMethod;
@@ -251,6 +262,10 @@ export class NetworkManager extends SDKModel {
             headers.push([name, value]);
         }
         const body = await request.requestFormData();
+        if (runtimeModel.executionContext(executionContext.id) !== executionContext) {
+            runtimeModel.target().targetManager().getConsole().error(`Resend failed for ${url}: the original execution context is no longer available.`);
+            return;
+        }
         const fetchOptions = {
             method,
             headers,
@@ -461,6 +476,9 @@ export class NetworkManager extends SDKModel {
     }
     requestForURL(url) {
         return this.dispatcher.requestForURL(url);
+    }
+    requestsForURL(url) {
+        return this.dispatcher.requestsForURL(url);
     }
     requestForId(id) {
         return this.dispatcher.requestForId(id);
@@ -762,6 +780,16 @@ export class NetworkDispatcher {
     requestForURL(url) {
         return this.#requestsByURL.get(url) || null;
     }
+    requestsForURL(url) {
+        const urlWithoutHash = Common.ParsedURL.ParsedURL.urlWithoutHash(url);
+        const result = [];
+        for (const request of this.#requestsById.values()) {
+            if (Common.ParsedURL.ParsedURL.urlWithoutHash(request.url()) === urlWithoutHash) {
+                result.push(request);
+            }
+        }
+        return result;
+    }
     requestForLoaderId(loaderId) {
         return this.#requestsByLoaderId.get(loaderId) ||
             this.#multitargetNetworkManager.inflightMainResourceRequests.get(loaderId) || null;
@@ -835,6 +863,7 @@ export class NetworkDispatcher {
                 networkRequest.setRenderBlockingBehavior(renderBlockingBehavior);
             }
             requestToManagerMap.set(networkRequest, this.#manager);
+            this.#recordExecutionContext(networkRequest, frameId ?? null);
         }
         networkRequest.setCacheDisabled(this.#manager.target().targetManager().settings.resolve(cacheDisabledSettingDescriptor).get());
         networkRequest.hasNetworkData = true;
@@ -1067,6 +1096,44 @@ export class NetworkDispatcher {
         }
         return builder;
     }
+    #recordExecutionContext(networkRequest, frameId) {
+        const target = this.#manager.target();
+        const runtimeModel = target.model(RuntimeModel);
+        if (!runtimeModel) {
+            return;
+        }
+        let context = null;
+        let hasVerifiedLoaderId = false;
+        if (frameId) {
+            const frame = target.model(ResourceTreeModel)?.frameForId(frameId);
+            if (frame?.loaderId && networkRequest.loaderId) {
+                if (frame.loaderId !== networkRequest.loaderId) {
+                    return;
+                }
+                hasVerifiedLoaderId = true;
+            }
+            context = runtimeModel.executionContexts().find(ctx => ctx.frameId === frameId && ctx.isDefault) ?? null;
+        }
+        else if (target.type() !== Type.FRAME) {
+            context = runtimeModel.defaultExecutionContext();
+        }
+        if (!context?.uniqueId) {
+            return;
+        }
+        const requestOrigin = networkRequest.initiatorSecurityOrigin();
+        const contextOrigin = SecurityOrigin.create(context.origin);
+        if (!requestOrigin.isOpaque() && !contextOrigin.isOpaque()) {
+            if (!requestOrigin.isSameOriginWith(contextOrigin)) {
+                return;
+            }
+        }
+        else if (frameId && !hasVerifiedLoaderId) {
+            // When either origin is opaque (e.g. sandboxed iframe or about:blank/srcdoc),
+            // require loaderId to confirm the request and context belong to the same load.
+            return;
+        }
+        requestToExecutionContextMap.set(networkRequest, { uniqueId: context.uniqueId, origin: context.origin });
+    }
     appendRedirect(requestId, time, redirectURL) {
         const originalNetworkRequest = this.#requestsById.get(requestId);
         if (!originalNetworkRequest) {
@@ -1080,6 +1147,10 @@ export class NetworkDispatcher {
         this.finishNetworkRequest(originalNetworkRequest, time, -1);
         const newNetworkRequest = NetworkRequest.create(requestId, redirectURL, originalNetworkRequest.documentURL, originalNetworkRequest.frameId, originalNetworkRequest.loaderId, originalNetworkRequest.initiator(), originalNetworkRequest.hasUserGesture() ?? undefined, this.#manager.target().targetManager().getConsole());
         requestToManagerMap.set(newNetworkRequest, this.#manager);
+        const capturedContext = requestToExecutionContextMap.get(originalNetworkRequest);
+        if (capturedContext) {
+            requestToExecutionContextMap.set(newNetworkRequest, capturedContext);
+        }
         newNetworkRequest.setRedirectSource(originalNetworkRequest);
         originalNetworkRequest.setRedirectDestination(newNetworkRequest);
         return newNetworkRequest;
@@ -1107,6 +1178,7 @@ export class NetworkDispatcher {
             this.#requestIdToExtraInfoBuilder.set(requestId, builder);
         }
         requestToManagerMap.set(request, this.#manager);
+        requestToExecutionContextMap.delete(request);
         return request;
     }
     startNetworkRequest(networkRequest, originalRequest) {
@@ -1822,7 +1894,7 @@ export class MultitargetNetworkManager extends Common.ObjectWrapper.ObjectWrappe
     #requestConditions;
     #urlsForRequestInterceptor = new Platform.MapUtilities.Multimap();
     #extraHeaders;
-    #customUserAgent;
+    #customUserAgent = { agent: '', enabled: false };
     #isBlocking = false;
     constructor(targetManager) {
         super();
@@ -1954,8 +2026,26 @@ export class MultitargetNetworkManager extends Common.ObjectWrapper.ObjectWrappe
             void agent.invoke_setExtraHTTPHeaders({ headers: this.#extraHeaders });
         }
     }
+    customUserAgent() {
+        return this.#customUserAgent.agent;
+    }
+    customUserAgentEnabled() {
+        return this.#customUserAgent.enabled;
+    }
+    setCustomUserAgentEnabled(enabled) {
+        if (this.#customUserAgent.enabled === enabled) {
+            return;
+        }
+        this.#customUserAgent.enabled = enabled;
+        if (!enabled) {
+            this.#customUserAgent.agent = '';
+            this.#userAgentMetadataOverride = null;
+            this.updateUserAgentOverride();
+        }
+        this.dispatchEventToListeners("CustomUserAgentChanged" /* MultitargetNetworkManager.Events.CUSTOM_USER_AGENT_CHANGED */);
+    }
     currentUserAgent() {
-        return this.#customUserAgent ? this.#customUserAgent : this.#userAgentOverride;
+        return this.#customUserAgent.agent ? this.#customUserAgent.agent : this.#userAgentOverride;
     }
     updateUserAgentOverride() {
         const userAgent = this.currentUserAgent();
@@ -1966,7 +2056,7 @@ export class MultitargetNetworkManager extends Common.ObjectWrapper.ObjectWrappe
     setUserAgentOverride(userAgent, userAgentMetadataOverride) {
         const uaChanged = (this.#userAgentOverride !== userAgent);
         this.#userAgentOverride = userAgent;
-        if (!this.#customUserAgent) {
+        if (!this.#customUserAgent.agent) {
             this.#userAgentMetadataOverride = userAgentMetadataOverride;
             this.updateUserAgentOverride();
         }
@@ -1978,9 +2068,16 @@ export class MultitargetNetworkManager extends Common.ObjectWrapper.ObjectWrappe
         }
     }
     setCustomUserAgentOverride(userAgent, userAgentMetadataOverride = null) {
-        this.#customUserAgent = userAgent;
+        const uaChanged = this.#customUserAgent.agent !== userAgent;
+        this.#customUserAgent.agent = userAgent;
+        if (userAgent) {
+            this.#customUserAgent.enabled = true;
+        }
         this.#userAgentMetadataOverride = userAgentMetadataOverride;
         this.updateUserAgentOverride();
+        if (uaChanged) {
+            this.dispatchEventToListeners("CustomUserAgentChanged" /* MultitargetNetworkManager.Events.CUSTOM_USER_AGENT_CHANGED */);
+        }
     }
     get requestConditions() {
         return this.#requestConditions;
@@ -2067,12 +2164,27 @@ export class MultitargetNetworkManager extends Common.ObjectWrapper.ObjectWrappe
     (function (Events) {
         Events["BLOCKED_PATTERNS_CHANGED"] = "BlockedPatternsChanged";
         Events["CONDITIONS_CHANGED"] = "ConditionsChanged";
+        /** Fired when the custom user agent changes (set from the Network Conditions panel). */
+        Events["CUSTOM_USER_AGENT_CHANGED"] = "CustomUserAgentChanged";
+        /** Fired when the user agent changes (set from device emulation). */
         Events["USER_AGENT_CHANGED"] = "UserAgentChanged";
         Events["INTERCEPTORS_CHANGED"] = "InterceptorsChanged";
         Events["REQUEST_INTERCEPTED"] = "RequestIntercepted";
         Events["REQUEST_FULFILLED"] = "RequestFulfilled";
     })(Events = MultitargetNetworkManager.Events || (MultitargetNetworkManager.Events = {}));
 })(MultitargetNetworkManager || (MultitargetNetworkManager = {}));
+/**
+ * Passed to `Common.Revealer.reveal` to open and highlight the user
+ * agent setting in the Network Conditions drawer.
+ */
+export class RevealableCustomUserAgent {
+}
+/**
+ * Passed to `Common.Revealer.reveal` to open and highlight the
+ * throttling control in the Network panel.
+ */
+export class RevealableNetworkThrottling {
+}
 export class InterceptedRequest {
     #multitargetNetworkManager;
     #fetchAgent;

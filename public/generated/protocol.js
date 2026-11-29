@@ -615,6 +615,7 @@ export var Audits;
         InspectorIssueCode["EmailVerificationRequestIssue"] = "EmailVerificationRequestIssue";
         InspectorIssueCode["LazyLoadImageIssue"] = "LazyLoadImageIssue";
         InspectorIssueCode["WebInstallIssue"] = "WebInstallIssue";
+        InspectorIssueCode["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     })(InspectorIssueCode = Audits.InspectorIssueCode || (Audits.InspectorIssueCode = {}));
     let GetEncodedResponseRequestEncoding;
     (function (GetEncodedResponseRequestEncoding) {
@@ -1414,6 +1415,7 @@ export var Network;
         ResourceType["CSPViolationReport"] = "CSPViolationReport";
         ResourceType["Preflight"] = "Preflight";
         ResourceType["FedCM"] = "FedCM";
+        ResourceType["EmailVerification"] = "EmailVerification";
         ResourceType["Other"] = "Other";
     })(ResourceType = Network.ResourceType || (Network.ResourceType = {}));
     /**
@@ -1634,6 +1636,7 @@ export var Network;
         InitiatorType["SignedExchange"] = "SignedExchange";
         InitiatorType["Preflight"] = "preflight";
         InitiatorType["FedCM"] = "FedCM";
+        InitiatorType["EmailVerification"] = "EmailVerification";
         InitiatorType["Other"] = "other";
     })(InitiatorType = Network.InitiatorType || (Network.InitiatorType = {}));
     /**
@@ -2626,6 +2629,7 @@ export var Preload;
         PrerenderFinalStatus["CrossDocumentRestart"] = "CrossDocumentRestart";
         PrerenderFinalStatus["PrefetchFailedCrossOriginSubframe"] = "PrefetchFailedCrossOriginSubframe";
         PrerenderFinalStatus["UnexpectedMainFrameNavigation"] = "UnexpectedMainFrameNavigation";
+        PrerenderFinalStatus["AudioOutput"] = "AudioOutput";
     })(PrerenderFinalStatus = Preload.PrerenderFinalStatus || (Preload.PrerenderFinalStatus = {}));
     /**
      * Preloading status values, see also PreloadingTriggeringOutcome. This

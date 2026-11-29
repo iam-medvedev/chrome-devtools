@@ -16,6 +16,12 @@ export declare enum Tab {
     LayerViewer = "layer-viewer",
     SelectorStats = "selector-stats"
 }
+export interface TimelineDetailsModel {
+    parsedTrace: Trace.TraceModel.ParsedTrace | null;
+    selectedEvents: Trace.Types.Events.Event[] | null;
+    eventToRelatedInsightsMap: TimelineComponents.RelatedInsightChips.EventToRelatedInsightsMap | null;
+    entityMapper: Trace.EntityMapper.EntityMapper | null;
+}
 interface SelectedRange {
     startTime: Trace.Types.Timing.Milli;
     endTime: Trace.Types.Timing.Milli;
@@ -45,6 +51,7 @@ export declare const SUMMARY_TAB_VIEW: SummaryTabView;
 declare const TimelineDetailsPaneBase: Common.ObjectWrapper.EventMixin<TimelineTreeView.EventTypes, typeof UI.Widget.VBox>;
 export declare class TimelineDetailsPane extends TimelineDetailsPaneBase {
     #private;
+    delegate?: Pick<TimelineModeViewDelegate, 'highlightEvent'>;
     private tabbedPane;
     private readonly defaultDetailsWidget;
     private rangeDetailViews;
@@ -53,6 +60,7 @@ export declare class TimelineDetailsPane extends TimelineDetailsPaneBase {
     private lazySelectorStatsView;
     static makeEventWidget(event: Trace.Types.Events.Event, parsedTrace: Trace.TraceModel.ParsedTrace): TimelineDetailsPane;
     constructor(delegate: Pick<TimelineModeViewDelegate, 'highlightEvent'>, summaryTabView?: SummaryTabView);
+    constructor(element?: HTMLElement, summaryTabView?: SummaryTabView);
     performUpdate(): void;
     wasShown(): void;
     willHide(): void;
@@ -66,12 +74,8 @@ export declare class TimelineDetailsPane extends TimelineDetailsPaneBase {
     private selectorStatsView;
     getDetailsContentElementForTest(): HTMLElement;
     revealEventInTreeView(event: Trace.Types.Events.Event | null): void;
-    setModel(data: {
-        parsedTrace: Trace.TraceModel.ParsedTrace | null;
-        selectedEvents: Trace.Types.Events.Event[] | null;
-        eventToRelatedInsightsMap: TimelineComponents.RelatedInsightChips.EventToRelatedInsightsMap | null;
-        entityMapper: Trace.EntityMapper.EntityMapper | null;
-    }): Promise<void>;
+    set model(data: TimelineDetailsModel);
+    setModel(data: TimelineDetailsModel): Promise<void>;
     /**
      * Updates the UI shown in the Summary tab. If the summary tab is not
      * currently selected, the update is deferred until the tab becomes active.

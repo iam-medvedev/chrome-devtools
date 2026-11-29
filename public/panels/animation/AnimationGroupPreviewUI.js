@@ -66,6 +66,7 @@ const DEFAULT_VIEW = (input, output, target) => {
     render(html `
     <div class="animation-group-preview-ui">
       <button
+        autofocus
         jslog=${VisualLogging.item(`animations.buffer-preview${input.isScrollDrivenAnimationGroup ? '-sda' : ''}`).track({ click: true, resize: true })}
         class=${classes}
         role="option"
@@ -73,14 +74,7 @@ const DEFAULT_VIEW = (input, output, target) => {
         tabindex=${input.isFocusable ? 0 : -1}
         @keydown=${handleKeyDown}
         @click=${input.onSelectAnimationGroup}
-        @animationend=${input.onPreviewAnimationEnd}
-        ${ref(el => {
-        if (el instanceof HTMLElement) {
-            output.focus = () => {
-                el.focus();
-            };
-        }
-    })}>
+        @animationend=${input.onPreviewAnimationEnd}>
           <div class="animation-paused fill"></div>
           <devtools-icon name=${input.isScrollDrivenAnimationGroup ? 'mouse' : 'watch'} class="preview-icon"></devtools-icon>
           <div class="animation-buffer-preview-animation" ${ref(el => {
@@ -107,72 +101,89 @@ const DEFAULT_VIEW = (input, output, target) => {
     // clang-format on
 };
 export class AnimationGroupPreviewUI extends UI.Widget.Widget {
+    label = '';
+    onRemoveAnimationGroup = () => { };
+    onSelectAnimationGroup = () => { };
+    onFocusNextGroup = () => { };
+    onFocusPreviousGroup = () => { };
     #view;
     #viewOutput = {};
-    #config;
+    #animationGroup;
     #previewAnimationDisabled = false;
     #selected = false;
     #paused = false;
     #focusable = false;
-    constructor(config, view = DEFAULT_VIEW) {
-        super();
+    constructor(element, view = DEFAULT_VIEW) {
+        super(element);
         this.#view = view;
-        this.#config = config;
+    }
+    set animationGroup(animationGroup) {
+        if (this.#animationGroup === animationGroup) {
+            return;
+        }
+        this.#animationGroup = animationGroup;
         this.requestUpdate();
     }
-    setSelected(selected) {
+    set selected(selected) {
         if (this.#selected === selected) {
             return;
         }
         this.#selected = selected;
         this.requestUpdate();
     }
-    setPaused(paused) {
+    set paused(paused) {
         if (this.#paused === paused) {
             return;
         }
         this.#paused = paused;
         this.requestUpdate();
     }
-    setFocusable(focusable) {
+    set focusable(focusable) {
         if (this.#focusable === focusable) {
             return;
         }
         this.#focusable = focusable;
         this.requestUpdate();
     }
+    wasShown() {
+        super.wasShown();
+        this.requestUpdate();
+    }
     performUpdate() {
+        const animationGroup = this.#animationGroup;
+        if (!animationGroup) {
+            return;
+        }
         this.#view({
-            isScrollDrivenAnimationGroup: this.#config.animationGroup.isScrollDriven(),
+            isScrollDrivenAnimationGroup: animationGroup.isScrollDriven(),
             isPreviewAnimationDisabled: this.#previewAnimationDisabled,
             isSelected: this.#selected,
             isPaused: this.#paused,
             isFocusable: this.#focusable,
-            label: this.#config.label,
-            animationGroupDuration: this.#config.animationGroup.groupDuration(),
-            animations: this.#config.animationGroup.animations().slice(0, MAX_ANIMATION_LINES_TO_SHOW),
+            label: this.label,
+            animationGroupDuration: animationGroup.groupDuration(),
+            animations: animationGroup.animations().slice(0, MAX_ANIMATION_LINES_TO_SHOW),
             onPreviewAnimationEnd: () => {
                 this.#previewAnimationDisabled = true;
                 this.requestUpdate();
             },
             onRemoveAnimationGroup: () => {
-                this.#config.onRemoveAnimationGroup();
+                this.onRemoveAnimationGroup();
             },
             onSelectAnimationGroup: () => {
-                this.#config.onSelectAnimationGroup();
+                this.onSelectAnimationGroup();
             },
             onFocusNextGroup: () => {
-                this.#config.onFocusNextGroup();
+                this.onFocusNextGroup();
             },
             onFocusPreviousGroup: () => {
-                this.#config.onFocusPreviousGroup();
+                this.onFocusPreviousGroup();
             },
         }, this.#viewOutput, this.contentElement);
     }
-    focus() {
-        this.#viewOutput.focus?.();
-    }
     replay() {
+        // The animation group may have been updated, so re-render the preview lines as well.
+        this.requestUpdate();
         this.#viewOutput.replay?.();
     }
 }

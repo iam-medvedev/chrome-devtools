@@ -100,6 +100,13 @@ var ContentProviderBasedProject = class extends Workspace.Workspace.ProjectStore
     const { contentProvider } = this.#uiSourceCodeToData.get(uiSourceCode);
     return contentProvider.searchInContent(query, caseSensitive, isRegex);
   }
+  /**
+   * Returns the backing `ContentProvider` for `uiSourceCode` without triggering content loads,
+   * or `undefined` if `uiSourceCode` is not registered with a provider in this project.
+   */
+  contentProviderForUISourceCode(uiSourceCode) {
+    return this.#uiSourceCodeToData.get(uiSourceCode)?.contentProvider;
+  }
   async findFilesMatchingSearchRequest(searchConfig, filesMatchingFileQuery, progress) {
     const result = /* @__PURE__ */ new Map();
     progress.totalWork = filesMatchingFileQuery.length;
@@ -2343,6 +2350,7 @@ var Audits;
     InspectorIssueCode2["EmailVerificationRequestIssue"] = "EmailVerificationRequestIssue";
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
+    InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -2972,6 +2980,7 @@ var Network;
     ResourceType7["CSPViolationReport"] = "CSPViolationReport";
     ResourceType7["Preflight"] = "Preflight";
     ResourceType7["FedCM"] = "FedCM";
+    ResourceType7["EmailVerification"] = "EmailVerification";
     ResourceType7["Other"] = "Other";
   })(ResourceType6 = Network2.ResourceType || (Network2.ResourceType = {}));
   let ErrorReason;
@@ -3149,6 +3158,7 @@ var Network;
     InitiatorType2["SignedExchange"] = "SignedExchange";
     InitiatorType2["Preflight"] = "preflight";
     InitiatorType2["FedCM"] = "FedCM";
+    InitiatorType2["EmailVerification"] = "EmailVerification";
     InitiatorType2["Other"] = "other";
   })(InitiatorType = Network2.InitiatorType || (Network2.InitiatorType = {}));
   let SetCookieBlockedReason;
@@ -4053,6 +4063,7 @@ var Preload;
     PrerenderFinalStatus2["CrossDocumentRestart"] = "CrossDocumentRestart";
     PrerenderFinalStatus2["PrefetchFailedCrossOriginSubframe"] = "PrefetchFailedCrossOriginSubframe";
     PrerenderFinalStatus2["UnexpectedMainFrameNavigation"] = "UnexpectedMainFrameNavigation";
+    PrerenderFinalStatus2["AudioOutput"] = "AudioOutput";
   })(PrerenderFinalStatus = Preload2.PrerenderFinalStatus || (Preload2.PrerenderFinalStatus = {}));
   let PreloadingStatus;
   ((PreloadingStatus2) => {
@@ -5096,7 +5107,7 @@ var DebuggerLanguagePluginManager = class {
   async #rawModuleIdAndPluginForScript(script) {
     const rawModuleId = rawModuleIdForScript(script);
     const rawModuleHandle = this.#rawModuleHandles.get(rawModuleId);
-    if (rawModuleHandle) {
+    if (rawModuleHandle?.scripts.includes(script)) {
       await rawModuleHandle.addRawModulePromise;
       if (rawModuleHandle === this.#rawModuleHandles.get(rawModuleId)) {
         return { rawModuleId, plugin: rawModuleHandle.plugin };
@@ -5392,7 +5403,7 @@ var DebuggerLanguagePluginManager = class {
   getSourcesForScript(script) {
     const rawModuleId = rawModuleIdForScript(script);
     const rawModuleHandle = this.#rawModuleHandles.get(rawModuleId);
-    if (rawModuleHandle) {
+    if (rawModuleHandle?.scripts.includes(script)) {
       return rawModuleHandle.addRawModulePromise;
     }
     return Promise.resolve(void 0);
@@ -6156,7 +6167,7 @@ var ResourceScriptFile = class {
     if (!this.script) {
       return;
     }
-    const { pluginManager } = DebuggerWorkspaceBinding.instance();
+    const { pluginManager } = this.#resourceScriptMapping.debuggerWorkspaceBinding;
     pluginManager.setDebugInfoURL(this.script, debugInfoURL);
   }
   hasSourceMapURL() {

@@ -44,5 +44,32 @@ describeWithEnvironment('HeapTimelineOverview', () => {
             clock.restore();
         }
     });
+    it('updates samples and dispatches range changes via samples setter', () => {
+        const overview = new Profiler.HeapTimelineOverview.HeapTimelineOverview();
+        assert.isFalse(overview.hasEventListeners("IdsRangeChanged" /* Profiler.HeapTimelineOverview.Events.IDS_RANGE_CHANGED */));
+        const rangeEvents = [];
+        const domRangeEvents = [];
+        overview.addEventListener("IdsRangeChanged" /* Profiler.HeapTimelineOverview.Events.IDS_RANGE_CHANGED */, e => rangeEvents.push(e.data));
+        overview.element.addEventListener("IdsRangeChanged" /* Profiler.HeapTimelineOverview.Events.IDS_RANGE_CHANGED */, event => {
+            domRangeEvents.push(event.detail);
+        });
+        const samples = new Profiler.HeapTimelineOverview.Samples();
+        samples.ids = [10, 20];
+        samples.timestamps = [0, 1000];
+        samples.sizes = [64, 128];
+        samples.max = [64, 128];
+        samples.totalTime = 1000;
+        overview.samples = samples;
+        assert.strictEqual(overview.samples, samples);
+        assert.deepEqual(rangeEvents, [{ minId: 0, maxId: Infinity, size: 192 }]);
+        assert.deepEqual(domRangeEvents, [{ minId: 0, maxId: Infinity, size: 192 }]);
+    });
+    it('toggles running state via isRunning setter', () => {
+        const overview = new Profiler.HeapTimelineOverview.HeapTimelineOverview();
+        overview.isRunning = true;
+        assert.isTrue(overview.isRunning);
+        overview.isRunning = false;
+        assert.isFalse(overview.isRunning);
+    });
 });
 //# sourceMappingURL=HeapTimelineOverview.test.js.map

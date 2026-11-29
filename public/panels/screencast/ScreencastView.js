@@ -757,7 +757,7 @@ export class ScreencastView extends UI.Widget.Widget {
         if (!this.resourceTreeModel) {
             return;
         }
-        this.resourceTreeModel.reloadPage();
+        this.resourceTreeModel.reloadPage(undefined, undefined, /* checkForRepost */ true);
     }
     navigationUrlKeyUp(event) {
         if (event.key !== 'Enter') {

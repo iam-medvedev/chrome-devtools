@@ -17,25 +17,22 @@ interface ViewInput {
 }
 interface ViewOutput {
     replay?: () => void;
-    focus?: () => void;
 }
 type View = (input: ViewInput, output: ViewOutput, target: HTMLElement) => void;
-interface AnimationGroupPreviewConfig {
-    animationGroup: SDK.AnimationModel.AnimationGroup;
+export declare class AnimationGroupPreviewUI extends UI.Widget.Widget {
+    #private;
     label: string;
     onRemoveAnimationGroup: () => void;
     onSelectAnimationGroup: () => void;
     onFocusNextGroup: () => void;
     onFocusPreviousGroup: () => void;
-}
-export declare class AnimationGroupPreviewUI extends UI.Widget.Widget {
-    #private;
-    constructor(config: AnimationGroupPreviewConfig, view?: View);
-    setSelected(selected: boolean): void;
-    setPaused(paused: boolean): void;
-    setFocusable(focusable: boolean): void;
+    constructor(element?: HTMLElement, view?: View);
+    set animationGroup(animationGroup: SDK.AnimationModel.AnimationGroup);
+    set selected(selected: boolean);
+    set paused(paused: boolean);
+    set focusable(focusable: boolean);
+    wasShown(): void;
     performUpdate(): void;
-    focus(): void;
     replay(): void;
 }
 export {};

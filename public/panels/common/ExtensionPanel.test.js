@@ -5,6 +5,7 @@ import { assert } from 'chai';
 import { it } from 'mocha';
 import sinon from 'sinon';
 import * as Platform from '../../core/platform/platform.js';
+import * as SDK from '../../core/sdk/sdk.js';
 import * as Extensions from '../../models/extensions/extensions.js';
 import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
@@ -12,6 +13,7 @@ import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as ObjectUI from '../../ui/legacy/components/object_ui/object_ui.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Common from './common.js';
+const { urlString } = Platform.DevToolsPath;
 describeWithEnvironment('ExtensionView', () => {
     it('updates view input when properties change', async () => {
         const server = sinon.createStubInstance(Common.ExtensionServer.ExtensionServer);
@@ -169,6 +171,7 @@ describeWithEnvironment('ExtensionSidebarPane', () => {
     it('creates a read-only object properties section for objects', async () => {
         const server = sinon.createStubInstance(Common.ExtensionServer.ExtensionServer);
         const sidebarPane = new Common.ExtensionPanel.ExtensionSidebarPane(server, 'panel-name', 'panel title', 'id');
+        renderElementIntoDOM(sidebarPane);
         await new Promise(resolve => sidebarPane.setObject({ foo: 'bar' }, 'title', resolve));
         const sectionElement = sidebarPane.element.firstElementChild?.firstElementChild;
         assert.exists(sectionElement);
@@ -176,6 +179,68 @@ describeWithEnvironment('ExtensionSidebarPane', () => {
         assert.instanceOf(section, ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget);
         assert.exists(section.objectTree);
         assert.isTrue(section.objectTree.readOnly);
+    });
+    it('materializes the object properties section while detached', async () => {
+        const server = sinon.createStubInstance(Common.ExtensionServer.ExtensionServer);
+        const sidebarPane = new Common.ExtensionPanel.ExtensionSidebarPane(server, 'panel-name', 'panel title', 'id');
+        await new Promise(resolve => sidebarPane.setObject({ foo: 'bar' }, 'title', resolve));
+        const sectionElement = sidebarPane.element.firstElementChild?.firstElementChild;
+        assert.exists(sectionElement);
+        const section = UI.Widget.Widget.get(sectionElement);
+        assert.instanceOf(section, ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget);
+        assert.exists(section.objectTree);
+        assert.isTrue(section.objectTree.readOnly);
+    });
+    it('updates view input when setPage is called', async () => {
+        const server = sinon.createStubInstance(Common.ExtensionServer.ExtensionServer);
+        const view = createViewFunctionStub(Common.ExtensionPanel.ExtensionSidebarPane);
+        const sidebarPane = new Common.ExtensionPanel.ExtensionSidebarPane(server, 'elements', 'Sidebar', 'sidebar-1', 'ext-1', view);
+        await view.nextInput;
+        assert.isFalse(view.input.showObjectProperties);
+        assert.isUndefined(view.input.pageURL);
+        sidebarPane.setPage(urlString `chrome-extension://ext-1/sidebar.html`);
+        await view.nextInput;
+        assert.strictEqual(view.input.pageURL, urlString `chrome-extension://ext-1/sidebar.html`);
+        assert.strictEqual(view.input.height, '150px');
+        assert.isFalse(view.input.showObjectProperties);
+    });
+    it('updates view input when setHeight is called', async () => {
+        const server = sinon.createStubInstance(Common.ExtensionServer.ExtensionServer);
+        const view = createViewFunctionStub(Common.ExtensionPanel.ExtensionSidebarPane);
+        const sidebarPane = new Common.ExtensionPanel.ExtensionSidebarPane(server, 'elements', 'Sidebar', 'sidebar-1', 'ext-1', view);
+        await view.nextInput;
+        sidebarPane.setHeight('250px');
+        await view.nextInput;
+        assert.strictEqual(view.input.height, '250px');
+    });
+    it('does not allow injecting extra CSS declarations via height in SIDEBAR_PANE_DEFAULT_VIEW', () => {
+        const target = document.createElement('div');
+        const server = sinon.createStubInstance(Common.ExtensionServer.ExtensionServer);
+        Common.ExtensionPanel.SIDEBAR_PANE_DEFAULT_VIEW({
+            server,
+            id: 'sidebar-1',
+            height: '100px; position: fixed; inset: 0px; z-index: 99999',
+            showObjectProperties: false,
+        }, undefined, target);
+        assert.strictEqual(target.style.position, '');
+        assert.strictEqual(target.style.zIndex, '');
+        assert.strictEqual(target.style.height, '');
+    });
+    it('cancels pending setExpression when setPage is called before evaluation completes', async () => {
+        const server = sinon.createStubInstance(Common.ExtensionServer.ExtensionServer);
+        const view = createViewFunctionStub(Common.ExtensionPanel.ExtensionSidebarPane);
+        const sidebarPane = new Common.ExtensionPanel.ExtensionSidebarPane(server, 'elements', 'Sidebar', 'sidebar-1', 'ext-1', view);
+        await view.nextInput;
+        const callback = sinon.stub();
+        sidebarPane.setExpression('1 + 1', 'Result', undefined, 'chrome-extension://ext-1', callback);
+        await view.nextInput;
+        assert.isTrue(view.input.showObjectProperties);
+        assert.isUndefined(view.input.pageURL);
+        sidebarPane.setPage(urlString `chrome-extension://ext-1/other.html`);
+        await view.nextInput;
+        const evaluateCallback = server.evaluate.firstCall.args[5];
+        evaluateCallback(null, sinon.createStubInstance(SDK.RemoteObject.RemoteObject), false);
+        sinon.assert.calledOnceWithExactly(callback, 'operation cancelled');
     });
     it('generates a stable, namespaced viewId satisfying viewId requirements', () => {
         const server = sinon.createStubInstance(Common.ExtensionServer.ExtensionServer);
@@ -197,6 +262,34 @@ describeWithEnvironment('ExtensionSidebarPane', () => {
         const sidebarPane = new Common.ExtensionPanel.ExtensionSidebarPane(server, 'Custom Panel 1!', title, 'sidebar_pane_1', 'my-extension');
         assert.strictEqual(sidebarPane.viewId(), 'extension-sidebar-my-extension-custom-panel-1-3gj2w0');
         assert.isTrue(Platform.StringUtilities.isExtendedKebabCase(sidebarPane.viewId()));
+    });
+    it('notifies view hidden before view shown when switching between page and object while visible', async () => {
+        const server = sinon.createStubInstance(Common.ExtensionServer.ExtensionServer);
+        const sidebarPane = new Common.ExtensionPanel.ExtensionSidebarPane(server, 'elements', 'Sidebar', 'sidebar-1');
+        renderElementIntoDOM(sidebarPane);
+        sidebarPane.setPage(urlString `about:blank`);
+        await UI.Widget.Widget.allUpdatesComplete;
+        const iframe = sidebarPane.element.querySelector('iframe.extension');
+        assert.instanceOf(iframe, HTMLIFrameElement);
+        iframe.dispatchEvent(new Event('load'));
+        sinon.assert.calledOnce(server.notifyViewShown);
+        server.notifyViewShown.resetHistory();
+        server.notifyViewHidden.resetHistory();
+        await new Promise(resolve => sidebarPane.setObject({ foo: 'bar' }, 'title', resolve));
+        sinon.assert.calledOnceWithExactly(server.notifyViewHidden, 'sidebar-1');
+        sinon.assert.calledOnceWithExactly(server.notifyViewShown, 'sidebar-1');
+        sinon.assert.callOrder(server.notifyViewHidden, server.notifyViewShown);
+        server.notifyViewShown.resetHistory();
+        server.notifyViewHidden.resetHistory();
+        sidebarPane.setPage(urlString `about:blank`);
+        await UI.Widget.Widget.allUpdatesComplete;
+        const nextIframe = sidebarPane.element.querySelector('iframe.extension');
+        assert.instanceOf(nextIframe, HTMLIFrameElement);
+        nextIframe.dispatchEvent(new Event('load'));
+        sinon.assert.calledOnceWithExactly(server.notifyViewHidden, 'sidebar-1');
+        sinon.assert.calledOnce(server.notifyViewShown);
+        sinon.assert.callOrder(server.notifyViewHidden, server.notifyViewShown);
+        sidebarPane.detach();
     });
 });
 //# sourceMappingURL=ExtensionPanel.test.js.map

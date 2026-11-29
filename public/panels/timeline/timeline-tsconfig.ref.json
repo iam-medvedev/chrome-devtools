@@ -158,9 +158,6 @@
       "path": "../../ui/geometry/bundle-tsconfig.ref.json"
     },
     {
-      "path": "../../ui/i18n/bundle-tsconfig.ref.json"
-    },
-    {
       "path": "../../ui/kit/bundle-tsconfig.ref.json"
     },
     {
@@ -171,9 +168,6 @@
     },
     {
       "path": "../../ui/legacy/components/perf_ui/bundle-tsconfig.ref.json"
-    },
-    {
-      "path": "../../ui/legacy/components/settings_ui/bundle-tsconfig.ref.json"
     },
     {
       "path": "../../ui/legacy/components/utils/bundle-tsconfig.ref.json"
@@ -195,6 +189,9 @@
     },
     {
       "path": "../layer_viewer/bundle-tsconfig.ref.json"
+    },
+    {
+      "path": "../utils/bundle-tsconfig.ref.json"
     },
     {
       "path": "components/bundle-tsconfig.ref.json"

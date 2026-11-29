@@ -12,20 +12,45 @@ export function getErrorStackOnThePage() {
     // Using this.stack causes side effect checks to throw.
     return { stack: '', message: this.message };
 }
+/**
+ * Serializes `this` to JSON inside the inspected page through
+ * `RemoteObject#callFunction` with `throwOnSideEffect: true`.
+ *
+ * `RemoteObject#callFunction` sends `stringifyObjectOnThePage.toString()` to
+ * the page, so the function body must remain self-contained (no module-scope
+ * imports or helpers) and side-effect-free.
+ *
+ * When `options` is provided, collects up to `options.maxElements` DOM
+ * `Element` handles in `JSON.stringify` traversal order (replacing repeated
+ * object references with `"(cycle)"` and skipping numeric `CSSStyleDeclaration`
+ * keys) and prefixes each collected element tag with
+ * `${options.uidPlaceholderPrefix}${index}__`.
+ */
 /* istanbul ignore next */
-export function stringifyObjectOnThePage() {
+export function stringifyObjectOnThePage(options) {
     const seenBefore = new Map();
-    return JSON.stringify(this, function replacer(key, value) {
+    const elements = [];
+    const json = JSON.stringify(this, function replacer(key, value) {
         if (typeof value === 'object' && value !== null) {
             if (seenBefore.has(value)) {
                 return '(cycle)';
             }
             seenBefore.set(value, true);
         }
-        if (value instanceof HTMLElement) {
+        if (value instanceof Element) {
+            let uidPrefix = '';
+            if (options && elements.length < options.maxElements) {
+                uidPrefix = `${options.uidPlaceholderPrefix}${elements.length}__`;
+                elements.push(value);
+            }
             const idAttribute = value.id ? ` id="${value.id}"` : '';
-            const classAttribute = value.classList.value ? ` class="${value.classList.value}"` : '';
-            return `<${value.nodeName.toLowerCase()}${idAttribute}${classAttribute}>${value.hasChildNodes() ? '...' : ''}</${value.nodeName.toLowerCase()}>`;
+            // Read the raw attribute rather than `classList` to avoid allocating a
+            // DOMTokenList under throwOnSideEffect, and to handle `SVGElement`
+            // uniformly (where `className` is an `SVGAnimatedString`).
+            const classAttr = value.getAttribute('class');
+            const classAttribute = classAttr ? ` class="${classAttr}"` : '';
+            const tag = value.nodeName.toLowerCase();
+            return `${uidPrefix}<${tag}${idAttribute}${classAttribute}>${value.hasChildNodes() ? '...' : ''}</${tag}>`;
         }
         if (this instanceof CSSStyleDeclaration) {
             // Do not add number keys to the output.
@@ -35,6 +60,7 @@ export function stringifyObjectOnThePage() {
         }
         return value;
     });
+    return { json, elements };
 }
 const DISALLOWED_CSS_URL_FUNCTION_REGEX = /(?:^|[^a-zA-Z0-9_-])(?:-webkit-image-set|image-set|url|src)\s*\(/i;
 function isDisallowedCssValue(value) {

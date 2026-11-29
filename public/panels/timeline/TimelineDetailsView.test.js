@@ -4,6 +4,7 @@
 import { assert } from 'chai';
 import { after, afterEach, before, describe, it } from 'mocha';
 import sinon from 'sinon';
+import * as Common from '../../core/common/common.js';
 import * as Trace from '../../models/trace/trace.js';
 import * as TraceBounds from '../../services/trace_bounds/trace_bounds.js';
 import { assertScreenshot, doubleRaf, raf, renderElementIntoDOM, setColorScheme } from '../../testing/DOMHelpers.js';
@@ -11,6 +12,7 @@ import { deinitializeGlobalVars, initializeGlobalVars } from '../../testing/Envi
 import { allThreadEntriesInTrace } from '../../testing/TraceHelpers.js';
 import { TraceLoader } from '../../testing/TraceLoader.js';
 import * as UI from '../../ui/legacy/legacy.js';
+import { html, render } from '../../ui/lit/lit.js';
 import * as Timeline from './timeline.js';
 class MockViewDelegate {
     select(_selection) {
@@ -449,6 +451,95 @@ describe('TimelineDetailsView', function () {
         sinon.assert.calledOnce(requestUpdateSpy);
         clock.restore();
         detailsView.detach(/* overrideHideOnDetach= */ true);
+    });
+    it('mounts via widget directive and forwards highlightEvent to delegate', async function () {
+        const parsedTrace = await TraceLoader.traceEngine(this, 'web-dev-with-commit.json.gz');
+        const delegate = new MockViewDelegate();
+        const highlightEventSpy = sinon.spy(delegate, 'highlightEvent');
+        const container = renderElementIntoDOM(new UI.Widget.VBox());
+        render(html `${UI.Widget.widget(Timeline.TimelineDetailsView.TimelineDetailsPane, {
+            delegate,
+        })}`, container.contentElement);
+        const widgetElement = container.contentElement
+            .querySelector('devtools-widget');
+        assert.exists(widgetElement);
+        const detailsView = widgetElement.getWidget();
+        assert.instanceOf(detailsView, Timeline.TimelineDetailsView.TimelineDetailsPane);
+        assert.strictEqual(detailsView.element, widgetElement);
+        assert.isTrue(detailsView.element.classList.contains('timeline-details'));
+        await detailsView.setModel({
+            parsedTrace,
+            selectedEvents: allThreadEntriesInTrace(parsedTrace),
+            eventToRelatedInsightsMap: null,
+            entityMapper: null,
+        });
+        detailsView.selectTab(Timeline.TimelineDetailsView.Tab.EventLog, null);
+        await detailsView.updateComplete;
+        const tabbedPane = UI.Widget.Widget.get(detailsView.element.querySelector('.tabbed-pane'));
+        assert.exists(tabbedPane);
+        const eventLogView = tabbedPane.tabView(Timeline.TimelineDetailsView.Tab.EventLog);
+        assert.instanceOf(eventLogView, Timeline.EventsTimelineTreeView.EventsTimelineTreeView);
+        const firstNode = eventLogView.dataGrid.rootNode().children[0];
+        assert.exists(firstNode);
+        eventLogView.onHover(firstNode.profileNode);
+        sinon.assert.calledOnceWithExactly(highlightEventSpy, firstNode.profileNode.event);
+        eventLogView.onHover(null);
+        sinon.assert.calledTwice(highlightEventSpy);
+        sinon.assert.calledWithExactly(highlightEventSpy.secondCall, null);
+        container.detach(/* overrideHideOnDetach= */ true);
+    });
+    it('does not show the Selector stats tab when a non-RecalcStyle event is selected right after setModel', async function () {
+        const selectorStatsSetting = Common.Settings.Settings.instance().createSetting('timeline-capture-selector-stats', false);
+        selectorStatsSetting.set(true);
+        const parsedTrace = await TraceLoader.traceEngine(this, 'web-dev-with-commit.json.gz');
+        const detailsView = new Timeline.TimelineDetailsView.TimelineDetailsPane(mockViewDelegate);
+        renderElementIntoDOM(detailsView);
+        try {
+            const evalScriptEvent = allThreadEntriesInTrace(parsedTrace).find(event => {
+                return event.name === Trace.Types.Events.Name.EVALUATE_SCRIPT && event.dur && event.dur > 2000;
+            });
+            assert.isOk(evalScriptEvent);
+            await detailsView.setModel({
+                parsedTrace,
+                selectedEvents: allThreadEntriesInTrace(parsedTrace),
+                eventToRelatedInsightsMap: null,
+                entityMapper: null,
+            });
+            await detailsView.setSelection(Timeline.TimelineSelection.selectionFromEvent(evalScriptEvent));
+            await raf();
+            assert.isNull(detailsView.headerElement().querySelector('#tab-selector-stats'));
+        }
+        finally {
+            selectorStatsSetting.set(false);
+            detailsView.detach();
+        }
+    });
+    it('delegates model setter assignments to setModel', () => {
+        const detailsView = new Timeline.TimelineDetailsView.TimelineDetailsPane();
+        renderElementIntoDOM(detailsView);
+        const setModelSpy = sinon.spy(detailsView, 'setModel');
+        const model = {
+            parsedTrace: null,
+            selectedEvents: null,
+            eventToRelatedInsightsMap: null,
+            entityMapper: null,
+        };
+        detailsView.model = model;
+        sinon.assert.calledOnceWithExactly(setModelSpy, model);
+    });
+    it('skips setModel when assigned an unchanged model', () => {
+        const detailsView = new Timeline.TimelineDetailsView.TimelineDetailsPane();
+        renderElementIntoDOM(detailsView);
+        const model = {
+            parsedTrace: null,
+            selectedEvents: null,
+            eventToRelatedInsightsMap: null,
+            entityMapper: null,
+        };
+        detailsView.model = model;
+        const setModelSpy = sinon.spy(detailsView, 'setModel');
+        detailsView.model = { ...model };
+        sinon.assert.notCalled(setModelSpy);
     });
 });
 //# sourceMappingURL=TimelineDetailsView.test.js.map

@@ -1272,6 +1272,7 @@ var Audits;
     InspectorIssueCode2["EmailVerificationRequestIssue"] = "EmailVerificationRequestIssue";
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
+    InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -1901,6 +1902,7 @@ var Network;
     ResourceType2["CSPViolationReport"] = "CSPViolationReport";
     ResourceType2["Preflight"] = "Preflight";
     ResourceType2["FedCM"] = "FedCM";
+    ResourceType2["EmailVerification"] = "EmailVerification";
     ResourceType2["Other"] = "Other";
   })(ResourceType = Network2.ResourceType || (Network2.ResourceType = {}));
   let ErrorReason;
@@ -2078,6 +2080,7 @@ var Network;
     InitiatorType2["SignedExchange"] = "SignedExchange";
     InitiatorType2["Preflight"] = "preflight";
     InitiatorType2["FedCM"] = "FedCM";
+    InitiatorType2["EmailVerification"] = "EmailVerification";
     InitiatorType2["Other"] = "other";
   })(InitiatorType = Network2.InitiatorType || (Network2.InitiatorType = {}));
   let SetCookieBlockedReason;
@@ -2982,6 +2985,7 @@ var Preload;
     PrerenderFinalStatus2["CrossDocumentRestart"] = "CrossDocumentRestart";
     PrerenderFinalStatus2["PrefetchFailedCrossOriginSubframe"] = "PrefetchFailedCrossOriginSubframe";
     PrerenderFinalStatus2["UnexpectedMainFrameNavigation"] = "UnexpectedMainFrameNavigation";
+    PrerenderFinalStatus2["AudioOutput"] = "AudioOutput";
   })(PrerenderFinalStatus = Preload2.PrerenderFinalStatus || (Preload2.PrerenderFinalStatus = {}));
   let PreloadingStatus;
   ((PreloadingStatus2) => {
@@ -3659,6 +3663,7 @@ import * as UI11 from "../../ui/legacy/legacy.js";
 // ../../front_end/panels/issues/IssuesPane.ts
 var IssuesPane_exports = {};
 __export(IssuesPane_exports, {
+  DEFAULT_VIEW: () => DEFAULT_VIEW20,
   IssuesPane: () => IssuesPane,
   getGroupIssuesByCategorySetting: () => getGroupIssuesByCategorySetting
 });
@@ -3669,7 +3674,7 @@ import * as Platform7 from "../../core/platform/platform.js";
 import * as IssuesManager11 from "../../models/issues_manager/issues_manager.js";
 import * as IssueCounter5 from "../../ui/components/issue_counter/issue_counter.js";
 import * as UI10 from "../../ui/legacy/legacy.js";
-import { html as html21, nothing as nothing7, render as render21 } from "../../ui/lit/lit.js";
+import { Directives as Directives4, html as html21, nothing as nothing7, render as render21 } from "../../ui/lit/lit.js";
 import * as VisualLogging6 from "../../ui/visual_logging/visual_logging.js";
 
 // ../../front_end/panels/issues/HiddenIssuesRow.ts
@@ -3946,6 +3951,10 @@ var issuesTree_css_default = `/*
   transition: background-color 200ms;
   border: var(--sys-size-1) solid var(--sys-color-divider);
   border-width: 0 0 var(--sys-size-1);
+
+  & > .tree-element-title {
+    flex: 1;
+  }
 }
 
 .issue-category.hidden-issues.parent.expanded,
@@ -6499,66 +6508,185 @@ var UIStrings22 = {
 var str_22 = i18n43.i18n.registerUIStrings("panels/issues/IssuesPane.ts", UIStrings22);
 var i18nString22 = i18n43.i18n.getLocalizedString.bind(void 0, str_22);
 var ISSUES_PANEL_EXPLANATION_URL = "https://developer.chrome.com/docs/devtools/issues";
+var { repeat } = Directives4;
 var { widget: widget9 } = UI10.Widget;
-var { bindToSetting } = UI10.UIUtils;
-var IssueCategoryView = class extends UI10.TreeOutline.TreeElement {
-  #category;
-  constructor(category) {
-    super(void 0, void 0, Platform7.StringUtilities.toKebabCase(category));
-    this.#category = category;
-    this.toggleOnClick = true;
-    this.listItemElement.classList.add("issue-category");
-    this.childrenListElement.classList.add("issue-category-body");
+var { bindToSetting, clonedRef } = UI10.UIUtils;
+var rootBySentinel = /* @__PURE__ */ new WeakMap();
+var managedRootElements = /* @__PURE__ */ new WeakMap();
+var desiredRootElements = /* @__PURE__ */ new WeakMap();
+function applyRootTreeElements(root) {
+  const treeElements = desiredRootElements.get(root) ?? [];
+  let managed = managedRootElements.get(root);
+  if (!managed) {
+    managed = /* @__PURE__ */ new Set();
+    managedRootElements.set(root, managed);
   }
-  getCategoryName() {
-    switch (this.#category) {
-      case IssuesManager11.Issue.IssueCategory.CROSS_ORIGIN_EMBEDDER_POLICY:
-        return i18nString22(UIStrings22.crossOriginEmbedderPolicy);
-      case IssuesManager11.Issue.IssueCategory.MIXED_CONTENT:
-        return i18nString22(UIStrings22.mixedContent);
-      case IssuesManager11.Issue.IssueCategory.COOKIE:
-        return i18nString22(UIStrings22.samesiteCookie);
-      case IssuesManager11.Issue.IssueCategory.HEAVY_AD:
-        return i18nString22(UIStrings22.heavyAds);
-      case IssuesManager11.Issue.IssueCategory.CONTENT_SECURITY_POLICY:
-        return i18nString22(UIStrings22.contentSecurityPolicy);
-      case IssuesManager11.Issue.IssueCategory.LOW_TEXT_CONTRAST:
-        return i18nString22(UIStrings22.lowTextContrast);
-      case IssuesManager11.Issue.IssueCategory.CORS:
-        return i18nString22(UIStrings22.cors);
-      case IssuesManager11.Issue.IssueCategory.QUIRKS_MODE:
-        return i18nString22(UIStrings22.quirksMode);
-      case IssuesManager11.Issue.IssueCategory.GENERIC:
-        return i18nString22(UIStrings22.generic);
-      case IssuesManager11.Issue.IssueCategory.PERMISSION_ELEMENT:
-        return i18nString22(UIStrings22.permissionElement);
-      case IssuesManager11.Issue.IssueCategory.SELECTIVE_PERMISSIONS_INTERVENTION:
-        return i18nString22(UIStrings22.selectivePermissionsIntervention);
-      case IssuesManager11.Issue.IssueCategory.OTHER:
-        return i18nString22(UIStrings22.other);
+  const nextSet = new Set(treeElements);
+  for (const existing of [...managed]) {
+    if (!nextSet.has(existing)) {
+      if (existing.parent === root) {
+        root.removeChild(existing);
+      }
+      managed.delete(existing);
     }
   }
-  onattach() {
-    this.#appendHeader();
+  let insertIndex = 0;
+  for (const child of [...root.children()]) {
+    if (nextSet.has(child)) {
+      continue;
+    }
+    if (root.childAt(insertIndex) !== child) {
+      root.removeChild(child);
+      root.insertChild(child, insertIndex);
+    }
+    insertIndex++;
   }
-  #appendHeader() {
-    const header = document.createElement("div");
-    header.classList.add("header");
-    const title = document.createElement("div");
-    title.classList.add("title");
-    title.textContent = this.getCategoryName();
-    header.appendChild(title);
-    this.listItemElement.appendChild(header);
+  for (let i = 0; i < treeElements.length; ++i) {
+    const child = treeElements[i];
+    managed.add(child);
+    const targetIndex = insertIndex + i;
+    if (root.childAt(targetIndex) !== child) {
+      child.parent?.removeChild(child);
+      root.insertChild(child, targetIndex);
+    }
   }
-};
+  const treeOutline = root.treeOutline;
+  if (treeOutline && !treeOutline.selectedTreeElement) {
+    const firstChild = treeOutline.firstChild();
+    if (firstChild && !firstChild.hidden) {
+      firstChild.select(
+        /* omitFocus= */
+        true
+      );
+    }
+  }
+}
+function syncCategoryChildren(listItem, issues) {
+  if (!listItem) {
+    return;
+  }
+  const categoryTreeElement = UI10.TreeOutline.TreeElement.getTreeElementBylistItemNode(listItem);
+  if (!categoryTreeElement) {
+    return;
+  }
+  categoryTreeElement.childrenListElement.classList.add("issue-category-body");
+  const nextSet = new Set(issues);
+  for (const existing of [...categoryTreeElement.children()]) {
+    if (!nextSet.has(existing)) {
+      categoryTreeElement.removeChild(existing);
+    }
+  }
+  for (let i = 0; i < issues.length; ++i) {
+    const child = issues[i];
+    if (categoryTreeElement.childAt(i) !== child) {
+      child.parent?.removeChild(child);
+      categoryTreeElement.insertChild(child, i);
+    }
+  }
+  if (categoryTreeElement.parent) {
+    applyRootTreeElements(categoryTreeElement.parent);
+  }
+}
+function syncRootTreeElements(listItem, treeElements) {
+  if (!listItem) {
+    return;
+  }
+  let root = rootBySentinel.get(listItem)?.deref();
+  if (!root) {
+    const sentinel = UI10.TreeOutline.TreeElement.getTreeElementBylistItemNode(listItem);
+    if (!sentinel?.parent) {
+      return;
+    }
+    root = sentinel.parent;
+    rootBySentinel.set(listItem, new WeakRef(root));
+    root.removeChild(sentinel);
+    if (root.treeOutline instanceof UI10.TreeOutline.TreeOutlineInShadow) {
+      const inertHolder = document.createElement("template");
+      inertHolder.content.appendChild(listItem);
+      root.treeOutline.shadowRoot.appendChild(inertHolder);
+    }
+  }
+  desiredRootElements.set(root, treeElements);
+  applyRootTreeElements(root);
+}
+function getCategoryTitle(category) {
+  switch (category) {
+    case IssuesManager11.Issue.IssueCategory.CROSS_ORIGIN_EMBEDDER_POLICY:
+      return i18nString22(UIStrings22.crossOriginEmbedderPolicy);
+    case IssuesManager11.Issue.IssueCategory.MIXED_CONTENT:
+      return i18nString22(UIStrings22.mixedContent);
+    case IssuesManager11.Issue.IssueCategory.COOKIE:
+      return i18nString22(UIStrings22.samesiteCookie);
+    case IssuesManager11.Issue.IssueCategory.HEAVY_AD:
+      return i18nString22(UIStrings22.heavyAds);
+    case IssuesManager11.Issue.IssueCategory.CONTENT_SECURITY_POLICY:
+      return i18nString22(UIStrings22.contentSecurityPolicy);
+    case IssuesManager11.Issue.IssueCategory.LOW_TEXT_CONTRAST:
+      return i18nString22(UIStrings22.lowTextContrast);
+    case IssuesManager11.Issue.IssueCategory.CORS:
+      return i18nString22(UIStrings22.cors);
+    case IssuesManager11.Issue.IssueCategory.QUIRKS_MODE:
+      return i18nString22(UIStrings22.quirksMode);
+    case IssuesManager11.Issue.IssueCategory.GENERIC:
+      return i18nString22(UIStrings22.generic);
+    case IssuesManager11.Issue.IssueCategory.PERMISSION_ELEMENT:
+      return i18nString22(UIStrings22.permissionElement);
+    case IssuesManager11.Issue.IssueCategory.SELECTIVE_PERMISSIONS_INTERVENTION:
+      return i18nString22(UIStrings22.selectivePermissionsIntervention);
+    case IssuesManager11.Issue.IssueCategory.OTHER:
+      return i18nString22(UIStrings22.other);
+    default:
+      Platform7.assertNever(category, `Unhandled issue category: ${category}`);
+  }
+}
 function getGroupIssuesByCategorySetting() {
   return Common6.Settings.Settings.instance().createSetting("group-issues-by-category", false);
 }
+var DEFAULT_VIEW20 = (input, _output, target) => {
+  render21(html21`
+    <style>${issuesPane_css_default}</style>
+    <div class="issues-toolbar-container" role="toolbar" jslog=${VisualLogging6.toolbar()}>
+      <devtools-toolbar class="issues-toolbar-left" role="presentation"></devtools-toolbar>
+      <devtools-toolbar class="issues-toolbar-right" role="presentation">
+        <!-- The option to toggle category grouping is hidden for now. -->
+        <devtools-checkbox hidden title=${i18nString22(UIStrings22.groupDisplayedIssuesUnder)}
+            ${bindToSetting(input.groupByCategorySetting)}>${i18nString22(UIStrings22.groupByCategory)}</devtools-checkbox>
+        <devtools-checkbox title=${i18nString22(UIStrings22.groupDisplayedIssuesUnderKind)}
+            ${bindToSetting(input.groupByKindSetting)}>${i18nString22(UIStrings22.groupByKind)}</devtools-checkbox>
+        <devtools-checkbox title=${i18nString22(UIStrings22.includeCookieIssuesCausedBy)}
+            ${bindToSetting(input.showThirdPartyIssuesSetting)}>${i18nString22(UIStrings22.includeThirdpartyCookieIssues)}</devtools-checkbox>
+        <div class="toolbar-divider"></div>
+        <devtools-issue-counter id="console-issues-counter" title=${input.issueCounterTitle}
+            .data=${input.issueCounterData} jslog=${VisualLogging6.counter("issues")}></devtools-issue-counter>
+      </devtools-toolbar>
+    </div>
+    <devtools-tree ?autofocus=${input.showTree} show-selection-on-keyboard-focus ?hidden=${!input.showTree} .template=${html21`
+      <style>${issuesTree_css_default}</style>
+      <ul role="tree" class="issues">
+        <li role="treeitem" hidden ${clonedRef((el) => syncRootTreeElements(el, input.treeElements))}></li>
+        ${repeat(input.categories, (category) => category.category, (category) => html21`
+          <li role="treeitem"
+              class="issue-category"
+              jslog-context=${Platform7.StringUtilities.toKebabCase(category.category)}
+              toggle-on-click
+              ${clonedRef((el) => syncCategoryChildren(el, category.issues))}>
+            <div class="header">
+              <div class="title">${category.title}</div>
+            </div>
+            <ul role="group" class="issue-category-body"></ul>
+          </li>`)}
+      </ul>`}>
+    </devtools-tree>
+    ${input.showTree ? nothing7 : widget9(UI10.EmptyWidget.EmptyWidget, {
+    header: input.noIssuesHeader,
+    text: i18nString22(UIStrings22.issuesPanelDescription),
+    link: ISSUES_PANEL_EXPLANATION_URL
+  })}`, target, { container: { classes: ["issues-pane"], attributes: { jslog: `${VisualLogging6.panel("issues")}` } } });
+};
 var IssuesPane = class extends UI10.Widget.VBox {
-  #categoryViews;
   #issueViews;
+  #issueCategories = /* @__PURE__ */ new Map();
   #kindViews;
-  #issuesTree;
   #hiddenIssuesRow;
   #issuesManager;
   #aggregator;
@@ -6570,9 +6698,10 @@ var IssuesPane = class extends UI10.Widget.VBox {
   #issueCounterTitle = "";
   #showTree = false;
   #noIssuesHeader = "";
-  constructor() {
-    super({ useShadowDom: "pure" });
-    this.#categoryViews = /* @__PURE__ */ new Map();
+  #view;
+  constructor(element, view = DEFAULT_VIEW20) {
+    super(element, { useShadowDom: "pure" });
+    this.#view = view;
     this.#kindViews = /* @__PURE__ */ new Map();
     this.#issueViews = /* @__PURE__ */ new Map();
     this.#groupByCategorySetting.addChangeListener(() => {
@@ -6581,12 +6710,7 @@ var IssuesPane = class extends UI10.Widget.VBox {
     this.#groupByKindSetting.addChangeListener(() => {
       this.#fullUpdate(true);
     });
-    this.#issuesTree = new UI10.TreeOutline.TreeOutlineInShadow();
-    this.#issuesTree.setShowSelectionOnKeyboardFocus(true);
-    this.#issuesTree.contentElement.classList.add("issues");
-    this.#issuesTree.registerRequiredCSS(issuesTree_css_default);
     this.#hiddenIssuesRow = new HiddenIssuesRow();
-    this.#issuesTree.appendChild(this.#hiddenIssuesRow);
     this.#issuesManager = IssuesManager11.IssuesManager.IssuesManager.instance();
     this.#issueCounterData = {
       clickHandler: () => {
@@ -6615,36 +6739,30 @@ var IssuesPane = class extends UI10.Widget.VBox {
     );
   }
   elementsToRestoreScrollPositionsFor() {
-    return [this.#issuesTree.element];
+    const issuesTree = this.contentElement.querySelector("devtools-tree");
+    return issuesTree ? [issuesTree] : [];
   }
   async performUpdate() {
     const issuesToUpdate = [...this.#dirtyIssues];
     this.#dirtyIssues.clear();
     await Promise.allSettled(issuesToUpdate.map((issue) => this.#updateIssueView(issue)));
     this.#updateCounts();
-    render21(html21`
-      <style>${issuesPane_css_default}</style>
-      <div class="issues-toolbar-container" role="toolbar" jslog=${VisualLogging6.toolbar()}>
-        <devtools-toolbar class="issues-toolbar-left" role="presentation"></devtools-toolbar>
-        <devtools-toolbar class="issues-toolbar-right" role="presentation">
-          <!-- The option to toggle category grouping is hidden for now. -->
-          <devtools-checkbox hidden title=${i18nString22(UIStrings22.groupDisplayedIssuesUnder)}
-              ${bindToSetting(this.#groupByCategorySetting)}>${i18nString22(UIStrings22.groupByCategory)}</devtools-checkbox>
-          <devtools-checkbox title=${i18nString22(UIStrings22.groupDisplayedIssuesUnderKind)}
-              ${bindToSetting(this.#groupByKindSetting)}>${i18nString22(UIStrings22.groupByKind)}</devtools-checkbox>
-          <devtools-checkbox title=${i18nString22(UIStrings22.includeCookieIssuesCausedBy)}
-              ${bindToSetting(this.#showThirdPartyIssuesSetting)}>${i18nString22(UIStrings22.includeThirdpartyCookieIssues)}</devtools-checkbox>
-          <div class="toolbar-divider"></div>
-          <devtools-issue-counter id="console-issues-counter" title=${this.#issueCounterTitle}
-              .data=${this.#issueCounterData} jslog=${VisualLogging6.counter("issues")}></devtools-issue-counter>
-        </devtools-toolbar>
-      </div>
-      ${this.#issuesTree.element}
-      ${this.#showTree ? nothing7 : widget9(UI10.EmptyWidget.EmptyWidget, {
-      header: this.#noIssuesHeader,
-      text: i18nString22(UIStrings22.issuesPanelDescription),
-      link: ISSUES_PANEL_EXPLANATION_URL
-    })}`, this.contentElement, { container: { classes: ["issues-pane"], attributes: { jslog: `${VisualLogging6.panel("issues")}` } } });
+    const { categories, treeElements } = this.#buildTreeData();
+    const input = {
+      groupByCategorySetting: this.#groupByCategorySetting,
+      groupByKindSetting: this.#groupByKindSetting,
+      showThirdPartyIssuesSetting: this.#showThirdPartyIssuesSetting,
+      issueCounterData: this.#issueCounterData,
+      issueCounterTitle: this.#issueCounterTitle,
+      showTree: this.#showTree,
+      categories,
+      treeElements,
+      noIssuesHeader: this.#noIssuesHeader
+    };
+    this.#view(input, void 0, this.contentElement);
+    if (this.#showTree) {
+      await Promise.resolve();
+    }
   }
   /** Don't call directly. Use `requestUpdate` instead. */
   async #updateIssueView(issue) {
@@ -6658,25 +6776,42 @@ var IssuesPane = class extends UI10.Widget.VBox {
       try {
         const markdownDescription = await IssuesManager11.MarkdownIssueDescription.createIssueDescriptionFromMarkdown(description);
         issueView = new IssueView(issue, markdownDescription);
-        const parent = this.#getIssueViewParent(issue);
-        this.appendIssueViewToParent(issueView, parent);
+        this.#issueCategories.set(issueView, issue.getCategory());
+        issueView.createContent();
+        this.appendIssueViewToParent(issueView, this.#getIssueViewParent(issue));
         this.#issueViews.set(issue.aggregationKey(), issueView);
       } catch (err) {
         console.error(err);
-        issueView?.parent?.removeChild(issueView);
+        if (issueView) {
+          this.#issueCategories.delete(issueView);
+          issueView.parent?.removeChild(issueView);
+        }
         return;
       }
     } else {
       issueView.setIssue(issue);
+      this.#issueCategories.set(issueView, issue.getCategory());
       const newParent = this.#getIssueViewParent(issue);
-      if (issueView.parent !== newParent && !(newParent instanceof UI10.TreeOutline.TreeOutline && issueView.parent === newParent.rootElement())) {
-        issueView.parent?.removeChild(issueView);
-        this.appendIssueViewToParent(issueView, newParent);
+      const isManagedByView = Boolean(issueView.parent && !(issueView.parent instanceof IssueKindView) && !(issueView.parent instanceof HiddenIssuesRow));
+      const currentParent = isManagedByView ? null : issueView.parent;
+      if (currentParent !== newParent) {
+        if (!newParent) {
+          currentParent?.removeChild(issueView);
+        } else {
+          issueView.parent?.removeChild(issueView);
+          this.appendIssueViewToParent(issueView, newParent);
+        }
       }
     }
     issueView.update();
   }
+  /**
+   * Appends `issueView` to `parent`. Views with `parent === null` are attached to the tree by `DEFAULT_VIEW`.
+   */
   appendIssueViewToParent(issueView, parent) {
+    if (!parent) {
+      return;
+    }
     parent.appendChild(issueView, (a, b) => {
       if (a instanceof HiddenIssuesRow) {
         return 1;
@@ -6690,9 +6825,7 @@ var IssuesPane = class extends UI10.Widget.VBox {
       console.error("The issues tree should only contain IssueView objects as direct children");
       return 0;
     });
-    if (parent instanceof UI10.TreeOutline.TreeElement) {
-      this.#updateItemPositionAndSize(parent);
-    }
+    this.#updateItemPositionAndSize(parent);
   }
   #updateItemPositionAndSize(parent) {
     const childNodes = parent.childrenListNode.children;
@@ -6705,50 +6838,74 @@ var IssuesPane = class extends UI10.Widget.VBox {
       }
     }
   }
+  /**
+   * Returns the tree element that `issue` is shown under, or `null` if it is rendered declaratively by the view.
+   */
   #getIssueViewParent(issue) {
     if (issue.isHidden()) {
       return this.#hiddenIssuesRow;
     }
-    if (getGroupIssuesByKindSetting().get()) {
+    if (this.#groupByKindSetting.get()) {
       const kind = issue.getKind();
       const view = this.#kindViews.get(kind);
       if (view) {
         return view;
       }
       const newView = new IssueKindView(kind);
-      this.#issuesTree.appendChild(newView, (a, b) => {
-        if (a instanceof IssueKindView && b instanceof IssueKindView) {
-          return issueKindViewSortPriority(a, b);
-        }
-        return 0;
-      });
       this.#kindViews.set(kind, newView);
       return newView;
     }
-    if (getGroupIssuesByCategorySetting().get()) {
-      const category = issue.getCategory();
-      const view = this.#categoryViews.get(category);
-      if (view) {
-        return view;
-      }
-      const newView = new IssueCategoryView(category);
-      this.#issuesTree.appendChild(newView, (a, b) => {
-        if (a instanceof IssueCategoryView && b instanceof IssueCategoryView) {
-          return a.getCategoryName().localeCompare(b.getCategoryName());
+    return null;
+  }
+  #buildTreeData() {
+    const categories = [];
+    let treeElements = [];
+    if (this.#groupByKindSetting.get()) {
+      treeElements = [...this.#kindViews.values()].sort(issueKindViewSortPriority);
+    } else if (this.#groupByCategorySetting.get()) {
+      const byCategory = /* @__PURE__ */ new Map();
+      for (const issueView of this.#issueViews.values()) {
+        if (issueView.isForHiddenIssue()) {
+          continue;
         }
-        return 0;
-      });
-      this.#categoryViews.set(category, newView);
-      return newView;
+        const category = this.#issueCategories.get(issueView) ?? IssuesManager11.Issue.IssueCategory.OTHER;
+        let list = byCategory.get(category);
+        if (!list) {
+          list = [];
+          byCategory.set(category, list);
+        }
+        list.push(issueView);
+      }
+      for (const [category, issues] of byCategory) {
+        issues.sort((a, b) => a.getIssueTitle().localeCompare(b.getIssueTitle()));
+        for (let i = 0; i < issues.length; i++) {
+          UI10.ARIAUtils.setPositionInSet(issues[i].listItemElement, i + 1);
+          UI10.ARIAUtils.setSetSize(issues[i].listItemElement, issues.length);
+        }
+        categories.push({
+          category,
+          title: getCategoryTitle(category),
+          issues
+        });
+      }
+      categories.sort((a, b) => a.title.localeCompare(b.title));
+    } else {
+      treeElements = [...this.#issueViews.values()].filter((issueView) => !issueView.isForHiddenIssue()).sort((a, b) => a.getIssueTitle().localeCompare(b.getIssueTitle()));
     }
-    return this.#issuesTree;
+    treeElements.push(this.#hiddenIssuesRow);
+    return { categories, treeElements };
   }
   #clearViews(views, preservedSet) {
     for (const [key, view] of Array.from(views.entries())) {
       if (preservedSet?.has(key)) {
         continue;
       }
-      view.parent?.removeChild(view);
+      if (view.parent instanceof IssueKindView || view.parent instanceof HiddenIssuesRow) {
+        view.parent.removeChild(view);
+      }
+      if (view instanceof IssueView) {
+        this.#issueCategories.delete(view);
+      }
       views.delete(key);
     }
   }
@@ -6757,7 +6914,6 @@ var IssuesPane = class extends UI10.Widget.VBox {
   }
   #fullUpdate(force) {
     this.#dirtyIssues.clear();
-    this.#clearViews(this.#categoryViews, force ? void 0 : this.#aggregator.aggregatedIssueCategories());
     this.#clearViews(this.#kindViews, force ? void 0 : this.#aggregator.aggregatedIssueKinds());
     this.#clearViews(this.#issueViews, force ? void 0 : this.#aggregator.aggregatedIssueCodes());
     if (this.#aggregator) {
@@ -6788,18 +6944,8 @@ var IssuesPane = class extends UI10.Widget.VBox {
       this.#hiddenIssuesRow.hidden = hiddenIssueCount === 0;
       this.#hiddenIssuesRow.update(hiddenIssueCount);
       this.#showTree = true;
-      this.#issuesTree.element.hidden = false;
-      const firstChild = this.#issuesTree.firstChild();
-      if (firstChild) {
-        firstChild.select(
-          /* omitFocus= */
-          true
-        );
-        this.setDefaultFocusedElement(firstChild.listItemElement);
-      }
     } else {
       this.#showTree = false;
-      this.#issuesTree.element.hidden = true;
       const hasOnlyThirdPartyIssues = this.#issuesManager.numberOfAllStoredIssues() - this.#issuesManager.numberOfThirdPartyCookiePhaseoutIssues() > 0;
       this.#noIssuesHeader = hasOnlyThirdPartyIssues ? i18nString22(UIStrings22.onlyThirdpartyCookieIssues) : i18nString22(UIStrings22.noIssues);
     }
@@ -6813,7 +6959,7 @@ var IssuesPane = class extends UI10.Widget.VBox {
         this.#hiddenIssuesRow.expand();
         this.#hiddenIssuesRow.reveal();
       }
-      if (getGroupIssuesByKindSetting().get() && !issueView.isForHiddenIssue()) {
+      if (this.#groupByKindSetting.get() && !issueView.isForHiddenIssue()) {
         const kindView = this.#kindViews.get(issueView.getIssueKind());
         kindView?.expand();
         kindView?.reveal();

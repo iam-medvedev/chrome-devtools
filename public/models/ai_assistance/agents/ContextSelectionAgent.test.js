@@ -19,7 +19,7 @@ import { createContentProviderUISourceCodes } from '../../../testing/UISourceCod
 import * as Bindings from '../../bindings/bindings.js';
 import * as Logs from '../../logs/logs.js';
 import * as Workspace from '../../workspace/workspace.js';
-import { ContextSelectionAgent, DOMNodeContext, FileContext, LighthouseContext, PerformanceTraceContext, RequestContext, StorageContext, StorageItem, } from '../ai_assistance.js';
+import { AiAgent, ContextSelectionAgent, DOMNodeContext, FileContext, LighthouseContext, PerformanceTraceContext, RequestContext, StorageContext, StorageItem, } from '../ai_assistance.js';
 const { urlString } = Platform.DevToolsPath;
 describe('ContextSelectionAgent', function () {
     const snapshotTester = new SnapshotTester(this, import.meta);
@@ -74,7 +74,7 @@ describe('ContextSelectionAgent', function () {
             sinon.stub(crypto, 'randomUUID').returns('sessionId');
             const agent = new ContextSelectionAgent.ContextSelectionAgent({
                 aidaClient: mockAidaClient([[{ explanation: 'answer' }]]),
-                serverSideLoggingAllowed: true,
+                serverSideLogging: new AiAgent.ServerSideLoggingPolicy(true),
             });
             await Array.fromAsync(agent.run('question', { selected: null }));
             setUserAgentForTesting();

@@ -8,10 +8,14 @@ import * as Common from '../../core/common/common.js';
 import * as DevToolsState from './devtools_state.js';
 class FakeProvider extends Common.ObjectWrapper.ObjectWrapper {
     currentStates = [];
+    revealCalls = [];
     resetCalls = [];
     disposeCalls = 0;
     allStates() {
         return this.currentStates;
+    }
+    async reveal(kind) {
+        this.revealCalls.push(kind);
     }
     reset(kind) {
         this.resetCalls.push(kind);
@@ -104,6 +108,14 @@ describe('StateManager', () => {
             isDefault: false,
         });
         sinon.assert.notCalled(listener);
+    });
+    it('delegates reveal to all providers', async () => {
+        const first = new FakeProvider();
+        const second = new FakeProvider();
+        const manager = new DevToolsState.StateManager.StateManager([first, second]);
+        await manager.reveal("cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */);
+        assert.deepEqual(first.revealCalls, ["cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */]);
+        assert.deepEqual(second.revealCalls, ["cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */]);
     });
 });
 //# sourceMappingURL=StateManager.test.js.map

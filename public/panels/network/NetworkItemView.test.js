@@ -11,47 +11,31 @@ import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
 import { setUpEnvironment } from '../../testing/OverridesHelpers.js';
-import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
+import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as NetworkForward from './forward/forward.js';
 import * as Network from './network.js';
-function renderNetworkItemView(request) {
+function createNetworkItemView(request) {
     if (!request) {
-        request = createNetworkRequest({ url: 'https://www.example.com/foo.html' });
+        request = createNetworkRequest({ url: 'https://www.example.com/foo.html', finished: true });
     }
-    const networkItemView = new Network.NetworkItemView.NetworkItemView(request, new NetworkTimeCalculator.NetworkTimeCalculator(true));
-    const div = document.createElement('div');
-    renderElementIntoDOM(div);
-    networkItemView.markAsRoot();
-    networkItemView.show(div);
-    return networkItemView;
-}
-async function cleanupNetworkItemView(networkItemView) {
-    await UI.Widget.Widget.allUpdatesComplete;
-    await RenderCoordinator.done();
-    networkItemView.detach();
-    await raf();
-    await UI.Widget.Widget.allUpdatesComplete;
-    await RenderCoordinator.done();
-}
-function getOverrideIndicator(view, tabId) {
-    const tab = view.tabsById.get(tabId)?.tabElement;
-    const statusDot = tab?.querySelector('.status-dot');
-    return statusDot ? statusDot : null;
+    const view = createViewFunctionStub(Network.NetworkItemView.NetworkItemView);
+    const networkItemView = new Network.NetworkItemView.NetworkItemView(request, new NetworkTimeCalculator.NetworkTimeCalculator(true), undefined, view);
+    renderElementIntoDOM(networkItemView);
+    return { networkItemView, view };
 }
 describeWithEnvironment('NetworkItemView', () => {
     beforeEach(() => {
         setUpEnvironment();
     });
     it('reveals header in RequestHeadersView', async () => {
-        const networkItemView = renderNetworkItemView();
-        const headersViewComponent = networkItemView.getHeadersViewComponent();
-        assert.exists(headersViewComponent);
-        const headersViewComponentSpy = sinon.spy(headersViewComponent, 'revealHeader');
-        sinon.assert.notCalled(headersViewComponentSpy);
+        const revealHeader = sinon.stub();
+        const view = createViewFunctionStub(Network.NetworkItemView.NetworkItemView, { revealHeader });
+        const request = createNetworkRequest({ url: 'https://www.example.com/foo.html', finished: true });
+        const networkItemView = new Network.NetworkItemView.NetworkItemView(request, new NetworkTimeCalculator.NetworkTimeCalculator(true), undefined, view);
         networkItemView.revealHeader("Response" /* NetworkForward.UIRequestLocation.UIHeaderSection.RESPONSE */, 'headerName');
-        sinon.assert.calledWith(headersViewComponentSpy, "Response" /* NetworkForward.UIRequestLocation.UIHeaderSection.RESPONSE */, 'headerName');
-        await cleanupNetworkItemView(networkItemView);
+        assert.strictEqual(view.input.selectedTab, "headers-component" /* NetworkForward.UIRequestLocation.UIRequestTabs.HEADERS_COMPONENT */);
+        sinon.assert.calledOnceWithExactly(revealHeader, "Response" /* NetworkForward.UIRequestLocation.UIHeaderSection.RESPONSE */, 'headerName');
     });
 });
 describeWithEnvironment('NetworkItemView', () => {
@@ -61,6 +45,7 @@ describeWithEnvironment('NetworkItemView', () => {
         request = createNetworkRequest({
             url: 'https://www.example.com',
             statusCode: 200,
+            finished: true,
         });
     });
     it('shows indicator for overridden headers and responses', async () => {
@@ -68,48 +53,39 @@ describeWithEnvironment('NetworkItemView', () => {
         request.hasOverriddenContent = true;
         request.responseHeaders = [{ name: 'foo', value: 'overridden' }];
         request.originalResponseHeaders = [{ name: 'foo', value: 'original' }];
-        const networkItemView = renderNetworkItemView(request);
-        const headersIndicator = getOverrideIndicator(networkItemView, 'headers-component');
-        const responseIndicator = getOverrideIndicator(networkItemView, 'response');
-        await cleanupNetworkItemView(networkItemView);
-        assert.isNotNull(headersIndicator);
-        assert.isNotNull(responseIndicator);
+        const { view } = createNetworkItemView(request);
+        const input = await view.nextInput;
+        assert.isTrue(input.hasOverriddenHeaders);
+        assert.isTrue(input.hasOverriddenContent);
     });
     it('shows indicator for overridden headers', async () => {
         request.setWasIntercepted(true);
         request.responseHeaders = [{ name: 'foo', value: 'overridden' }];
         request.originalResponseHeaders = [{ name: 'foo', value: 'original' }];
-        const networkItemView = renderNetworkItemView(request);
-        const headersIndicator = getOverrideIndicator(networkItemView, 'headers-component');
-        const responseIndicator = getOverrideIndicator(networkItemView, 'response');
-        await cleanupNetworkItemView(networkItemView);
-        assert.isNotNull(headersIndicator);
-        assert.isNull(responseIndicator);
+        const { view } = createNetworkItemView(request);
+        const input = await view.nextInput;
+        assert.isTrue(input.hasOverriddenHeaders);
+        assert.isFalse(input.hasOverriddenContent);
     });
     it('shows indicator for overridden content', async () => {
         request.setWasIntercepted(true);
         request.hasOverriddenContent = true;
-        const networkItemView = renderNetworkItemView(request);
-        const headersIndicator = getOverrideIndicator(networkItemView, 'headers-component');
-        const responseIndicator = getOverrideIndicator(networkItemView, 'response');
-        await cleanupNetworkItemView(networkItemView);
-        assert.isNull(headersIndicator);
-        assert.isNotNull(responseIndicator);
+        const { view } = createNetworkItemView(request);
+        const input = await view.nextInput;
+        assert.isFalse(input.hasOverriddenHeaders);
+        assert.isTrue(input.hasOverriddenContent);
     });
     it('does not show indicator for unoverriden request', async () => {
-        const networkItemView = renderNetworkItemView(request);
-        const headersIndicator = getOverrideIndicator(networkItemView, 'headers-component');
-        const responseIndicator = getOverrideIndicator(networkItemView, 'response');
-        await cleanupNetworkItemView(networkItemView);
-        assert.isNull(headersIndicator);
-        assert.isNull(responseIndicator);
+        const { view } = createNetworkItemView(request);
+        const input = await view.nextInput;
+        assert.isFalse(input.hasOverriddenHeaders);
+        assert.isFalse(input.hasOverriddenContent);
     });
     it('shows the Response and EventSource tab for text/event-stream requests', async () => {
         request.mimeType = 'text/event-stream';
-        const networkItemView = renderNetworkItemView(request);
-        assert.isTrue(networkItemView.hasTab("eventSource" /* NetworkForward.UIRequestLocation.UIRequestTabs.EVENT_SOURCE */));
-        assert.isTrue(networkItemView.hasTab("response" /* NetworkForward.UIRequestLocation.UIRequestTabs.RESPONSE */));
-        await cleanupNetworkItemView(networkItemView);
+        const { view } = createNetworkItemView(request);
+        const input = await view.nextInput;
+        assert.isTrue(input.isEventStream);
     });
     it('shows the ConnectionInfo tab for DirectSocket requests', async () => {
         request.setResourceType(Common.ResourceType.resourceTypes.DirectSocket);
@@ -126,11 +102,53 @@ describeWithEnvironment('NetworkItemView', () => {
                 dnsQueryType: undefined,
             },
         };
-        const networkItemView = renderNetworkItemView(request);
-        assert.isTrue(networkItemView.hasTab("direct-socket-connection" /* NetworkForward.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CONNECTION */));
-        assert.isTrue(networkItemView.hasTab("initiator" /* NetworkForward.UIRequestLocation.UIRequestTabs.INITIATOR */));
-        assert.isTrue(networkItemView.hasTab("timing" /* NetworkForward.UIRequestLocation.UIRequestTabs.TIMING */));
-        await cleanupNetworkItemView(networkItemView);
+        const { view } = createNetworkItemView(request);
+        const input = await view.nextInput;
+        assert.isTrue(input.isDirectSocket);
+        assert.strictEqual(input.selectedTab, "direct-socket-connection" /* NetworkForward.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CONNECTION */);
+    });
+    it('removes its element from the DOM when detached', () => {
+        const { networkItemView } = createNetworkItemView(request);
+        const parentElement = networkItemView.element.parentElement;
+        assert.isNotNull(parentElement);
+        assert.isTrue(parentElement.contains(networkItemView.element));
+        networkItemView.detach();
+        assert.isFalse(parentElement.contains(networkItemView.element));
+    });
+    it('does not duplicate RequestPayloadView when switching away from and back to the Payload tab', async () => {
+        const requestWithPayload = createNetworkRequest({
+            url: 'https://www.example.com/foo.html?a=1',
+            statusCode: 200,
+            finished: true,
+        });
+        const networkItemView = new Network.NetworkItemView.NetworkItemView(requestWithPayload, new NetworkTimeCalculator.NetworkTimeCalculator(true), "payload" /* NetworkForward.UIRequestLocation.UIRequestTabs.PAYLOAD */);
+        renderElementIntoDOM(networkItemView);
+        await UI.Widget.Widget.allUpdatesComplete;
+        const payloadTab = networkItemView.element.querySelector('#payload');
+        assert.isNotNull(payloadTab);
+        const payloadTabWidget = UI.Widget.Widget.get(payloadTab);
+        assert.isDefined(payloadTabWidget);
+        const tabbedPane = networkItemView.element.querySelector('devtools-tabbed-pane');
+        assert.isNotNull(tabbedPane);
+        tabbedPane.dispatchEvent(new CustomEvent('select', {
+            detail: {
+                tabId: "headers-component" /* NetworkForward.UIRequestLocation.UIRequestTabs.HEADERS_COMPONENT */,
+                isUserGesture: true,
+            },
+        }));
+        await UI.Widget.Widget.allUpdatesComplete;
+        await raf();
+        tabbedPane.dispatchEvent(new CustomEvent('select', {
+            detail: {
+                tabId: "payload" /* NetworkForward.UIRequestLocation.UIRequestTabs.PAYLOAD */,
+                isUserGesture: true,
+            },
+        }));
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.lengthOf(payloadTabWidget.children(), 1);
+        const payloadWidgetElement = payloadTab.querySelector('devtools-widget');
+        assert.isNotNull(payloadWidgetElement);
+        assert.instanceOf(UI.Widget.Widget.get(payloadWidgetElement), Network.RequestPayloadView.RequestPayloadView);
     });
 });
 //# sourceMappingURL=NetworkItemView.test.js.map

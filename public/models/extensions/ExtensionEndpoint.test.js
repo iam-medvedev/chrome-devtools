@@ -57,7 +57,10 @@ describe('LanguageExtensionEndpoint', () => {
     it('rejects malformed listVariablesInScope responses in LanguageExtensionEndpoint', async () => {
         const channel = new MessageChannel();
         const pluginManager = sinon.createStubInstance(Bindings.DebuggerLanguagePlugins.DebuggerLanguagePluginManager);
-        const languageEndpoint = new Extensions.LanguageExtensionEndpoint.LanguageExtensionEndpoint(true, '', 'test-plugin', { language: 'lang', symbol_types: ["SourceMap" /* Protocol.Debugger.DebugSymbolsType.SourceMap */] }, channel.port1, pluginManager);
+        const languageEndpoint = new Extensions.LanguageExtensionEndpoint.LanguageExtensionEndpoint('', 'test-plugin', { language: 'lang', symbol_types: ["SourceMap" /* Protocol.Debugger.DebugSymbolsType.SourceMap */] }, channel.port1, pluginManager, {
+            allowFileAccess: true,
+            canInspectScript: () => true,
+        });
         const requestReceived = receiveRequest(channel.port2);
         const responsePromise = languageEndpoint.listVariablesInScope({});
         const request = await requestReceived;

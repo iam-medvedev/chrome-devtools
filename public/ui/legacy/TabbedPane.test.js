@@ -340,6 +340,36 @@ describeWithEnvironment('TabbedPaneElement', () => {
         await new Promise(resolve => setTimeout(resolve, 0));
         assert.isFalse(widget.tabIsEnabled('tab2'));
     });
+    it('continues to update tabs when attributes change after being reparented in the DOM', async () => {
+        const container = document.createElement('div');
+        const parent1 = document.createElement('div');
+        const parent2 = document.createElement('div');
+        container.append(parent1, parent2);
+        renderElementIntoDOM(container);
+        render(html `
+      <devtools-tabbed-pane>
+        <div id="tab1" label="Tab 1">Content 1</div>
+        <div id="tab2" label="Tab 2">Content 2</div>
+      </devtools-tabbed-pane>
+    `, parent1);
+        const tabbedPaneElement = parent1.querySelector('devtools-tabbed-pane');
+        assert.exists(tabbedPaneElement);
+        const widget = UI.Widget.Widget.get(tabbedPaneElement);
+        await raf();
+        assert.strictEqual(widget.tabs[0].title, 'Tab 1');
+        assert.strictEqual(widget.selectedTabId, 'tab1');
+        widget.show(parent2);
+        await raf();
+        const tab1 = tabbedPaneElement.querySelector('#tab1');
+        const tab2 = tabbedPaneElement.querySelector('#tab2');
+        assert.exists(tab1);
+        assert.exists(tab2);
+        tab1.setAttribute('label', 'Updated Tab 1 after reparent');
+        tab2.setAttribute('selected', '');
+        await raf();
+        assert.strictEqual(widget.tabs[0].title, 'Updated Tab 1 after reparent');
+        assert.strictEqual(widget.selectedTabId, 'tab2');
+    });
     it('updates tabs when children are added or removed', async () => {
         const container = document.createElement('div');
         renderElementIntoDOM(container);
@@ -777,13 +807,28 @@ describeWithEnvironment('TabbedPaneElement', () => {
             onTabInvoked.resetHistory();
             onSelect.resetHistory();
             widget.selectTab('tab2', true);
+            await Promise.resolve();
             sinon.assert.calledOnceWithExactly(onTabInvoked, sinon.match({ detail: { tabId: 'tab2', prevTabId: 'tab1', isUserGesture: true } }));
             sinon.assert.calledOnceWithExactly(onSelect, sinon.match({ detail: { tabId: 'tab2', prevTabId: 'tab1', isUserGesture: true } }));
             onTabInvoked.resetHistory();
             onSelect.resetHistory();
             widget.selectTab('tab2', true);
+            await Promise.resolve();
             sinon.assert.calledOnceWithExactly(onTabInvoked, sinon.match({ detail: { tabId: 'tab2', prevTabId: 'tab2', isUserGesture: true } }));
             sinon.assert.notCalled(onSelect);
+            // Setting selectedTab / selected-tab via the custom element property/attribute must emit tabinvoked at most once
+            // when changing tabs, and must not emit tabinvoked when re-applied to the already-selected tab.
+            onTabInvoked.resetHistory();
+            onSelect.resetHistory();
+            element.selectedTab = 'tab2';
+            element.setAttribute('selected-tab', 'tab2');
+            await Promise.resolve();
+            sinon.assert.notCalled(onTabInvoked);
+            sinon.assert.notCalled(onSelect);
+            element.selectedTab = 'tab1';
+            await Promise.resolve();
+            sinon.assert.calledOnceWithExactly(onTabInvoked, sinon.match({ detail: { tabId: 'tab1', prevTabId: 'tab2', isUserGesture: undefined } }));
+            sinon.assert.calledOnceWithExactly(onSelect, sinon.match({ detail: { tabId: 'tab1', prevTabId: 'tab2', isUserGesture: undefined } }));
         });
         it('supports declarative <devtools-widget> tabs, selected-tab, and focus-header attributes', async () => {
             class TabWidget extends UI.Widget.Widget {
@@ -857,6 +902,13 @@ describeWithEnvironment('TabbedPane shrinkable tabs', () => {
     });
     it('splits the header width evenly when every tab has to shrink', async () => {
         assert.deepEqual(await layOutShrinkableTabs([90, 80, 70], 150), [50, 50, 50]);
+    });
+    it('disconnects the header ResizeObserver when hidden', () => {
+        const disconnectSpy = sinon.spy(ResizeObserver.prototype, 'disconnect');
+        const tabbedPane = new UI.TabbedPane.TabbedPane();
+        renderElementIntoDOM(tabbedPane);
+        tabbedPane.detach();
+        sinon.assert.called(disconnectSpy);
     });
 });
 //# sourceMappingURL=TabbedPane.test.js.map

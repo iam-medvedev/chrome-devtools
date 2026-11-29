@@ -27,9 +27,16 @@ export declare class ZoomActionDelegate implements UI.ActionRegistration.ActionD
 export declare class SearchActionDelegate implements UI.ActionRegistration.ActionDelegate {
     handleAction(_context: UI.Context.Context, actionId: string): boolean;
 }
+export interface ViewInput {
+    dockSide: UI.DockController.DockState | undefined;
+    toggleDockSideShortcutTitle: string;
+    onSelectDockSide: (side: UI.DockController.DockState) => void;
+}
+export type View = (input: ViewInput, output: undefined, target: HTMLElement) => void;
+export declare const DEFAULT_VIEW: View;
 export declare class MainMenuItem implements UI.Toolbar.Provider {
     #private;
-    constructor();
+    constructor(view?: View);
     item(): UI.Toolbar.ToolbarItem | null;
 }
 export declare class SettingsButtonProvider implements UI.Toolbar.Provider {

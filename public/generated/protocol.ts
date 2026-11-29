@@ -1747,6 +1747,19 @@ export namespace Audits {
   }
 
   /**
+   * Details for issues about a page that declares viewport-fit=cover, receives
+   * a non-zero top safe-area inset (e.g. a device cutout or system status bar),
+   * but does not consume env(safe-area-inset-top) anywhere in its CSS while
+   * having DOM content likely to be occluded by that inset.
+   */
+  export interface ViewportFitCoverMissingSafeAreaInsetTopIssueDetails {
+    /**
+     * The frame that triggered the issue.
+     */
+    frameId: Page.FrameId;
+  }
+
+  /**
    * A unique identifier for the type of issue. Each type may use one of the
    * optional fields in InspectorIssueDetails to convey more specific
    * information about the kind of issue.
@@ -1783,6 +1796,7 @@ export namespace Audits {
     EmailVerificationRequestIssue = 'EmailVerificationRequestIssue',
     LazyLoadImageIssue = 'LazyLoadImageIssue',
     WebInstallIssue = 'WebInstallIssue',
+    ViewportFitCoverMissingSafeAreaInsetTopIssue = 'ViewportFitCoverMissingSafeAreaInsetTopIssue',
   }
 
   /**
@@ -1825,6 +1839,7 @@ export namespace Audits {
     emailVerificationRequestIssueDetails?: EmailVerificationRequestIssueDetails;
     lazyLoadImageIssueDetails?: LazyLoadImageIssueDetails;
     webInstallIssueDetails?: WebInstallIssueDetails;
+    viewportFitCoverMissingSafeAreaInsetTopIssueDetails?: ViewportFitCoverMissingSafeAreaInsetTopIssueDetails;
   }
 
   /**
@@ -2689,6 +2704,9 @@ export namespace Browser {
      * DevTools session. Different sessions can use the same identifier
      * without replacing each other's cameras. This is not the
      * MediaDeviceInfo.deviceId exposed to the page.
+     * An identifier that is already registered or being registered in this
+     * session is rejected. The existing camera or registration attempt is
+     * left unchanged, including any active streams.
      */
     deviceId: string;
   }
@@ -7518,10 +7536,6 @@ export namespace Emulation {
     insets: SafeAreaInsets;
   }
 
-  export interface SetVirtualKeyboardGeometryOverrideRequest {
-    keyboardRect?: DOM.Rect;
-  }
-
   export const enum SetDeviceMetricsOverrideRequestScrollbarType {
     Overlay = 'overlay',
     Default = 'default',
@@ -10456,6 +10470,7 @@ export namespace Network {
     CSPViolationReport = 'CSPViolationReport',
     Preflight = 'Preflight',
     FedCM = 'FedCM',
+    EmailVerification = 'EmailVerification',
     Other = 'Other',
   }
 
@@ -10749,6 +10764,11 @@ export namespace Network {
      * True when the resource request is ad-related.
      */
     isAdRelated?: boolean;
+    /**
+     * The provenance of an ad resource request, if it is ad-related and
+     * provenance is available.
+     */
+    adProvenance?: AdProvenance;
   }
 
   /**
@@ -11218,6 +11238,7 @@ export namespace Network {
     SignedExchange = 'SignedExchange',
     Preflight = 'preflight',
     FedCM = 'FedCM',
+    EmailVerification = 'EmailVerification',
     Other = 'other',
   }
 
@@ -16318,6 +16339,13 @@ export namespace Page {
      * reloading an unintended target in case there's a racing navigation.
      */
     loaderId?: Network.LoaderId;
+    /**
+     * If true and the page has POST data, the browser shows the form
+     * resubmission dialog before the reload. The command returns after the
+     * user responds to the dialog. If the user cancels the dialog, the
+     * command returns an error. The default value is false.
+     */
+    checkForRepost?: boolean;
   }
 
   export interface RemoveScriptToEvaluateOnLoadRequest {
@@ -17528,6 +17556,7 @@ export namespace Preload {
     CrossDocumentRestart = 'CrossDocumentRestart',
     PrefetchFailedCrossOriginSubframe = 'PrefetchFailedCrossOriginSubframe',
     UnexpectedMainFrameNavigation = 'UnexpectedMainFrameNavigation',
+    AudioOutput = 'AudioOutput',
   }
 
   /**

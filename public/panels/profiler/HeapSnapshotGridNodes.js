@@ -11,7 +11,7 @@ import * as HeapSnapshotModel from '../../models/heap_snapshot/heap_snapshot.js'
 import { createIcon } from '../../ui/kit/kit.js';
 import * as DataGrid from '../../ui/legacy/components/data_grid/data_grid.js';
 import * as UI from '../../ui/legacy/legacy.js';
-import { Directives, html, render } from '../../ui/lit/lit.js';
+import { Directives, html, nothing, render } from '../../ui/lit/lit.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
 import { HeapSnapshotSortableDataGridEvents, } from './HeapSnapshotDataGrids.js';
 const UIStrings = {
@@ -111,9 +111,59 @@ const UIStrings = {
      * @description A short summary of the text at https://developer.chrome.com/docs/devtools/memory-problems/heap-snapshots#sliced-string.
      */
     slicedStringSummary: 'A string which represents some of the characters from another string',
+    /**
+     * @description Accessible text indicating the depth level of a row in a hierarchical datagrid.
+     * @example {1} PH1
+     */
+    levelS: 'Level {PH1}',
 };
 const str_ = i18n.i18n.registerUIStrings('panels/profiler/HeapSnapshotGridNodes.ts', UIStrings);
 const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
+const { classMap, ifDefined } = Directives;
+function renderValueCell(input) {
+    // clang-format off
+    return html `<td class="numeric-column"
+                  aria-label=${ifDefined(input.accessibleName)}
+                  jslog=${VisualLogging.tableCell('numeric-column').track({ click: true })}>${input.value === null ? nothing : input.percent ? html `
+      <div class="profile-multiple-values" aria-hidden="true">
+        <span aria-hidden="true" title=${ifDefined(input.tooltip)}>${input.value}</span>
+        <span class="percent-column" aria-hidden="true">${input.percent}</span>
+      </div>` : html `
+      <div>
+        <span title=${ifDefined(input.tooltip)}>${input.value}</span>
+      </div>`}</td>`;
+    // clang-format on
+}
+function renderTextCell(input) {
+    const classes = {
+        [`${input.columnId}-column`]: true,
+        disclosure: input.disclosure,
+        'numeric-column': input.numeric,
+    };
+    // clang-format off
+    return html `<td class=${classMap(classes)}
+                  style=${ifDefined(input.disclosure && input.indent ? `padding-left: ${input.indent}px` : undefined)}
+                  jslog=${VisualLogging.tableCell().track({ click: true }).context(Platform.StringUtilities.toKebabCase(input.columnId))}>${input.text}${input.objectsCount !== null ? html `
+      <span class="objects-count">×${input.objectsCount}</span>` : nothing}</td>`;
+    // clang-format on
+}
+function renderCell(input) {
+    switch (input.type) {
+        case 'value':
+            return renderValueCell(input);
+        case 'text':
+            return renderTextCell(input);
+        default:
+            Platform.assertNever(input, `Unknown cell type: ${JSON.stringify(input)}`);
+    }
+}
+export const DEFAULT_VIEW = (input, _output, target) => {
+    // clang-format off
+    render(input.cells.length === 0 ?
+        nothing :
+        html `${input.cells.map(renderCell)}<td class="corner" aria-hidden="true"></td>`, target);
+    // clang-format on
+};
 class HeapSnapshotGridNodeRawBase extends DataGrid.DataGrid.DataGridNode {
 }
 const HeapSnapshotGridNodeBase = Common.ObjectWrapper.eventMixin(HeapSnapshotGridNodeRawBase);
@@ -156,9 +206,6 @@ export class HeapSnapshotGridNode extends HeapSnapshotGridNodeBase {
             this.providerObject = this.createProvider();
         }
         return this.providerObject;
-    }
-    createCell(columnId) {
-        return super.createCell(columnId);
     }
     collapse() {
         super.collapse();
@@ -208,6 +255,48 @@ export class HeapSnapshotGridNode extends HeapSnapshotGridNodeBase {
             indexOfFirstChildInRange += range.to - range.from + 1;
         }
         return null;
+    }
+    createCellsWithView(element) {
+        if (!this.dataGrid || !this.parent) {
+            DEFAULT_VIEW({ cells: [] }, undefined, element);
+            return;
+        }
+        const columnsArray = this.dataGrid.visibleColumnsArray;
+        const cells = columnsArray.map(column => {
+            const cellInput = this.cellViewInput(column.id);
+            if (cellInput.type === 'value' && cellInput.accessibleName) {
+                this.cellAccessibleTextMap.set(column.id, cellInput.accessibleName);
+            }
+            return cellInput;
+        });
+        DEFAULT_VIEW({ cells }, undefined, element);
+        const accessibleTextArray = [];
+        if (this.hasChildren() || !this.parent.isRoot) {
+            accessibleTextArray.push(i18nString(UIStrings.levelS, { PH1: this.depth + 1 }));
+        }
+        for (let i = 0; i < columnsArray.length; ++i) {
+            const column = columnsArray[i];
+            const cell = element.children[i];
+            accessibleTextArray.push(`${column.title}: ${this.cellAccessibleTextMap.get(column.id) || cell?.textContent || ''}`);
+        }
+        this.nodeAccessibleText = accessibleTextArray.join(', ');
+    }
+    cellViewInput(columnId) {
+        return this.valueCellViewInput(columnId);
+    }
+    valueCellViewInput(columnId) {
+        const dataGrid = this.dataGrid;
+        if (!dataGrid.snapshot || dataGrid.snapshot.totalSize === 0) {
+            return { type: 'value', value: null };
+        }
+        const value = this.data[columnId];
+        const percent = this.data[columnId + '-percent'];
+        const tooltip = this.data[`${columnId}-tooltip`];
+        if (!percent) {
+            return { type: 'value', value, tooltip };
+        }
+        const accessibleName = i18nString(UIStrings.genericStringsTwoPlaceholders, { PH1: value, PH2: percent });
+        return { type: 'value', value, percent, tooltip, accessibleName };
     }
     createValueCell(columnId) {
         const jslog = VisualLogging.tableCell('numeric-column').track({ click: true });
@@ -971,13 +1060,22 @@ export class HeapSnapshotConstructorNode extends HeapSnapshotGridNode {
     filteredOut(filterValue) {
         return this.nameInternal.toLowerCase().indexOf(filterValue) === -1;
     }
-    createCell(columnId) {
-        const cell = columnId === 'object' ? super.createCell(columnId) : this.createValueCell(columnId);
-        if (columnId === 'object' && this.count > 1) {
-            const template = html `<span class="objects-count">×${this.data.count}</span>`;
-            render(template, cell);
+    createCells(element) {
+        this.createCellsWithView(element);
+    }
+    cellViewInput(columnId) {
+        if (columnId !== 'object') {
+            return this.valueCellViewInput(columnId);
         }
-        return cell;
+        return {
+            type: 'text',
+            columnId,
+            text: this.data.object,
+            numeric: false,
+            disclosure: columnId === this.dataGrid?.disclosureColumnId,
+            indent: this.leftPadding,
+            objectsCount: this.count > 1 ? this.data.count : null,
+        };
     }
     createChildNode(item) {
         return new HeapSnapshotInstanceNode(this.dataGridInternal, this.dataGridInternal.snapshot, item, false);

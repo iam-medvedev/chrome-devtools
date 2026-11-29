@@ -64,21 +64,59 @@ export function widgetConfig(widgetClass, widgetParams) {
 }
 let currentUpdateQueue = null;
 const currentlyProcessed = new Set();
+const inFlightUpdates = new Set();
 let nextUpdateQueue = new Map();
 const pendingAnimationFrames = new WeakMap();
+let pendingMainWindowFrame;
 let overallUpdatePromise = null;
+function scheduleAnimationFrame(widgetWindow) {
+    if (widgetWindow === window) {
+        if (!pendingMainWindowFrame) {
+            let didRun = false;
+            const cancel = window.cancelAnimationFrame.bind(window);
+            const frameId = window.requestAnimationFrame(() => {
+                didRun = true;
+                pendingMainWindowFrame = undefined;
+                runNextUpdate();
+            });
+            if (!didRun) {
+                pendingMainWindowFrame = { frameId, cancel };
+            }
+        }
+        return;
+    }
+    if (!pendingAnimationFrames.has(widgetWindow)) {
+        let didRun = false;
+        const frameId = widgetWindow.requestAnimationFrame(() => {
+            didRun = true;
+            pendingAnimationFrames.delete(widgetWindow);
+            runNextUpdate();
+        });
+        if (!didRun) {
+            pendingAnimationFrames.set(widgetWindow, frameId);
+        }
+    }
+}
+function cancelAnimationFrameForWindow(widgetWindow) {
+    if (widgetWindow === window) {
+        if (pendingMainWindowFrame) {
+            const { frameId, cancel } = pendingMainWindowFrame;
+            pendingMainWindowFrame = undefined;
+            cancel(frameId);
+        }
+        return;
+    }
+    const frameId = pendingAnimationFrames.get(widgetWindow);
+    if (frameId !== undefined) {
+        pendingAnimationFrames.delete(widgetWindow);
+        widgetWindow.cancelAnimationFrame(frameId);
+    }
+}
 function enqueueIntoNextUpdateQueue(widget) {
     const scheduledUpdate = nextUpdateQueue.get(widget) ?? Promise.withResolvers();
     nextUpdateQueue.delete(widget);
     nextUpdateQueue.set(widget, scheduledUpdate);
-    const widgetWindow = widget.contentElement.window() || window;
-    if (!pendingAnimationFrames.has(widgetWindow)) {
-        const frameId = widgetWindow.requestAnimationFrame(() => {
-            pendingAnimationFrames.delete(widgetWindow);
-            runNextUpdate();
-        });
-        pendingAnimationFrames.set(widgetWindow, frameId);
-    }
+    scheduleAnimationFrame(widget.contentElement.window() || window);
     return scheduledUpdate.promise;
 }
 function enqueueWidgetUpdate(widget) {
@@ -106,13 +144,42 @@ function cancelUpdate(widget) {
     if (scheduledUpdate) {
         scheduledUpdate.resolve();
         nextUpdateQueue.delete(widget);
+        const widgetWindow = widget.contentElement.window() || window;
+        if (![...nextUpdateQueue.keys()].some(w => (w.contentElement.window() || window) === widgetWindow)) {
+            cancelAnimationFrameForWindow(widgetWindow);
+        }
     }
+    resolveOverallUpdatePromise();
 }
 function resolveOverallUpdatePromise() {
     if (currentlyProcessed.size === 0 && (!currentUpdateQueue || currentUpdateQueue.size === 0) &&
         nextUpdateQueue.size === 0 && overallUpdatePromise) {
         overallUpdatePromise.resolve();
         overallUpdatePromise = null;
+    }
+}
+async function runWidgetUpdate(widget, resolve) {
+    try {
+        const controller = new AbortController();
+        widget.addUpdateController(controller);
+        await widget.performUpdate(controller.signal);
+    }
+    catch (e) {
+        if (e.name !== 'AbortError') {
+            console.error(`${widget.constructor.name}.performUpdate failed: `, e);
+        }
+    }
+    finally {
+        currentlyProcessed.delete(widget);
+        const nextUpdate = nextUpdateQueue.get(widget);
+        if (nextUpdate) {
+            void nextUpdate.promise.then(resolve);
+            scheduleAnimationFrame(widget.contentElement.window() || window);
+        }
+        else {
+            resolve();
+        }
+        resolveOverallUpdatePromise();
     }
 }
 function runNextUpdate() {
@@ -133,36 +200,10 @@ function runNextUpdate() {
         }
         const { resolve } = update;
         currentlyProcessed.add(widget);
-        void (async () => {
-            try {
-                const controller = new AbortController();
-                widget.addUpdateController(controller);
-                await widget.performUpdate(controller.signal);
-            }
-            finally {
-                currentlyProcessed.delete(widget);
-                const nextUpdate = nextUpdateQueue.get(widget);
-                if (nextUpdate) {
-                    void nextUpdate.promise.then(resolve);
-                    const widgetWindow = widget.contentElement.window() || window;
-                    if (!pendingAnimationFrames.has(widgetWindow)) {
-                        const frameId = widgetWindow.requestAnimationFrame(() => {
-                            pendingAnimationFrames.delete(widgetWindow);
-                            runNextUpdate();
-                        });
-                        pendingAnimationFrames.set(widgetWindow, frameId);
-                    }
-                }
-                else {
-                    resolve();
-                }
-                resolveOverallUpdatePromise();
-            }
-        })().catch(e => {
-            if (e.name !== 'AbortError') {
-                console.error(`${widget.constructor.name}.performUpdate failed: `, e);
-            }
+        const updateTask = runWidgetUpdate(widget, resolve).finally(() => {
+            inFlightUpdates.delete(updateTask);
         });
+        inFlightUpdates.add(updateTask);
     }
     currentUpdateQueue.clear();
     queueMicrotask(() => {
@@ -182,6 +223,10 @@ export function registerWidgetConfig(element, config) {
         setUpLifecycleTracking(element);
     }
     widgetConfigs.set(element, config);
+    const widget = Widget.get(element);
+    if (element.isConnected && widget && !widget.parentWidget()) {
+        connectWidget(element);
+    }
 }
 export function instantiateWidget(element, widgetConfig) {
     if (!widgetConfig.widgetClass) {
@@ -215,6 +260,35 @@ export function instantiateWidget(element, widgetConfig) {
     return newWidget;
 }
 const trackerDetachingWidgets = new WeakSet();
+/**
+ * Detaches `widget` from its parent widget, but keeps its element in the DOM.
+ */
+function detachWidgetWithoutRemovingElementFromDOM(widget) {
+    trackerDetachingWidgets.add(widget);
+    try {
+        widget.detach();
+    }
+    finally {
+        trackerDetachingWidgets.delete(widget);
+    }
+}
+function connectWidget(element) {
+    let widget = Widget.get(element);
+    if (!widget) {
+        const config = widgetConfigs.get(element);
+        if (!config) {
+            throw new Error('No widgetConfig defined');
+        }
+        widget = instantiateWidget(element, config);
+    }
+    const parent = (element.parentNode instanceof DocumentFragment) ? element.parentNode : element.parentElementOrShadowHost();
+    if (!parent) {
+        widget.markAsRoot();
+    }
+    else if (!(parent instanceof WidgetElement && parent.controlsChildWidget(element))) {
+        widget.show(parent, undefined, /* suppressOrphanWidgetError= */ true);
+    }
+}
 function setUpLifecycleTracking(element) {
     let tracker;
     if (element instanceof WidgetElement) {
@@ -231,31 +305,11 @@ function setUpLifecycleTracking(element) {
         }
         const widget = Widget.get(element);
         if (widget) {
-            trackerDetachingWidgets.add(widget);
-            try {
-                widget.detach();
-            }
-            finally {
-                trackerDetachingWidgets.delete(widget);
-            }
+            detachWidgetWithoutRemovingElementFromDOM(widget);
         }
     };
     tracker.onConnect = () => {
-        let widget = Widget.get(element);
-        if (!widget) {
-            const config = widgetConfigs.get(element);
-            if (!config) {
-                throw new Error('No widgetConfig defined');
-            }
-            widget = instantiateWidget(element, config);
-        }
-        const parent = (element.parentNode instanceof DocumentFragment) ? element.parentNode : element.parentElementOrShadowHost();
-        if (!parent) {
-            widget.markAsRoot();
-        }
-        else if (!(parent instanceof WidgetElement && parent.controlsChildWidget(element))) {
-            widget.show(parent, undefined, /* suppressOrphanWidgetError= */ true);
-        }
+        connectWidget(element);
     };
 }
 export class WidgetElement extends HTMLElement {
@@ -267,6 +321,9 @@ export class WidgetElement extends HTMLElement {
     }
     controlsChildWidget(_child) {
         return false;
+    }
+    resizerElement() {
+        return this;
     }
     connectedCallback() {
         if (this.#disconnectTimeout) {
@@ -530,6 +587,26 @@ export class Widget {
         }
         return overallUpdatePromise.promise;
     }
+    static async flushPendingUpdatesForTesting() {
+        for (let i = 0; i < 20; i++) {
+            while (inFlightUpdates.size > 0) {
+                await Promise.all([...inFlightUpdates]);
+            }
+            if (currentUpdateQueue) {
+                await new Promise(resolve => queueMicrotask(resolve));
+            }
+            if (nextUpdateQueue.size === 0 && !currentUpdateQueue && currentlyProcessed.size === 0) {
+                return;
+            }
+            if (nextUpdateQueue.size > 0 && !currentUpdateQueue) {
+                for (const widget of nextUpdateQueue.keys()) {
+                    cancelAnimationFrameForWindow(widget.contentElement.window() || window);
+                }
+                cancelAnimationFrameForWindow(window);
+                runNextUpdate();
+            }
+        }
+    }
     static getOrCreateWidget(element) {
         const widget = Widget.get(element);
         if (widget) {
@@ -569,7 +646,7 @@ export class Widget {
         if (!this.element.parentElement) {
             return false;
         }
-        if (this.#hideOnDetach) {
+        if (this.#hideOnDetach || trackerDetachingWidgets.has(this)) {
             return true;
         }
         for (const child of this.#children) {
@@ -791,7 +868,7 @@ export class Widget {
         //
         // overrideHideOnDetach will override hideOnDetach and the client takes
         // responsibility for the consequences.
-        const removeFromDOM = Boolean(overrideHideOnDetach) || (!trackerDetachingWidgets.has(this) && !this.shouldHideOnDetach());
+        const removeFromDOM = Boolean(overrideHideOnDetach) || !this.shouldHideOnDetach();
         if (this.#visible) {
             this.#hideWidget(removeFromDOM);
         }
@@ -818,7 +895,14 @@ export class Widget {
     detachChildWidgets() {
         const children = this.#children.slice();
         for (let i = 0; i < children.length; ++i) {
-            children[i].detach();
+            // A Lit template owns the position of the widget elements that it
+            // creates and does not insert them again, so keep them in the DOM.
+            if (widgetConfigs.has(children[i].element)) {
+                detachWidgetWithoutRemovingElementFromDOM(children[i]);
+            }
+            else {
+                children[i].detach();
+            }
         }
     }
     elementsToRestoreScrollPositionsFor() {

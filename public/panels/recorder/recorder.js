@@ -4887,7 +4887,7 @@ function renderTimelineArea(input, output) {
 }
 function renderTextEditor(input, output) {
   if (!input.editorState) {
-    throw new Error("Unexpected: trying to render the text editor without editorState");
+    return Lit10.nothing;
   }
   return html10`
     <div class="text-editor" jslog=${VisualLogging8.textField().track({ change: true })}>
@@ -5212,7 +5212,11 @@ var RecordingView = class extends UI10.Widget.Widget {
       return;
     }
     this.#extensionConverters = converters;
-    void this.#convertToCode();
+    if (this.#showCodeView) {
+      void this.#convertToCode();
+    } else {
+      this.requestUpdate();
+    }
   }
   replayExtensions;
   extensionDescriptor;
@@ -5239,7 +5243,11 @@ var RecordingView = class extends UI10.Widget.Widget {
     }
     this.#recorderSettings = settings;
     this.#converterId = this.recorderSettings?.preferredCopyFormat ?? this.#builtInConverters[0]?.getId();
-    void this.#convertToCode();
+    if (this.#showCodeView) {
+      void this.#convertToCode();
+    } else {
+      this.requestUpdate();
+    }
   }
   #builtInConverters = [];
   get builtInConverters() {
@@ -5251,7 +5259,11 @@ var RecordingView = class extends UI10.Widget.Widget {
     }
     this.#builtInConverters = converters;
     this.#converterId = this.recorderSettings?.preferredCopyFormat ?? this.#builtInConverters[0]?.getId();
-    void this.#convertToCode();
+    if (this.#showCodeView) {
+      void this.#convertToCode();
+    } else {
+      this.requestUpdate();
+    }
   }
   #isTitleInvalid = false;
   #selectedStep = null;
@@ -5535,7 +5547,7 @@ var RecordingView = class extends UI10.Widget.Widget {
     }
   };
   #convertToCode = async () => {
-    if (!this.recording) {
+    if (!this.recording || !this.#showCodeView) {
       return;
     }
     const converter = [
@@ -6469,7 +6481,6 @@ var RecorderPanel = class _RecorderPanel extends UI11.Widget.VBox {
     extension.replay(this.currentRecording.flow);
     const descriptor = await promise;
     this.viewDescriptor = descriptor;
-    Host2.userMetrics.recordingReplayStarted(Host2.UserMetrics.RecordingReplayStarted.REPLAY_VIA_EXTENSION);
   }
   async #onPlayRecording(event) {
     if (!this.currentRecording || !this.#replayAllowed) {
@@ -6488,9 +6499,6 @@ var RecorderPanel = class _RecorderPanel extends UI11.Widget.VBox {
     if (event.extension) {
       return await this.#onPlayViaExtension(event.extension);
     }
-    Host2.userMetrics.recordingReplayStarted(
-      event.targetPanel !== "chrome-recorder" /* DEFAULT */ ? Host2.UserMetrics.RecordingReplayStarted.REPLAY_WITH_PERFORMANCE_TRACING : Host2.UserMetrics.RecordingReplayStarted.REPLAY_ONLY
-    );
     this.#replayState.isPlaying = true;
     this.currentStep = void 0;
     this.recordingError = void 0;
@@ -6535,14 +6543,6 @@ var RecorderPanel = class _RecorderPanel extends UI11.Widget.VBox {
         this.recordingPlayer = void 0;
       }
       this.lastReplayResult = Models8.RecordingPlayer.ReplayResult.FAILURE;
-      const errorMessage = error.message.toLowerCase();
-      if (errorMessage.startsWith("could not find element")) {
-        Host2.userMetrics.recordingReplayFinished(Host2.UserMetrics.RecordingReplayFinished.TIMEOUT_ERROR_SELECTORS);
-      } else if (errorMessage.startsWith("waiting for target failed")) {
-        Host2.userMetrics.recordingReplayFinished(Host2.UserMetrics.RecordingReplayFinished.TIMEOUT_ERROR_TARGET);
-      } else {
-        Host2.userMetrics.recordingReplayFinished(Host2.UserMetrics.RecordingReplayFinished.OTHER_ERROR);
-      }
       this.element.dispatchEvent(new ReplayFinishedEvent());
     });
     this.recordingPlayer.addEventListener(Models8.RecordingPlayer.Events.DONE, () => {
@@ -6552,7 +6552,6 @@ var RecorderPanel = class _RecorderPanel extends UI11.Widget.VBox {
       }
       this.lastReplayResult = Models8.RecordingPlayer.ReplayResult.SUCCESS;
       this.element.dispatchEvent(new ReplayFinishedEvent());
-      Host2.userMetrics.recordingReplayFinished(Host2.UserMetrics.RecordingReplayFinished.SUCCESS);
     });
     this.recordingPlayer.addEventListener(Models8.RecordingPlayer.Events.ABORT, () => {
       this.currentStep = void 0;
@@ -6808,7 +6807,6 @@ var RecorderPanel = class _RecorderPanel extends UI11.Widget.VBox {
     await this.#disableDeviceModeIfEnabled();
     this.isToggling = true;
     this.#clearError();
-    Host2.userMetrics.recordingToggled(Host2.UserMetrics.RecordingToggled.RECORDING_STARTED);
     this.currentRecordingSession = new Models8.RecordingSession.RecordingSession(this.#getMainTarget(), {
       title: data.name,
       selectorAttribute: data.selectorAttribute,
@@ -6878,7 +6876,6 @@ var RecorderPanel = class _RecorderPanel extends UI11.Widget.VBox {
     }
     this.isToggling = true;
     this.#clearError();
-    Host2.userMetrics.recordingToggled(Host2.UserMetrics.RecordingToggled.RECORDING_FINISHED);
     await this.currentRecordingSession.stop();
     this.currentRecordingSession = void 0;
     this.isToggling = false;

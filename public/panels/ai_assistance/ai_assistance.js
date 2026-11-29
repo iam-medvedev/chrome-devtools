@@ -4157,6 +4157,7 @@ var Audits;
     InspectorIssueCode2["EmailVerificationRequestIssue"] = "EmailVerificationRequestIssue";
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
+    InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -4786,6 +4787,7 @@ var Network2;
     ResourceType3["CSPViolationReport"] = "CSPViolationReport";
     ResourceType3["Preflight"] = "Preflight";
     ResourceType3["FedCM"] = "FedCM";
+    ResourceType3["EmailVerification"] = "EmailVerification";
     ResourceType3["Other"] = "Other";
   })(ResourceType2 = Network3.ResourceType || (Network3.ResourceType = {}));
   let ErrorReason;
@@ -4963,6 +4965,7 @@ var Network2;
     InitiatorType2["SignedExchange"] = "SignedExchange";
     InitiatorType2["Preflight"] = "preflight";
     InitiatorType2["FedCM"] = "FedCM";
+    InitiatorType2["EmailVerification"] = "EmailVerification";
     InitiatorType2["Other"] = "other";
   })(InitiatorType = Network3.InitiatorType || (Network3.InitiatorType = {}));
   let SetCookieBlockedReason;
@@ -5867,6 +5870,7 @@ var Preload;
     PrerenderFinalStatus2["CrossDocumentRestart"] = "CrossDocumentRestart";
     PrerenderFinalStatus2["PrefetchFailedCrossOriginSubframe"] = "PrefetchFailedCrossOriginSubframe";
     PrerenderFinalStatus2["UnexpectedMainFrameNavigation"] = "UnexpectedMainFrameNavigation";
+    PrerenderFinalStatus2["AudioOutput"] = "AudioOutput";
   })(PrerenderFinalStatus = Preload2.PrerenderFinalStatus || (Preload2.PrerenderFinalStatus = {}));
   let PreloadingStatus;
   ((PreloadingStatus2) => {
@@ -7436,8 +7440,21 @@ var ChatInput = class extends UI4.Widget.Widget {
       this.focusTextInput();
     });
   }
+  /**
+   * Returns whether image upload via clipboard paste or drag-and-drop is
+   * currently permitted. Mirrors the enabled state of the Add image button.
+   */
+  #canUploadImage() {
+    if (!this.multimodalInputEnabled || !this.uploadImageInputEnabled) {
+      return false;
+    }
+    if (this.blockedByCrossOrigin || this.isTextInputDisabled) {
+      return false;
+    }
+    return !this.#imageInput?.isLoading;
+  }
   #handleImageDataTransferEvent(dataTransfer, event) {
-    if (this.conversationType !== AiAssistanceModel5.AiHistoryStorage.ConversationType.STYLING) {
+    if (!this.#canUploadImage()) {
       return;
     }
     const files = dataTransfer?.files;
@@ -7455,7 +7472,7 @@ var ChatInput = class extends UI4.Widget.Widget {
     this.#handleImageDataTransferEvent(event.clipboardData, event);
   };
   #handleImageDragOver = (event) => {
-    if (this.conversationType !== AiAssistanceModel5.AiHistoryStorage.ConversationType.STYLING) {
+    if (!this.#canUploadImage()) {
       return;
     }
     event.preventDefault();
@@ -8430,6 +8447,7 @@ var ChatView = class extends HTMLElement {
    * This is true when:
    *   - The scroll is at the very bottom, allowing new messages to push the scroll down automatically.
    *   - The panel is initially rendered and the user hasn't scrolled yet.
+   *   - `scrollToBottom()` is called.
    *
    * It is set to false when the user scrolls up to view previous messages.
    */
@@ -8480,7 +8498,16 @@ var ChatView = class extends HTMLElement {
     }
     this.#setMainElementScrollTop(this.#scrollTop);
   }
+  /**
+   * Re-pins auto-scroll and jumps to the current bottom.
+   *
+   * Callers invoke this right after `requestUpdate()` before new messages
+   * render, so setting `#pinScrollToBottom` unconditionally lets
+   * `#messagesContainerResizeObserver` follow the post-render height increase
+   * even if `mainElement` is not mounted yet.
+   */
   scrollToBottom() {
+    this.#pinScrollToBottom = true;
     if (!this.#output.mainElement) {
       return;
     }
@@ -8493,17 +8520,19 @@ var ChatView = class extends HTMLElement {
     if (!this.#output.mainElement) {
       return;
     }
-    if (this.#pinScrollToBottom) {
-      this.#setMainElementScrollTop(this.#output.mainElement.scrollHeight);
-    }
+    this.#setMainElementScrollTop(this.#output.mainElement.scrollHeight);
   }
   #setMainElementScrollTop(scrollTop) {
     if (!this.#output.mainElement) {
       return;
     }
-    this.#scrollTop = scrollTop;
-    this.#isProgrammaticScroll = true;
+    const previousScrollTop = this.#output.mainElement.scrollTop;
     this.#output.mainElement.scrollTop = scrollTop;
+    const nextScrollTop = this.#output.mainElement.scrollTop;
+    if (nextScrollTop !== previousScrollTop) {
+      this.#scrollTop = nextScrollTop;
+      this.#isProgrammaticScroll = true;
+    }
   }
   #handleMessageContainerRef = (el) => {
     this.#messagesContainerElement = el;
@@ -9770,7 +9799,6 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
   #aidaClient;
   #conversationSummary;
   #viewOutput = {};
-  #serverSideLoggingEnabled = isAiAssistanceServerSideLoggingEnabled();
   #aiAssistanceEnabledSetting;
   #changeManager = new AiAssistanceModel8.ChangeManager.ChangeManager();
   #alwaysAllowedTools = new AiAssistanceModel8.AlwaysAllowedTools.AlwaysAllowedTools(Common6.Settings.Settings.instance());
@@ -9825,6 +9853,27 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
       }
     };
   }
+  /**
+   * Checks whether multimodal input is enabled for the active conversation.
+   *
+   * Requires the shared `devToolsFreestyler.multimodal` flag and a supported
+   * conversation (any conversation type in V2, or `ConversationType.STYLING`
+   * in V1). When `inputType` is `MultimodalInputType.UPLOADED_IMAGE`,
+   * `devToolsFreestyler.multimodalUploadInput` must also be enabled.
+   */
+  #isMultimodalInputEnabled(inputType) {
+    if (!this.#conversation || !Root4.Runtime.hostConfig.devToolsFreestyler?.multimodal) {
+      return false;
+    }
+    const conversationSupported = AiAssistanceModel8.AiUtils.isAiV2Enabled() || this.#conversation.type === AiAssistanceModel8.AiHistoryStorage.ConversationType.STYLING;
+    if (!conversationSupported) {
+      return false;
+    }
+    if (inputType === AiAssistanceModel8.AiAgent.MultimodalInputType.UPLOADED_IMAGE) {
+      return Boolean(Root4.Runtime.hostConfig.devToolsFreestyler?.multimodalUploadInput);
+    }
+    return true;
+  }
   async #getPanelViewInput() {
     const blockedByAge = Root4.Runtime.hostConfig.aidaAvailability?.blockedByAge === true;
     if (this.#aidaAvailability !== Host5.AidaClient.AidaAccessPreconditions.AVAILABLE || !this.#aiAssistanceEnabledSetting?.getIfNotDisabled() || blockedByAge) {
@@ -9843,6 +9892,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
       this.#getConversationContext(this.#getDefaultConversationType())) {
         onContextAdd = this.#handleContextAdd.bind(this);
       }
+      const conversation = this.#conversation;
       return {
         state: "chat-view" /* CHAT_VIEW */,
         props: {
@@ -9862,7 +9912,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
           inspectElementToggled: this.#toggleSearchElementAction?.toggled() ?? false,
           // TODO(b/587704208): Re-enable the written feedback form once supported.
           canShowFreeFormFeedback: false,
-          multimodalInputEnabled: isAiAssistanceMultimodalInputEnabled() && this.#conversation.type === AiAssistanceModel8.AiHistoryStorage.ConversationType.STYLING,
+          multimodalInputEnabled: this.#isMultimodalInputEnabled(),
           isTextInputDisabled: this.#isTextInputDisabled(),
           emptyStateSuggestions,
           inputPlaceholder: this.#getChatInputPlaceholder(),
@@ -9872,17 +9922,19 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
             this.#textInputValue = text;
           },
           onExportConversation: this.#onExportConversationClick.bind(this),
-          uploadImageInputEnabled: isAiAssistanceMultimodalUploadInputEnabled() && this.#conversation.type === AiAssistanceModel8.AiHistoryStorage.ConversationType.STYLING,
+          uploadImageInputEnabled: this.#isMultimodalInputEnabled(AiAssistanceModel8.AiAgent.MultimodalInputType.UPLOADED_IMAGE),
           markdownRenderer,
-          conversationMarkdown: this.#conversation.getConversationMarkdown(),
+          conversationMarkdown: conversation.getConversationMarkdown(),
           generateConversationSummary: async (markdown) => {
             if (!this.#conversationSummary) {
               this.#conversationSummary = new AiAssistanceModel8.ConversationSummary.ConversationSummary({
-                aidaClient: this.#aidaClient,
-                serverSideLoggingEnabled: this.#serverSideLoggingEnabled
+                aidaClient: this.#aidaClient
               });
             }
-            return await this.#conversationSummary.summarizeConversation(markdown);
+            return await this.#conversationSummary.summarizeConversation(
+              markdown,
+              conversation.serverSideLoggingAllowed
+            );
           },
           onTextSubmit: async (text, imageInput, multimodalInputType) => {
             const submit = () => {
@@ -9908,7 +9960,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
             submit();
           },
           onInspectElementClick: this.#handleSelectElementClick.bind(this),
-          onFeedbackSubmit: this.#handleFeedbackSubmit.bind(this),
+          onFeedbackSubmit: this.#handleFeedbackSubmit.bind(this, conversation),
           onCancelClick: this.#cancel.bind(this),
           onContextClick: this.#handleContextClick.bind(this),
           onNewConversation: this.#handleNewChatRequest.bind(this),
@@ -10477,10 +10529,10 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
     }
     return lockedString8(UIStringsNotTranslate7.inputDisclaimerEnterpriseNoLogging);
   }
-  #handleFeedbackSubmit(rpcId, rating, feedback) {
+  #handleFeedbackSubmit(conversation, rpcId, rating, feedback) {
     void this.#aidaClient.registerClientEvent({
       corresponding_aida_rpc_global_id: rpcId,
-      disable_user_content_logging: !this.#serverSideLoggingEnabled,
+      disable_user_content_logging: !conversation.serverSideLoggingAllowed,
       do_conversation_client_event: {
         user_feedback: {
           sentiment: rating,
@@ -10808,7 +10860,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
       void VisualLogging9.logFunctionCall(`start-conversation-${this.#conversation.type}`, "ui");
     }
     let multimodalInput;
-    if (isAiAssistanceMultimodalInputEnabled() && imageInput && multimodalInputType) {
+    if (imageInput && multimodalInputType && this.#isMultimodalInputEnabled(multimodalInputType)) {
       multimodalInput = {
         input: imageInput,
         id: crypto.randomUUID(),
@@ -11076,7 +11128,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
         }
         if (!this.#conversation?.isReadOnly) {
           this.requestUpdate();
-          if (data.type === AiAssistanceModel8.AiAgent.ResponseType.CONTEXT || data.type === AiAssistanceModel8.AiAgent.ResponseType.SIDE_EFFECT) {
+          if (data.type === AiAssistanceModel8.AiAgent.ResponseType.USER_QUERY || data.type === AiAssistanceModel8.AiAgent.ResponseType.SIDE_EFFECT) {
             this.#viewOutput.chatView?.scrollToBottom();
           }
           switch (data.type) {
@@ -11178,15 +11230,6 @@ var ActionDelegate = class {
     return false;
   }
 };
-function isAiAssistanceMultimodalUploadInputEnabled() {
-  return isAiAssistanceMultimodalInputEnabled() && Boolean(Root4.Runtime.hostConfig.devToolsFreestyler?.multimodalUploadInput);
-}
-function isAiAssistanceMultimodalInputEnabled() {
-  return Boolean(Root4.Runtime.hostConfig.devToolsFreestyler?.multimodal);
-}
-function isAiAssistanceServerSideLoggingEnabled() {
-  return !Root4.Runtime.hostConfig.aidaAvailability?.disallowLogging;
-}
 
 // ../../front_end/panels/ai_assistance/ExternalHandler.ts
 var ExternalHandler_exports = {};

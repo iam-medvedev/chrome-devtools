@@ -4,7 +4,7 @@
 import { assert } from 'chai';
 import { describe, it } from 'mocha';
 import sinon from 'sinon';
-import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
 import { Directives, html, nothing, render } from '../../ui/lit/lit.js';
 import * as UI from './legacy.js';
@@ -542,6 +542,187 @@ describeWithEnvironment('SplitWidget', () => {
         renderWithShow('both');
         renderWithShow('both');
         sinon.assert.calledOnce(showBothSpy);
+        container.detach();
+    });
+    it('installs declarative custom resizers from resizer attribute and updates dynamically', async () => {
+        const container = renderElementIntoDOM(new UI.Widget.VBox());
+        const renderWithResizer = (useTabbedPane, resizer = 'custom-resizer', noSplitter = false) => {
+            // clang-format off
+            render(html `
+        <devtools-split-view direction="row" sidebar-position="second"
+            resizer=${resizer} ?no-splitter=${noSplitter}>
+          <div slot="main">Main</div>
+          ${useTabbedPane ? html `
+            <devtools-tabbed-pane id="custom-resizer" slot="sidebar">
+              <div id="tab-1" label="Tab 1">Content</div>
+            </devtools-tabbed-pane>
+          ` : html `
+            <div slot="sidebar">
+              <div id="custom-resizer" class="custom-header">Header</div>
+            </div>
+          `}
+        </devtools-split-view>`, container.contentElement);
+            // clang-format on
+        };
+        renderWithResizer(false, 'custom-resizer', true);
+        await UI.Widget.Widget.allUpdatesComplete;
+        const splitElement = container.contentElement.querySelector('devtools-split-view');
+        const splitWidget = splitElement.getWidget();
+        const defaultResizer = splitWidget.resizerElement();
+        const customDiv = container.contentElement.querySelector('#custom-resizer');
+        assert.strictEqual(defaultResizer.style.getPropertyValue('cursor'), '');
+        assert.isTrue(defaultResizer.classList.contains('hidden'));
+        assert.strictEqual(customDiv.style.getPropertyValue('cursor'), 'ns-resize');
+        // Switching the resizer target to a <devtools-tabbed-pane> installs its shadow header element.
+        renderWithResizer(true, 'custom-resizer', false);
+        await UI.Widget.Widget.allUpdatesComplete;
+        const tabbedPane = container.contentElement.querySelector('devtools-tabbed-pane').getWidget();
+        const tabbedHeader = tabbedPane.headerElement();
+        assert.strictEqual(customDiv.style.getPropertyValue('cursor'), '');
+        assert.isFalse(defaultResizer.classList.contains('hidden'));
+        assert.strictEqual(tabbedHeader.style.getPropertyValue('cursor'), 'ns-resize');
+        // Removing the resizer attribute restores the built-in resizer.
+        renderWithResizer(true, nothing, false);
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.strictEqual(tabbedHeader.style.getPropertyValue('cursor'), '');
+        assert.strictEqual(defaultResizer.style.getPropertyValue('cursor'), 'ns-resize');
+        container.detach();
+    });
+    it('keeps the default resizer hidden across show-mode transitions with resizer and no-splitter', async () => {
+        const container = renderElementIntoDOM(new UI.Widget.VBox());
+        const renderSplit = (show, resizer, noSplitter) => {
+            // clang-format off
+            render(html `
+        <devtools-split-view direction="row" sidebar-position="second"
+            show=${show} resizer=${resizer} ?no-splitter=${noSplitter}>
+          <div slot="main">Main</div>
+          <div slot="sidebar">
+            <div id="custom-resizer">Header</div>
+          </div>
+        </devtools-split-view>`, container.contentElement);
+            // clang-format on
+        };
+        // Initial show="main" with custom resizer (without no-splitter) keeps default resizer hidden.
+        renderSplit('main', 'custom-resizer', false);
+        await UI.Widget.Widget.allUpdatesComplete;
+        const splitWidget = container.contentElement.querySelector('devtools-split-view').getWidget();
+        const defaultResizer = splitWidget.resizerElement();
+        assert.isTrue(defaultResizer.classList.contains('hidden'));
+        // Switching to show="both" without no-splitter reveals the splitter border.
+        renderSplit('both', 'custom-resizer', false);
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.isFalse(defaultResizer.classList.contains('hidden'));
+        // Switching show="main" -> show="both" with no-splitter keeps default resizer hidden.
+        renderSplit('main', 'custom-resizer', true);
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.isTrue(defaultResizer.classList.contains('hidden'));
+        renderSplit('both', 'custom-resizer', true);
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.isTrue(defaultResizer.classList.contains('hidden'));
+        // Removing resizer while show="main" keeps default resizer hidden until show="both".
+        renderSplit('main', nothing, false);
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.isTrue(defaultResizer.classList.contains('hidden'));
+        renderSplit('both', nothing, false);
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.isFalse(defaultResizer.classList.contains('hidden'));
+        container.detach();
+    });
+    it('preserves imperative resizers when connecting or reparenting <devtools-split-view> without resizer', async () => {
+        const containerA = renderElementIntoDOM(new UI.Widget.VBox());
+        const containerB = renderElementIntoDOM(new UI.Widget.VBox(), { allowMultipleChildren: true });
+        const detachedHost = document.createElement('div');
+        // clang-format off
+        render(html `
+      <devtools-split-view direction="row" sidebar-position="second">
+        <div slot="main">Main</div>
+        <div slot="sidebar"><div class="imperative-handle">Handle</div></div>
+      </devtools-split-view>`, detachedHost);
+        // clang-format on
+        const splitElement = detachedHost.querySelector('devtools-split-view');
+        const splitWidget = UI.Widget.Widget.getOrCreateWidget(splitElement);
+        const handle = splitElement.querySelector('.imperative-handle');
+        const defaultResizer = splitWidget.resizerElement();
+        splitWidget.hideDefaultResizer();
+        splitWidget.installResizer(handle);
+        splitWidget.show(containerA.contentElement);
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.strictEqual(handle.style.getPropertyValue('cursor'), 'ns-resize');
+        assert.strictEqual(defaultResizer.style.getPropertyValue('cursor'), '');
+        splitWidget.show(containerB.contentElement);
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.strictEqual(handle.style.getPropertyValue('cursor'), 'ns-resize');
+        assert.strictEqual(defaultResizer.style.getPropertyValue('cursor'), '');
+        containerA.detach();
+        containerB.detach();
+    });
+    it('uninstalls external declarative resizers on disconnect', async () => {
+        const container = renderElementIntoDOM(new UI.Widget.VBox());
+        const renderSplit = (showSplit) => {
+            // clang-format off
+            render(html `
+        <div class="external-header" id="external-resizer">Header</div>
+        ${showSplit ? html `
+          <devtools-split-view direction="row" sidebar-position="second" resizer="external-resizer">
+            <div slot="main">Main</div>
+            <div slot="sidebar">Sidebar</div>
+          </devtools-split-view>
+        ` : nothing}`, container.contentElement);
+            // clang-format on
+        };
+        renderSplit(true);
+        await UI.Widget.Widget.allUpdatesComplete;
+        const externalResizer = container.contentElement.querySelector('.external-header');
+        assert.strictEqual(externalResizer.style.getPropertyValue('cursor'), 'ns-resize');
+        renderSplit(false);
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.strictEqual(externalResizer.style.getPropertyValue('cursor'), '');
+        container.detach();
+    });
+    it('observes external resizer id mutations', async () => {
+        const container = renderElementIntoDOM(new UI.Widget.VBox());
+        const renderSplit = (resizerId) => {
+            // clang-format off
+            render(html `
+        <div class="external-header" id=${resizerId}>Header</div>
+        <devtools-split-view direction="row" sidebar-position="second" resizer="external-resizer">
+          <div slot="main">Main</div>
+          <div slot="sidebar">Sidebar</div>
+        </devtools-split-view>`, container.contentElement);
+            // clang-format on
+        };
+        renderSplit(nothing);
+        await UI.Widget.Widget.allUpdatesComplete;
+        const externalResizer = container.contentElement.querySelector('.external-header');
+        assert.strictEqual(externalResizer.style.getPropertyValue('cursor'), '');
+        renderSplit('external-resizer');
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.strictEqual(externalResizer.style.getPropertyValue('cursor'), 'ns-resize');
+        renderSplit(nothing);
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.strictEqual(externalResizer.style.getPropertyValue('cursor'), '');
+        container.detach();
+    });
+    it('scopes observer to split view for internal resizers and ignores unrelated DOM mutations', async () => {
+        const container = renderElementIntoDOM(new UI.Widget.VBox());
+        // clang-format off
+        render(html `
+      <div class="sibling-area"></div>
+      <devtools-split-view direction="row" sidebar-position="second" resizer="internal-resizer">
+        <div slot="main">Main</div>
+        <div slot="sidebar"><div id="internal-resizer">Header</div></div>
+      </devtools-split-view>`, container.contentElement);
+        // clang-format on
+        await UI.Widget.Widget.allUpdatesComplete;
+        const splitWidget = container.contentElement.querySelector('devtools-split-view').getWidget();
+        const setCustomResizersSpy = sinon.spy(splitWidget, 'setCustomResizers');
+        const siblingArea = container.contentElement.querySelector('.sibling-area');
+        const unrelatedNode = document.createElement('div');
+        unrelatedNode.id = 'internal-resizer';
+        siblingArea.appendChild(unrelatedNode);
+        await raf();
+        sinon.assert.notCalled(setCustomResizersSpy);
+        container.detach();
     });
 });
 //# sourceMappingURL=SplitWidget.test.js.map

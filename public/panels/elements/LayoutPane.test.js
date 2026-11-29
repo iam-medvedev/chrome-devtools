@@ -5,12 +5,14 @@ import { assert } from 'chai';
 import { afterEach, beforeEach, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
+import * as i18n from '../../core/i18n/i18n.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { cleanTestDOM } from '../../testing/DOMHooks.js';
 import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
 import { spyCall } from '../../testing/ExpectStubCall.js';
 import * as UI from '../../ui/legacy/legacy.js';
+import * as SettingsUI from '../../ui/settings/settings.js';
 import * as Elements from './elements.js';
 describeWithEnvironment('LayoutPane', () => {
     let target;
@@ -18,6 +20,12 @@ describeWithEnvironment('LayoutPane', () => {
     let overlayModel;
     let getNodesByStyle;
     beforeEach(() => {
+        SettingsUI.SettingUIRegistration.register(SDK.SDKSettings.showGridLineLabelsSettingDescriptor, {
+            title: i18n.i18n.lockedLazyString('Enum setting title'),
+        });
+        SettingsUI.SettingUIRegistration.register(SDK.SDKSettings.showGridTrackSizesSettingDescriptor, {
+            title: i18n.i18n.lockedLazyString('Boolean setting title'),
+        });
         target = createTarget();
         domModel = target.model(SDK.DOMModel.DOMModel);
         assert.exists(domModel);
@@ -56,23 +64,23 @@ describeWithEnvironment('LayoutPane', () => {
         });
         assert.deepEqual(checkboxesTitles, ['Boolean setting title', '', '']);
     });
-    it('renders settings even when grid settings are not pre-registered in moduleSettings', async () => {
+    it('renders settings even when grid settings are not yet in the settings registry', async () => {
         const settings = Common.Settings.Settings.instance();
         for (const descriptor of [SDK.SDKSettings.showGridLineLabelsSettingDescriptor,
             SDK.SDKSettings.showGridTrackSizesSettingDescriptor,
             SDK.SDKSettings.showGridAreasSettingDescriptor,
             SDK.SDKSettings.extendGridLinesSettingDescriptor,
         ]) {
-            settings.moduleSettings.delete(descriptor.name);
-            settings.settingNameSet.delete(descriptor.name);
+            settings.getRegistry().delete(descriptor.name);
         }
         const component = await renderComponent();
         assert.lengthOf(component.contentElement.querySelectorAll('[data-enum-setting]'), 1);
         assert.lengthOf(component.contentElement.querySelectorAll('[data-boolean-setting]'), 3);
     });
     it('stores a setting when changed and updates UI when setting changes', async () => {
-        const component = await renderComponent();
         const setting = Common.Settings.Settings.instance().resolve(SDK.SDKSettings.showGridTrackSizesSettingDescriptor);
+        setting.set(true);
+        const component = await renderComponent();
         assert.isTrue(setting.get());
         const input = component.contentElement.querySelector('[data-boolean-setting]');
         assert.instanceOf(input, UI.UIUtils.CheckboxLabel);

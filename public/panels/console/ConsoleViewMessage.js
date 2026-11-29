@@ -32,6 +32,8 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
  * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
+import '../../ui/components/issue_counter/issue_counter.js';
+import '../../ui/components/request_link_icon/request_link_icon.js';
 import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
 import * as i18n from '../../core/i18n/i18n.js';
@@ -44,8 +46,6 @@ import * as Logs from '../../models/logs/logs.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import * as CodeHighlighter from '../../ui/components/code_highlighter/code_highlighter.js';
 import * as Highlighting from '../../ui/components/highlighting/highlighting.js';
-import * as IssueCounter from '../../ui/components/issue_counter/issue_counter.js';
-import * as RequestLinkIcon from '../../ui/components/request_link_icon/request_link_icon.js';
 import { createIcon, Icon } from '../../ui/kit/kit.js';
 import * as DataGrid from '../../ui/legacy/components/data_grid/data_grid.js';
 import * as ObjectUI from '../../ui/legacy/components/object_ui/object_ui.js';
@@ -60,8 +60,148 @@ import { format, updateStyle } from './ConsoleFormat.js';
 import { ConsoleInsightTeaser } from './ConsoleInsightTeaser.js';
 import consoleViewStyles from './consoleView.css.js';
 import { SymbolizedErrorWidget } from './SymbolizedErrorWidget.js';
-const { ifDefined, until } = Directives;
+const { ifDefined, styleMap, until } = Directives;
 const { widget, widgetRef } = UI.Widget;
+/**
+ * Used with `widgetRef` to create a widget as soon as its element is rendered,
+ * even if the message is not attached yet (the viewport renders lazily).
+ */
+function ensureWidgetCreated() {
+}
+/**
+ * Marks an element that keyboard navigation inside a console message can move
+ * focus to. The value is a `SelectableKind`, or empty for a focusable element.
+ */
+const SELECTABLE_ATTRIBUTE = 'data-console-selectable';
+function tokenizeMessageText(string) {
+    const { tokenizerRegexes, tokenizerTypes } = getOrCreateTokenizers();
+    if (string.length > getMaxTokenizableStringLength()) {
+        return [{ text: string, type: undefined }];
+    }
+    const results = TextUtils.TextUtils.Utils.splitStringByRegexes(string, tokenizerRegexes);
+    return results.map(result => ({ text: result.value, type: tokenizerTypes[result.regexIndex] }));
+}
+function tokenizeAndLinkify(string, linkifier) {
+    const nodes = [];
+    const tokens = tokenizeMessageText(string);
+    let isBlob = false;
+    for (const token of tokens) {
+        if (!token.text) {
+            continue;
+        }
+        if (isBlob) {
+            token.text = `blob:${token.text}`;
+            isBlob = !isBlob;
+        }
+        if (token.text === '\'blob:' && token === tokens[0]) {
+            isBlob = true;
+            token.text = '\'';
+        }
+        switch (token.type) {
+            case 'url': {
+                const realURL = (token.text.startsWith('www.') ? 'http://' + token.text : token.text);
+                const splitResult = Common.ParsedURL.ParsedURL.splitLineAndColumn(realURL);
+                const sourceURL = Common.ParsedURL.ParsedURL.removeWasmFunctionInfoFromURL(splitResult.url);
+                if (splitResult) {
+                    nodes.push(linkifier(token.text, sourceURL, splitResult.lineNumber, splitResult.columnNumber));
+                }
+                else {
+                    nodes.push(linkifier(token.text, Platform.DevToolsPath.EmptyUrlString));
+                }
+                break;
+            }
+            default:
+                nodes.push(token.text);
+                break;
+        }
+    }
+    return nodes;
+}
+var SelectableKind;
+(function (SelectableKind) {
+    /** The element hosts a widget whose `linkElements` are selectable. */
+    SelectableKind["LINKS"] = "links";
+    /** The element hosts a `DOMTreeWidget`; selecting it selects the root node. */
+    SelectableKind["DOM_TREE"] = "dom-tree";
+    /** The element hosts an object properties section; selecting it focuses its tree. */
+    SelectableKind["OBJECT"] = "object";
+})(SelectableKind || (SelectableKind = {}));
+/**
+ * The order in which the parts of a message are visited: the message text, then
+ * the source location anchor (which comes first in the DOM, but is shown at the
+ * end of the line), then everything else, such as the stack trace.
+ */
+function selectableRank(element) {
+    if (element.closest('.console-message-text')) {
+        return 0;
+    }
+    if (element.closest('.console-message-anchor')) {
+        return 1;
+    }
+    return 2;
+}
+function collectSelectableElements(root, rank, result) {
+    for (const element of root.children) {
+        if (!(element instanceof HTMLElement)) {
+            continue;
+        }
+        if (element.hasAttribute(SELECTABLE_ATTRIBUTE)) {
+            result.push({ element, rank: rank ?? selectableRank(element) });
+            continue;
+        }
+        if (element.shadowRoot) {
+            collectSelectableElements(element.shadowRoot, rank ?? selectableRank(element), result);
+        }
+        collectSelectableElements(element, rank, result);
+    }
+}
+function selectableChildrenOf(element) {
+    switch (element.getAttribute(SELECTABLE_ATTRIBUTE)) {
+        case "links" /* SelectableKind.LINKS */: {
+            const linkWidget = UI.Widget.Widget.get(element);
+            if (!(linkWidget instanceof SymbolizedErrorWidget) &&
+                !(linkWidget instanceof Components.JSPresentationUtils.StackTracePreviewContent)) {
+                return [];
+            }
+            return linkWidget.linkElements.map(link => ({ element: link, forceSelect: () => link.focus() }));
+        }
+        case "dom-tree" /* SelectableKind.DOM_TREE */: {
+            const domTree = UI.Widget.Widget.get(element);
+            const node = domTree instanceof Elements.DOMTreeWidget.DOMTreeWidget ? domTree.rootDOMNode : null;
+            if (!node || !(domTree instanceof Elements.DOMTreeWidget.DOMTreeWidget)) {
+                return [];
+            }
+            return [{ element, forceSelect: () => domTree.selectDOMNode(node, /* focus= */ true) }];
+        }
+        case "object" /* SelectableKind.OBJECT */:
+            return [{
+                    element,
+                    forceSelect: () => {
+                        const tree = element.querySelector('devtools-tree');
+                        tree?.focus();
+                        if (tree && !tree.hasFocus()) {
+                            tree.focus();
+                        }
+                    },
+                }];
+        default:
+            return [{ element, forceSelect: () => element.focus() }];
+    }
+}
+/**
+ * Collects what keyboard navigation can focus inside `root` from the rendered
+ * DOM, so that asynchronously rendered parts (DOM trees, symbolized errors,
+ * stack traces) are picked up without bookkeeping.
+ */
+function collectSelectableChildren(root) {
+    if (!root) {
+        return [];
+    }
+    const elements = [];
+    collectSelectableElements(root, undefined, elements);
+    elements.sort((a, b) => a.rank - b.rank);
+    return elements.flatMap(({ element }) => selectableChildrenOf(element));
+}
 const UIStrings = {
     /**
      * @description Message element text content in Console view message of the Console panel. Shown
@@ -267,12 +407,294 @@ const hoverButtonObserver = new IntersectionObserver(results => {
         }
     }
 });
-function appendOrShow(parent, child) {
-    if (child instanceof UI.Widget.Widget) {
-        child.show(parent, null, /* suppressOprhanWidgetError=*/ true);
+function renderMessageText(formatted, extraClass = '', title) {
+    const classes = extraClass ? `${extraClass} console-message-text` : 'console-message-text';
+    return html `<span class=${classes} title=${ifDefined(title)}>${formatted}</span>`;
+}
+export const NODE_PARAM_VIEW = (input, _output, target) => {
+    if (input.fallback) {
+        render(input.fallback, target);
+        return;
     }
-    else {
-        parent.appendChild(child);
+    // clang-format off
+    render(html `<devtools-widget
+    data-console-selectable=${"dom-tree" /* SelectableKind.DOM_TREE */}
+    ${widget((element) => new Elements.DOMTreeWidget.DOMTreeWidget(element), {
+        omitRootDOMNode: false,
+        selectEnabled: true,
+        hideGutter: true,
+        deindentSingleNode: true,
+        showSelectionOnKeyboardFocus: true,
+        // Long lines wrap like the rest of the message.
+        wrap: true,
+        rootDOMNode: input.node,
+        onElementsTreeUpdated: input.onTreeResized,
+        onElementExpanded: input.onTreeResized,
+        onElementCollapsed: input.onTreeResized,
+    })}
+    ${widgetRef(Elements.DOMTreeWidget.DOMTreeWidget, input.onDOMTreeCreated)}></devtools-widget>`, target);
+    // clang-format on
+};
+/**
+ * A logged DOM node. Resolves the node itself and shows it as a DOM tree, or
+ * falls back to `renderFallback` if the node can't be resolved.
+ */
+export class ConsoleNodeParam extends UI.Widget.Widget {
+    #remoteObject = null;
+    #node = null;
+    #unresolvable = false;
+    #visible = false;
+    #domTree = null;
+    #view;
+    renderFallback = () => nothing;
+    onDimensionChange = () => { };
+    onNodeResolved = () => { };
+    constructor(element, view = NODE_PARAM_VIEW) {
+        super(element);
+        this.element.classList.remove('widget');
+        this.#view = view;
+    }
+    set remoteObject(remoteObject) {
+        if (this.#remoteObject === remoteObject) {
+            return;
+        }
+        this.#remoteObject = remoteObject;
+        this.#node = null;
+        this.#unresolvable = false;
+        this.requestUpdate();
+        void this.#resolveNode(remoteObject);
+    }
+    /**
+     * Whether the message is visible. The DOM tree registers global listeners
+     * while it is shown, so it only stays shown while the message is visible.
+     */
+    set visible(visible) {
+        if (this.#visible === visible) {
+            return;
+        }
+        this.#visible = visible;
+        this.#updateDOMTreeVisibility();
+    }
+    async #resolveNode(remoteObject) {
+        const domModel = remoteObject.runtimeModel().target().model(SDK.DOMModel.DOMModel);
+        const node = domModel ? await domModel.pushObjectAsNodeToFrontend(remoteObject) : null;
+        if (remoteObject !== this.#remoteObject) {
+            return;
+        }
+        this.#node = node;
+        this.#unresolvable = !node;
+        this.requestUpdate();
+        await this.updateComplete;
+        // The node arrives asynchronously, after the message was measured.
+        if (this.#domTree) {
+            this.onDimensionChange(this.#domTree.element);
+        }
+        this.onNodeResolved();
+    }
+    #updateDOMTreeVisibility() {
+        if (!this.#domTree) {
+            return;
+        }
+        if (!this.#visible) {
+            this.#domTree.hideWidget();
+        }
+        else if (this.#domTree.element.isConnected) {
+            this.#domTree.showWidget();
+        }
+    }
+    #onDOMTreeCreated = (domTree) => {
+        if (this.#domTree === domTree) {
+            return;
+        }
+        this.#domTree = domTree;
+        // @ts-expect-error used in console_test_runner
+        domTree.element.domTreeWidgetForTest = domTree;
+    };
+    #onTreeResized = () => {
+        if (this.#domTree) {
+            this.onDimensionChange(this.#domTree.element);
+        }
+    };
+    performUpdate() {
+        if (!this.#remoteObject) {
+            return;
+        }
+        if (this.#unresolvable) {
+            this.#domTree?.hideWidget();
+            this.#domTree = null;
+        }
+        this.#view({
+            node: this.#node,
+            fallback: this.#unresolvable ? this.renderFallback(this.#remoteObject) : null,
+            onTreeResized: this.#onTreeResized,
+            onDOMTreeCreated: this.#onDOMTreeCreated,
+        }, undefined, this.contentElement);
+        this.#updateDOMTreeVisibility();
+    }
+}
+export const ERROR_PARAM_VIEW = (input, _output, target) => {
+    // clang-format off
+    render(html `<devtools-widget
+    data-console-selectable=${"links" /* SelectableKind.LINKS */}
+    ${input.error
+        ? widget(SymbolizedErrorWidget, { ignoreListManager: input.ignoreListManager, error: input.error })
+        : widget(SymbolizedErrorWidget, { ignoreListManager: input.ignoreListManager })}
+    ${widgetRef(SymbolizedErrorWidget, ensureWidgetCreated)}></devtools-widget>`, target);
+    // clang-format on
+};
+/** A logged error, symbolized against its source maps before it is shown. */
+export class ConsoleErrorParam extends UI.Widget.Widget {
+    #remoteObject = null;
+    #exceptionDetails;
+    #error = null;
+    #symbolizeScheduled = false;
+    #symbolized = Promise.resolve();
+    #view;
+    constructor(element, view = ERROR_PARAM_VIEW) {
+        super(element);
+        this.element.classList.remove('widget');
+        this.#view = view;
+    }
+    set remoteObject(remoteObject) {
+        if (this.#remoteObject === remoteObject) {
+            return;
+        }
+        this.#remoteObject = remoteObject;
+        this.#scheduleSymbolize();
+    }
+    set exceptionDetails(exceptionDetails) {
+        if (this.#exceptionDetails === exceptionDetails) {
+            return;
+        }
+        this.#exceptionDetails = exceptionDetails;
+        this.#scheduleSymbolize();
+    }
+    /** Resolves once the error is symbolized and rendered. */
+    get symbolizedForTest() {
+        return this.#symbolized;
+    }
+    #scheduleSymbolize() {
+        this.#error = null;
+        this.requestUpdate();
+        // Both properties are usually set together; symbolize once for both.
+        if (this.#symbolizeScheduled) {
+            return;
+        }
+        this.#symbolizeScheduled = true;
+        this.#symbolized = Promise.resolve().then(() => {
+            this.#symbolizeScheduled = false;
+            return this.#symbolize();
+        });
+    }
+    async #symbolize() {
+        const remoteObject = this.#remoteObject;
+        if (!remoteObject) {
+            return;
+        }
+        const error = await Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance().createSymbolizedError(remoteObject, this.#exceptionDetails);
+        if (remoteObject !== this.#remoteObject || !error) {
+            return;
+        }
+        this.#error = error;
+        this.requestUpdate();
+        await this.updateComplete;
+        await UI.Widget.Widget.allUpdatesComplete;
+    }
+    performUpdate() {
+        this.#view({ error: this.#error, ignoreListManager: Workspace.IgnoreListManager.IgnoreListManager.instance() }, undefined, this.contentElement);
+    }
+}
+function invokeGetter(arrayStr) {
+    let result = this;
+    const properties = JSON.parse(arrayStr);
+    for (let i = 0, n = properties.length; i < n; ++i) {
+        // @ts-expect-error callFunction expects this to be a generic Object, so while this works we can't be more specific on types.
+        result = result[properties[i]];
+    }
+    return result;
+}
+export const ACCESSOR_PARAM_VIEW = (input, _output, target) => {
+    if (input.result) {
+        render(html `<span>${input.result}</span>`, target);
+        return;
+    }
+    const onInvoke = input.onInvoke;
+    if (!onInvoke) {
+        render(html `<span><span>${i18nString(UIStrings.dots)}</span></span>`, target);
+        return;
+    }
+    const onClick = (event) => {
+        event.consume(true);
+        onInvoke();
+    };
+    // clang-format off
+    render(html `<span><span
+    class="object-value-calculate-value-button"
+    role="button"
+    tabindex="0"
+    title=${i18nString(UIStrings.invokePropertyGetter)}
+    aria-label=${i18nString(UIStrings.invokePropertyGetter)}
+    @click=${onClick}
+    @keydown=${(event) => {
+        if (!event.isComposing && Platform.KeyboardUtilities.isEnterOrSpaceKey(event)) {
+            onClick(event);
+        }
+    }}>${i18nString(UIStrings.dots)}</span></span>`, target);
+    // clang-format on
+};
+/** An accessor property whose value is shown once the user invokes its getter. */
+export class ConsoleAccessorParam extends UI.Widget.Widget {
+    #object = null;
+    #propertyPath = [];
+    #renderResult = () => null;
+    #result = null;
+    #view;
+    constructor(element, view = ACCESSOR_PARAM_VIEW) {
+        super(element);
+        this.element.classList.remove('widget');
+        this.#view = view;
+    }
+    set object(object) {
+        if (this.#object === object) {
+            return;
+        }
+        this.#object = object;
+        this.#result = null;
+        this.requestUpdate();
+    }
+    set propertyPath(propertyPath) {
+        if (this.#propertyPath.length === propertyPath.length &&
+            this.#propertyPath.every((value, index) => value === propertyPath[index])) {
+            return;
+        }
+        this.#propertyPath = propertyPath;
+        this.#result = null;
+        this.requestUpdate();
+    }
+    /** Renders the getter's result, or returns null to keep showing the invoke button. */
+    set renderResult(renderResult) {
+        this.#renderResult = renderResult;
+    }
+    async #invokeGetter() {
+        const object = this.#object;
+        const propertyPath = this.#propertyPath;
+        if (!object) {
+            return;
+        }
+        const result = await object.callFunction(invokeGetter, [{ value: JSON.stringify(propertyPath) }]);
+        if (object !== this.#object || propertyPath !== this.#propertyPath) {
+            return;
+        }
+        const template = this.#renderResult(result);
+        if (!template) {
+            return;
+        }
+        this.#result = template;
+        this.requestUpdate();
+    }
+    performUpdate() {
+        const onInvoke = this.#object ? () => void this.#invokeGetter() : null;
+        this.#view({ result: this.#result, onInvoke }, undefined, this.contentElement);
     }
 }
 export class ConsoleViewMessage {
@@ -281,15 +703,11 @@ export class ConsoleViewMessage {
     repeatCountInternal;
     closeGroupDecorationCount;
     consoleGroupInternal;
-    selectableChildren;
     // Re-formatting reuses these, so that the rendered parameters keep their
     // identity and async content isn't requested and rendered again.
     #remoteObjects = new WeakMap();
-    #objectSelectableItems = new WeakMap();
     #objectFunctionTitlePromises = new WeakMap();
     #functionParameterPromises = new WeakMap();
-    // Trees rendering logged DOM nodes; they follow the message visibility.
-    domTreeWidgets = [];
     // Stack trace previews are also root widgets and follow the message visibility.
     stackTracePreviews = [];
     messageResized;
@@ -321,6 +739,7 @@ export class ConsoleViewMessage {
     issueResolver;
     #adjacentUserCommandResult = false;
     #teaser = undefined;
+    #anchorLinkElement = undefined;
     /** Formatting Error#stack is asynchronous. Allow tests to wait for the result */
     #formatErrorStackPromiseForTest = Promise.resolve();
     constructor(consoleMessage, linkifier, requestResolver, issueResolver, onResize) {
@@ -330,7 +749,6 @@ export class ConsoleViewMessage {
         this.issueResolver = issueResolver;
         this.repeatCountInternal = 1;
         this.closeGroupDecorationCount = 0;
-        this.selectableChildren = [];
         this.messageResized = onResize;
         this.elementInternal = null;
         this.previewFormatter = new ObjectUI.RemoteObjectPreviewFormatter.RemoteObjectPreviewFormatter();
@@ -375,8 +793,8 @@ export class ConsoleViewMessage {
     }
     wasShown() {
         this.isVisibleInternal = true;
-        for (const domTree of this.domTreeWidgets) {
-            domTree.wasShown();
+        for (const nodeParam of this.#nodeParams()) {
+            nodeParam.visible = true;
         }
         for (const stackTracePreview of this.stackTracePreviews) {
             stackTracePreview.wasShown();
@@ -387,11 +805,15 @@ export class ConsoleViewMessage {
     }
     onResize() {
     }
+    #nodeParams() {
+        const hosts = this.elementInternal?.querySelectorAll('.console-node-param') ?? [];
+        return [...hosts].map(host => UI.Widget.Widget.get(host)).filter(param => param instanceof ConsoleNodeParam);
+    }
     willHide() {
         this.isVisibleInternal = false;
         this.cachedHeight = this.element().offsetHeight;
-        for (const domTree of this.domTreeWidgets) {
-            domTree.willHide();
+        for (const nodeParam of this.#nodeParams()) {
+            nodeParam.visible = false;
         }
         for (const stackTracePreview of this.stackTracePreviews) {
             stackTracePreview.willHide();
@@ -423,35 +845,31 @@ export class ConsoleViewMessage {
         return this.#formatErrorStackPromiseForTest;
     }
     buildMessage() {
-        let messageElement;
+        let messageBody;
         let messageText = this.message.messageText;
         if (this.message.source === Common.Console.FrontendMessageSource.ConsoleAPI) {
             switch (this.message.type) {
                 case "trace" /* Protocol.Runtime.ConsoleAPICalledEventType.Trace */:
-                    messageElement = this.format(this.message.parameters || ['console.trace']);
+                    messageBody = renderMessageText(this.format(this.message.parameters || ['console.trace']));
                     break;
-                case "clear" /* Protocol.Runtime.ConsoleAPICalledEventType.Clear */:
-                    messageElement = document.createElement('span');
-                    messageElement.classList.add('console-info');
-                    if (Common.Settings.Settings.instance().resolve(SDK.SDKSettings.preserveConsoleLogSettingDescriptor).get()) {
-                        messageElement.textContent = i18nString(UIStrings.consoleclearWasPreventedDueTo);
-                    }
-                    else {
-                        messageElement.textContent = i18nString(UIStrings.consoleWasCleared);
-                    }
-                    UI.Tooltip.Tooltip.install(messageElement, i18nString(UIStrings.clearAllMessagesWithS, {
+                case "clear" /* Protocol.Runtime.ConsoleAPICalledEventType.Clear */: {
+                    const keepLog = Common.Settings.Settings.instance().resolve(SDK.SDKSettings.preserveConsoleLogSettingDescriptor).get();
+                    const clearText = keepLog ? i18nString(UIStrings.consoleclearWasPreventedDueTo) : i18nString(UIStrings.consoleWasCleared);
+                    const clearTooltip = i18nString(UIStrings.clearAllMessagesWithS, {
                         PH1: String(UI.ShortcutRegistry.ShortcutRegistry.instance().shortcutTitleForAction('console.clear')),
-                    }));
+                    });
+                    messageBody = renderMessageText(html `${clearText}`, 'console-info', clearTooltip);
                     break;
+                }
                 case "dir" /* Protocol.Runtime.ConsoleAPICalledEventType.Dir */: {
                     const obj = this.message.parameters ? this.message.parameters[0] : undefined;
                     const args = ['%O', obj];
-                    messageElement = this.format(args);
+                    messageBody = renderMessageText(this.format(args));
                     break;
                 }
                 case "profile" /* Protocol.Runtime.ConsoleAPICalledEventType.Profile */:
                 case "profileEnd" /* Protocol.Runtime.ConsoleAPICalledEventType.ProfileEnd */:
-                    messageElement = this.format([messageText]);
+                    messageBody = renderMessageText(this.format([messageText]));
                     break;
                 default: {
                     if (this.message.type === "assert" /* Protocol.Runtime.ConsoleAPICalledEventType.Assert */) {
@@ -463,20 +881,20 @@ export class ConsoleViewMessage {
                             const value = parameter.value;
                             const runtimeModel = this.message.runtimeModel();
                             if (runtimeModel && Bindings.SymbolizedError.isErrorLike(value)) {
-                                const remoteObj = parameter instanceof SDK.RemoteObject.RemoteObject ?
-                                    parameter :
-                                    runtimeModel.createRemoteObject(parameter);
-                                messageElement = this.renderSymbolizedError(remoteObj);
+                                const remoteObj = this.#parameterToRemoteObject(parameter);
+                                messageBody = renderMessageText(this.renderSymbolizedError(remoteObj));
                             }
                         }
                     }
-                    const args = this.message.parameters || [messageText];
-                    messageElement = messageElement || this.format(args);
+                    if (!messageBody) {
+                        const args = this.message.parameters || [messageText];
+                        messageBody = renderMessageText(this.format(args));
+                    }
                 }
             }
         }
         else if (this.message.source === "network" /* Protocol.Log.LogEntrySource.Network */) {
-            messageElement = this.formatAsNetworkRequest() || this.format([messageText]);
+            messageBody = renderMessageText(this.formatAsNetworkRequest() ?? this.format([messageText]));
         }
         else {
             const messageInParameters = this.message.parameters && messageText === this.message.parameters[0];
@@ -490,82 +908,62 @@ export class ConsoleViewMessage {
             else if (this.message.source === "deprecation" /* Protocol.Log.LogEntrySource.Deprecation */) {
                 messageText = i18nString(UIStrings.deprecationS, { PH1: messageText });
             }
-            const args = this.message.parameters || [messageText];
+            const args = this.message.parameters ? [...this.message.parameters] : [messageText];
             if (messageInParameters) {
                 args[0] = messageText;
             }
-            messageElement = this.format(args);
+            messageBody = renderMessageText(this.format(args));
         }
-        messageElement.classList.add('console-message-text');
-        const formattedMessage = document.createElement('span');
-        formattedMessage.classList.add('source-code');
-        this.anchorElement = this.buildMessageAnchor();
-        if (this.anchorElement) {
-            formattedMessage.appendChild(this.anchorElement);
-        }
-        formattedMessage.appendChild(messageElement);
-        return formattedMessage;
+        const anchorTemplate = this.buildMessageAnchor();
+        return html `<span class="source-code">${anchorTemplate ?? nothing}${messageBody}</span>`;
     }
     formatAsNetworkRequest() {
         const request = Logs.NetworkLog.NetworkLog.requestForConsoleMessage(this.message);
         if (!request) {
             return null;
         }
-        const messageElement = document.createElement('span');
+        const renderRequestLink = () => Components.Linkifier.Linkifier.renderRevealable(request, request.url(), request.url(), { jslogContext: 'network-request', onRef: link => link.setAttribute(SELECTABLE_ATTRIBUTE, '') });
         if (this.message.level === "error" /* Protocol.Log.LogEntryLevel.Error */) {
-            UI.UIUtils.createTextChild(messageElement, request.requestMethod + ' ');
-            const linkElement = Components.Linkifier.Linkifier.linkifyRevealable(request, request.url(), request.url(), undefined, undefined, 'network-request');
-            // Focus is handled by the viewport.
-            linkElement.tabIndex = -1;
-            this.selectableChildren.push({ element: linkElement, forceSelect: () => linkElement.focus() });
-            messageElement.appendChild(linkElement);
-            if (request.failed) {
-                UI.UIUtils.createTextChildren(messageElement, ' ', request.localizedFailDescription || '');
-            }
-            if (request.statusCode !== 0) {
-                UI.UIUtils.createTextChildren(messageElement, ' ', String(request.statusCode));
-            }
             const statusText = request.getInferredStatusText();
-            if (statusText) {
-                UI.UIUtils.createTextChildren(messageElement, ' (', statusText, ')');
-            }
+            // clang-format off
+            return html `${request.requestMethod} ${renderRequestLink()}${request.failed ? ` ${request.localizedFailDescription || ''}` : nothing}${request.statusCode !== 0 ? ` ${request.statusCode}` : nothing}${statusText ? ` (${statusText})` : nothing}`;
+            // clang-format on
         }
-        else {
-            const messageText = this.message.messageText;
-            const initiatorId = () => this.initiatorId();
-            const fragment = ConsoleViewMessage.linkifyWithCustomLinkifier(messageText, (text, url, lineNumber, columnNumber) => {
-                const linkElement = url === request.url() ?
-                    Components.Linkifier.Linkifier.linkifyRevealable((request), url, request.url(), undefined, undefined, 'network-request') :
-                    Components.Linkifier.Linkifier.linkifyURL(url, { text, lineNumber, columnNumber, initiatorId });
-                linkElement.tabIndex = -1;
-                this.selectableChildren.push({ element: linkElement, forceSelect: () => linkElement.focus() });
-                return linkElement;
-            });
-            appendOrShow(messageElement, fragment);
+        const messageText = this.message.messageText;
+        if (messageText.length > getMaxTokenizableStringLength()) {
+            return this.linkifyStringAsFragment(messageText);
         }
-        return messageElement;
+        const initiatorId = () => this.initiatorId();
+        const parts = tokenizeAndLinkify(messageText, (text, url, lineNumber, columnNumber) => url === request.url() ?
+            renderRequestLink() :
+            Components.Linkifier.Linkifier.renderLinkifiedUrl(url, {
+                text,
+                lineNumber,
+                columnNumber,
+                initiatorId,
+                onRef: link => link.setAttribute(SELECTABLE_ATTRIBUTE, ''),
+            }));
+        return html `${parts}`;
     }
     createAffectedResourceLinks() {
-        const elements = [];
-        const requestId = this.message.getAffectedResources()?.requestId;
-        if (requestId) {
-            const icon = new RequestLinkIcon.RequestLinkIcon.RequestLinkIcon();
-            icon.classList.add('resource-links');
-            icon.data = {
-                affectedRequest: { requestId },
+        const links = [];
+        const affectedResources = this.message.getAffectedResources();
+        if (affectedResources?.requestId) {
+            const data = {
+                affectedRequest: { requestId: affectedResources.requestId },
                 requestResolver: this.requestResolver,
                 displayURL: false,
             };
-            elements.push(icon);
+            links.push(html `<devtools-request-link-icon class="resource-links" .data=${data}></devtools-request-link-icon>`);
         }
-        const issueId = this.message.getAffectedResources()?.issueId;
-        if (issueId) {
-            const icon = new IssueCounter.IssueLinkIcon.IssueLinkIcon();
-            icon.classList.add('resource-links');
-            icon.data = { issueId, issueResolver: this.issueResolver };
-            elements.push(icon);
+        if (affectedResources?.issueId) {
+            const data = {
+                issueId: affectedResources.issueId,
+                issueResolver: this.issueResolver,
+            };
+            links.push(html `<devtools-issue-link-icon class="resource-links" .data=${data}></devtools-issue-link-icon>`);
         }
-        return elements;
+        return links;
     }
     #getLinkifierMetric() {
         const request = Logs.NetworkLog.NetworkLog.requestForConsoleMessage(this.message);
@@ -575,59 +973,54 @@ export class ConsoleViewMessage {
         return undefined;
     }
     buildMessageAnchor() {
+        const anchorLink = this.#anchorLink();
+        const affectedResourceLinks = this.createAffectedResourceLinks();
+        // Append a space to prevent the anchor text from being glued to the console message when the user selects and copies the console messages.
+        if (anchorLink) {
+            return html `<span class="console-message-anchor">${anchorLink}${affectedResourceLinks.map(link => html ` ${link}`)} </span>`;
+        }
+        if (affectedResourceLinks.length) {
+            return html `<span class="console-message-anchor">${affectedResourceLinks} </span>`;
+        }
+        return null;
+    }
+    /**
+     * The link to the message's source location. It is created once per message, because the
+     * `Linkifier` keeps it up to date as the location changes (e.g. when a source map loads).
+     */
+    #anchorLink() {
+        if (this.#anchorLinkElement !== undefined) {
+            return this.#anchorLinkElement;
+        }
         const runtimeModel = this.message.runtimeModel();
         if (!runtimeModel) {
             return null;
         }
-        const linkify = ({ stackFrameWithBreakpoint, scriptId, stackTrace, url, line, column }) => {
-            const userMetric = this.#getLinkifierMetric();
-            if (stackFrameWithBreakpoint) {
-                return this.linkifier.maybeLinkifyConsoleCallFrame(runtimeModel.target(), stackFrameWithBreakpoint, {
-                    revealBreakpoint: true,
-                    userMetric,
-                });
-            }
-            if (scriptId) {
-                return this.linkifier.linkifyScriptLocation(runtimeModel.target(), scriptId, url || Platform.DevToolsPath.EmptyUrlString, line, { columnNumber: column, userMetric });
-            }
-            if (stackTrace?.callFrames.length) {
-                return this.linkifier.linkifyStackTraceTopFrame(runtimeModel.target(), stackTrace);
-            }
-            if (url && url !== 'undefined') {
-                return this.linkifier.linkifyScriptLocation(runtimeModel.target(), /* scriptId */ null, url, line, { columnNumber: column, userMetric });
-            }
-            return null;
-        };
-        const anchorElement = linkify(this.message);
-        // Append a space to prevent the anchor text from being glued to the console message when the user selects and copies the console messages.
-        if (anchorElement) {
-            anchorElement.tabIndex = -1;
-            this.selectableChildren.push({
-                element: anchorElement,
-                forceSelect: () => anchorElement.focus(),
+        const { stackFrameWithBreakpoint, scriptId, stackTrace, url, line, column } = this.message;
+        const userMetric = this.#getLinkifierMetric();
+        let anchorLink = null;
+        if (stackFrameWithBreakpoint) {
+            anchorLink = this.linkifier.maybeLinkifyConsoleCallFrame(runtimeModel.target(), stackFrameWithBreakpoint, {
+                revealBreakpoint: true,
+                userMetric,
             });
-            const anchorWrapperElement = document.createElement('span');
-            anchorWrapperElement.classList.add('console-message-anchor');
-            anchorWrapperElement.appendChild(anchorElement);
-            for (const element of this.createAffectedResourceLinks()) {
-                UI.UIUtils.createTextChild(anchorWrapperElement, ' ');
-                anchorWrapperElement.append(element);
-            }
-            UI.UIUtils.createTextChild(anchorWrapperElement, ' ');
-            return anchorWrapperElement;
         }
-        // No source location anchor exists, but there may still be affected resource links to display.
-        const affectedResourceElements = this.createAffectedResourceLinks();
-        if (affectedResourceElements.length) {
-            const anchorWrapperElement = document.createElement('span');
-            anchorWrapperElement.classList.add('console-message-anchor');
-            for (const element of affectedResourceElements) {
-                anchorWrapperElement.append(element);
-            }
-            UI.UIUtils.createTextChild(anchorWrapperElement, ' ');
-            return anchorWrapperElement;
+        else if (scriptId) {
+            anchorLink = this.linkifier.linkifyScriptLocation(runtimeModel.target(), scriptId, url || Platform.DevToolsPath.EmptyUrlString, line, { columnNumber: column, userMetric });
         }
-        return null;
+        else if (stackTrace?.callFrames.length) {
+            anchorLink = this.linkifier.linkifyStackTraceTopFrame(runtimeModel.target(), stackTrace);
+        }
+        else if (url && url !== 'undefined') {
+            anchorLink = this.linkifier.linkifyScriptLocation(runtimeModel.target(), /* scriptId */ null, url, line, { columnNumber: column, userMetric });
+        }
+        if (anchorLink) {
+            // Focus is handled by the viewport.
+            anchorLink.tabIndex = -1;
+            anchorLink.setAttribute(SELECTABLE_ATTRIBUTE, '');
+        }
+        this.#anchorLinkElement = anchorLink;
+        return anchorLink;
     }
     buildMessageWithStackTrace(runtimeModel) {
         const icon = createIcon('triangle-right', 'console-message-expand-icon');
@@ -679,37 +1072,31 @@ export class ConsoleViewMessage {
         const toggleElement = document.createElement('div');
         toggleElement.classList.add('console-message-stack-trace-toggle');
         const contentElement = toggleElement.createChild('div', 'console-message-stack-trace-wrapper');
-        const messageElement = this.buildMessage();
         const clickableElement = contentElement.createChild('div');
         UI.ARIAUtils.setExpanded(clickableElement, false);
-        if (icon) {
-            clickableElement.appendChild(icon);
-        }
         if (stackTrace) {
             // Intercept focus to avoid highlight on click.
             clickableElement.tabIndex = -1;
         }
-        clickableElement.appendChild(messageElement);
+        render(html `${icon ?? nothing}${this.buildMessage()}`, clickableElement);
+        const messageElement = clickableElement.querySelector('.source-code') ?? clickableElement;
+        this.anchorElement = clickableElement.querySelector('.console-message-anchor');
         const stackTraceElement = contentElement.createChild('div', 'hidden-stack-trace');
         const targetManager = SDK.TargetManager.TargetManager.instance();
         const stackTraceTarget = target ?? targetManager.primaryPageTarget() ?? targetManager.rootTarget();
         const stackTracePreview = new Components.JSPresentationUtils.StackTracePreviewContent();
         stackTracePreview.options = { widthConstrained: true };
         if (stackTraceTarget && stackTrace) {
-            const selectableChildIndex = this.selectableChildren.length;
             const stackTracePromise = Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance()
                 .createStackTraceFromProtocolRuntime(stackTrace, stackTraceTarget)
                 .then(stackTrace => {
                 stackTracePreview.stackTrace = stackTrace;
                 return stackTracePreview.updateComplete;
-            })
-                .then(() => {
-                const selectableLinks = stackTracePreview.linkElements.map((element) => ({ element, forceSelect: () => element.focus() }));
-                this.selectableChildren.splice(selectableChildIndex, 0, ...selectableLinks);
             });
             this.#formatErrorStackPromiseForTest =
                 Promise.all([this.#formatErrorStackPromiseForTest, stackTracePromise]).then(() => { });
         }
+        stackTracePreview.element.setAttribute(SELECTABLE_ATTRIBUTE, "links" /* SelectableKind.LINKS */);
         stackTracePreview.markAsRoot();
         stackTracePreview.show(stackTraceElement);
         // The stack trace preview is a root widget, so it does not learn about the
@@ -725,16 +1112,12 @@ export class ConsoleViewMessage {
         return { stackTraceElement, contentElement, messageElement, clickableElement, toggleElement };
     }
     format(rawParameters) {
-        const formattedResult = document.createElement('span');
         const parts = [];
         if (this.messagePrefix) {
             parts.push(html `<span>${this.messagePrefix}</span>`);
         }
         if (!rawParameters.length) {
-            if (parts.length) {
-                render(html `${parts}`, formattedResult);
-            }
-            return formattedResult;
+            return html `${parts}`;
         }
         // Formatting code below assumes that parameters are all wrappers whereas frontend console
         // API allows passing arbitrary values as messages (strings, numbers, etc.). Wrap them here.
@@ -745,7 +1128,9 @@ export class ConsoleViewMessage {
                 this.message.level === "error" /* Protocol.Log.LogEntryLevel.Error */);
         // Multiple parameters with the first being a format string. Save unused substitutions.
         if (shouldFormatMessage) {
-            parameters = this.formatWithSubstitutionString(parameters[0].description, parameters.slice(1), parts);
+            const substitution = this.formatWithSubstitutionString(parameters[0].description, parameters.slice(1));
+            parts.push(substitution.formatted);
+            parameters = substitution.args;
             if (parameters.length) {
                 parts.push(' ');
             }
@@ -763,8 +1148,7 @@ export class ConsoleViewMessage {
                 parts.push(' ');
             }
         }
-        render(html `${parts}`, formattedResult);
-        return formattedResult;
+        return html `${parts}`;
     }
     formatParameter(output, forceObjectFormat, includePreview) {
         if (output.customPreview()) {
@@ -772,11 +1156,9 @@ export class ConsoleViewMessage {
         }
         const outputType = forceObjectFormat ? 'object' : (output.subtype || output.type);
         const typeClasses = `object-value-${outputType} source-code`;
-        let element;
         switch (outputType) {
             case 'error':
-                element = this.renderSymbolizedError(output);
-                break;
+                return this.renderSymbolizedError(output, typeClasses);
             case 'function':
                 return this.formatParameterAsFunction(output, includePreview, typeClasses);
             case 'array':
@@ -797,11 +1179,8 @@ export class ConsoleViewMessage {
             case 'webassemblymemory':
                 return this.formatParameterAsObject(output, includePreview, typeClasses);
             case 'node':
-                if (!output.isNode()) {
-                    return this.formatParameterAsObject(output, false, typeClasses);
-                }
-                element = this.formatParameterAsNode(output);
-                break;
+                return output.isNode() ? this.formatParameterAsNode(output, typeClasses) :
+                    this.formatParameterAsObject(output, false, typeClasses);
             case 'trustedtype':
                 return this.formatParameterAsObject(output, false, typeClasses);
             case 'string':
@@ -819,9 +1198,6 @@ export class ConsoleViewMessage {
                 console.error(`Tried to format remote object of unknown type ${outputType}.`);
                 return this.formatParameterAsValue(output, typeClasses);
         }
-        element.classList.add(`object-value-${outputType}`);
-        element.classList.add('source-code');
-        return element;
     }
     formatParameterAsValue(obj, extraClasses = '') {
         const description = obj.description || '';
@@ -873,17 +1249,6 @@ export class ConsoleViewMessage {
         if (!isExpandable) {
             return renderTitleSpan(extraClasses, true);
         }
-        let selectableItem = this.#objectSelectableItems.get(obj);
-        if (!selectableItem) {
-            selectableItem = {
-                element: document.createElement('span'),
-                forceSelect: () => { },
-            };
-            this.#objectSelectableItems.set(obj, selectableItem);
-        }
-        if (!this.selectableChildren.includes(selectableItem)) {
-            this.selectableChildren.push(selectableItem);
-        }
         const noteTitle = this.message.type === SDK.ConsoleModel.FrontendMessageType.QueryObjectResult ?
             i18nString(UIStrings.thisValueWillNotBeCollectedUntil) :
             i18nString(UIStrings.thisValueWasEvaluatedUponFirst);
@@ -894,22 +1259,14 @@ export class ConsoleViewMessage {
         // clang-format off
         return html `<span class=${ifDefined(extraClasses || undefined)}><devtools-widget
       class="console-view-object-properties-section"
+      data-console-selectable=${"object" /* SelectableKind.OBJECT */}
       ${widget(ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget, {
             root: obj,
             title: sectionTitle,
             linkifier: this.linkifier,
             onTreeResized: this.#onTreeResized,
         })}
-      ${widgetRef(ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget, section => {
-            selectableItem.element = section.element;
-            selectableItem.forceSelect = () => {
-                const tree = section.element.querySelector('devtools-tree');
-                tree?.focus();
-                if (tree && !tree.hasFocus()) {
-                    tree.focus();
-                }
-            };
-        })}></devtools-widget></span>`;
+      ${widgetRef(ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget, ensureWidgetCreated)}></devtools-widget></span>`;
         // clang-format on
     }
     formatParameterAsFunction(originalFunction, includePreview, extraClasses = '') {
@@ -975,66 +1332,31 @@ export class ConsoleViewMessage {
     }
     renderPropertyPreviewOrAccessor(object, property, propertyPath) {
         if (property.type === 'accessor') {
-            return this.formatAsAccessorProperty(object, propertyPath.map(property => property.name.toString()), false);
+            return this.formatAsAccessorProperty(object, propertyPath.map(prop => prop.name.toString()));
         }
         return this.renderPropertyPreview(property.type, 'subtype' in property ? property.subtype : undefined, null, property.value);
     }
-    formatParameterAsNode(remoteObject) {
-        const result = document.createElement('span');
-        const domModel = remoteObject.runtimeModel().target().model(SDK.DOMModel.DOMModel);
-        if (!domModel) {
-            return result;
-        }
-        // Show the widget into the still detached container right away (like the
-        // object properties section) so that widget bookkeeping does not spill
-        // into the message element, which is rebuilt with plain DOM methods.
-        const domTree = new Elements.DOMTreeWidget.DOMTreeWidget();
-        domTree.omitRootDOMNode = false;
-        domTree.selectEnabled = true;
-        domTree.hideGutter = true;
-        domTree.deindentSingleNode = true;
-        domTree.showSelectionOnKeyboardFocus = true;
-        // Long lines wrap like the rest of the message (the legacy outline wrapped
-        // by default; DOMTreeWidget does not).
-        domTree.wrap = true;
-        // FIXME: this should not be needed once ConsoleViewMessage is rendering
-        // declaratively and the tree auto-resizes itself.
-        const dispatchDimensionChange = () => {
-            this.messageResized({ data: domTree.element });
-        };
-        domTree.onElementsTreeUpdated = dispatchDimensionChange;
-        domTree.onElementExpanded = dispatchDimensionChange;
-        domTree.onElementCollapsed = dispatchDimensionChange;
-        domTree.markAsRoot();
-        domTree.show(result);
-        // The tree is a root widget, so it does not learn about the message
-        // visibility from the widget hierarchy. Follow the message instead (see
-        // wasShown/willHide) so that the tree does not stay alive through the
-        // global listeners it registers while showing.
-        this.domTreeWidgets.push(domTree);
-        if (!this.isVisibleInternal) {
-            domTree.willHide();
-        }
-        // @ts-expect-error used in console_test_runner
-        result.domTreeWidgetForTest = domTree;
-        void domModel.pushObjectAsNodeToFrontend(remoteObject).then((node) => {
-            if (!node) {
-                this.domTreeWidgets.splice(this.domTreeWidgets.indexOf(domTree), 1);
-                domTree.detach();
-                render(this.formatParameterAsObject(remoteObject, false), result);
-                return;
-            }
-            domTree.rootDOMNode = node;
-            this.selectableChildren.push({
-                element: domTree.element,
-                forceSelect: () => domTree.selectDOMNode(node, /* focus= */ true),
-            });
-            // The node arrives asynchronously, after the message was measured.
-            dispatchDimensionChange();
-            this.formattedParameterAsNodeForTest();
-        });
-        return result;
+    formatParameterAsNode(remoteObject, extraClasses = '') {
+        // clang-format off
+        return html `<devtools-widget class=${`console-node-param ${extraClasses}`}
+      ${widget(ConsoleNodeParam, {
+            remoteObject,
+            visible: this.isVisibleInternal,
+            renderFallback: this.#renderNodeParamFallback,
+            onDimensionChange: this.#onNodeParamResized,
+            onNodeResolved: this.#onNodeParamResolved,
+        })}
+      ${widgetRef(ConsoleNodeParam, ensureWidgetCreated)}></devtools-widget>`;
+        // clang-format on
     }
+    #renderNodeParamFallback = (object) => this.formatParameterAsObject(object, false);
+    #onNodeParamResized = (element) => {
+        this.messageResized({ data: element });
+    };
+    #onNodeParamResolved = () => {
+        this.formattedParameterAsNodeForTest();
+    };
+    // Sniffed in web_tests.
     formattedParameterAsNodeForTest() {
     }
     formatParameterAsString(output, extraClasses = '') {
@@ -1046,98 +1368,52 @@ export class ConsoleViewMessage {
       @contextmenu=${this.contextMenuEventFired.bind(this, output)}>${this.linkifyStringAsFragment(text)}</span>`;
         // clang-format on
     }
-    renderSymbolizedError(errorRemoteObject) {
-        const container = document.createElement('span');
-        const widget = new SymbolizedErrorWidget();
-        widget.ignoreListManager = Workspace.IgnoreListManager.IgnoreListManager.instance();
-        const selectableChildIndex = this.selectableChildren.length;
-        const format = async () => {
-            const error = await Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance().createSymbolizedError(errorRemoteObject, this.message.exceptionDetails);
-            if (error) {
-                widget.error = error;
-            }
-            await widget.updateComplete;
-            const selectableLinks = widget.linkElements.map((element) => ({ element, forceSelect: () => element.focus() }));
-            this.selectableChildren.splice(selectableChildIndex, 0, ...selectableLinks);
-        };
-        this.#formatErrorStackPromiseForTest = Promise.all([this.#formatErrorStackPromiseForTest, format()]).then(() => { });
-        widget.markAsRoot();
-        widget.show(container);
-        return container;
-    }
-    formatAsArrayEntry(output) {
-        return this.renderPropertyPreview(output.type, output.subtype, output.className, output.description);
+    renderSymbolizedError(errorRemoteObject, extraClasses = '') {
+        // clang-format off
+        return html `<devtools-widget class=${ifDefined(extraClasses || undefined)}
+      ${widget(ConsoleErrorParam, { exceptionDetails: this.message.exceptionDetails, remoteObject: errorRemoteObject })}
+      ${widgetRef(ConsoleErrorParam, errorParam => {
+            this.#formatErrorStackPromiseForTest =
+                Promise.all([this.#formatErrorStackPromiseForTest, errorParam.symbolizedForTest]).then(() => { });
+        })}></devtools-widget>`;
+        // clang-format on
     }
     renderPropertyPreview(type, subtype, className, description) {
-        const fragment = document.createDocumentFragment();
-        render(this.previewFormatter.renderPropertyPreview(type, subtype, className, description), fragment);
-        return fragment;
+        return this.previewFormatter.renderPropertyPreview(type, subtype, className, description);
     }
-    createRemoteObjectAccessorPropertySpan(object, propertyPath, callback) {
-        const rootElement = document.createElement('span');
-        const element = rootElement.createChild('span');
-        element.textContent = i18nString(UIStrings.dots);
-        if (!object) {
-            return rootElement;
-        }
-        element.classList.add('object-value-calculate-value-button');
-        UI.Tooltip.Tooltip.install(element, i18nString(UIStrings.invokePropertyGetter));
-        element.addEventListener('click', onInvokeGetterClick, false);
-        function onInvokeGetterClick(event) {
-            event.consume();
-            if (object) {
-                void object.callFunction(invokeGetter, [{ value: JSON.stringify(propertyPath) }]).then(callback);
-            }
-        }
-        function invokeGetter(arrayStr) {
-            let result = this;
-            const properties = JSON.parse(arrayStr);
-            for (let i = 0, n = properties.length; i < n; ++i) {
-                // @ts-expect-error callFunction expects this to be a generic Object, so while this works we can't be more specific on types.
-                result = result[properties[i]];
-            }
-            return result;
-        }
-        return rootElement;
+    formatAsAccessorProperty(object, propertyPath) {
+        // clang-format off
+        return html `<devtools-widget
+      ${widget(ConsoleAccessorParam, { object, propertyPath, renderResult: this.#renderAccessorResult })}
+      ${widgetRef(ConsoleAccessorParam, ensureWidgetCreated)}></devtools-widget>`;
+        // clang-format on
     }
-    formatAsAccessorProperty(object, propertyPath, isArrayEntry) {
-        const rootElement = this.createRemoteObjectAccessorPropertySpan(object, propertyPath, onInvokeGetterClick.bind(this));
-        function onInvokeGetterClick(result) {
-            const wasThrown = result.wasThrown;
-            const object = result.object;
-            if (!object) {
-                return;
-            }
-            rootElement.removeChildren();
-            if (wasThrown) {
-                const element = rootElement.createChild('span');
-                element.textContent = i18nString(UIStrings.exception);
-                UI.Tooltip.Tooltip.install(element, object.description);
-            }
-            else if (isArrayEntry) {
-                rootElement.appendChild(this.formatAsArrayEntry(object));
+    #renderAccessorResult = (result) => {
+        const resultObj = result.object;
+        if (!resultObj) {
+            return null;
+        }
+        if (result.wasThrown) {
+            return html `<span title=${ifDefined(resultObj.description)}>${i18nString(UIStrings.exception)}</span>`;
+        }
+        // Make a PropertyPreview from the RemoteObject similar to the backend logic.
+        const maxLength = 100;
+        const type = resultObj.type;
+        const subtype = resultObj.subtype;
+        let description = '';
+        if (type !== 'function' && resultObj.description) {
+            if (type === 'string' || subtype === 'regexp' || subtype === 'trustedtype') {
+                description = Platform.StringUtilities.trimMiddle(resultObj.description, maxLength);
             }
             else {
-                // Make a PropertyPreview from the RemoteObject similar to the backend logic.
-                const maxLength = 100;
-                const type = object.type;
-                const subtype = object.subtype;
-                let description = '';
-                if (type !== 'function' && object.description) {
-                    if (type === 'string' || subtype === 'regexp' || subtype === 'trustedtype') {
-                        description = Platform.StringUtilities.trimMiddle(object.description, maxLength);
-                    }
-                    else {
-                        description = Platform.StringUtilities.trimEndWithMaxLength(object.description, maxLength);
-                    }
-                }
-                rootElement.appendChild(this.renderPropertyPreview(type, subtype, object.className, description));
+                description = Platform.StringUtilities.trimEndWithMaxLength(resultObj.description, maxLength);
             }
         }
-        return rootElement;
-    }
-    formatWithSubstitutionString(formatString, parameters, parts) {
+        return this.renderPropertyPreview(type, subtype, resultObj.className, description);
+    };
+    formatWithSubstitutionString(formatString, parameters) {
         const currentStyle = new Map();
+        const parts = [];
         const { tokens, args } = format(formatString, parameters);
         for (const token of tokens) {
             switch (token.type) {
@@ -1155,19 +1431,19 @@ export class ConsoleViewMessage {
                     }
                     else {
                         const lines = token.value.split('\n');
+                        const style = {
+                            contain: 'paint',
+                            display: 'inline-block',
+                            'max-width': '100%',
+                        };
+                        for (const [property, { value, priority }] of currentStyle) {
+                            style[property] = priority ? `${value} !${priority}` : value;
+                        }
                         for (let i = 0; i < lines.length; i++) {
                             if (i > 0) {
-                                parts.push(document.createElement('br'));
+                                parts.push(html `<br>`);
                             }
-                            const wrapper = document.createElement('span');
-                            wrapper.style.setProperty('contain', 'paint');
-                            wrapper.style.setProperty('display', 'inline-block');
-                            wrapper.style.setProperty('max-width', '100%');
-                            render(html `${this.linkifyStringAsFragment(lines[i])}`, wrapper);
-                            for (const [property, { value, priority }] of currentStyle) {
-                                wrapper.style.setProperty(property, value, priority);
-                            }
-                            parts.push(wrapper);
+                            parts.push(html `<span style=${styleMap(style)}>${this.linkifyStringAsFragment(lines[i])}</span>`);
                         }
                     }
                     break;
@@ -1178,7 +1454,7 @@ export class ConsoleViewMessage {
                     break;
             }
         }
-        return args;
+        return { formatted: html `${parts}`, args };
     }
     matchesFilterRegex(regexObject) {
         regexObject.lastIndex = 0;
@@ -1277,10 +1553,10 @@ export class ConsoleViewMessage {
             marker.classList.toggle('group-closed', n - i <= this.closeGroupDecorationCount);
         }
     }
+    get selectableChildren() {
+        return collectSelectableChildren(this.elementInternal);
+    }
     focusedChildIndex() {
-        if (!this.selectableChildren.length) {
-            return -1;
-        }
         return this.selectableChildren.findIndex(child => child.element.hasFocus());
     }
     onKeyDown(event) {
@@ -1316,7 +1592,7 @@ export class ConsoleViewMessage {
         }
         if (event.key === 'ArrowUp') {
             const firstVisibleChild = this.nearestVisibleChild(0);
-            if (this.selectableChildren[focusedChildIndex] === firstVisibleChild && firstVisibleChild) {
+            if (firstVisibleChild && this.selectableChildren[focusedChildIndex]?.element === firstVisibleChild.element) {
                 this.elementInternal?.focus();
                 return true;
             }
@@ -1343,19 +1619,20 @@ export class ConsoleViewMessage {
         return false;
     }
     nearestVisibleChild(fromIndex, backwards) {
-        const childCount = this.selectableChildren.length;
+        const children = this.selectableChildren;
+        const childCount = children.length;
         if (fromIndex < 0 || fromIndex >= childCount) {
             return null;
         }
         const direction = backwards ? -1 : 1;
         let index = fromIndex;
-        while (!this.selectableChildren[index].element.offsetParent) {
+        while (!children[index].element.offsetParent) {
             index += direction;
             if (index < 0 || index >= childCount) {
                 return null;
             }
         }
-        return this.selectableChildren[index];
+        return children[index];
     }
     focusLastChildOrSelf() {
         if (this.elementInternal &&
@@ -1761,39 +2038,8 @@ export class ConsoleViewMessage {
             return propertyValue;
         }
         const container = document.createDocumentFragment();
-        const tokens = ConsoleViewMessage.tokenizeMessageText(string);
-        let isBlob = false;
-        for (const token of tokens) {
-            if (!token.text) {
-                continue;
-            }
-            if (isBlob) {
-                token.text = `blob:${token.text}`;
-                isBlob = !isBlob;
-            }
-            if (token.text === '\'blob:' && token === tokens[0]) {
-                isBlob = true;
-                token.text = '\'';
-            }
-            switch (token.type) {
-                case 'url': {
-                    const realURL = (token.text.startsWith('www.') ? 'http://' + token.text : token.text);
-                    const splitResult = Common.ParsedURL.ParsedURL.splitLineAndColumn(realURL);
-                    const sourceURL = Common.ParsedURL.ParsedURL.removeWasmFunctionInfoFromURL(splitResult.url);
-                    let linkNode;
-                    if (splitResult) {
-                        linkNode = linkifier(token.text, sourceURL, splitResult.lineNumber, splitResult.columnNumber);
-                    }
-                    else {
-                        linkNode = linkifier(token.text, Platform.DevToolsPath.EmptyUrlString);
-                    }
-                    container.appendChild(linkNode);
-                    break;
-                }
-                default:
-                    container.appendChild(document.createTextNode(token.text));
-                    break;
-            }
+        for (const item of tokenizeAndLinkify(string, linkifier)) {
+            container.appendChild(typeof item === 'string' ? document.createTextNode(item) : item);
         }
         return container;
     }
@@ -1824,21 +2070,8 @@ export class ConsoleViewMessage {
             })}`;
         }
         const initiatorId = () => this.initiatorId();
-        return ConsoleViewMessage.linkifyWithCustomLinkifier(string, (text, url, lineNumber, columnNumber) => {
-            const options = { text, lineNumber, columnNumber, initiatorId };
-            const linkElement = Components.Linkifier.Linkifier.linkifyURL(url, options);
-            linkElement.tabIndex = -1;
-            this.selectableChildren.push({ element: linkElement, forceSelect: () => linkElement.focus() });
-            return linkElement;
-        });
-    }
-    static tokenizeMessageText(string) {
-        const { tokenizerRegexes, tokenizerTypes } = getOrCreateTokenizers();
-        if (string.length > getMaxTokenizableStringLength()) {
-            return [{ text: string, type: undefined }];
-        }
-        const results = TextUtils.TextUtils.Utils.splitStringByRegexes(string, tokenizerRegexes);
-        return results.map(result => ({ text: result.value, type: tokenizerTypes[result.regexIndex] }));
+        const parts = tokenizeAndLinkify(string, (text, url, lineNumber, columnNumber) => Components.Linkifier.Linkifier.renderLinkifiedUrl(url, { text, lineNumber, columnNumber, initiatorId, onRef: link => link.setAttribute(SELECTABLE_ATTRIBUTE, '') }));
+        return html `${parts}`;
     }
     groupKey() {
         if (!this.groupKeyInternal) {
@@ -1847,7 +2080,7 @@ export class ConsoleViewMessage {
         return this.groupKeyInternal;
     }
     groupTitle() {
-        const tokens = ConsoleViewMessage.tokenizeMessageText(this.message.messageText);
+        const tokens = tokenizeMessageText(this.message.messageText);
         const result = tokens.reduce((acc, token) => {
             let text = token.text;
             if (token.type === 'url') {
@@ -2056,21 +2289,13 @@ export class ConsoleTableMessageView extends ConsoleViewMessage {
         }
         const newContentElement = document.createElement('div');
         newContentElement.classList.add('console-message');
-        if (this.messageIcon) {
-            newContentElement.appendChild(this.messageIcon);
-        }
         this.setContentElement(newContentElement);
-        newContentElement.appendChild(this.buildTableMessage());
+        render(html `${this.messageIcon ?? nothing}${this.buildTableMessage()}`, newContentElement);
+        this.anchorElement = newContentElement.querySelector('.console-message-anchor');
         this.updateTimestamp();
         return newContentElement;
     }
     buildTableMessage() {
-        const formattedMessage = document.createElement('span');
-        formattedMessage.classList.add('source-code');
-        this.anchorElement = this.buildMessageAnchor();
-        if (this.anchorElement) {
-            formattedMessage.appendChild(this.anchorElement);
-        }
         const table = this.message.parameters?.length ? this.message.parameters[0] : null;
         if (!table) {
             return this.buildMessage();
@@ -2079,6 +2304,7 @@ export class ConsoleTableMessageView extends ConsoleViewMessage {
         if (!actualTable?.preview) {
             return this.buildMessage();
         }
+        const anchorTemplate = this.buildMessageAnchor();
         const rawValueColumnSymbol = Symbol('rawValueColumn');
         const columnNames = [];
         const preview = actualTable.preview;
@@ -2109,9 +2335,8 @@ export class ConsoleTableMessageView extends ConsoleViewMessage {
                     columnNames.push(cellProperty.name);
                 }
                 if (columnRendered) {
-                    const cellElement = this.renderPropertyPreviewOrAccessor(actualTable, cellProperty, [rowProperty, cellProperty])
-                        .firstElementChild;
-                    cellElement.classList.add('console-message-nowrap-below');
+                    const cellElement = document.createElement('span');
+                    render(this.renderPropertyPreviewOrAccessor(actualTable, cellProperty, [rowProperty, cellProperty]), cellElement, { container: { classes: ['console-message-nowrap-below'] } });
                     rowValue.set(cellProperty.name, cellElement);
                 }
             }
@@ -2126,13 +2351,14 @@ export class ConsoleTableMessageView extends ConsoleViewMessage {
         }
         columnNames.unshift(i18nString(UIStrings.index));
         const columnDisplayNames = columnNames.map(name => name === rawValueColumnSymbol ? i18nString(UIStrings.value) : name.toString());
+        let formattedResult;
         if (flatValues.length) {
             this.dataGrid = DataGrid.SortableDataGrid.SortableDataGrid.create(columnDisplayNames, flatValues, i18nString(UIStrings.console));
             if (this.dataGrid) {
                 this.dataGrid.setStriped(true);
                 this.dataGrid.setFocusable(false);
                 this.dataGrid.setTableContextMenuCallback(this.populateTableContextMenu.bind(this));
-                const formattedResult = document.createElement('span');
+                formattedResult = document.createElement('span');
                 formattedResult.classList.add('console-message-text');
                 const tableElement = formattedResult.createChild('div', 'console-message-formatted-table');
                 const dataGridContainer = document.createElement('span');
@@ -2142,11 +2368,10 @@ export class ConsoleTableMessageView extends ConsoleViewMessage {
                 dataGridWidget.markAsRoot();
                 dataGridWidget.show(shadowRoot);
                 dataGridWidget.registerRequiredCSS(consoleViewStyles, objectValueStyles);
-                formattedMessage.appendChild(formattedResult);
                 this.dataGrid.renderInline();
             }
         }
-        return formattedMessage;
+        return html `<span class="source-code">${anchorTemplate ?? nothing}${formattedResult ?? nothing}</span>`;
     }
     approximateFastHeight() {
         const table = this.message.parameters?.[0];

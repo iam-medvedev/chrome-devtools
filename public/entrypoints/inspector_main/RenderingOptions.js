@@ -229,7 +229,7 @@ export class RenderingOptionsView extends UI.Widget.VBox {
     #view;
     #autoDarkModeSetting = Common.Settings.Settings.instance().resolve(SDK.SDKSettings.emulateAutoDarkModeSettingDescriptor);
     constructor(element, view = DEFAULT_VIEW) {
-        super(element, { useShadowDom: true });
+        super(element, { useShadowDom: 'pure' });
         this.#view = view;
         this.requestUpdate();
     }
