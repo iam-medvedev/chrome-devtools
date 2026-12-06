@@ -699,7 +699,7 @@ var SourceFrameImpl = class extends SourceFrameImplBase {
     if (!this.positionToReveal) {
       return;
     }
-    if (!this.loaded || !this.isShowing() || this.#updatingPrettyIndent) {
+    if (!this.loaded || this.isHidden() || this.#updatingPrettyIndent) {
       return;
     }
     const { from, to, shouldHighlight } = this.positionToReveal;
@@ -1587,7 +1587,7 @@ var FontView = class extends UI3.View.SimpleView {
     this.requestUpdate();
   }
   #calculateFontPreviewSize(dimension) {
-    if (!this.#previewVisible || !this.isShowing()) {
+    if (!this.#previewVisible || this.isHidden()) {
       return "";
     }
     const height = dimension.height;
@@ -1680,7 +1680,7 @@ var imageView_css_default = `/*
     background-image: var(--image-file-checker);
     box-shadow: 0 var(--sys-size-3) var(--sys-size-5) var(--sys-color-outline);
     user-select: text;
-    -webkit-user-drag: auto;
+    -webkit-user-drag: none;
   }
 
   .resource-image-unavailable {
@@ -2570,10 +2570,13 @@ var xmlView_css_default = `/*
  * found in the LICENSE file.
  */
 
+@scope to (devtools-widget > *) {
+:scope.shadow-xml-view,
 .shadow-xml-view {
   user-select: text;
   overflow: auto;
   padding: 0;
+}
 }
 
 /*# sourceURL=${import.meta.resolve("./xmlView.css")} */`;

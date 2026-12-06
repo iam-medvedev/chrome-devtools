@@ -107,7 +107,7 @@ describe('isIgnoreListedEntry', () => {
             Workers: workersData,
         };
         const parsedTrace = { data: traceWithMappings };
-        const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace);
+        const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace, undefined, Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance(), SDK.TargetManager.TargetManager.instance());
         await resolver.install();
         assert.isTrue(Utils.IgnoreList.isIgnoreListedEntry(profileCallWithMappings));
     });
@@ -134,7 +134,7 @@ describe('isIgnoreListedEntry', () => {
             Workers: workersData,
         };
         const parsedTrace = { data: traceWithMappings };
-        const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace);
+        const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace, undefined, Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance(), SDK.TargetManager.TargetManager.instance());
         await resolver.install();
         assert.isTrue(Utils.IgnoreList.isIgnoreListedEntry(profileCallWithMappings));
         const ignoreKnownThirdPartySetting = Common.Settings.Settings.instance().resolve(Workspace.IgnoreListManager.automaticallyIgnoreListKnownThirdPartyScriptsSettingDescriptor);
@@ -169,7 +169,7 @@ describe('isIgnoreListedEntry', () => {
             Workers: workersData,
         };
         const parsedTrace = { data: traceWithMappings };
-        const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace);
+        const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace, undefined, Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance(), SDK.TargetManager.TargetManager.instance());
         await resolver.install();
         assert.isTrue(Utils.IgnoreList.isIgnoreListedEntry(profileCallWithContentScript));
         const ignoreContentScriptSetting = Common.Settings.Settings.instance().resolve(Workspace.IgnoreListManager.skipContentScriptsSettingDescriptor);

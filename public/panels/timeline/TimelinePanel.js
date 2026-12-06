@@ -44,6 +44,7 @@ import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
 import * as AiAssistanceModel from '../../models/ai_assistance/ai_assistance.js';
 import * as Badges from '../../models/badges/badges.js';
+import * as Bindings from '../../models/bindings/bindings.js';
 import * as LiveMetrics from '../../models/live-metrics/live-metrics.js';
 import * as Trace from '../../models/trace/trace.js';
 import * as SourceMapsResolver from '../../models/trace_source_maps_resolver/trace_source_maps_resolver.js';
@@ -72,7 +73,7 @@ import { StatusDialog } from './StatusDialog.js';
 import { TimelineController } from './TimelineController.js';
 import { Tab } from './TimelineDetailsView.js';
 import { TimelineFlameChartView } from './TimelineFlameChartView.js';
-import { TimelineHistoryManager } from './TimelineHistoryManager.js';
+import { TimelineHistoryManager, } from './TimelineHistoryManager.js';
 import { TimelineLoader } from './TimelineLoader.js';
 import { TimelineMiniMap } from './TimelineMiniMap.js';
 import timelinePanelStyles from './timelinePanel.css.js';
@@ -83,7 +84,7 @@ import { UIDevtoolsController } from './UIDevtoolsController.js';
 import { UIDevtoolsUtils } from './UIDevtoolsUtils.js';
 const { bindToSetting } = UI.UIUtils;
 const { widget } = UI.Widget;
-const { ref } = Directives;
+const { live, ref, repeat } = Directives;
 const UIStrings = {
     /**
      * @description Text shown on the drag-and-drop overlay in the Performance panel.
@@ -326,6 +327,24 @@ let timelinePanelInstance;
 // Total time to wait for source maps to load before giving up so trace processing can proceed.
 const SOURCE_MAP_LOAD_TIMEOUT_MS = 5000;
 const TimelinePanelBase = Common.ObjectWrapper.eventMixin(UI.Panel.Panel);
+const HISTORY_BUTTON_VIEW = (input, _output, target) => {
+    target.setAttribute('aria-label', input.ariaLabel);
+    target.title = input.tooltip;
+    // clang-format off
+    render(html `<span class="content">${input.title}</span>`, target);
+    // clang-format on
+};
+const ISOLATE_SELECTOR_VIEW = (input, _output, target) => {
+    target.title = input.title;
+    target.setAttribute('aria-label', input.title);
+    target.disabled = input.disabled;
+    // clang-format off
+    render(html `
+        <option value="" disabled hidden .selected=${live(input.selectedId === null)}>${input.title}</option>
+        ${repeat(input.options, option => option.id, option => html `
+          <option value=${option.id} .selected=${live(option.id === input.selectedId)}>${option.title}</option>`)}`, target);
+    // clang-format on
+};
 function renderRightToolbar(input) {
     const { settingsToggle } = input;
     // clang-format off
@@ -485,6 +504,9 @@ export class TimelinePanel extends TimelinePanelBase {
     showScreenshotsSetting;
     showMemorySetting;
     panelToolbar;
+    #historyButton = document.createElement('button');
+    #historyButtonItem = new UI.Toolbar.ToolbarItem(this.#historyButton);
+    #isolateSelect = document.createElement('select');
     #rightToolbarContainer = document.createElement('div');
     #isolateSelector;
     #thirdPartyCheckboxDisabled = false;
@@ -526,6 +548,7 @@ export class TimelinePanel extends TimelinePanelBase {
     clearButton;
     loadButton;
     saveButton;
+    #exportTraceOptions;
     homeButton;
     askAiButton;
     statusDialog = null;
@@ -590,8 +613,10 @@ export class TimelinePanel extends TimelinePanelBase {
         this.toggleRecordAction = UI.ActionRegistry.ActionRegistry.instance().getAction('timeline.toggle-recording');
         this.recordReloadAction = UI.ActionRegistry.ActionRegistry.instance().getAction('timeline.record-reload');
         this.#historyManager = new TimelineHistoryManager(this.#minimapComponent, this.#isNode);
+        this.#historyManager.addEventListener("ButtonStateChanged" /* TimelineHistoryManagerEvents.BUTTON_STATE_CHANGED */, () => this.requestUpdate(), this);
         if (this.#isNode) {
             this.#isolateSelector = new IsolateSelector(this.#targetManager, this.#isolateManager);
+            this.#isolateSelector.addEventListener("Changed" /* IsolateSelectorEvents.CHANGED */, () => this.requestUpdate(), this);
         }
         this.traceLoadStart = null;
         this.disableCaptureJSProfileSetting = Common.Settings.Settings.instance().resolve(SettingUIRegistration.TimelineSettings.timelineDisableJsSamplingSettingDescriptor);
@@ -635,7 +660,8 @@ export class TimelinePanel extends TimelinePanelBase {
             await this.flameChart.removeTimestampMarkerOverlay();
         });
         this.statusPaneContainer = this.timelinePane.element.createChild('div', 'status-pane-container fill');
-        this.flameChart = new TimelineFlameChartView(this, commentManager);
+        this.flameChart = new TimelineFlameChartView(undefined, [commentManager]);
+        this.flameChart.delegate = this;
         this.element.addEventListener('toggle-popover', event => this.flameChart.togglePopover(event.detail));
         this.#onMainEntryHovered = this.#onEntryHovered.bind(this, this.flameChart.getMainDataProvider());
         this.flameChart.addEventListener("MainEntryHovered" /* TimelineFlameChartViewEvents.MAIN_ENTRY_HOVERED */, this.#onMainEntryHovered);
@@ -741,6 +767,8 @@ export class TimelinePanel extends TimelinePanelBase {
         return this.element.querySelector('.timeline-settings-pane');
     }
     performUpdate() {
+        this.#renderHistoryToolbarButton();
+        this.#renderIsolateToolbarSelector();
         const isNavClassic = this.#navigationSetting.get() === 'classic';
         const shortcutsDialogOpen = this.#shortcutsDialogOpen;
         this.#shortcutsDialogOpen = false;
@@ -783,6 +811,23 @@ export class TimelinePanel extends TimelinePanelBase {
                 void this.loadFromFile(file);
             },
         }, this.#settingsPaneOutput, this.#settingsPaneContainer);
+    }
+    #renderHistoryToolbarButton() {
+        const state = this.#historyManager.buttonState();
+        this.#historyButtonItem.setEnabled(state.enabled);
+        HISTORY_BUTTON_VIEW(state, undefined, this.#historyButton);
+    }
+    #renderIsolateToolbarSelector() {
+        const selector = this.#isolateSelector;
+        if (!selector) {
+            return;
+        }
+        ISOLATE_SELECTOR_VIEW({
+            title: selector.title,
+            options: selector.options(),
+            selectedId: selector.selectedId(),
+            disabled: this.state === "Loading" /* State.LOADING */,
+        }, undefined, this.#isolateSelect);
     }
     zoomEvent(event) {
         this.flameChart.zoomEvent(event);
@@ -1143,12 +1188,10 @@ export class TimelinePanel extends TimelinePanelBase {
             Host.userMetrics.actionTaken(Host.UserMetrics.Action.PerfPanelTraceImported);
             this.selectFileToLoad();
         });
-        const exportTraceOptions = new TimelineComponents.ExportTraceOptions.ExportTraceOptions();
-        exportTraceOptions.data = {
-            onExport: this.saveToFile.bind(this),
-            buttonEnabled: this.state === "Idle" /* State.IDLE */ && this.#hasActiveTrace(),
-        };
-        this.saveButton = new UI.Toolbar.ToolbarItem(exportTraceOptions);
+        this.#exportTraceOptions = new TimelineComponents.ExportTraceOptions.ExportTraceOptions();
+        this.#exportTraceOptions.onExport = this.saveToFile.bind(this);
+        this.#exportTraceOptions.buttonEnabled = this.state === "Idle" /* State.IDLE */ && this.#hasActiveTrace();
+        this.saveButton = new UI.Toolbar.ToolbarItem(this.#exportTraceOptions.element);
         this.panelToolbar.appendSeparator();
         this.panelToolbar.appendToolbarItem(this.loadButton);
         this.panelToolbar.appendToolbarItem(this.saveButton);
@@ -1165,7 +1208,12 @@ export class TimelinePanel extends TimelinePanelBase {
             }
         }
         // TODO(crbug.com/337909145): need to hide "Live metrics" option if !canRecord.
-        this.panelToolbar.appendToolbarItem(this.#historyManager.button());
+        this.#historyButton.className = 'history-dropdown-button';
+        this.#historyButton.setAttribute('aria-haspopup', 'true');
+        this.#historyButton.setAttribute('jslog', `${VisualLogging.dropDown('history')}`);
+        this.#historyButton.addEventListener('click', () => this.#historyManager.activateButton());
+        this.panelToolbar.appendToolbarItem(this.#historyButtonItem);
+        this.#renderHistoryToolbarButton();
         // View
         this.panelToolbar.appendSeparator();
         if (!this.#isNode) {
@@ -1190,7 +1238,12 @@ export class TimelinePanel extends TimelinePanelBase {
         }
         if (this.#isolateSelector) {
             this.panelToolbar.appendSeparator();
-            this.panelToolbar.appendToolbarItem(this.#isolateSelector);
+            this.#isolateSelect.setAttribute('jslog', `${VisualLogging.dropDown('isolates').track({ change: true })}`);
+            this.#isolateSelect.addEventListener('change', () => {
+                this.#isolateSelector?.select(this.#isolateSelect.value);
+            });
+            this.panelToolbar.appendToolbarItem(new UI.Toolbar.ToolbarItem(this.#isolateSelect));
+            this.#renderIsolateToolbarSelector();
         }
     }
     #setupNavigationSetting() {
@@ -1504,8 +1557,7 @@ export class TimelinePanel extends TimelinePanelBase {
         this.statusDialog = null;
     }
     async handleSaveToFileAction() {
-        const exportTraceOptionsElement = this.saveButton.element;
-        const state = exportTraceOptionsElement.state;
+        const state = this.#exportTraceOptions.state;
         await this.saveToFile({
             includeResourceContent: state.includeResourceContent,
             includeSourceMaps: state.includeSourceMaps,
@@ -1547,7 +1599,11 @@ export class TimelinePanel extends TimelinePanelBase {
         this.statusDialog.updateStatus(i18nString(UIStrings.exportingFailed));
     }
     async showHistoryDropdown() {
-        const recordingData = await this.#historyManager.showHistoryDropDown();
+        const anchor = this.element.querySelector('.history-dropdown-button');
+        if (!anchor) {
+            return;
+        }
+        const recordingData = await this.#historyManager.showHistoryDropDown(anchor);
         if (recordingData) {
             if (recordingData.type === 'LANDING_PAGE') {
                 this.#changeView({ mode: 'LANDING_PAGE' });
@@ -1898,11 +1954,7 @@ export class TimelinePanel extends TimelinePanelBase {
         if (this.#viewMode.mode === 'VIEWING_TRACE') {
             this.#addSidebarIconToToolbar();
         }
-        const exportTraceOptionsElement = this.saveButton.element;
-        exportTraceOptionsElement.data = {
-            onExport: this.saveToFile.bind(this),
-            buttonEnabled: this.state === "Idle" /* State.IDLE */ && this.#hasActiveTrace(),
-        };
+        this.#exportTraceOptions.buttonEnabled = this.state === "Idle" /* State.IDLE */ && this.#hasActiveTrace();
         this.#historyManager.setEnabled(this.state === "Idle" /* State.IDLE */);
         this.clearButton.setEnabled(this.state === "Idle" /* State.IDLE */);
         this.dropTarget.setEnabled(this.state === "Idle" /* State.IDLE */);
@@ -2008,9 +2060,7 @@ export class TimelinePanel extends TimelinePanelBase {
         this.#searchableView.showWidget();
         const exclusiveFilter = this.#exclusiveFilterPerTrace.get(traceIndex) ?? null;
         this.#applyActiveFilters(parsedTrace.data.Meta.traceIsGeneric, exclusiveFilter);
-        this.saveButton.element.updateContentVisibility({
-            annotationsExist: Boolean(currentManager && currentManager.getAnnotations().length > 0),
-        });
+        this.#exportTraceOptions.annotationsExist = Boolean(currentManager && currentManager.getAnnotations().length > 0);
         // Add ModificationsManager listeners for annotations change to update the
         // Annotation Overlays.
         currentManager?.addEventListener(AnnotationModifiedEvent.eventName, this.#onAnnotationModifiedEventBound);
@@ -2047,7 +2097,7 @@ export class TimelinePanel extends TimelinePanelBase {
         // Set up SourceMapsResolver to ensure we resolve any function names in
         // profile calls.
         // Pass in the entity mapper.
-        this.#sourceMapsResolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace, this.#entityMapper);
+        this.#sourceMapsResolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace, this.#entityMapper, Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance(), this.#targetManager);
         this.#sourceMapsResolver.addEventListener(SourceMapsResolver.SourceMappingsUpdated.eventName, this.#onSourceMapsNodeNamesResolvedBound);
         void this.#sourceMapsResolver.install();
         this.statusDialog?.updateProgressBar(i18nString(UIStrings.processed), 80);
@@ -2132,9 +2182,7 @@ export class TimelinePanel extends TimelinePanelBase {
         const annotations = currentManager?.getAnnotations() ?? [];
         const annotationEntryToColorMap = this.buildColorsAnnotationsMap(annotations);
         this.#sideBar.setAnnotations(annotations, annotationEntryToColorMap);
-        this.saveButton.element.updateContentVisibility({
-            annotationsExist: Boolean(currentManager && currentManager.getAnnotations().length > 0),
-        });
+        this.#exportTraceOptions.annotationsExist = Boolean(currentManager && currentManager.getAnnotations().length > 0);
     }
     /**
      * After the user imports / records a trace, we auto-show the sidebar if:

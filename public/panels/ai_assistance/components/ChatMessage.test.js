@@ -10,13 +10,18 @@ import * as Platform from '../../../core/platform/platform.js';
 import * as SDK from '../../../core/sdk/sdk.js';
 import * as TextUtils from '../../../core/text_utils/text_utils.js';
 import * as AIAssistanceModel from '../../../models/ai_assistance/ai_assistance.js';
+import * as Workspace from '../../../models/workspace/workspace.js';
 import { assertScreenshot, doubleRaf, querySelectorErrorOnMissing, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
 import { describeWithEnvironment, updateHostConfig, waitFor, } from '../../../testing/EnvironmentHelpers.js';
+import { expectCall } from '../../../testing/ExpectStubCall.js';
 import { createNetworkRequest } from '../../../testing/NetworkRequestHelpers.js';
+import { TestUniverse } from '../../../testing/TestUniverse.js';
 import { getBaseTraceHandlerData, makeFakeParsedTrace, microsecondsTraceWindow, } from '../../../testing/TraceHelpers.js';
+import { createContentProviderUISourceCode, createContentProviderUISourceCodes, } from '../../../testing/UISourceCodeHelpers.js';
 import { createViewFunctionStub, } from '../../../testing/ViewFunctionHelpers.js';
 import * as Snackbars from '../../../ui/components/snackbars/snackbars.js';
 import * as UI from '../../../ui/legacy/legacy.js';
+import * as Lit from '../../../ui/lit/lit.js';
 import * as Lighthouse from '../../lighthouse/lighthouse.js';
 import * as AiAssistance from '../ai_assistance.js';
 const { urlString } = Platform.DevToolsPath;
@@ -328,16 +333,51 @@ describeWithEnvironment('ChatMessage', () => {
                 };
                 assert.strictEqual(AiAssistance.ChatMessage.getWidgetSignature(widget), 'SOURCE_CODE:https://example.com/script.js:42:7');
             });
-            it('should correctly handle SOURCE_FILE widget', () => {
-                const widget = {
+            it('distinguishes SOURCE_FILE signatures by project ID and canonicalScriptId', () => {
+                const universeA = new TestUniverse();
+                const { uiSourceCodes: [fileProjectAScript] } = createContentProviderUISourceCodes({
+                    items: [{
+                            url: urlString `https://example.com/script.js`,
+                            mimeType: 'application/javascript',
+                            resourceType: Common.ResourceType.resourceTypes.Script,
+                        }],
+                    projectType: Workspace.Workspace.projectTypes.Network,
+                    projectId: 'PROJECT_A',
+                    universe: universeA,
+                });
+                const { uiSourceCodes: [fileProjectBScript] } = createContentProviderUISourceCodes({
+                    items: [{
+                            url: urlString `https://example.com/script.js`,
+                            mimeType: 'application/javascript',
+                            resourceType: Common.ResourceType.resourceTypes.Script,
+                        }],
+                    projectType: Workspace.Workspace.projectTypes.Network,
+                    projectId: 'PROJECT_B',
+                    universe: universeA,
+                });
+                const universeB = new TestUniverse();
+                const { uiSourceCodes: [fileProjectASourceMapScript] } = createContentProviderUISourceCodes({
+                    items: [{
+                            url: urlString `https://example.com/script.js`,
+                            mimeType: 'application/javascript',
+                            resourceType: Common.ResourceType.resourceTypes.SourceMapScript,
+                        }],
+                    projectType: Workspace.Workspace.projectTypes.Network,
+                    projectId: 'PROJECT_A',
+                    universe: universeB,
+                });
+                assert.strictEqual(AiAssistance.ChatMessage.getWidgetSignature({
                     name: 'SOURCE_FILE',
-                    data: {
-                        uiSourceCode: {
-                            url: () => 'https://example.com/script.js',
-                        },
-                    },
-                };
-                assert.strictEqual(AiAssistance.ChatMessage.getWidgetSignature(widget), 'SOURCE_FILE:https://example.com/script.js');
+                    data: { uiSourceCode: fileProjectAScript },
+                }), 'SOURCE_FILE:PROJECT_A:script,https://example.com/script.js');
+                assert.strictEqual(AiAssistance.ChatMessage.getWidgetSignature({
+                    name: 'SOURCE_FILE',
+                    data: { uiSourceCode: fileProjectBScript },
+                }), 'SOURCE_FILE:PROJECT_B:script,https://example.com/script.js');
+                assert.strictEqual(AiAssistance.ChatMessage.getWidgetSignature({
+                    name: 'SOURCE_FILE',
+                    data: { uiSourceCode: fileProjectASourceMapScript },
+                }), 'SOURCE_FILE:PROJECT_A:sm-script,https://example.com/script.js');
             });
             it('should correctly handle SOURCE_FILES_LIST widget', () => {
                 const widget = {
@@ -1011,7 +1051,7 @@ describeWithEnvironment('ChatMessage', () => {
             assert.isNull(target.querySelector('.side-effect-confirmation'));
         });
         describe('permission prompt', () => {
-            function createPermissionPromptMessage() {
+            function createPermissionPromptMessage(dialog = {}) {
                 return {
                     entity: "model" /* AiAssistance.ChatMessage.ChatMessageEntity.MODEL */,
                     parts: [
@@ -1025,6 +1065,7 @@ describeWithEnvironment('ChatMessage', () => {
                                         permissionTitle: 'Allow reading cookie values?',
                                         permissionPrompt: "allow-once" /* AIAssistanceModel.Tool.PermissionPrompt.ALLOW_ONCE */,
                                         onAnswer: () => { },
+                                        ...dialog,
                                     },
                                 },
                                 title: 'Reading cookie values and metadata',
@@ -1044,6 +1085,17 @@ describeWithEnvironment('ChatMessage', () => {
                 const target = renderView({ message: createPermissionPromptMessage() });
                 assert.isNull(target.querySelector('.permission-prompt'));
                 assert.isNotNull(target.querySelector('.side-effect-confirmation'));
+            });
+            it('renders backtick spans as code elements in the legacy confirmation UI', () => {
+                updateHostConfig({ devToolsAiNaturalLanguageInterface: { enabled: false } });
+                const target = renderView({
+                    message: createPermissionPromptMessage({
+                        description: 'Read cookie `session_id` on https://example.com.',
+                    }),
+                });
+                const description = querySelectorErrorOnMissing(target, '.side-effect-confirmation p');
+                assert.deepEqual(Array.from(description.querySelectorAll('code')).map(el => el.textContent), ['session_id']);
+                assert.notInclude(description.textContent ?? '', '`');
             });
             it('renders neither UI when the flag is on because ChatView renders the prompt', () => {
                 const target = renderView({ message: createPermissionPromptMessage() });
@@ -1302,18 +1354,14 @@ describeWithEnvironment('ChatMessage', () => {
             const modelMessage = querySelectorErrorOnMissing(modelTarget, '.chat-message');
             assert.isTrue(modelMessage.classList.contains('is-first-message'));
         });
-        it('renders SOURCE_FILES_LIST widget with correct dynamic title', async () => {
-            function createMockFile(name) {
-                return {
-                    name: () => name,
-                    fullDisplayName: () => `example.com/path/to/${name}`,
-                    url: () => `https://example.com/path/to/${name}`,
-                };
-            }
-            const uiSourceCodes = [
-                createMockFile('file1.js'),
-                createMockFile('file2.js'),
-            ];
+        function createSourceFilesListMessage(count) {
+            const { uiSourceCodes } = createContentProviderUISourceCodes({
+                items: Array.from({ length: count }, (_, i) => ({
+                    url: urlString `https://example.com/path/to/file${i + 1}.js`,
+                    mimeType: 'application/javascript',
+                })),
+                projectType: Workspace.Workspace.projectTypes.Network,
+            });
             const message = {
                 entity: "model" /* AiAssistance.ChatMessage.ChatMessageEntity.MODEL */,
                 parts: [
@@ -1332,11 +1380,22 @@ describeWithEnvironment('ChatMessage', () => {
                 rpcId: 99,
                 id: '1',
             };
+            return { message, uiSourceCodes };
+        }
+        async function renderMountedSourceFilesMessage(message) {
+            const component = new AiAssistance.ChatMessage.ChatMessage();
+            component.message = message;
+            component.markdownRenderer = new AiAssistance.MarkdownRendererWithCodeBlock();
+            renderElementIntoDOM(component);
+            await waitFor('.show-all-widget-files-button', component.contentElement);
+            return component;
+        }
+        it('renders SOURCE_FILES_LIST widget without expand button when 10 or fewer files exist', async () => {
+            const { message } = createSourceFilesListMessage(2);
             const targetElement = renderView({ message });
             const widgetHeader = await waitFor('.widget-header', targetElement);
             assert.isNotNull(widgetHeader);
             assert.strictEqual(widgetHeader.querySelector('.widget-name')?.textContent, 'Inspected file names');
-            // Inspected list items (all 2 files should be visible)
             const listItems = targetElement.querySelectorAll('.source-files-widget .visible-file');
             assert.lengthOf(listItems, 2);
             const fileNames = Array.from(listItems).map(item => item.textContent?.trim());
@@ -1344,58 +1403,34 @@ describeWithEnvironment('ChatMessage', () => {
                 'example.com/path/to/file1.js',
                 'example.com/path/to/file2.js',
             ]);
-            // No details element since there are <= 10 files. We show collapse files list only if there are over 10 of them
-            assert.isNull(targetElement.querySelector('.source-files-details'));
+            assert.isNull(targetElement.querySelector('.show-all-widget-files-button'));
         });
-        it('renders SOURCE_FILES_LIST widget with more than 10 files, limiting to 10 and using details element for the rest', async () => {
-            function createMockFile(name) {
-                return {
-                    name: () => name,
-                    fullDisplayName: () => `example.com/path/to/${name}`,
-                    url: () => `https://example.com/path/to/${name}`,
-                };
-            }
-            const uiSourceCodes = Array.from({ length: 12 }, (_, i) => createMockFile(`file${i + 1}.js`));
-            const message = {
-                entity: "model" /* AiAssistance.ChatMessage.ChatMessageEntity.MODEL */,
-                parts: [
-                    {
-                        type: 'widget',
-                        widgets: [
-                            {
-                                name: 'SOURCE_FILES_LIST',
-                                data: {
-                                    uiSourceCodes,
-                                },
-                            },
-                        ],
-                    },
-                ],
-                rpcId: 99,
-                id: '1',
-            };
-            const targetElement = renderView({ message });
-            const widgetHeader = (await waitFor('.widget-header', targetElement));
-            assert.isNotNull(widgetHeader);
+        it('lazily renders first 10 files and mounts remaining files on clicking show all', async () => {
+            const { message, uiSourceCodes } = createSourceFilesListMessage(12);
+            const component = await renderMountedSourceFilesMessage(message);
+            const widgetHeader = querySelectorErrorOnMissing(component.contentElement, '.widget-header');
             assert.strictEqual(widgetHeader.querySelector('.widget-name')?.textContent, 'Inspected file names');
-            // Header reveal button click should reveal the first file
             const revealStub = sinon.stub(Common.Revealer.RevealerRegistry.instance(), 'reveal').resolves();
             const revealBtn = querySelectorErrorOnMissing(widgetHeader, 'devtools-button.widget-reveal-button');
             revealBtn.click();
             sinon.assert.calledWith(revealStub, uiSourceCodes[0]);
-            revealStub.restore();
-            // Outer list should contain 10 items directly, and 2 items nested inside details
-            const details = targetElement.querySelector('.source-files-details');
-            assert.isNotNull(details);
-            // Assert expand button has count within text
-            const summaryText = details?.querySelector('.show-more-summary')?.textContent?.trim();
-            assert.strictEqual(summaryText, 'Show all 12 files');
-            // Verify that there are exactly 10 visible files (with the class "visible-file").
-            const outerListItems = targetElement.querySelectorAll('.source-files-widget .visible-file');
-            assert.lengthOf(outerListItems, 10);
-            // Verify that the remaining 2 files are nested inside details and have the "collapsed-file" class.
-            const innerListItems = details?.querySelectorAll('.collapsed-file');
-            assert.lengthOf(innerListItems ?? [], 2);
+            assert.lengthOf(component.contentElement.querySelectorAll('.source-files-widget .visible-file'), 10);
+            const showAllButton = querySelectorErrorOnMissing(component.contentElement, '.show-all-widget-files-button');
+            assert.strictEqual(showAllButton.textContent?.trim(), 'Show all 12 files');
+            showAllButton.click();
+            await waitFor('.source-files-widget .visible-file:nth-child(12)', component.contentElement);
+            assert.lengthOf(component.contentElement.querySelectorAll('.source-files-widget .visible-file'), 12);
+            assert.isNull(component.contentElement.querySelector('.show-all-widget-files-button'));
+        });
+        it('keeps SOURCE_FILES_LIST expanded across subsequent host widget updates', async () => {
+            const { message } = createSourceFilesListMessage(12);
+            const component = await renderMountedSourceFilesMessage(message);
+            querySelectorErrorOnMissing(component.contentElement, '.show-all-widget-files-button').click();
+            await waitFor('.source-files-widget .visible-file:nth-child(12)', component.contentElement);
+            await component.performUpdate();
+            await doubleRaf();
+            assert.lengthOf(component.contentElement.querySelectorAll('.source-files-widget .visible-file'), 12);
+            assert.isNull(component.contentElement.querySelector('.show-all-widget-files-button'));
         });
         it('renders NETWORK_REQUESTS_LIST widget with less than 15 requests, not showing the expand button', async () => {
             function createMockRequest(id) {
@@ -1576,9 +1611,9 @@ describeWithEnvironment('ChatMessage', () => {
             const revealError = new Error('Node can’t be found in the current page');
             sinon.stub(Common.Revealer.RevealerRegistry.instance(), 'reveal').rejects(revealError);
             const snackbarShowStub = sinon.stub(Snackbars.Snackbar.Snackbar, 'show');
+            const snackbarShown = expectCall(snackbarShowStub);
             revealBtn.click();
-            // Since it's async, we need to wait for the promise microtask queue to drain
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await snackbarShown;
             sinon.assert.calledOnceWithExactly(snackbarShowStub, {
                 message: 'Node can’t be found in the current page',
             });
@@ -1683,27 +1718,99 @@ describeWithEnvironment('ChatMessage', () => {
             assert.instanceOf(revealedObject, Lighthouse.LighthousePanel.ActiveLighthouseReport);
             assert.strictEqual(revealedObject.report, mockReport);
         });
-        it('does not render empty step-widgets-wrapper when step widgets return nothing', async () => {
+        it('does not render empty step-widgets-wrapper when step widgets return nothing', () => {
+            const step = {
+                title: 'Investigating',
+                state: { type: 'completed' },
+                output: 'result',
+                widgets: [],
+            };
+            const container = document.createElement('div');
+            // Steps are rendered by WalkthroughView, so call renderStep directly.
+            // An empty widget list renders synchronously, so no wait is needed.
+            Lit.render(AiAssistance.ChatMessage.renderStep({
+                step,
+                markdownRenderer: new AiAssistance.MarkdownRendererWithCodeBlock(),
+                isLast: true,
+            }), container);
+            assert.isNotNull(container.querySelector('details'));
+            assert.isNull(container.querySelector('.step-widgets-wrapper'));
+        });
+        it('renders SOURCE_FILE widget using displayName for root document URLs and reveals the file on click', async () => {
+            const universe = new TestUniverse();
+            const { uiSourceCode } = createContentProviderUISourceCode({
+                url: urlString `https://example.com/`,
+                mimeType: 'text/html',
+                projectType: Workspace.Workspace.projectTypes.Network,
+                universe,
+            });
             const message = {
                 entity: "model" /* AiAssistance.ChatMessage.ChatMessageEntity.MODEL */,
                 parts: [
                     {
-                        type: 'step',
-                        step: {
-                            title: 'Investigating',
-                            state: { type: 'completed' },
-                            output: 'result',
-                            widgets: [],
-                        },
+                        type: 'widget',
+                        widgets: [
+                            {
+                                name: 'SOURCE_FILE',
+                                data: { uiSourceCode },
+                            },
+                        ],
                     },
                 ],
                 rpcId: 99,
                 id: '1',
             };
             const targetElement = renderView({ message });
-            await new Promise(resolve => setTimeout(resolve, 0));
-            const wrapper = targetElement.querySelector('.step-widgets-wrapper');
-            assert.isNull(wrapper);
+            const revealerContainer = await waitFor('.widget-and-revealer-container.revealer-only', targetElement);
+            assert.exists(revealerContainer);
+            const revealBtn = querySelectorErrorOnMissing(revealerContainer, 'devtools-button.widget-reveal-button');
+            assert.strictEqual(revealBtn.textContent?.trim(), 'Show (index)');
+            assert.strictEqual(revealBtn.getAttribute('accessiblelabel'), 'Show (index)');
+            const revealStub = sinon.stub(Common.Revealer.RevealerRegistry.instance(), 'reveal').resolves();
+            revealBtn.click();
+            sinon.assert.calledOnceWithExactly(revealStub, uiSourceCode, false);
+        });
+        it('shows snackbar when revealing a file row inside SOURCE_FILES_LIST fails', async () => {
+            const universe = new TestUniverse();
+            const { uiSourceCodes: [file1, file2] } = createContentProviderUISourceCodes({
+                items: [
+                    {
+                        url: urlString `https://example.com/a.js`,
+                        mimeType: 'application/javascript',
+                    },
+                    {
+                        url: urlString `https://example.com/b.js`,
+                        mimeType: 'application/javascript',
+                    },
+                ],
+                projectType: Workspace.Workspace.projectTypes.Network,
+                universe,
+            });
+            const message = {
+                entity: "model" /* AiAssistance.ChatMessage.ChatMessageEntity.MODEL */,
+                parts: [
+                    {
+                        type: 'widget',
+                        widgets: [
+                            {
+                                name: 'SOURCE_FILES_LIST',
+                                data: { uiSourceCodes: [file1, file2] },
+                            },
+                        ],
+                    },
+                ],
+                rpcId: 99,
+                id: '1',
+            };
+            const targetElement = renderView({ message });
+            const fileBtn = await waitFor('.source-files-widget .visible-file', targetElement);
+            assert.exists(fileBtn);
+            sinon.stub(Common.Revealer.RevealerRegistry.instance(), 'reveal').rejects(new Error('File unavailable'));
+            const snackbarShowStub = sinon.stub(Snackbars.Snackbar.Snackbar, 'show');
+            const snackbarShown = expectCall(snackbarShowStub);
+            fileBtn.click();
+            await snackbarShown;
+            sinon.assert.calledOnceWithExactly(snackbarShowStub, { message: 'File unavailable' });
         });
     });
 });

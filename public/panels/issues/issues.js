@@ -1639,6 +1639,7 @@ var Emulation;
   let SetDeviceMetricsOverrideRequestScrollbarType;
   ((SetDeviceMetricsOverrideRequestScrollbarType2) => {
     SetDeviceMetricsOverrideRequestScrollbarType2["Overlay"] = "overlay";
+    SetDeviceMetricsOverrideRequestScrollbarType2["Classic"] = "classic";
     SetDeviceMetricsOverrideRequestScrollbarType2["Default"] = "default";
   })(SetDeviceMetricsOverrideRequestScrollbarType = Emulation2.SetDeviceMetricsOverrideRequestScrollbarType || (Emulation2.SetDeviceMetricsOverrideRequestScrollbarType = {}));
   let SetDeviceMetricsOverrideRequestViewportMeta;
@@ -2290,7 +2291,6 @@ var Network;
     DeviceBoundSessionFetchResult2["FailedToUnwrapKey"] = "FailedToUnwrapKey";
     DeviceBoundSessionFetchResult2["SessionDeletedDuringRefresh"] = "SessionDeletedDuringRefresh";
     DeviceBoundSessionFetchResult2["CrossOriginRegistrationSiteNotIncluded"] = "CrossOriginRegistrationSiteNotIncluded";
-    DeviceBoundSessionFetchResult2["InvalidPreProvisionedKeyInitiatorMissing"] = "InvalidPreProvisionedKeyInitiatorMissing";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyAccessNotGranted"] = "PreProvisionedKeyAccessNotGranted";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyNotFound"] = "PreProvisionedKeyNotFound";
     DeviceBoundSessionFetchResult2["AttestationCertificationError"] = "AttestationCertificationError";
@@ -6550,16 +6550,6 @@ function applyRootTreeElements(root) {
       root.insertChild(child, targetIndex);
     }
   }
-  const treeOutline = root.treeOutline;
-  if (treeOutline && !treeOutline.selectedTreeElement) {
-    const firstChild = treeOutline.firstChild();
-    if (firstChild && !firstChild.hidden) {
-      firstChild.select(
-        /* omitFocus= */
-        true
-      );
-    }
-  }
 }
 function syncCategoryChildren(listItem, issues) {
   if (!listItem) {
@@ -6743,6 +6733,9 @@ var IssuesPane = class extends UI10.Widget.VBox {
     return issuesTree ? [issuesTree] : [];
   }
   async performUpdate() {
+    const previousSelected = this.#hiddenIssuesRow.treeOutline?.selectedTreeElement ?? null;
+    const wasHiddenRowSelected = this.#showTree && Boolean(previousSelected?.hasAncestorOrSelf(this.#hiddenIssuesRow));
+    const hadFocus = previousSelected?.listItemElement.hasFocus() ?? false;
     const issuesToUpdate = [...this.#dirtyIssues];
     this.#dirtyIssues.clear();
     await Promise.allSettled(issuesToUpdate.map((issue) => this.#updateIssueView(issue)));
@@ -6762,6 +6755,19 @@ var IssuesPane = class extends UI10.Widget.VBox {
     this.#view(input, void 0, this.contentElement);
     if (this.#showTree) {
       await Promise.resolve();
+      const treeOutline = this.#hiddenIssuesRow.treeOutline;
+      if (treeOutline) {
+        const selected = treeOutline.selectedTreeElement;
+        if (!selected || selected.hidden || selected === this.#hiddenIssuesRow && !wasHiddenRowSelected) {
+          const firstChild = treeOutline.firstChild();
+          if (firstChild && !firstChild.hidden && firstChild !== selected) {
+            firstChild.select(
+              /* omitFocus= */
+              !hadFocus
+            );
+          }
+        }
+      }
     }
   }
   /** Don't call directly. Use `requestUpdate` instead. */
@@ -6945,6 +6951,8 @@ var IssuesPane = class extends UI10.Widget.VBox {
       this.#hiddenIssuesRow.update(hiddenIssueCount);
       this.#showTree = true;
     } else {
+      this.#hiddenIssuesRow.hidden = true;
+      this.#hiddenIssuesRow.update(0);
       this.#showTree = false;
       const hasOnlyThirdPartyIssues = this.#issuesManager.numberOfAllStoredIssues() - this.#issuesManager.numberOfThirdPartyCookiePhaseoutIssues() > 0;
       this.#noIssuesHeader = hasOnlyThirdPartyIssues ? i18nString22(UIStrings22.onlyThirdpartyCookieIssues) : i18nString22(UIStrings22.noIssues);

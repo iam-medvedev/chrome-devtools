@@ -28,6 +28,35 @@ export interface GridLabel {
     x: number;
     text: string;
 }
+export interface ViewInput extends ToolbarViewInput {
+    suspended: boolean;
+    timelineControlsWidth: number;
+    previews: PreviewViewInput[];
+    currentTimeText: string;
+    controlState: ControlState;
+    controlButtonEnabled: boolean;
+    scrubberEnabled: boolean;
+    /** Horizontal offset of the scrubber in pixels, only set for scroll driven animations. */
+    scrubberOffset?: number;
+    gridLines: number[];
+    gridLabels: GridLabel[];
+    nodeRows: NodeRowViewInput[];
+    onControlButtonClick: () => void;
+    onTimelineControlsResizeStart: (clientX: number) => boolean;
+    onTimelineControlsResize: (clientX: number) => void;
+    onTimelineControlsResizeEnd: () => void;
+    onScrubberDragStart: (clientX: number) => boolean;
+    onScrubberDrag: (clientX: number) => void;
+    onScrubberDragEnd: () => void;
+}
+export interface ViewOutput {
+    focusClearButton?: () => void;
+    replayPreview?: (animationGroup: SDK.AnimationModel.AnimationGroup) => void;
+    focusPreview?: (animationGroup: SDK.AnimationModel.AnimationGroup) => void;
+    animateScrubber?: (width: number, duration: number) => Animation;
+    getGridOffsetLeft?: () => number;
+}
+export type View = (input: ViewInput, output: ViewOutput, target: HTMLElement | DocumentFragment) => void;
 export interface AnimationRowViewInput {
     key: string;
     createAnimationUI: (container: HTMLElement) => void;
@@ -43,13 +72,10 @@ export interface NodeRowViewInput {
     selected: boolean;
     animations: AnimationRowViewInput[];
 }
-interface ToolbarViewOutput {
-    focusClearButton?: () => void;
-}
-type ToolbarView = (input: ToolbarViewInput, output: ToolbarViewOutput, target: HTMLElement) => void;
-export declare class AnimationTimeline extends UI.Widget.VBox implements SDK.TargetManager.SDKModelObserver<SDK.AnimationModel.AnimationModel> {
+export declare const DEFAULT_VIEW: View;
+export declare class AnimationTimeline extends UI.Widget.VBox<ShadowRoot> implements SDK.TargetManager.SDKModelObserver<SDK.AnimationModel.AnimationModel> {
     #private;
-    constructor(toolbarView?: ToolbarView);
+    constructor(element?: HTMLElement, view?: View);
     static instance(opts?: {
         forceNew: boolean;
     }): AnimationTimeline;
@@ -64,7 +90,6 @@ export declare class AnimationTimeline extends UI.Widget.VBox implements SDK.Tar
     private removeEventListeners;
     private nodeChanged;
     performUpdate(): void;
-    private performToolbarViewUpdate;
     private setPlaybackRate;
     private controlButtonToggle;
     private updateControlButton;

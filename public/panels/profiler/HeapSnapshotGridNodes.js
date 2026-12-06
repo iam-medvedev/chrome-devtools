@@ -1200,12 +1200,19 @@ export class HeapSnapshotDiffNode extends HeapSnapshotGridNode {
         }
         return new HeapSnapshotDiffNodesProvider(addedNodesProvider, deletedNodesProvider, this.addedCount, this.removedCount);
     }
-    createCell(columnId) {
-        const cell = super.createCell(columnId);
-        if (columnId !== 'object') {
-            cell.classList.add('numeric-column');
-        }
-        return cell;
+    createCells(element) {
+        this.createCellsWithView(element);
+    }
+    cellViewInput(columnId) {
+        return {
+            type: 'text',
+            columnId,
+            text: this.data[columnId],
+            numeric: columnId !== 'object',
+            disclosure: columnId === this.dataGrid?.disclosureColumnId,
+            indent: this.leftPadding,
+            objectsCount: null,
+        };
     }
     createChildNode(item) {
         const dataGrid = this.dataGridInternal;

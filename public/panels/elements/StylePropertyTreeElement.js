@@ -1473,14 +1473,10 @@ export class GridTemplateRenderer extends GridTemplateRendererBase {
             return Renderer.render(ASTUtils.siblings(ASTUtils.declValue(match.node)), context);
         }
         const indent = Common.Settings.Settings.instance().resolve(SDK.SDKSettings.textEditorIndentSettingDescriptor).get();
-        return html `
-      ${match.lines.map(line => {
+        return html `${match.lines.map(line => {
             const lines = Renderer.render(line, context);
-            return html `
-        <span class='styles-clipboard-only'>${indent.repeat(2)}</span>
-        ${lines}`;
-        })}
-    `;
+            return html `<br><span class="styles-clipboard-only">${indent.repeat(2)}</span>${lines}`;
+        })}`;
     }
 }
 export const SHORTHANDS_FOR_PERCENTAGES = new Set([
@@ -2143,6 +2139,7 @@ export class StylePropertyTreeElement extends UI.TreeOutline.TreeElement {
     computedStyleExtraFields = null;
     contextForTest;
     #gridNames = undefined;
+    #styleTooltipIdFactory;
     tooltipIdFactory;
     // The changes that renderers made to the text of the value since it was rendered. Only available if the value was
     // parsed.
@@ -2151,7 +2148,7 @@ export class StylePropertyTreeElement extends UI.TreeOutline.TreeElement {
     // in-place mutations of `this.property` don't overwrite the baseline for change tracking.
     #lastCommittedProperty;
     #lazyRender;
-    constructor({ stylesContainer, section, matchedStyles, property, isShorthand, inherited, overloaded, newProperty }) {
+    constructor({ stylesContainer, section, matchedStyles, property, isShorthand, inherited, overloaded, newProperty, styleTooltipIdFactory, }) {
         // Pass an empty title, the title gets made later in onattach.
         const jslogContext = property.name.startsWith('--') ? 'custom-property' : property.name;
         super('', isShorthand, jslogContext);
@@ -2163,7 +2160,8 @@ export class StylePropertyTreeElement extends UI.TreeOutline.TreeElement {
         this.selectable = false;
         this.#stylesContainer = stylesContainer;
         this.#parentSection = section;
-        this.tooltipIdFactory = section.sectionTooltipIdFactory.subfactory('swatch-tooltip', this.name);
+        this.#styleTooltipIdFactory = styleTooltipIdFactory ?? section.sectionTooltipIdFactory;
+        this.tooltipIdFactory = this.#styleTooltipIdFactory.subfactory('swatch-tooltip', this.name);
         this.isShorthand = isShorthand;
         this.newProperty = newProperty;
         this.#lastCommittedProperty = {
@@ -2421,6 +2419,7 @@ export class StylePropertyTreeElement extends UI.TreeOutline.TreeElement {
         if (this.childCount()) {
             return;
         }
+        const longhandTooltipIdFactory = this.#styleTooltipIdFactory.subfactory('longhand', this.style.allProperties().indexOf(this.property));
         for (const property of longhandProperties) {
             const name = property.name;
             let inherited = false;
@@ -2440,6 +2439,7 @@ export class StylePropertyTreeElement extends UI.TreeOutline.TreeElement {
                 inherited,
                 overloaded,
                 newProperty: false,
+                styleTooltipIdFactory: longhandTooltipIdFactory,
             });
             item.setComputedStyles(this.computedStyles);
             item.setParentsComputedStyles(this.parentsComputedStyles);
@@ -2458,8 +2458,7 @@ export class StylePropertyTreeElement extends UI.TreeOutline.TreeElement {
             }
             this.listItemElement.classList.toggle('inactive', !this.property.activeInStyle());
             this.listItemElement.appendChild(this.nameElement);
-            const lineBreakValue = this.valueElement.firstElementChild?.tagName === 'BR';
-            this.listItemElement.createChild('span', 'styles-name-value-separator').textContent = lineBreakValue ? ':' : ': ';
+            this.listItemElement.createChild('span', 'styles-name-value-separator').textContent = ': ';
             this.listItemElement.appendChild(this.valueElement);
             this.listItemElement.createChild('span', 'styles-semicolon').textContent = ';';
             this.#stylesContainer.trackForLazyRendering(this.listItemElement, () => {
@@ -2543,12 +2542,15 @@ export class StylePropertyTreeElement extends UI.TreeOutline.TreeElement {
         const renderers = this.property.parsedOk ?
             getPropertyRenderers(this.name, this.style, this.#stylesContainer, this.#matchedStyles, this, this.getComputedStyles() ?? new Map(), this.getComputedStyleExtraFields()) :
             [];
-        const existingDocWidget = this.listItemElement.querySelector('devtools-tooltip[jslogcontext="elements.css-property-doc"]')
-            ?.firstElementChild;
-        if (existingDocWidget) {
-            UI.Widget.Widget.get(existingDocWidget)?.detach(/* overrideHideOnDetach= */ true);
-        }
         this.listItemElement.removeChildren();
+        // Detach the previous value widget synchronously (after disconnecting `valueElement` so `decrementWidgetCounter`
+        // does not under-count live ancestors) so its pending update is canceled before the new widget renders (otherwise
+        // it could still mutate shared state like `tooltipIdFactory` if an animation frame fires before the disconnect
+        // timer). Obsolete once `#updateTitle` renders declaratively and reuses the widget across updates.
+        const existingValueWidget = this.valueElement?.firstElementChild;
+        if (existingValueWidget) {
+            UI.Widget.Widget.get(existingValueWidget)?.detach(/* overrideHideOnDetach= */ true);
+        }
         const matchedResult = this.property.parseValue(this.matchedStyles(), this.computedStyles);
         this.#edits = matchedResult ? new ValueUpdateTracking(matchedResult.ast) : undefined;
         this.valueElement =
@@ -2562,60 +2564,60 @@ export class StylePropertyTreeElement extends UI.TreeOutline.TreeElement {
         this.listItemElement.appendChild(this.nameElement);
         if (this.property.name.startsWith('--') &&
             !(this.property.ownerStyle.parentRule instanceof SDK.CSSRule.CSSFunctionRule)) {
-            const contents = new ElementsComponents.CSSVariableValueView.CSSVariableValueView();
-            contents.variableName = this.property.name;
-            contents.value = this.#matchedStyles.computeCSSVariable(this.style, this.property.name)?.value;
-            contents.details = this.#stylesContainer.getRegisteredPropertyDetails(this.matchedStyles(), this.property.name);
             const tooltipId = getTooltipId(this.tooltipIdFactory, 'custom-property-decl', this.property, this.getLonghand()?.name);
             this.nameElement.setAttribute('aria-details', tooltipId);
-            const tooltip = new Tooltips.Tooltip.Tooltip({ anchor: this.nameElement, variant: 'rich', id: tooltipId, jslogContext: 'elements.css-var' });
-            contents.show(tooltip, undefined, /* suppressOrphanWidgetError= */ true);
-            tooltip.onbeforetoggle = (e) => {
-                if (e.newState === 'open') {
-                    contents.value = this.#matchedStyles.computeCSSVariable(this.style, this.property.name)?.value;
-                }
-            };
-            this.listItemElement.appendChild(tooltip);
+            const fragment = document.createDocumentFragment();
+            // clang-format off
+            // eslint-disable-next-line @devtools/no-lit-render-outside-of-view
+            render(html `<devtools-tooltip
+          id=${tooltipId}
+          variant="rich"
+          jslogContext="elements.css-var">${ifExpanded(() => html `${widget(ElementsComponents.CSSVariableValueView.CSSVariableValueView, {
+                variableName: this.property.name,
+                value: this.#matchedStyles.computeCSSVariable(this.style, this.property.name)?.value,
+                details: this.#stylesContainer.getRegisteredPropertyDetails(this.matchedStyles(), this.property.name),
+            })}`)}</devtools-tooltip>`, fragment);
+            // clang-format on
+            this.listItemElement.append(fragment);
         }
-        else if (!this.property.name.startsWith('--') &&
+        else if (this.property.name && !this.property.name.startsWith('--') &&
             Common.Settings.Settings.instance()
                 .resolve(SettingsUI.ElementsSettings.showCSSPropertyDocumentationOnHoverSettingDescriptor)
                 .get()) {
             const tooltipId = getTooltipId(this.tooltipIdFactory, 'property-doc', this.property, this.getLonghand()?.name);
             this.nameElement.setAttribute('aria-details', tooltipId);
-            const tooltip = new Tooltips.Tooltip.Tooltip({
-                anchor: this.nameElement,
-                variant: 'rich',
-                padding: 'large',
-                id: tooltipId,
-                jslogContext: 'elements.css-property-doc',
-            });
-            tooltip.onbeforetoggle = event => {
-                if (event.newState !== 'open') {
-                    return;
-                }
+            const getCssProperty = () => {
                 if (!Common.Settings.Settings.instance()
                     .resolve(SettingsUI.ElementsSettings.showCSSPropertyDocumentationOnHoverSettingDescriptor)
                     .get()) {
-                    event.consume(true);
-                    return;
+                    return undefined;
                 }
-                const cssProperty = this.#stylesContainer.webCustomData?.findCssProperty(this.name);
-                if (!cssProperty) {
-                    event.consume(true);
-                    return;
-                }
-                if (tooltip.firstElementChild) {
-                    return;
-                }
-                const docsView = new ElementsComponents.CSSPropertyDocsView.CSSPropertyDocsView(cssProperty);
-                docsView.markAsExternallyManaged();
-                docsView.show(tooltip, undefined, /* suppressOrphanWidgetError= */ true);
+                return this.#stylesContainer.webCustomData?.findCssProperty(this.name);
             };
-            this.listItemElement.appendChild(tooltip);
+            const fragment = document.createDocumentFragment();
+            // clang-format off
+            // eslint-disable-next-line @devtools/no-lit-render-outside-of-view
+            render(html `<devtools-tooltip
+          id=${tooltipId}
+          variant="rich"
+          padding="large"
+          jslogContext="elements.css-property-doc"
+          @beforetoggle=${(event) => {
+                if (event.newState === 'open' && !getCssProperty()) {
+                    event.consume(true);
+                }
+            }}>${ifExpanded(() => {
+                const cssProperty = getCssProperty();
+                return cssProperty ?
+                    html `${widget(ElementsComponents.CSSPropertyDocsView.CSSPropertyDocsView, { cssProperty })}` :
+                    nothing;
+            })}</devtools-tooltip>`, fragment);
+            // clang-format on
+            this.listItemElement.append(fragment);
         }
         if (this.valueElement) {
-            const lineBreakValue = this.valueElement.firstElementChild?.tagName === 'BR';
+            const rootMatch = matchedResult?.getMatch(matchedResult.ast.tree);
+            const lineBreakValue = rootMatch instanceof SDK.CSSPropertyParserMatchers.GridTemplateMatch && rootMatch.lines.length > 1;
             const separator = lineBreakValue ? ':' : ': ';
             this.listItemElement.createChild('span', 'styles-name-value-separator').textContent = separator;
             if (this.expandElement) {
@@ -2843,7 +2845,7 @@ export class StylePropertyTreeElement extends UI.TreeOutline.TreeElement {
     }
     async viewComputedValue() {
         const computedStyleWidget = ElementsPanel.instance().getComputedStyleWidget();
-        if (!computedStyleWidget.isShowing()) {
+        if (computedStyleWidget.isHidden()) {
             await UI.ViewManager.ViewManager.instance().showView('computed');
         }
         let propertyNamePattern = '';

@@ -217,6 +217,8 @@ describeWithEnvironment('RehydratingConnection emittance', function () {
             messageLog.push('fakeDevToolsFrontend says:', message);
             oldSendRawMessage.call(conn, message);
         };
+        // The rehydrating sessions send their CDP responses with `setTimeout`.
+        const clock = sinon.useFakeTimers({ toFake: ['setTimeout'] });
         // Kick off the rehydration process
         conn.onReceiveHostWindowPayload({
             data: {
@@ -226,17 +228,10 @@ describeWithEnvironment('RehydratingConnection emittance', function () {
             origin: window.location.origin,
             source: window.opener,
         });
-        // Poll for rehydration complete
-        const poll = async () => {
-            const isRehydrated = conn.rehydratingConnectionState === 3 /* SDK.RehydratingConnection.RehydratingConnectionState.REHYDRATED */;
-            const messageLogPopulated = messageLog.length > 100; // This trace ends up with 158.
-            if (isRehydrated && messageLogPopulated) {
-                return;
-            }
-            await new Promise(res => setTimeout(res, 100));
-            void poll();
-        };
-        await poll();
+        // Run all pending CDP responses (and the requests they trigger) until rehydration completes.
+        await clock.runAllAsync();
+        assert.strictEqual(conn.rehydratingConnectionState, 3 /* SDK.RehydratingConnection.RehydratingConnectionState.REHYDRATED */);
+        assert.isAbove(messageLog.length, 100); // This trace ends up with 158.
         /** Elide any script sources in front_end/core/sdk/RehydratingConnection.snapshot.txt **/
         function sanitizeLog(m) {
             if (typeof m === 'object' && m.params?.sourceText) {

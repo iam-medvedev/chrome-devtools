@@ -345,7 +345,7 @@ describe('ExtensionScope', () => {
             const mockRemoteObject = sinon.createStubInstance(SDK.RemoteObject.RemoteObject);
             mockContext.evaluateWithSelectedFrameFallback.resolves({ object: mockRemoteObject });
             sinon.stub(runtimeModel, 'executionContext').returns(mockContext);
-            const changeManager = new AiAssistance.ChangeManager.ChangeManager();
+            const changeManager = new AiAssistance.ChangeManager.ChangeManager(universe.targetManager);
             const scope = new AiAssistance.ExtensionScope.ExtensionScope(changeManager, 'agent-id', node);
             await scope.install();
             sinon.assert.calledOnce(createIsolatedWorldStub);

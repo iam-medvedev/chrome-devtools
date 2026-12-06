@@ -260,8 +260,8 @@ describeWithEnvironment('TabbedPaneElement', () => {
         await raf();
         const tabElement = container.querySelector('#tab1');
         tabElement.setAttribute('title', 'Updated Tab 1');
-        // MutationObserver needs a tick
-        await new Promise(resolve => setTimeout(resolve, 0));
+        // The MutationObserver callback runs in a microtask that the mutation above already queued.
+        await Promise.resolve();
         assert.strictEqual(widget.tabs[0].title, 'Updated Tab 1');
     });
     it('updates tabs when label and tab-tooltip attributes change', async () => {
@@ -278,8 +278,8 @@ describeWithEnvironment('TabbedPaneElement', () => {
         const tabElement = container.querySelector('#tab1');
         tabElement.setAttribute('label', 'Updated Tab 1');
         tabElement.setAttribute('tab-tooltip', 'Updated Tooltip');
-        // MutationObserver needs a tick
-        await new Promise(resolve => setTimeout(resolve, 0));
+        // The MutationObserver callback runs in a microtask that the mutation above already queued.
+        await Promise.resolve();
         assert.strictEqual(widget.tabs[0].title, 'Updated Tab 1');
         assert.strictEqual(widget.tabs[0].tabTooltip, 'Updated Tooltip');
         assert.strictEqual(widget.tabsById.get('tab1')?.tooltip, 'Updated Tooltip');
@@ -298,8 +298,8 @@ describeWithEnvironment('TabbedPaneElement', () => {
         await raf();
         const tabElement = container.querySelector('#tab1');
         tabElement.setAttribute('jslogcontext', 'updated-log');
-        // MutationObserver needs a tick
-        await new Promise(resolve => setTimeout(resolve, 0));
+        // The MutationObserver callback runs in a microtask that the mutation above already queued.
+        await Promise.resolve();
         assert.strictEqual(widget.tabs[0].jslogContext, 'updated-log');
     });
     it('updates tabs when selected attribute changes', async () => {
@@ -317,8 +317,8 @@ describeWithEnvironment('TabbedPaneElement', () => {
         assert.strictEqual(widget.selectedTabId, 'tab1');
         const tab2 = container.querySelector('#tab2');
         tab2.setAttribute('selected', '');
-        // MutationObserver needs a tick
-        await new Promise(resolve => setTimeout(resolve, 0));
+        // The MutationObserver callback runs in a microtask that the mutation above already queued.
+        await Promise.resolve();
         assert.strictEqual(widget.selectedTabId, 'tab2');
     });
     it('updates tabs when disabled attribute changes', async () => {
@@ -336,8 +336,8 @@ describeWithEnvironment('TabbedPaneElement', () => {
         assert.isTrue(widget.tabIsEnabled('tab2'));
         const tab2 = container.querySelector('#tab2');
         tab2.setAttribute('disabled', '');
-        // MutationObserver needs a tick
-        await new Promise(resolve => setTimeout(resolve, 0));
+        // The MutationObserver callback runs in a microtask that the mutation above already queued.
+        await Promise.resolve();
         assert.isFalse(widget.tabIsEnabled('tab2'));
     });
     it('continues to update tabs when attributes change after being reparented in the DOM', async () => {
@@ -860,7 +860,7 @@ describeWithEnvironment('TabbedPaneElement', () => {
             assert.strictEqual(focusedTab.getAttribute('aria-label'), 'Tab 2');
             // Selecting another tab via user gesture must persist after MutationObserver microtasks.
             tabbedPane.selectTab('tab1', true);
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await Promise.resolve();
             assert.strictEqual(tabbedPane.selectedTabId, 'tab1');
             assert.strictEqual(element.selectedTab, 'tab1');
             assert.isFalse(tab1Widget.element.classList.contains('hidden'));

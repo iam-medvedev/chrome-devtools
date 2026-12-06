@@ -1491,15 +1491,22 @@ var PersistenceImpl = class _PersistenceImpl extends Common5.ObjectWrapper.Objec
     this.#breakpointManager.addUpdateBindingsCallback(this.#setupBindings.bind(this));
     this.#mapping = new Automapping(this.#workspace, this.onStatusAdded.bind(this), this.onStatusRemoved.bind(this));
   }
-  static instance(opts = { forceNew: null, workspace: null, breakpointManager: null }) {
-    const { forceNew, workspace, breakpointManager } = opts;
-    if (!Root2.DevToolsContext.globalInstance().has(_PersistenceImpl) || forceNew) {
-      if (!workspace || !breakpointManager) {
-        throw new Error("Missing arguments for workspace");
-      }
-      Root2.DevToolsContext.globalInstance().set(_PersistenceImpl, new _PersistenceImpl(workspace, breakpointManager));
+  static instance() {
+    if (!Root2.DevToolsContext.globalInstance().has(_PersistenceImpl)) {
+      Root2.DevToolsContext.globalInstance().set(
+        _PersistenceImpl,
+        new _PersistenceImpl(
+          // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
+          Workspace3.Workspace.WorkspaceImpl.instance(),
+          // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
+          BreakpointManager.BreakpointManager.BreakpointManager.instance()
+        )
+      );
     }
     return Root2.DevToolsContext.globalInstance().get(_PersistenceImpl);
+  }
+  static removeInstance() {
+    Root2.DevToolsContext.globalInstance().delete(_PersistenceImpl);
   }
   addNetworkInterceptor(interceptor) {
     this.#mapping.addNetworkInterceptor(interceptor);
@@ -1928,7 +1935,9 @@ var Automapping = class {
       if (!FileSystemWorkspaceBinding.fileSystemSupportsAutomapping(project)) {
         return;
       }
-      this.#filesIndex.addPath(uiSourceCode.url());
+      if (!Common6.ParsedURL.schemeIs(uiSourceCode.url(), "snippet:")) {
+        this.#filesIndex.addPath(uiSourceCode.url());
+      }
       this.#fileSystemUISourceCodes.add(uiSourceCode);
       this.#scheduleSweep();
     } else if (project.type() === Workspace5.Workspace.projectTypes.Network) {
@@ -1937,7 +1946,9 @@ var Automapping = class {
   }
   #onUISourceCodeRemoved(uiSourceCode) {
     if (uiSourceCode.project().type() === Workspace5.Workspace.projectTypes.FileSystem) {
-      this.#filesIndex.removePath(uiSourceCode.url());
+      if (!Common6.ParsedURL.schemeIs(uiSourceCode.url(), "snippet:")) {
+        this.#filesIndex.removePath(uiSourceCode.url());
+      }
       this.#fileSystemUISourceCodes.delete(uiSourceCode.url());
       const status = this.#sourceCodeToAutoMappingStatusMap.get(uiSourceCode);
       if (status) {
@@ -1952,13 +1963,17 @@ var Automapping = class {
     if (uiSourceCode.project().type() !== Workspace5.Workspace.projectTypes.FileSystem) {
       return;
     }
-    this.#filesIndex.removePath(oldURL);
+    if (!Common6.ParsedURL.schemeIs(oldURL, "snippet:")) {
+      this.#filesIndex.removePath(oldURL);
+    }
     this.#fileSystemUISourceCodes.delete(oldURL);
     const status = this.#sourceCodeToAutoMappingStatusMap.get(uiSourceCode);
     if (status) {
       this.#clearNetworkStatus(status.network);
     }
-    this.#filesIndex.addPath(uiSourceCode.url());
+    if (!Common6.ParsedURL.schemeIs(uiSourceCode.url(), "snippet:")) {
+      this.#filesIndex.addPath(uiSourceCode.url());
+    }
     this.#fileSystemUISourceCodes.add(uiSourceCode);
     this.#scheduleSweep();
   }
@@ -2087,10 +2102,19 @@ var Automapping = class {
   }
   async #createBinding(networkSourceCode) {
     const url = networkSourceCode.url();
-    if (Common6.ParsedURL.schemeIs(url, "file:") || Common6.ParsedURL.schemeIs(url, "snippet:")) {
+    if (Common6.ParsedURL.schemeIs(url, "snippet:")) {
+      if (networkSourceCode.contentType() !== Common6.ResourceType.resourceTypes.Script) {
+        return null;
+      }
       const fileSourceCode = this.#fileSystemUISourceCodes.get(url);
-      const status = fileSourceCode ? new AutomappingStatus(networkSourceCode, fileSourceCode, false) : null;
-      return status;
+      if (!fileSourceCode || fileSourceCode.contentType() !== Common6.ResourceType.resourceTypes.Script) {
+        return null;
+      }
+      return new AutomappingStatus(networkSourceCode, fileSourceCode, false);
+    }
+    if (Common6.ParsedURL.schemeIs(url, "file:")) {
+      const fileSourceCode = this.#fileSystemUISourceCodes.get(url);
+      return fileSourceCode ? new AutomappingStatus(networkSourceCode, fileSourceCode, false) : null;
     }
     let networkPath = Common6.ParsedURL.ParsedURL.extractPath(url);
     if (networkPath === null) {
@@ -3598,6 +3622,7 @@ var Emulation;
   let SetDeviceMetricsOverrideRequestScrollbarType;
   ((SetDeviceMetricsOverrideRequestScrollbarType2) => {
     SetDeviceMetricsOverrideRequestScrollbarType2["Overlay"] = "overlay";
+    SetDeviceMetricsOverrideRequestScrollbarType2["Classic"] = "classic";
     SetDeviceMetricsOverrideRequestScrollbarType2["Default"] = "default";
   })(SetDeviceMetricsOverrideRequestScrollbarType = Emulation2.SetDeviceMetricsOverrideRequestScrollbarType || (Emulation2.SetDeviceMetricsOverrideRequestScrollbarType = {}));
   let SetDeviceMetricsOverrideRequestViewportMeta;
@@ -3841,29 +3866,29 @@ var Memory;
 })(Memory || (Memory = {}));
 var Network;
 ((Network2) => {
-  let ResourceType3;
-  ((ResourceType4) => {
-    ResourceType4["Document"] = "Document";
-    ResourceType4["Stylesheet"] = "Stylesheet";
-    ResourceType4["Image"] = "Image";
-    ResourceType4["Media"] = "Media";
-    ResourceType4["Font"] = "Font";
-    ResourceType4["Script"] = "Script";
-    ResourceType4["TextTrack"] = "TextTrack";
-    ResourceType4["XHR"] = "XHR";
-    ResourceType4["Fetch"] = "Fetch";
-    ResourceType4["Prefetch"] = "Prefetch";
-    ResourceType4["EventSource"] = "EventSource";
-    ResourceType4["WebSocket"] = "WebSocket";
-    ResourceType4["Manifest"] = "Manifest";
-    ResourceType4["SignedExchange"] = "SignedExchange";
-    ResourceType4["Ping"] = "Ping";
-    ResourceType4["CSPViolationReport"] = "CSPViolationReport";
-    ResourceType4["Preflight"] = "Preflight";
-    ResourceType4["FedCM"] = "FedCM";
-    ResourceType4["EmailVerification"] = "EmailVerification";
-    ResourceType4["Other"] = "Other";
-  })(ResourceType3 = Network2.ResourceType || (Network2.ResourceType = {}));
+  let ResourceType4;
+  ((ResourceType5) => {
+    ResourceType5["Document"] = "Document";
+    ResourceType5["Stylesheet"] = "Stylesheet";
+    ResourceType5["Image"] = "Image";
+    ResourceType5["Media"] = "Media";
+    ResourceType5["Font"] = "Font";
+    ResourceType5["Script"] = "Script";
+    ResourceType5["TextTrack"] = "TextTrack";
+    ResourceType5["XHR"] = "XHR";
+    ResourceType5["Fetch"] = "Fetch";
+    ResourceType5["Prefetch"] = "Prefetch";
+    ResourceType5["EventSource"] = "EventSource";
+    ResourceType5["WebSocket"] = "WebSocket";
+    ResourceType5["Manifest"] = "Manifest";
+    ResourceType5["SignedExchange"] = "SignedExchange";
+    ResourceType5["Ping"] = "Ping";
+    ResourceType5["CSPViolationReport"] = "CSPViolationReport";
+    ResourceType5["Preflight"] = "Preflight";
+    ResourceType5["FedCM"] = "FedCM";
+    ResourceType5["EmailVerification"] = "EmailVerification";
+    ResourceType5["Other"] = "Other";
+  })(ResourceType4 = Network2.ResourceType || (Network2.ResourceType = {}));
   let ErrorReason;
   ((ErrorReason2) => {
     ErrorReason2["Failed"] = "Failed";
@@ -4249,7 +4274,6 @@ var Network;
     DeviceBoundSessionFetchResult2["FailedToUnwrapKey"] = "FailedToUnwrapKey";
     DeviceBoundSessionFetchResult2["SessionDeletedDuringRefresh"] = "SessionDeletedDuringRefresh";
     DeviceBoundSessionFetchResult2["CrossOriginRegistrationSiteNotIncluded"] = "CrossOriginRegistrationSiteNotIncluded";
-    DeviceBoundSessionFetchResult2["InvalidPreProvisionedKeyInitiatorMissing"] = "InvalidPreProvisionedKeyInitiatorMissing";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyAccessNotGranted"] = "PreProvisionedKeyAccessNotGranted";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyNotFound"] = "PreProvisionedKeyNotFound";
     DeviceBoundSessionFetchResult2["AttestationCertificationError"] = "AttestationCertificationError";

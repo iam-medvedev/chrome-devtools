@@ -19,11 +19,14 @@ describe('MockCDPConnection', () => {
     });
     it('handles async success results', async () => {
         const connection = new MockCDPConnection();
+        const { promise: handlerCanFinish, resolve: finishHandler } = Promise.withResolvers();
         connection.setSuccessHandler('Runtime.evaluate', async (params) => {
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await handlerCanFinish;
             return { result: { type: 'number', value: params.expression.length } };
         });
-        const response = await connection.send('Runtime.evaluate', { expression: '1 + 1' }, undefined);
+        const responsePromise = connection.send('Runtime.evaluate', { expression: '1 + 1' }, undefined);
+        finishHandler();
+        const response = await responsePromise;
         if ('error' in response) {
             throw new Error('Expected success, got error');
         }
@@ -46,14 +49,17 @@ describe('MockCDPConnection', () => {
     });
     it('handles async failure results', async () => {
         const connection = new MockCDPConnection();
+        const { promise: handlerCanFinish, resolve: finishHandler } = Promise.withResolvers();
         connection.setFailureHandler('Runtime.evaluate', async (_params) => {
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await handlerCanFinish;
             return {
                 code: ProtocolClient.CDPConnection.CDPErrorStatus.INVALID_REQUEST,
                 message: 'Async error',
             };
         });
-        const response = await connection.send('Runtime.evaluate', { expression: '1 + 1' }, undefined);
+        const responsePromise = connection.send('Runtime.evaluate', { expression: '1 + 1' }, undefined);
+        finishHandler();
+        const response = await responsePromise;
         if ('result' in response) {
             throw new Error('Expected error, got success');
         }

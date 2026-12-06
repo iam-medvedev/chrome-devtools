@@ -1,14 +1,23 @@
 import '../../ui/legacy/legacy.js';
+import '../../ui/kit/kit.js';
 import * as Common from '../../core/common/common.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import { type DataDisplayDelegate, ProfileHeader, type ProfileType } from './ProfileHeader.js';
 import { ProfileLauncherView } from './ProfileLauncherView.js';
 import { ProfileSidebarTreeElement } from './ProfileSidebarTreeElement.js';
 import type { ProfileTypeRegistry } from './ProfileTypeRegistry.js';
+export interface SidebarProfileGroup {
+    title: string;
+    elements: readonly ProfileSidebarTreeElement[];
+}
+export type SidebarSectionEntry = ProfileSidebarTreeElement | SidebarProfileGroup;
+export interface SidebarSection {
+    typeId: string;
+    title: string;
+    entries: readonly SidebarSectionEntry[];
+}
 export declare class ProfilesPanel extends UI.Panel.PanelWithSidebar implements DataDisplayDelegate {
     #private;
-    profilesItemTreeElement: ProfilesSidebarTreeElement;
-    sidebarTree: UI.TreeOutline.TreeOutlineInShadow;
     profileViews: HTMLDivElement;
     readonly toolbarElement: HTMLDivElement;
     toggleRecordAction: UI.ActionRegistration.Action;
@@ -27,7 +36,6 @@ export declare class ProfilesPanel extends UI.Panel.PanelWithSidebar implements 
     constructor(name: string, recordingActionId: string);
     performUpdate(): void;
     get profileTypes(): ProfileType[];
-    onKeyDown(event: KeyboardEvent): void;
     searchableView(): UI.SearchableView.SearchableView | null;
     findProfileTypeByExtension(fileName: string): ProfileType | null;
     loadFromFile(file: File): Promise<void>;
@@ -49,37 +57,27 @@ export declare class ProfilesPanel extends UI.Panel.PanelWithSidebar implements 
     viewForProfile(profile: ProfileHeader): UI.Widget.Widget;
     indexOfViewForProfile(profile: ProfileHeader): number;
     closeVisibleView(): void;
-    focus(): void;
     wasShown(): void;
     willHide(): void;
 }
-export declare class ProfileTypeSidebarSection extends UI.TreeOutline.TreeElement {
+export declare class ProfileTypeSidebarSection {
+    #private;
     dataDisplayDelegate: DataDisplayDelegate;
     readonly profileTreeElements: ProfileSidebarTreeElement[];
-    profileGroups: Record<string, ProfileGroup>;
-    constructor(dataDisplayDelegate: DataDisplayDelegate, profileType: ProfileType);
+    profileGroups: Map<string, ProfileGroup>;
+    constructor(dataDisplayDelegate: DataDisplayDelegate, profileType: ProfileType, onUpdate?: () => void);
+    toSidebarSection(): SidebarSection;
     addProfileHeader(profile: ProfileHeader): void;
-    removeProfileHeader(profile: ProfileHeader): boolean;
+    removeProfileHeader(profile: ProfileHeader): {
+        sectionIsEmpty: boolean;
+        nextProfile: ProfileHeader | null;
+    };
     sidebarElementForProfile(profile: ProfileHeader): ProfileSidebarTreeElement | null;
     sidebarElementIndex(profile: ProfileHeader): number;
-    onattach(): void;
 }
 export interface ProfileGroup {
     profileSidebarTreeElements: ProfileSidebarTreeElement[];
-    sidebarTreeElement: ProfileGroupSidebarTreeElement | null;
-}
-export declare class ProfileGroupSidebarTreeElement extends UI.TreeOutline.TreeElement {
-    readonly dataDisplayDelegate: DataDisplayDelegate;
-    profileTitle: string;
-    constructor(dataDisplayDelegate: DataDisplayDelegate, title: string);
-    onselect(): boolean;
-    onattach(): void;
-}
-export declare class ProfilesSidebarTreeElement extends UI.TreeOutline.TreeElement {
-    readonly panel: ProfilesPanel;
-    constructor(panel: ProfilesPanel);
-    onselect(): boolean;
-    onattach(): void;
+    sidebarGroup: SidebarProfileGroup;
 }
 export declare class ActionDelegate implements UI.ActionRegistration.ActionDelegate {
     handleAction(context: UI.Context.Context, actionId: string): boolean;

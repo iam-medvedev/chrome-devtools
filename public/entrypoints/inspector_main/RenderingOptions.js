@@ -6,12 +6,13 @@ import * as Host from '../../core/host/host.js';
 import * as i18n from '../../core/i18n/i18n.js';
 import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
+import * as PanelUtils from '../../panels/utils/utils.js';
 import * as SettingsUI from '../../ui/legacy/components/settings_ui/settings_ui.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Lit from '../../ui/lit/lit.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
 import renderingOptionsStyles from './renderingOptions.css.js';
-const { html, nothing, render } = Lit;
+const { html, nothing, render, Directives: { ref } } = Lit;
 const { bindToSetting } = UI.UIUtils;
 const { renderControlForSetting } = SettingsUI.SettingsUI;
 const UIStrings = {
@@ -178,20 +179,33 @@ const supportsPrefersContrast = () => {
 const supportsJpegXl = () => {
     return Boolean(Root.Runtime.hostConfig.devToolsJpegXlImageFormat?.enabled);
 };
-function renderCheckbox(label, subtitle, setting, onChange) {
-    // clang-format off
-    return html `
-    <devtools-checkbox
-      title=${label}
-      ${bindToSetting(setting)}
-      @change=${onChange ?? nothing}>
-      ${label}
-      <div class="devtools-checkbox-subtitle">${subtitle}</div>
-    </devtools-checkbox>
-  `;
-    // clang-format on
-}
-export const DEFAULT_VIEW = (input, _output, target) => {
+export const DEFAULT_VIEW = (input, output, target) => {
+    // Keep direct refs to each rendered control so revealing a setting can focus and highlight it.
+    const settingControls = new Map();
+    const trackControl = (setting) => (element) => {
+        if (element instanceof HTMLElement) {
+            settingControls.set(setting, element);
+        }
+        else {
+            settingControls.delete(setting);
+        }
+    };
+    const renderCheckbox = (label, subtitle, setting, onChange) => {
+        // clang-format off
+        return html `
+      <devtools-checkbox
+        title=${label}
+        ${ref(trackControl(setting))}
+        ${bindToSetting(setting)}
+        @change=${onChange ?? nothing}>
+        ${label}
+        <div class="devtools-checkbox-subtitle">${subtitle}</div>
+      </devtools-checkbox>
+    `;
+        // clang-format on
+    };
+    // Wraps `renderControlForSetting` so rendered controls can be highlighted.
+    const renderSetting = (setting, subtitle, disabled) => renderControlForSetting(setting, { subtitle, controlRef: trackControl(setting), disabled });
     // clang-format off
     render(html `
         <style>${renderingOptionsStyles}</style>
@@ -205,18 +219,18 @@ export const DEFAULT_VIEW = (input, _output, target) => {
         ${renderCheckbox(i18nString(UIStrings.emulateAFocusedPage), i18nString(UIStrings.emulatesAFocusedPage), input.emulatePageFocusSetting, input.onEmulatePageFocusChange)}
         ${renderCheckbox(i18nString(UIStrings.emulateAutoDarkMode), i18nString(UIStrings.emulatesAutoDarkMode), input.emulateAutoDarkModeSetting)}
         <div class="panel-section-separator"></div>
-        ${renderControlForSetting(input.prefersColorSchemeSetting, i18nString(UIStrings.forcesCssPreferscolorschemeMedia), input.prefersColorSchemeDisabled)}
-        ${renderControlForSetting(input.emulatedCSSMediaSetting, i18nString(UIStrings.forcesMediaTypeForTestingPrint))}
-        ${renderControlForSetting(input.forcedColorsSetting, i18nString(UIStrings.forcesCssForcedColors))}
-        ${input.prefersContrastSetting ? renderControlForSetting(input.prefersContrastSetting, i18nString(UIStrings.forcesCssPreferscontrastMedia)) : nothing}
-        ${renderControlForSetting(input.prefersReducedMotionSetting, i18nString(UIStrings.forcesCssPrefersreducedmotion))}
-        ${input.prefersReducedDataSetting ? renderControlForSetting(input.prefersReducedDataSetting, i18nString(UIStrings.forcesCssPrefersreduceddataMedia)) : nothing}
-        ${renderControlForSetting(input.prefersReducedTransparencySetting, i18nString(UIStrings.forcesCssPrefersreducedtransparencyMedia))}
-        ${renderControlForSetting(input.colorGamutSetting, i18nString(UIStrings.forcesCssColorgamutMediaFeature))}
+        ${renderSetting(input.prefersColorSchemeSetting, i18nString(UIStrings.forcesCssPreferscolorschemeMedia), input.prefersColorSchemeDisabled)}
+        ${renderSetting(input.emulatedCSSMediaSetting, i18nString(UIStrings.forcesMediaTypeForTestingPrint))}
+        ${renderSetting(input.forcedColorsSetting, i18nString(UIStrings.forcesCssForcedColors))}
+        ${input.prefersContrastSetting ? renderSetting(input.prefersContrastSetting, i18nString(UIStrings.forcesCssPreferscontrastMedia)) : nothing}
+        ${renderSetting(input.prefersReducedMotionSetting, i18nString(UIStrings.forcesCssPrefersreducedmotion))}
+        ${input.prefersReducedDataSetting ? renderSetting(input.prefersReducedDataSetting, i18nString(UIStrings.forcesCssPrefersreduceddataMedia)) : nothing}
+        ${renderSetting(input.prefersReducedTransparencySetting, i18nString(UIStrings.forcesCssPrefersreducedtransparencyMedia))}
+        ${renderSetting(input.colorGamutSetting, i18nString(UIStrings.forcesCssColorgamutMediaFeature))}
         <div class="panel-section-separator"></div>
-        ${renderControlForSetting(input.visionDeficiencySetting, i18nString(UIStrings.forcesVisionDeficiencyEmulation))}
+        ${renderSetting(input.visionDeficiencySetting, i18nString(UIStrings.forcesVisionDeficiencyEmulation))}
         <div class="panel-section-separator"></div>
-        ${renderControlForSetting(input.osTextScaleSetting, i18nString(UIStrings.forcesOsTextScaleEmulation))}
+        ${renderSetting(input.osTextScaleSetting, i18nString(UIStrings.forcesOsTextScaleEmulation))}
         <div class="panel-section-separator"></div>
         ${renderCheckbox(i18nString(UIStrings.disableAvifImageFormat), i18nString(UIStrings.requiresAPageReloadToApplyAnd), input.avifFormatDisabledSetting)}
         ${input.jpegXlFormatDisabledSetting ? renderCheckbox(i18nString(UIStrings.disableJpegXlImageFormat), i18nString(UIStrings.requiresAPageReloadToApplyAnd), input.jpegXlFormatDisabledSetting) : nothing}
@@ -224,9 +238,18 @@ export const DEFAULT_VIEW = (input, _output, target) => {
         <div class="panel-section-separator"></div>
       `, target, { container: { attributes: { jslog: `${VisualLogging.panel('rendering').track({ resize: true })}` } } });
     // clang-format on
+    output.focusAndHighlightSetting = (setting) => {
+        const control = settingControls.get(setting);
+        if (!control) {
+            return;
+        }
+        control.focus();
+        PanelUtils.PanelUtils.highlightElement(control);
+    };
 };
 export class RenderingOptionsView extends UI.Widget.VBox {
     #view;
+    #viewOutput = {};
     #autoDarkModeSetting = Common.Settings.Settings.instance().resolve(SDK.SDKSettings.emulateAutoDarkModeSettingDescriptor);
     constructor(element, view = DEFAULT_VIEW) {
         super(element, { useShadowDom: 'pure' });
@@ -280,7 +303,14 @@ export class RenderingOptionsView extends UI.Widget.VBox {
             jpegXlFormatDisabledSetting: supportsJpegXl() ? settings.resolve(SDK.SDKSettings.jpegXlFormatDisabledSettingDescriptor) : null,
             webpFormatDisabledSetting: settings.resolve(SDK.SDKSettings.webpFormatDisabledSettingDescriptor),
         };
-        this.#view(viewInput, undefined, this.contentElement);
+        this.#view(viewInput, this.#viewOutput, this.contentElement);
+    }
+    /** Called by `SettingsScreen.Revealer` after this view is shown via `Common.Revealer.reveal(setting)`. */
+    highlightObject(object) {
+        if (!(object instanceof Common.Settings.Setting)) {
+            return;
+        }
+        void this.updateComplete.then(() => this.#viewOutput.focusAndHighlightSetting?.(object));
     }
 }
 export class ReloadActionDelegate {

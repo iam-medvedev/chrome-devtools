@@ -6963,6 +6963,7 @@ export declare namespace Emulation {
     }
     const enum SetDeviceMetricsOverrideRequestScrollbarType {
         Overlay = "overlay",
+        Classic = "classic",
         Default = "default"
     }
     const enum SetDeviceMetricsOverrideRequestViewportMeta {
@@ -11374,7 +11375,6 @@ export declare namespace Network {
         FailedToUnwrapKey = "FailedToUnwrapKey",
         SessionDeletedDuringRefresh = "SessionDeletedDuringRefresh",
         CrossOriginRegistrationSiteNotIncluded = "CrossOriginRegistrationSiteNotIncluded",
-        InvalidPreProvisionedKeyInitiatorMissing = "InvalidPreProvisionedKeyInitiatorMissing",
         PreProvisionedKeyAccessNotGranted = "PreProvisionedKeyAccessNotGranted",
         PreProvisionedKeyNotFound = "PreProvisionedKeyNotFound",
         AttestationCertificationError = "AttestationCertificationError",
@@ -17871,6 +17871,9 @@ export declare namespace Target {
     interface ActivateTargetRequest {
         targetId: TargetID;
     }
+    interface LoadTargetRequest {
+        targetId: TargetID;
+    }
     interface AttachToTargetRequest {
         targetId: TargetID;
         /**
@@ -18337,6 +18340,20 @@ export declare namespace Tracing {
         Auto = "auto",
         Chrome = "chrome",
         System = "system"
+    }
+    interface CloneResponse extends ProtocolResponseWithError {
+        /**
+         * A handle of the stream that holds the snapshot as an uncompressed
+         * Perfetto protobuf trace, regardless of the session's `streamFormat` and
+         * `streamCompression`.
+         */
+        stream: IO.StreamHandle;
+    }
+    interface FlushResponse extends ProtocolResponseWithError {
+        /**
+         * Whether all data sources acknowledged the flush before it timed out.
+         */
+        success: boolean;
     }
     interface GetCategoriesResponse extends ProtocolResponseWithError {
         /**

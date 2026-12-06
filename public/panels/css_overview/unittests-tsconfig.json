@@ -17,7 +17,8 @@
       "ES2024.Promise",
       "ESNext.Iterator",
       "ESNext.Collection",
-      "ESNext.Array"
+      "ESNext.Array",
+      "ESNext.Disposable"
     ],
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -47,6 +48,7 @@
   },
   "files": [
     "../../../../../../front_end/panels/css_overview/CSSOverviewPanel.test.ts",
+    "../../../../../../front_end/panels/css_overview/CSSOverviewProcessingView.test.ts",
     "../../../../../../front_end/legacy/legacy-defs.d.ts",
     "../../../../../../front_end/global_typings/global_defs.d.ts",
     "../../../../../../node_modules/@types/filesystem/index.d.ts",
@@ -64,6 +66,9 @@
     },
     {
       "path": "../../testing/testing-tsconfig.ref.json"
+    },
+    {
+      "path": "../../ui/legacy/bundle-tsconfig.ref.json"
     }
   ]
 }

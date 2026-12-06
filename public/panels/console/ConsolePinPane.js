@@ -92,12 +92,18 @@ export class ConsolePinPane extends UI.Widget.VBox {
     /** When creating a new pin, we'll focus it after rendering the editor */
     #newPin;
     #pinModel;
-    #focusOut;
-    constructor(focusOut, view = DEFAULT_PANE_VIEW) {
-        super({ useShadowDom: true });
-        this.#focusOut = focusOut;
+    #focusOut = () => { };
+    constructor(element, view = DEFAULT_PANE_VIEW) {
+        super(element, { useShadowDom: true });
         this.#view = view;
         this.#pinModel = new ConsolePinModel(Common.Settings.Settings.instance());
+    }
+    set focusOut(focusOut) {
+        if (this.#focusOut === focusOut) {
+            return;
+        }
+        this.#focusOut = focusOut;
+        this.requestUpdate();
     }
     willHide() {
         super.willHide();
@@ -159,7 +165,6 @@ export class ConsolePinPane extends UI.Widget.VBox {
 export const DEFAULT_VIEW = (input, output, target) => {
     const deleteIconLabel = input.expression ? i18nString(UIStrings.removeExpressionS, { PH1: input.expression }) :
         i18nString(UIStrings.removeBlankExpression);
-    const deleteRef = createRef();
     const editorRef = createRef();
     const isError = input.result && !('error' in input.result) && input.result?.exceptionDetails &&
         !SDK.RuntimeModel.RuntimeModel.isSideEffectFailure(input.result);
@@ -184,7 +189,6 @@ export const DEFAULT_VIEW = (input, output, target) => {
             event.consume(true);
         }
     }}
-          ${ref(deleteRef)}
       ></devtools-button>
       <div class='console-pin-name'
           title=${input.expression}
@@ -196,7 +200,7 @@ export const DEFAULT_VIEW = (input, output, target) => {
         }
     }}
       >
-        <devtools-text-editor .state=${input.editorState} ${ref(editorRef)} tabindex=0
+        <devtools-text-editor .state=${input.editorState} ${ref(editorRef)}
         ></devtools-text-editor>
       </div>
       <div class='console-pin-preview'
@@ -209,10 +213,7 @@ export const DEFAULT_VIEW = (input, output, target) => {
     </div>
     `, target);
     // clang-format on
-    Object.assign(output, {
-        deletePinIcon: deleteRef.value,
-        editor: editorRef.value,
-    });
+    output.editor = editorRef.value;
 };
 // RemoteObjectPreviewFormatter is stateless, so we can just keep a global copy around.
 const FORMATTER = new ObjectUI.RemoteObjectPreviewFormatter.RemoteObjectPreviewFormatter();
@@ -238,7 +239,6 @@ export class ConsolePinPresenter extends UI.Widget.Widget {
     #editor;
     #hovered = false;
     #lastNode = null;
-    #deletePinIcon;
     #selfXssWarningDisabledSetting;
     constructor(element, view = DEFAULT_VIEW) {
         super(element);
@@ -310,38 +310,13 @@ export class ConsolePinPresenter extends UI.Widget.Widget {
                         return true;
                     },
                 },
-                {
-                    key: 'Tab',
-                    run: (view) => {
-                        if (CodeMirror.completionStatus(view.state) !== null) {
-                            return false;
-                        }
-                        // User should be able to tab out of edit field after auto complete is done
-                        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: this.#pin?.expression ?? '' } });
-                        this.#focusOut?.();
-                        return true;
-                    },
-                },
-                {
-                    key: 'Shift-Tab',
-                    run: (view) => {
-                        if (CodeMirror.completionStatus(view.state) !== null) {
-                            return false;
-                        }
-                        // User should be able to tab out of edit field after auto complete is done
-                        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: this.#pin?.expression ?? '' } });
-                        this.#editor?.blur();
-                        this.#deletePinIcon.focus();
-                        return true;
-                    },
-                },
             ]),
             CodeMirror.EditorView.domEventHandlers({
                 blur: (_e, view) => this.#onBlur(view),
                 paste: () => this.#onPaste(),
                 drop: event => event.preventDefault(),
             }),
-            TextEditor.Config.baseConfiguration(doc),
+            TextEditor.Config.baseConfiguration(doc, { tabMovesFocus: true }),
             TextEditor.Config.closeBrackets.instance(),
             TextEditor.Config.autocompletion.instance(),
         ];
@@ -355,9 +330,15 @@ export class ConsolePinPresenter extends UI.Widget.Widget {
             return;
         }
         const commitedAsIs = this.#pin.commit();
-        editor.dispatch({
-            selection: { anchor: this.#pin.expression.length },
-            changes: !commitedAsIs ? { from: 0, to: editor.state.doc.length, insert: this.#pin.expression } : undefined,
+        const expression = this.#pin.expression;
+        queueMicrotask(() => {
+            if (!this.#editor?.isConnected || this.#editor.editor !== editor) {
+                return;
+            }
+            editor.dispatch({
+                selection: { anchor: expression.length },
+                changes: !commitedAsIs ? { from: 0, to: editor.state.doc.length, insert: expression } : undefined,
+            });
         });
         this.requestUpdate();
     }
@@ -433,11 +414,10 @@ export class ConsolePinPresenter extends UI.Widget.Widget {
                 }
             },
         }, output, this.contentElement);
-        const { deletePinIcon, editor } = output;
-        if (!deletePinIcon || !editor) {
+        const { editor } = output;
+        if (!editor) {
             throw new Error('Broken view function, expected output');
         }
-        this.#deletePinIcon = deletePinIcon;
         this.#editor = editor;
         const node = this.#pin.lastNode;
         if (this.#hovered) {

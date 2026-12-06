@@ -7,6 +7,7 @@ import sinon from 'sinon';
 import * as Common from '../../../../core/common/common.js';
 import * as SDK from '../../../../core/sdk/sdk.js';
 import * as TextUtils from '../../../../core/text_utils/text_utils.js';
+import { renderElementIntoDOM } from '../../../../testing/DOMHelpers.js';
 import { createTarget, describeWithEnvironment } from '../../../../testing/EnvironmentHelpers.js';
 import * as UI from '../../legacy.js';
 import * as ColorPicker from './color_picker.js';
@@ -75,6 +76,28 @@ describeWithEnvironment('ColorPicker aka Spectrum', () => {
         spectrum.color = Common.Color.parse('#3d3d3d');
         // Since it is not powerless, it should update and be Red.
         assert.strictEqual(colorElement.style.backgroundColor, 'rgb(255, 0, 0)');
+    });
+    it('positions the alpha slider at the left when alpha is 0 for display-p3 gamut formats', () => {
+        const spectrum = new ColorPicker.Spectrum.Spectrum();
+        spectrum.color = Common.Color.parse('rgb(0 0 0 / 0)');
+        renderElementIntoDOM(spectrum);
+        const alphaSlider = spectrum.contentElement.querySelector('.spectrum-alpha .spectrum-slider');
+        assert.exists(alphaSlider);
+        const alphaZeroLeft = parseFloat(alphaSlider.style.left);
+        spectrum.color = Common.Color.parse('rgb(0 0 0 / 1)');
+        const alphaOneLeft = parseFloat(alphaSlider.style.left);
+        assert.isBelow(alphaZeroLeft, alphaOneLeft);
+        for (const colorText of ['oklch(0 0 0 / 0)',
+            'lch(0 0 0 / 0)',
+            'lab(0 0 0 / 0)',
+            'oklab(0 0 0 / 0)',
+            'color(display-p3 0 0 0 / 0)',
+        ]) {
+            spectrum.color = Common.Color.parse(colorText);
+            assert.strictEqual(parseFloat(alphaSlider.style.left), alphaZeroLeft, `alpha slider should be at 0 for ${colorText}`);
+        }
+        spectrum.color = Common.Color.parse('oklch(0 0 0)');
+        assert.strictEqual(parseFloat(alphaSlider.style.left), alphaOneLeft, 'alpha slider should be at 1 when alpha is omitted');
     });
 });
 describeWithEnvironment('PaletteGenerator', () => {

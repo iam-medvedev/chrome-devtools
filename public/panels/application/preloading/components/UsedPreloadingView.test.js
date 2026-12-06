@@ -746,5 +746,167 @@ describeWithEnvironment('UsedPreloadingView', () => {
         assert.strictEqual(sections[0]?.querySelector('.status-badge span')?.textContent?.trim(), 'Success');
         assert.include(sections[0]?.textContent, 'This page was successfully prerendered');
     });
+    it('prioritizes a successful prefetch attempt over a later failed attempt', async () => {
+        const baseAttempt = {
+            action: "Prefetch" /* Protocol.Preload.SpeculationAction.Prefetch */,
+            key: {
+                loaderId: 'loaderId:1',
+                action: "Prefetch" /* Protocol.Preload.SpeculationAction.Prefetch */,
+                url: urlString `https://example.com/prefetched.html`,
+            },
+            ruleSetIds: ['ruleSetId:1'],
+            nodeIds: [1],
+        };
+        const data = {
+            pageURL: urlString `https://example.com/prefetched.html`,
+            previousAttempts: [
+                {
+                    ...baseAttempt,
+                    pipelineId: 'pipelineId:1',
+                    status: "Success" /* SDK.PreloadingModel.PreloadingStatus.SUCCESS */,
+                    prefetchStatus: null,
+                    requestId: 'requestId:1',
+                },
+                {
+                    ...baseAttempt,
+                    pipelineId: 'pipelineId:2',
+                    status: "Failure" /* SDK.PreloadingModel.PreloadingStatus.FAILURE */,
+                    prefetchStatus: "PrefetchFailedNetError" /* Protocol.Preload.PrefetchStatus.PrefetchFailedNetError */,
+                    requestId: 'requestId:2',
+                },
+            ],
+            currentAttempts: [],
+        };
+        const component = await renderUsedPreloadingView(data);
+        assert.isNotNull(component.shadowRoot);
+        const sections = getElementsWithinComponent(component, 'devtools-report devtools-report-section', ReportView.ReportView.ReportSection);
+        assert.strictEqual(sections[0]?.querySelector('.status-badge span')?.textContent?.trim(), 'Success');
+        assert.include(sections[0]?.textContent, 'This page was successfully prefetched');
+    });
+    it('prioritizes a successful prerender attempt over a later failed attempt', async () => {
+        const baseAttempt = {
+            action: "Prerender" /* Protocol.Preload.SpeculationAction.Prerender */,
+            key: {
+                loaderId: 'loaderId:1',
+                action: "Prerender" /* Protocol.Preload.SpeculationAction.Prerender */,
+                url: urlString `https://example.com/prerendered.html`,
+            },
+            disallowedMojoInterface: null,
+            mismatchedHeaders: null,
+            ruleSetIds: ['ruleSetId:1'],
+            nodeIds: [1],
+        };
+        const data = {
+            pageURL: urlString `https://example.com/prerendered.html`,
+            previousAttempts: [
+                {
+                    ...baseAttempt,
+                    pipelineId: 'pipelineId:1',
+                    status: "Success" /* SDK.PreloadingModel.PreloadingStatus.SUCCESS */,
+                    prerenderStatus: null,
+                },
+                {
+                    ...baseAttempt,
+                    pipelineId: 'pipelineId:2',
+                    status: "Failure" /* SDK.PreloadingModel.PreloadingStatus.FAILURE */,
+                    prerenderStatus: "TriggerDestroyed" /* Protocol.Preload.PrerenderFinalStatus.TriggerDestroyed */,
+                },
+            ],
+            currentAttempts: [],
+        };
+        const component = await renderUsedPreloadingView(data);
+        assert.isNotNull(component.shadowRoot);
+        const sections = getElementsWithinComponent(component, 'devtools-report devtools-report-section', ReportView.ReportView.ReportSection);
+        assert.strictEqual(sections[0]?.querySelector('.status-badge span')?.textContent?.trim(), 'Success');
+        assert.include(sections[0]?.textContent, 'This page was successfully prerendered');
+    });
+    it('prioritizes a failed prefetch attempt over a later not-triggered attempt', async () => {
+        const baseAttempt = {
+            action: "Prefetch" /* Protocol.Preload.SpeculationAction.Prefetch */,
+            key: {
+                loaderId: 'loaderId:1',
+                action: "Prefetch" /* Protocol.Preload.SpeculationAction.Prefetch */,
+                url: urlString `https://example.com/prefetched.html`,
+            },
+            ruleSetIds: ['ruleSetId:1'],
+            nodeIds: [1],
+        };
+        const data = {
+            pageURL: urlString `https://example.com/prefetched.html`,
+            previousAttempts: [
+                {
+                    ...baseAttempt,
+                    pipelineId: 'pipelineId:1',
+                    status: "Failure" /* SDK.PreloadingModel.PreloadingStatus.FAILURE */,
+                    prefetchStatus: "PrefetchFailedNetError" /* Protocol.Preload.PrefetchStatus.PrefetchFailedNetError */,
+                    requestId: 'requestId:1',
+                },
+                {
+                    ...baseAttempt,
+                    key: {
+                        ...baseAttempt.key,
+                        url: urlString `https://example.com/prefetched.html#section`,
+                    },
+                    pipelineId: null,
+                    status: "NotTriggered" /* SDK.PreloadingModel.PreloadingStatus.NOT_TRIGGERED */,
+                    prefetchStatus: null,
+                    requestId: '',
+                },
+            ],
+            currentAttempts: [],
+        };
+        const component = await renderUsedPreloadingView(data);
+        assert.isNotNull(component.shadowRoot);
+        const sections = getElementsWithinComponent(component, 'devtools-report devtools-report-section', ReportView.ReportView.ReportSection);
+        assert.strictEqual(sections[0]?.querySelector('.status-badge span')?.textContent?.trim(), 'Failure');
+        assert.include(sections[0]?.textContent, 'The initiating page attempted to prefetch this page’s URL, but the prefetch failed, so a full navigation was performed instead');
+    });
+    it('renders downgraded prerender to prefetch when a later prerender is not triggered', async () => {
+        const createBaseAttempt = (action, url = urlString `https://example.com/downgraded.html`) => ({
+            action,
+            key: {
+                loaderId: 'loaderId:1',
+                action,
+                url,
+            },
+            ruleSetIds: ['ruleSetId:1'],
+            nodeIds: [1],
+        });
+        const data = {
+            pageURL: urlString `https://example.com/downgraded.html`,
+            previousAttempts: [
+                {
+                    ...createBaseAttempt("Prefetch" /* Protocol.Preload.SpeculationAction.Prefetch */),
+                    pipelineId: 'pipelineId:1',
+                    status: "Success" /* SDK.PreloadingModel.PreloadingStatus.SUCCESS */,
+                    prefetchStatus: null,
+                    requestId: 'requestId:1',
+                },
+                {
+                    ...createBaseAttempt("Prerender" /* Protocol.Preload.SpeculationAction.Prerender */),
+                    pipelineId: 'pipelineId:1',
+                    status: "Failure" /* SDK.PreloadingModel.PreloadingStatus.FAILURE */,
+                    prerenderStatus: "MojoBinderPolicy" /* Protocol.Preload.PrerenderFinalStatus.MojoBinderPolicy */,
+                    disallowedMojoInterface: 'device.mojom.GamepadMonitor',
+                    mismatchedHeaders: null,
+                },
+                {
+                    ...createBaseAttempt("Prerender" /* Protocol.Preload.SpeculationAction.Prerender */, urlString `https://example.com/downgraded.html#section`),
+                    pipelineId: null,
+                    status: "NotTriggered" /* SDK.PreloadingModel.PreloadingStatus.NOT_TRIGGERED */,
+                    prerenderStatus: null,
+                    disallowedMojoInterface: null,
+                    mismatchedHeaders: null,
+                },
+            ],
+            currentAttempts: [],
+        };
+        const component = await renderUsedPreloadingView(data);
+        assert.isNotNull(component.shadowRoot);
+        const sections = getElementsWithinComponent(component, 'devtools-report devtools-report-section', ReportView.ReportView.ReportSection);
+        assert.strictEqual(sections[0]?.querySelector('.status-badge span')?.textContent?.trim(), 'Success');
+        assert.include(sections[0]?.textContent, 'The initiating page attempted to prerender this page’s URL. ' +
+            'The prerender failed, but the resulting response body was still used as a prefetch.');
+    });
 });
 //# sourceMappingURL=UsedPreloadingView.test.js.map

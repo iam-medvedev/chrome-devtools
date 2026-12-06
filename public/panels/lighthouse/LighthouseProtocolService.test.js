@@ -127,8 +127,7 @@ describeWithEnvironment('LighthouseProtocolService', () => {
         const detachPromise = service.detach();
         mockWorker.dispatchEvent(new MessageEvent('message', { data: 'workerReady' }));
         await detachPromise;
-        const pending = new Promise(resolve => setTimeout(() => resolve('pending'), 0));
-        const outcome = await Promise.race([requestOutcome, pending]);
+        const outcome = await requestOutcome;
         assert.instanceOf(outcome, Lighthouse.LighthouseProtocolService.CancelledError);
     });
     it('auto-accepts same-origin dialogs and blocks cross-origin dialogs', async () => {
@@ -242,7 +241,8 @@ describeWithEnvironment('LighthouseProtocolService', () => {
             service.onEvent({ method: 'Runtime.executionContextsCleared', params: undefined, sessionId: MAIN_SESSION_ID });
             service.onEvent({ method: 'Runtime.executionContextsCleared', params: undefined, sessionId: OTHER_SESSION_ID });
             service.onEvent(attachedToTargetEvent(OTHER_SESSION_ID, CHILD_SESSION_ID));
-            await new Promise(resolve => setTimeout(resolve, 0));
+            // Forwarded events are posted once the worker promise resolves.
+            await service.ensureWorkerExists();
             const forwarded = workerPostMessage.getCalls()
                 .map(call => call.args[0])
                 .filter(message => message.action === 'dispatchProtocolMessage');

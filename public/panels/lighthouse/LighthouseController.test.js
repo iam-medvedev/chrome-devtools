@@ -2,10 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, describe, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
+import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
+import * as LighthouseModel from '../../models/lighthouse/lighthouse.js';
 import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
 import * as SettingsUI from '../../ui/settings/settings.js';
 function createCategory(id) {
@@ -58,6 +60,9 @@ describeWithEnvironment('LighthouseController', () => {
         const tabTarget = createTarget({ type: SDK.Target.Type.TAB });
         createTarget({ parentTarget: tabTarget, subtype: 'prerender' });
         target = createTarget({ parentTarget: tabTarget });
+    });
+    afterEach(() => {
+        LighthouseModel.ReportOriginTracker.ReportOriginTracker.removeInstance();
     });
     it('updates page auditability on service worker registraion', async () => {
         const controller = new Lighthouse.LighthouseController.LighthouseController(sinon.createStubInstance(Lighthouse.LighthouseProtocolService.ProtocolService));
@@ -145,11 +150,8 @@ describeWithEnvironment('LighthouseController', () => {
             const controller = new Lighthouse.LighthouseController.LighthouseController(protocolService);
             const startError = await controller.startLighthouse({ mode: 'snapshot' }).then(() => null, (err) => err);
             assert.instanceOf(startError, Error);
-            const cancelOutcome = await Promise.race([
-                controller.cancelLighthouse().then(() => 'resolved'),
-                new Promise(resolve => setTimeout(() => resolve('pending'), 0)),
-            ]);
-            assert.strictEqual(cancelOutcome, 'resolved');
+            // Resolves instead of hanging until the test times out.
+            await controller.cancelLighthouse();
         });
     });
     describe('CPU throttling isolation', () => {
@@ -183,6 +185,262 @@ describeWithEnvironment('LighthouseController', () => {
             assert.strictEqual(cpuThrottlingManager.cpuThrottlingRate(), 1);
             await controller.cancelLighthouse();
             assert.strictEqual(cpuThrottlingManager.cpuThrottlingRate(), 4);
+        });
+    });
+    describe('browser-authoritative report origin provenance', () => {
+        function stubNavigationHistoryResponse(url) {
+            return {
+                currentIndex: 0,
+                entries: [{ url }],
+                getError: () => undefined,
+            };
+        }
+        function attachMainFrame(resourceTreeModel, url, securityOrigin) {
+            const mainFrame = resourceTreeModel.frameAttached('main-frame', null);
+            assert.exists(mainFrame);
+            mainFrame.navigate({
+                id: 'main-frame',
+                loaderId: 'loader-1',
+                url,
+                domainAndRegistry: '',
+                securityOrigin,
+                mimeType: 'text/html',
+                secureContextType: 'Secure',
+                crossOriginIsolatedContextType: 'NotIsolated',
+                gatedAPIFeatures: [],
+            });
+            return mainFrame;
+        }
+        it('records verified live origin across navigation, snapshot, and timespan modes even if inspectedURL is spoofed', async () => {
+            const tracker = LighthouseModel.ReportOriginTracker.ReportOriginTracker.instance({ forceNew: true });
+            const resourceTreeModel = target.model(SDK.ResourceTreeModel.ResourceTreeModel);
+            assert.exists(resourceTreeModel);
+            attachMainFrame(resourceTreeModel, 'https://attacker.example/start', 'https://attacker.example');
+            sinon.stub(resourceTreeModel, 'navigate').resolves();
+            sinon.stub(target.storageAgent(), 'invoke_getStorageKey').resolves({
+                storageKey: 'https://attacker.example/',
+                getError: () => undefined,
+            });
+            const navHistoryStub = sinon.stub(target.pageAgent(), 'invoke_getNavigationHistory');
+            for (const mode of ['navigation', 'snapshot', 'timespan']) {
+                navHistoryStub.reset();
+                navHistoryStub.onFirstCall().resolves(stubNavigationHistoryResponse('https://attacker.example/start'));
+                navHistoryStub.onSecondCall().resolves(stubNavigationHistoryResponse('https://attacker.example/end'));
+                target.setInspectedURL(Platform.DevToolsPath.urlString `https://victim.example/`);
+                const runnerResult = createRunnerResult();
+                const protocolService = sinon.createStubInstance(Lighthouse.LighthouseProtocolService.ProtocolService);
+                protocolService.collectLighthouseResults.resolves(runnerResult);
+                const controller = new Lighthouse.LighthouseController.LighthouseController(protocolService);
+                await controller.startLighthouse({ mode });
+                await controller.collectLighthouseResults();
+                const verifiedOrigin = tracker.getVerifiedOrigin(runnerResult.lhr);
+                assert.exists(verifiedOrigin);
+                assert.isFalse(verifiedOrigin.isOpaque());
+                assert.isTrue(verifiedOrigin.isSameOriginWith(SDK.SecurityOrigin.SecurityOrigin.create('https://attacker.example')));
+                assert.isFalse(verifiedOrigin.isSameOriginWith(SDK.SecurityOrigin.SecurityOrigin.create('https://victim.example')));
+            }
+        });
+        it('records a unique opaque origin when the page navigates cross-origin during the run', async () => {
+            const tracker = LighthouseModel.ReportOriginTracker.ReportOriginTracker.instance({ forceNew: true });
+            const resourceTreeModel = target.model(SDK.ResourceTreeModel.ResourceTreeModel);
+            assert.exists(resourceTreeModel);
+            attachMainFrame(resourceTreeModel, 'https://attacker.example/', 'https://attacker.example');
+            const navigateStub = sinon.stub(resourceTreeModel, 'navigate').resolves();
+            const storageKeyStub = sinon.stub(target.storageAgent(), 'invoke_getStorageKey');
+            storageKeyStub.onFirstCall().resolves({
+                storageKey: 'https://attacker.example/',
+                getError: () => undefined,
+            });
+            storageKeyStub.onSecondCall().resolves({
+                storageKey: 'https://victim.example/',
+                getError: () => undefined,
+            });
+            const navHistoryStub = sinon.stub(target.pageAgent(), 'invoke_getNavigationHistory');
+            navHistoryStub.onFirstCall().resolves(stubNavigationHistoryResponse('https://attacker.example/'));
+            navHistoryStub.onSecondCall().callsFake(async () => {
+                // End origin must be sampled before cancel() reloads inspectedURL.
+                sinon.assert.notCalled(navigateStub);
+                return stubNavigationHistoryResponse('https://victim.example/');
+            });
+            const runnerResult = createRunnerResult();
+            const protocolService = sinon.createStubInstance(Lighthouse.LighthouseProtocolService.ProtocolService);
+            protocolService.collectLighthouseResults.resolves(runnerResult);
+            const controller = new Lighthouse.LighthouseController.LighthouseController(protocolService);
+            await controller.startLighthouse({ mode: 'navigation' });
+            await controller.collectLighthouseResults();
+            sinon.assert.calledOnce(navigateStub);
+            const verifiedOrigin = tracker.getVerifiedOrigin(runnerResult.lhr);
+            assert.exists(verifiedOrigin);
+            assert.isTrue(verifiedOrigin.isOpaque());
+        });
+        it('records a unique opaque origin when mainFrame is absent', async () => {
+            const tracker = LighthouseModel.ReportOriginTracker.ReportOriginTracker.instance({ forceNew: true });
+            sinon.stub(target.pageAgent(), 'invoke_getNavigationHistory')
+                .resolves(stubNavigationHistoryResponse('https://example.com/page'));
+            const runnerResult = createRunnerResult();
+            const protocolService = sinon.createStubInstance(Lighthouse.LighthouseProtocolService.ProtocolService);
+            protocolService.collectLighthouseResults.resolves(runnerResult);
+            const controller = new Lighthouse.LighthouseController.LighthouseController(protocolService);
+            await controller.startLighthouse({ mode: 'snapshot' });
+            await controller.collectLighthouseResults();
+            const verifiedOrigin = tracker.getVerifiedOrigin(runnerResult.lhr);
+            assert.exists(verifiedOrigin);
+            assert.isTrue(verifiedOrigin.isOpaque());
+        });
+        it('records a unique opaque origin when navigation history is unavailable, redacted, or out of bounds', async () => {
+            const tracker = LighthouseModel.ReportOriginTracker.ReportOriginTracker.instance({ forceNew: true });
+            target.setInspectedURL(Platform.DevToolsPath.urlString `https://victim.example/`);
+            const failureResponses = [
+                {
+                    currentIndex: 0,
+                    entries: [],
+                    getError: () => 'Page.getNavigationHistory failed',
+                },
+                {
+                    currentIndex: 0,
+                    entries: [{ url: '' }],
+                    getError: () => undefined,
+                },
+                {
+                    currentIndex: 2,
+                    entries: [{ url: 'https://victim.example/' }],
+                    getError: () => undefined,
+                },
+                {
+                    currentIndex: -1,
+                    entries: [{ url: 'https://victim.example/' }],
+                    getError: () => undefined,
+                },
+            ];
+            const navHistoryStub = sinon.stub(target.pageAgent(), 'invoke_getNavigationHistory');
+            for (const response of failureResponses) {
+                navHistoryStub.reset();
+                navHistoryStub.resolves(response);
+                const runnerResult = createRunnerResult();
+                const protocolService = sinon.createStubInstance(Lighthouse.LighthouseProtocolService.ProtocolService);
+                protocolService.collectLighthouseResults.resolves(runnerResult);
+                const controller = new Lighthouse.LighthouseController.LighthouseController(protocolService);
+                await controller.startLighthouse({ mode: 'snapshot' });
+                await controller.collectLighthouseResults();
+                const verifiedOrigin = tracker.getVerifiedOrigin(runnerResult.lhr);
+                assert.exists(verifiedOrigin);
+                assert.isTrue(verifiedOrigin.isOpaque());
+            }
+        });
+        it('records a unique opaque origin for a CSP-sandboxed mainFrame with an opaque securityOrigin', async () => {
+            const tracker = LighthouseModel.ReportOriginTracker.ReportOriginTracker.instance({ forceNew: true });
+            const resourceTreeModel = target.model(SDK.ResourceTreeModel.ResourceTreeModel);
+            assert.exists(resourceTreeModel);
+            const mainFrame = resourceTreeModel.frameAttached('main-frame', null);
+            assert.exists(mainFrame);
+            mainFrame.navigate({
+                id: 'main-frame',
+                loaderId: 'loader-1',
+                url: 'https://sandboxed.example/page',
+                domainAndRegistry: 'sandboxed.example',
+                securityOrigin: 'null',
+                mimeType: 'text/html',
+                secureContextType: 'Secure',
+                crossOriginIsolatedContextType: 'NotIsolated',
+                gatedAPIFeatures: [],
+            });
+            sinon.stub(target.pageAgent(), 'invoke_getNavigationHistory')
+                .resolves(stubNavigationHistoryResponse('https://sandboxed.example/page'));
+            const runnerResult = createRunnerResult();
+            const protocolService = sinon.createStubInstance(Lighthouse.LighthouseProtocolService.ProtocolService);
+            protocolService.collectLighthouseResults.resolves(runnerResult);
+            const controller = new Lighthouse.LighthouseController.LighthouseController(protocolService);
+            await controller.startLighthouse({ mode: 'snapshot' });
+            await controller.collectLighthouseResults();
+            const verifiedOrigin = tracker.getVerifiedOrigin(runnerResult.lhr);
+            assert.exists(verifiedOrigin);
+            assert.isTrue(verifiedOrigin.isOpaque());
+            assert.isFalse(verifiedOrigin.isSameOriginWith(mainFrame.securityOrigin()));
+        });
+        it('verifies browser Storage.getStorageKey and fails closed on opaque or mismatched keys', async () => {
+            const tracker = LighthouseModel.ReportOriginTracker.ReportOriginTracker.instance({ forceNew: true });
+            const resourceTreeModel = target.model(SDK.ResourceTreeModel.ResourceTreeModel);
+            assert.exists(resourceTreeModel);
+            const mainFrame = resourceTreeModel.frameAttached('main-frame', null);
+            assert.exists(mainFrame);
+            mainFrame.navigate({
+                id: 'main-frame',
+                loaderId: 'loader-1',
+                url: 'https://example.com/page',
+                domainAndRegistry: 'example.com',
+                securityOrigin: 'https://example.com',
+                mimeType: 'text/html',
+                secureContextType: 'Secure',
+                crossOriginIsolatedContextType: 'NotIsolated',
+                gatedAPIFeatures: [],
+            });
+            sinon.stub(target.pageAgent(), 'invoke_getNavigationHistory')
+                .resolves(stubNavigationHistoryResponse('https://example.com/page'));
+            const storageKeyStub = sinon.stub(target.storageAgent(), 'invoke_getStorageKey');
+            // 1. Browser reports opaque origin via Storage.getStorageKey error (e.g., CSP-sandboxed
+            // RFH with spoofed frame event).
+            storageKeyStub.resolves({
+                storageKey: '',
+                getError: () => 'Frame corresponds to an opaque origin and its storage key cannot be serialized',
+            });
+            const opaqueResult = createRunnerResult();
+            const protocolService1 = sinon.createStubInstance(Lighthouse.LighthouseProtocolService.ProtocolService);
+            protocolService1.collectLighthouseResults.resolves(opaqueResult);
+            const controller1 = new Lighthouse.LighthouseController.LighthouseController(protocolService1);
+            await controller1.startLighthouse({ mode: 'snapshot' });
+            await controller1.collectLighthouseResults();
+            assert.isTrue(tracker.getVerifiedOrigin(opaqueResult.lhr)?.isOpaque());
+            // 2. Browser reports a cross-origin storage key mismatching navigationHistory.
+            storageKeyStub.resolves({
+                storageKey: 'https://other.example/',
+                getError: () => undefined,
+            });
+            const mismatchResult = createRunnerResult();
+            const protocolService2 = sinon.createStubInstance(Lighthouse.LighthouseProtocolService.ProtocolService);
+            protocolService2.collectLighthouseResults.resolves(mismatchResult);
+            const controller2 = new Lighthouse.LighthouseController.LighthouseController(protocolService2);
+            await controller2.startLighthouse({ mode: 'snapshot' });
+            await controller2.collectLighthouseResults();
+            assert.isTrue(tracker.getVerifiedOrigin(mismatchResult.lhr)?.isOpaque());
+            // 3. Browser reports matching non-opaque storage key -> succeeds with live origin.
+            storageKeyStub.resolves({
+                storageKey: 'https://example.com/',
+                getError: () => undefined,
+            });
+            const validResult = createRunnerResult();
+            const protocolService3 = sinon.createStubInstance(Lighthouse.LighthouseProtocolService.ProtocolService);
+            protocolService3.collectLighthouseResults.resolves(validResult);
+            const controller3 = new Lighthouse.LighthouseController.LighthouseController(protocolService3);
+            await controller3.startLighthouse({ mode: 'snapshot' });
+            await controller3.collectLighthouseResults();
+            const verifiedOrigin = tracker.getVerifiedOrigin(validResult.lhr);
+            assert.exists(verifiedOrigin);
+            assert.isFalse(verifiedOrigin.isOpaque());
+            assert.isTrue(verifiedOrigin.isSameOriginWith(SDK.SecurityOrigin.SecurityOrigin.create('https://example.com')));
+        });
+        it('records the path-scoped file:// origin when CDP reports securityOrigin as file://', async () => {
+            const tracker = LighthouseModel.ReportOriginTracker.ReportOriginTracker.instance({ forceNew: true });
+            const resourceTreeModel = target.model(SDK.ResourceTreeModel.ResourceTreeModel);
+            assert.exists(resourceTreeModel);
+            const mainFrame = attachMainFrame(resourceTreeModel, 'file:///tmp/page.html', 'file://');
+            assert.isTrue(mainFrame.securityOrigin().isOpaque());
+            sinon.stub(target.pageAgent(), 'invoke_getNavigationHistory')
+                .resolves(stubNavigationHistoryResponse('file:///tmp/page.html'));
+            const storageKeyStub = sinon.stub(target.storageAgent(), 'invoke_getStorageKey');
+            for (const mode of ['snapshot', 'timespan']) {
+                const runnerResult = createRunnerResult();
+                const protocolService = sinon.createStubInstance(Lighthouse.LighthouseProtocolService.ProtocolService);
+                protocolService.collectLighthouseResults.resolves(runnerResult);
+                const controller = new Lighthouse.LighthouseController.LighthouseController(protocolService);
+                await controller.startLighthouse({ mode });
+                await controller.collectLighthouseResults();
+                const verifiedOrigin = tracker.getVerifiedOrigin(runnerResult.lhr);
+                assert.exists(verifiedOrigin);
+                assert.isFalse(verifiedOrigin.isOpaque());
+                assert.isTrue(verifiedOrigin.isFile());
+                assert.isTrue(verifiedOrigin.isSameOriginWith(SDK.SecurityOrigin.SecurityOrigin.create('file:///tmp/page.html')));
+            }
+            sinon.assert.notCalled(storageKeyStub);
         });
     });
 });

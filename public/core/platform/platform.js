@@ -312,30 +312,30 @@ var inverse = function(map) {
   return result;
 };
 var Multimap = class {
-  map = /* @__PURE__ */ new Map();
+  #map = /* @__PURE__ */ new Map();
   set(key, value) {
-    let set = this.map.get(key);
+    let set = this.#map.get(key);
     if (!set) {
       set = /* @__PURE__ */ new Set();
-      this.map.set(key, set);
+      this.#map.set(key, set);
     }
     set.add(value);
   }
   get(key) {
-    return this.map.get(key) || /* @__PURE__ */ new Set();
+    return this.#map.get(key) || /* @__PURE__ */ new Set();
   }
   has(key) {
-    return this.map.has(key);
+    return this.#map.has(key);
   }
   hasValue(key, value) {
-    const set = this.map.get(key);
+    const set = this.#map.get(key);
     if (!set) {
       return false;
     }
     return set.has(value);
   }
   get size() {
-    return this.map.size;
+    return this.#map.size;
   }
   delete(key, value) {
     const values = this.get(key);
@@ -344,28 +344,28 @@ var Multimap = class {
     }
     const result = values.delete(value);
     if (!values.size) {
-      this.map.delete(key);
+      this.#map.delete(key);
     }
     return result;
   }
   deleteAll(key) {
-    this.map.delete(key);
+    this.#map.delete(key);
   }
   keysArray() {
-    return [...this.map.keys()];
+    return [...this.#map.keys()];
   }
   keys() {
-    return this.map.keys();
+    return this.#map.keys();
   }
   valuesArray() {
     const result = [];
-    for (const set of this.map.values()) {
+    for (const set of this.#map.values()) {
       result.push(...set.values());
     }
     return result;
   }
   clear() {
-    this.map.clear();
+    this.#map.clear();
   }
 };
 function getWithDefault(map, key, defaultValueFactory) {
@@ -381,6 +381,7 @@ function getWithDefault(map, key, defaultValueFactory) {
 var MimeType_exports = {};
 __export(MimeType_exports, {
   MimeType: () => MimeType,
+  isRasterImageType: () => isRasterImageType,
   isTextType: () => isTextType,
   parseContentType: () => parseContentType
 });
@@ -416,6 +417,25 @@ var ADDITIONAL_TEXT_MIME_TYPES = /* @__PURE__ */ new Set([
 ]);
 function isTextType(mimeType) {
   return mimeType.startsWith("text/") || mimeType.startsWith("multipart/") || mimeType.includes("json") || mimeType.endsWith("+xml") || ADDITIONAL_TEXT_MIME_TYPES.has(mimeType);
+}
+var RASTER_IMAGE_MIME_TYPES = /* @__PURE__ */ new Set([
+  "image/apng",
+  "image/avif",
+  "image/bmp",
+  "image/gif",
+  "image/ico",
+  "image/jpeg",
+  "image/jpg",
+  "image/jxl",
+  "image/pjpeg",
+  "image/png",
+  "image/vnd.microsoft.icon",
+  "image/webp",
+  "image/x-icon",
+  "image/x-png"
+]);
+function isRasterImageType(mimeType) {
+  return RASTER_IMAGE_MIME_TYPES.has(mimeType);
 }
 function parseContentType(contentType) {
   if (contentType === "*/*") {

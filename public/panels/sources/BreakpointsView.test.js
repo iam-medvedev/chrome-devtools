@@ -12,8 +12,9 @@ import * as Bindings from '../../models/bindings/bindings.js';
 import * as Breakpoints from '../../models/breakpoints/breakpoints.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { findMenuItemWithLabel, getContextMenuForElement } from '../../testing/ContextMenuHelpers.js';
-import { assertElements, assertScreenshot, dispatchClickEvent, dispatchKeyDownEvent, renderElementIntoDOM, setColorScheme, } from '../../testing/DOMHelpers.js';
+import { assertElements, assertScreenshot, dispatchClickEvent, dispatchKeyDownEvent, getEventPromise, renderElementIntoDOM, setColorScheme, } from '../../testing/DOMHelpers.js';
 import { describeWithEnvironment, } from '../../testing/EnvironmentHelpers.js';
+import { expectCall } from '../../testing/ExpectStubCall.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockDebuggerBackend } from '../../testing/MockScopeChain.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
@@ -583,13 +584,7 @@ describe('BreakpointsSidebarController', () => {
         sinon.stub(SDK.TargetManager.TargetManager, 'instance').returns(backend.universe.targetManager);
         sinon.stub(Common.Settings.Settings, 'instance').returns(backend.universe.settings);
         target = backend.createTarget();
-        Breakpoints.BreakpointManager.BreakpointManager.instance({
-            forceNew: true,
-            targetManager: backend.universe.targetManager,
-            workspace: backend.universe.workspace,
-            debuggerWorkspaceBinding: backend.universe.debuggerWorkspaceBinding,
-            settings: backend.universe.settings,
-        });
+        sinon.stub(Breakpoints.BreakpointManager.BreakpointManager, 'instance').returns(backend.universe.breakpointManager);
     });
     function setupBreakpointResponder(url = 'test.js', lineNumber = 0) {
         void backend.responderToBreakpointByUrlRequest(url, lineNumber)({
@@ -794,6 +789,7 @@ describe('BreakpointsView', () => {
     setupRuntimeHooks();
     setupLocaleHooks();
     let backend;
+    let breakpointManagerInstanceStub;
     beforeEach(() => {
         backend = new MockDebuggerBackend();
         sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
@@ -801,13 +797,8 @@ describe('BreakpointsView', () => {
         sinon.stub(Workspace.Workspace.WorkspaceImpl, 'instance').returns(backend.universe.workspace);
         sinon.stub(SDK.TargetManager.TargetManager, 'instance').returns(backend.universe.targetManager);
         sinon.stub(Common.Settings.Settings, 'instance').returns(backend.universe.settings);
-        Breakpoints.BreakpointManager.BreakpointManager.instance({
-            forceNew: true,
-            targetManager: backend.universe.targetManager,
-            workspace: backend.universe.workspace,
-            debuggerWorkspaceBinding: backend.universe.debuggerWorkspaceBinding,
-            settings: backend.universe.settings,
-        });
+        breakpointManagerInstanceStub = sinon.stub(Breakpoints.BreakpointManager.BreakpointManager, 'instance')
+            .returns(backend.universe.breakpointManager);
     });
     it('correctly expands breakpoint groups', async () => {
         const { component, data } = await renderMultipleBreakpoints();
@@ -829,7 +820,7 @@ describe('BreakpointsView', () => {
     it('collapses all groups via the group context menu', async () => {
         const { component, data } = await renderMultipleBreakpoints();
         // Let the `toggle` events of the initial render fire first.
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await Promise.all([...component.contentElement.querySelectorAll(EXPANDED_GROUPS_SELECTOR)].map(details => getEventPromise(details, 'toggle')));
         const controller = Sources.BreakpointsView.BreakpointsSidebarController.instance();
         const expandedStateChanged = sinon.stub(controller, 'expandedStateChanged');
         const expandedGroups = data.groups.filter(group => group.expanded);
@@ -981,8 +972,10 @@ describe('BreakpointsView', () => {
         const expandedInitialValue = data.groups[0].expanded;
         const controller = Sources.BreakpointsView.BreakpointsSidebarController.instance();
         const expandedStateChanged = sinon.stub(controller, 'expandedStateChanged');
+        // The `toggle` event of the details element is dispatched asynchronously.
+        const expandedStateChangedCalled = expectCall(expandedStateChanged);
         renderedGroupName.click();
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await expandedStateChangedCalled;
         const group = data.groups[0];
         assert.isTrue(expandedStateChanged.calledOnceWith(group.url, group.expanded));
         assert.notStrictEqual(group.expanded, expandedInitialValue);
@@ -1002,7 +995,6 @@ describe('BreakpointsView', () => {
         const controller = Sources.BreakpointsView.BreakpointsSidebarController.instance();
         const breakpointsRemoved = sinon.stub(controller, 'breakpointsRemoved');
         removeFileBreakpointsButton.click();
-        // await new Promise(resolve => setTimeout(resolve, 0));
         assert.isTrue(breakpointsRemoved.calledOnceWith(data.groups[0].breakpointItems));
     });
     it('triggers an event on removing one breakpoint', async () => {
@@ -1014,7 +1006,6 @@ describe('BreakpointsView', () => {
         const controller = Sources.BreakpointsView.BreakpointsSidebarController.instance();
         const breakpointsRemoved = sinon.stub(controller, 'breakpointsRemoved');
         removeFileBreakpointsButton.click();
-        // await new Promise(resolve => setTimeout(resolve, 0));
         sinon.assert.calledOnce(breakpointsRemoved);
         assert.deepEqual(breakpointsRemoved.firstCall.firstArg, [data.groups[0].breakpointItems[0]]);
     });
@@ -1027,7 +1018,6 @@ describe('BreakpointsView', () => {
         const controller = Sources.BreakpointsView.BreakpointsSidebarController.instance();
         const breakpointEdited = sinon.stub(controller, 'breakpointEdited');
         editBreakpointButton.click();
-        // await new Promise(resolve => setTimeout(resolve, 0));
         assert.isTrue(breakpointEdited.calledOnceWith(data.groups[0].breakpointItems[0], true));
     });
     it('shows a tooltip with edit condition on regular breakpoints', async () => {
@@ -1165,6 +1155,8 @@ describe('BreakpointsView', () => {
         assert.isNull(editBreakpointButton);
     });
     it('initializes data from the controller on construction', async () => {
+        // `setUpTestWithOneBreakpointLocation()` installs its own `BreakpointManager.instance()` stub.
+        breakpointManagerInstanceStub.restore();
         await setUpTestWithOneBreakpointLocation();
         const component = await createAndInitializeBreakpointsView();
         const renderedGroupName = component.contentElement?.querySelector(GROUP_NAME_SELECTOR);

@@ -8,8 +8,6 @@ import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as Bindings from '../../models/bindings/bindings.js';
-import * as Breakpoints from '../../models/breakpoints/breakpoints.js';
-import * as Persistence from '../../models/persistence/persistence.js';
 import * as StackTrace from '../../models/stack_trace/stack_trace.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { assertScreenshot, dispatchClickEvent, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
@@ -43,21 +41,13 @@ describeWithEnvironment('CallStackSidebarPane', () => {
         const targetManager = SDK.TargetManager.TargetManager.instance();
         const resourceMapping = new Bindings.ResourceMapping.ResourceMapping(targetManager, workspace);
         const ignoreListManager = Workspace.IgnoreListManager.IgnoreListManager.instance({ forceNew: true });
-        const debuggerWorkspaceBinding = Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance({
+        Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance({
             forceNew: true,
             resourceMapping,
             targetManager,
             ignoreListManager,
             workspace,
         });
-        const breakpointManager = Breakpoints.BreakpointManager.BreakpointManager.instance({
-            forceNew: true,
-            targetManager,
-            workspace,
-            debuggerWorkspaceBinding,
-            settings: Common.Settings.Settings.instance(),
-        });
-        Persistence.Persistence.PersistenceImpl.instance({ forceNew: true, workspace, breakpointManager });
     });
     afterEach(async () => {
         const panesToClean = [...createdPanes, Sources.CallStackSidebarPane.CallStackSidebarPane.instance()];

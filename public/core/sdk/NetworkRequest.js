@@ -193,6 +193,7 @@ export class NetworkRequest extends Common.ObjectWrapper.ObjectWrapper {
     // in that case 'this.responseHeaders' does not contain 'set-cookie' headers.
     #setCookieHeaders = [];
     #requestHeaders = [];
+    #provisionalRequestHeaders = [];
     #requestHeaderValues = {};
     #remoteAddress = '';
     #remoteAddressSpace = "Unknown" /* Protocol.Network.IPAddressSpace.Unknown */;
@@ -267,6 +268,7 @@ export class NetworkRequest extends Common.ObjectWrapper.ObjectWrapper {
     directSocketInfo;
     #directSocketChunks = [];
     #isAdRelated;
+    #adProvenance;
     #isLinkPreload;
     #appliedNetworkConditionsId;
     #console;
@@ -803,6 +805,20 @@ export class NetworkRequest extends Common.ObjectWrapper.ObjectWrapper {
     setRequestHeaders(headers) {
         this.#requestHeaders = headers;
         this.dispatchEventToListeners(Events.REQUEST_HEADERS_CHANGED);
+    }
+    /**
+     * The headers reported by `Network.requestWillBeSent`, i.e. before the
+     * network stack. Unlike `requestHeaders()`, these are not replaced by the
+     * headers the network stack actually sent, which can include headers the
+     * page never set (for example cached HTTP authentication credentials).
+     * They can still include headers a CDP client injected with
+     * `Network.setExtraHTTPHeaders`.
+     */
+    provisionalRequestHeaders() {
+        return this.#provisionalRequestHeaders;
+    }
+    setProvisionalRequestHeaders(headers) {
+        this.#provisionalRequestHeaders = headers;
     }
     requestHeadersText() {
         return this.#requestHeadersText;
@@ -1507,6 +1523,12 @@ export class NetworkRequest extends Common.ObjectWrapper.ObjectWrapper {
     }
     isAdRelated() {
         return this.#isAdRelated;
+    }
+    setAdProvenance(adProvenance) {
+        this.#adProvenance = adProvenance;
+    }
+    adProvenance() {
+        return this.#adProvenance;
     }
     setIsLinkPreload(isLinkPreload) {
         this.#isLinkPreload = isLinkPreload;

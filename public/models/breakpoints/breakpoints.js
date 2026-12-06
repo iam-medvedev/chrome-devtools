@@ -67,32 +67,26 @@ var BreakpointManager = class _BreakpointManager extends Common.ObjectWrapper.Ob
       this.#breakpointByStorageId.set(storageId, breakpoint);
     }
   }
-  static instance(opts = {
-    forceNew: null,
-    targetManager: null,
-    workspace: null,
-    debuggerWorkspaceBinding: null,
-    settings: null
-  }) {
-    const { forceNew, targetManager, workspace, debuggerWorkspaceBinding, settings, restoreInitialBreakpointCount } = opts;
-    if (!Root.DevToolsContext.globalInstance().has(_BreakpointManager) || forceNew) {
-      if (!targetManager || !workspace || !debuggerWorkspaceBinding || !settings) {
-        throw new Error(
-          `Unable to create settings: targetManager, workspace, debuggerWorkspaceBinding, and settings must be provided: ${new Error().stack}`
-        );
-      }
+  static instance() {
+    if (!Root.DevToolsContext.globalInstance().has(_BreakpointManager)) {
       Root.DevToolsContext.globalInstance().set(
         _BreakpointManager,
         new _BreakpointManager(
-          targetManager,
-          workspace,
-          debuggerWorkspaceBinding,
-          settings,
-          restoreInitialBreakpointCount
+          // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
+          SDK.TargetManager.TargetManager.instance(),
+          // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
+          Workspace.Workspace.WorkspaceImpl.instance(),
+          // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
+          Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance(),
+          // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
+          Common.Settings.Settings.instance()
         )
       );
     }
     return Root.DevToolsContext.globalInstance().get(_BreakpointManager);
+  }
+  static removeInstance() {
+    Root.DevToolsContext.globalInstance().delete(_BreakpointManager);
   }
   modelAdded(debuggerModel) {
     if (Root.Runtime.experiments.isEnabled(Root.ExperimentNames.ExperimentName.INSTRUMENTATION_BREAKPOINTS)) {
@@ -2049,6 +2043,7 @@ var Emulation;
   let SetDeviceMetricsOverrideRequestScrollbarType;
   ((SetDeviceMetricsOverrideRequestScrollbarType2) => {
     SetDeviceMetricsOverrideRequestScrollbarType2["Overlay"] = "overlay";
+    SetDeviceMetricsOverrideRequestScrollbarType2["Classic"] = "classic";
     SetDeviceMetricsOverrideRequestScrollbarType2["Default"] = "default";
   })(SetDeviceMetricsOverrideRequestScrollbarType = Emulation2.SetDeviceMetricsOverrideRequestScrollbarType || (Emulation2.SetDeviceMetricsOverrideRequestScrollbarType = {}));
   let SetDeviceMetricsOverrideRequestViewportMeta;
@@ -2700,7 +2695,6 @@ var Network;
     DeviceBoundSessionFetchResult2["FailedToUnwrapKey"] = "FailedToUnwrapKey";
     DeviceBoundSessionFetchResult2["SessionDeletedDuringRefresh"] = "SessionDeletedDuringRefresh";
     DeviceBoundSessionFetchResult2["CrossOriginRegistrationSiteNotIncluded"] = "CrossOriginRegistrationSiteNotIncluded";
-    DeviceBoundSessionFetchResult2["InvalidPreProvisionedKeyInitiatorMissing"] = "InvalidPreProvisionedKeyInitiatorMissing";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyAccessNotGranted"] = "PreProvisionedKeyAccessNotGranted";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyNotFound"] = "PreProvisionedKeyNotFound";
     DeviceBoundSessionFetchResult2["AttestationCertificationError"] = "AttestationCertificationError";

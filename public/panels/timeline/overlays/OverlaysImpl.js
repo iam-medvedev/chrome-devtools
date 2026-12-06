@@ -230,6 +230,8 @@ export class Overlays extends EventTarget {
      * created so we can manage its contents as overlays come and go.
      */
     #overlaysContainer;
+    #allOverlaysDisplayed = true;
+    #pendingUpdate = false;
     // Setting that specified if the annotations overlays need to be visible.
     // It is switched on/off from the annotations tab in the sidebar.
     #annotationsHiddenSetting;
@@ -242,7 +244,7 @@ export class Overlays extends EventTarget {
     #queries;
     constructor(init) {
         super();
-        this.#overlaysContainer = init.container;
+        this.#overlaysContainer = init.container ?? null;
         this.#charts = init.charts;
         this.#queries = init.entryQueries;
         this.#entriesLinkInProgress = null;
@@ -253,6 +255,24 @@ export class Overlays extends EventTarget {
         init.flameChartsContainers.main.addEventListener('mousemove', event => this.#updateMouseCoordinatesProgressEntriesLink.bind(this)(event, 'main'));
         init.flameChartsContainers.network.addEventListener('mousemove', event => this.#updateMouseCoordinatesProgressEntriesLink.bind(this)(event, 'network'));
     }
+    setContainer(container) {
+        if (this.#overlaysContainer === container) {
+            return;
+        }
+        this.#overlaysContainer = container;
+        container.style.display = this.#allOverlaysDisplayed ? 'block' : 'none';
+        let needsUpdate = this.#pendingUpdate;
+        this.#pendingUpdate = false;
+        for (const element of this.#overlaysToElements.values()) {
+            if (element) {
+                container.appendChild(element);
+                needsUpdate = true;
+            }
+        }
+        if (needsUpdate) {
+            this.#render(container);
+        }
+    }
     // Toggle display of the whole OverlaysContainer.
     // This function is used to hide all overlays when the Flamechart is in the 'reorder tracks' state.
     // If the tracks are being reordered, they are collapsed and we do not want to display
@@ -261,7 +281,10 @@ export class Overlays extends EventTarget {
     // Do not change individual overlays visibility with 'setOverlayElementVisibility' since we do not
     // want to overwrite the overlays visibility state that was set before entering the reordering state.
     toggleAllOverlaysDisplayed(allOverlaysDisplayed) {
-        this.#overlaysContainer.style.display = allOverlaysDisplayed ? 'block' : 'none';
+        this.#allOverlaysDisplayed = allOverlaysDisplayed;
+        if (this.#overlaysContainer) {
+            this.#overlaysContainer.style.display = allOverlaysDisplayed ? 'block' : 'none';
+        }
     }
     // Mousemove event listener to get mouse coordinates and update them for the entries link that is being created.
     //
@@ -284,9 +307,11 @@ export class Overlays extends EventTarget {
         const networkHeight = this.#dimensions.charts.network?.heightPixels ?? 0;
         const linkInProgressElement = this.#overlaysToElements.get(this.#entriesLinkInProgress);
         if (linkInProgressElement) {
-            const component = linkInProgressElement.querySelector('devtools-entries-link-overlay');
-            const yCoordinate = mouseEvent.offsetY + ((chart === 'main') ? networkHeight : 0);
-            component.toEntryCoordinateAndDimensions = { x: mouseEvent.offsetX, y: yCoordinate };
+            const component = this.#entriesLinkOverlayWidget(linkInProgressElement);
+            if (component) {
+                const yCoordinate = mouseEvent.offsetY + ((chart === 'main') ? networkHeight : 0);
+                component.toEntryCoordinateAndDimensions = { x: mouseEvent.offsetX, y: yCoordinate };
+            }
         }
     }
     /**
@@ -427,14 +452,14 @@ export class Overlays extends EventTarget {
      */
     remove(overlay) {
         const htmlElement = this.#overlaysToElements.get(overlay);
-        if (htmlElement && this.#overlaysContainer) {
+        if (htmlElement) {
             if (overlay.type === 'BOTTOM_INFO_BAR') {
                 this.#detachBottomInfoBar(htmlElement);
                 if (overlay.infobar instanceof UI.Infobar.Infobar) {
                     overlay.infobar.detach();
                 }
             }
-            this.#overlaysContainer.removeChild(htmlElement);
+            htmlElement.remove();
         }
         this.#overlaysToElements.delete(overlay);
         if (overlayIsSingleton(overlay)) {
@@ -474,6 +499,7 @@ export class Overlays extends EventTarget {
         if (this.#overlaysContainer) {
             this.#overlaysContainer.innerHTML = '';
         }
+        this.#pendingUpdate = false;
         this.#overlaysToElements.clear();
         this.#singletonOverlays.clear();
         // Clear out dimensions from the old Flame Charts.
@@ -487,13 +513,20 @@ export class Overlays extends EventTarget {
      * rendered in the right place.
      */
     async update() {
+        if (!this.#overlaysContainer) {
+            this.#pendingUpdate = true;
+            return;
+        }
+        this.#render(this.#overlaysContainer);
+    }
+    #render(container) {
         const timeRangeOverlays = [];
         for (const [overlay, existingElement] of this.#overlaysToElements) {
             const element = existingElement || this.#createElementForNewOverlay(overlay);
             if (!existingElement) {
                 // This is a new overlay, so we have to store the element and add it to the DOM.
                 this.#overlaysToElements.set(overlay, element);
-                this.#overlaysContainer.appendChild(element);
+                container.appendChild(element);
             }
             // A chance to update the overlay before we re-position it. If an
             // overlay's data changed, this is where we can pass that data into the
@@ -839,7 +872,7 @@ export class Overlays extends EventTarget {
      * icicle, we use its parent to connect to.
      */
     #positionEntriesLinkOverlay(overlay, element, entriesToConnect) {
-        const component = element.querySelector('devtools-entries-link-overlay');
+        const component = this.#entriesLinkOverlayWidget(element);
         if (component) {
             const fromEntryInCollapsedTrack = this.#entryIsInCollapsedTrack(entriesToConnect.entryFrom);
             const toEntryInCollapsedTrack = entriesToConnect.entryTo && this.#entryIsInCollapsedTrack(entriesToConnect.entryTo);
@@ -1336,16 +1369,31 @@ export class Overlays extends EventTarget {
                     return overlayElement;
                 }
                 const entryEndX = this.xPixelForEventEndOnChart(entries.entryFrom) ?? 0;
-                const entryStartX = this.xPixelForEventEndOnChart(entries.entryFrom) ?? 0;
-                const entryStartY = (this.yPixelForEventOnChart(entries.entryFrom) ?? 0);
+                const entryStartX = this.xPixelForEventStartOnChart(entries.entryFrom) ?? 0;
+                const entryStartY = this.yPixelForEventOnChart(entries.entryFrom) ?? 0;
                 const entryWidth = entryEndX - entryStartX;
                 const entryHeight = this.pixelHeightForEventOnChart(entries.entryFrom) ?? 0;
-                const component = new Components.EntriesLinkOverlay.EntriesLinkOverlay({ x: entryEndX, y: entryStartY, width: entryWidth, height: entryHeight }, overlay.state);
-                component.addEventListener(Components.EntriesLinkOverlay.EntryLinkStartCreating.eventName, () => {
-                    overlay.state = Trace.Types.File.EntriesLinkState.PENDING_TO_EVENT;
-                    this.dispatchEvent(new AnnotationOverlayActionEvent(overlay, 'Update'));
-                });
-                overlayElement.appendChild(component);
+                // clang-format off
+                render(html `${widget(Components.EntriesLinkOverlay.EntriesLinkOverlay, {
+                    fromEntryCoordinateAndDimensions: {
+                        x: entryStartX,
+                        y: entryStartY,
+                        length: entryWidth,
+                        height: entryHeight,
+                    },
+                    toEntryCoordinateAndDimensions: {
+                        x: entryEndX,
+                        y: entryStartY,
+                    },
+                    linkState: overlay.state,
+                    canvasRect: this.#charts.mainChart.canvasBoundingClientRect(),
+                    onStartCreating: () => {
+                        overlay.state = Trace.Types.File.EntriesLinkState.PENDING_TO_EVENT;
+                        this.dispatchEvent(new AnnotationOverlayActionEvent(overlay, 'Update'));
+                        overlayElement.dispatchEvent(new Components.EntriesLinkOverlay.EntryLinkStartCreating());
+                    },
+                })}`, overlayElement);
+                // clang-format on
                 return overlayElement;
             }
             case 'ENTRY_OUTLINE': {
@@ -1496,10 +1544,12 @@ export class Overlays extends EventTarget {
             }
             case 'ENTRY_LABEL':
             case 'ENTRY_OUTLINE':
+                break;
             case 'ENTRIES_LINK': {
-                const component = element.querySelector('devtools-entries-link-overlay');
+                const component = this.#entriesLinkOverlayWidget(element);
                 if (component) {
                     component.canvasRect = this.#charts.mainChart.canvasBoundingClientRect();
+                    component.linkState = overlay.state;
                 }
                 break;
             }
@@ -1551,6 +1601,16 @@ export class Overlays extends EventTarget {
         const widgetElement = element.querySelector('devtools-widget');
         const widget = widgetElement ? UI.Widget.Widget.get(widgetElement) : undefined;
         return widget instanceof Components.TimeRangeOverlay.TimeRangeOverlay ? widget : null;
+    }
+    /**
+     * Returns the `EntriesLinkOverlay` widget rendered into an `ENTRIES_LINK`
+     * overlay's element, or `null` if it has not been created yet. The widget is
+     * created when the element is first connected to the DOM.
+     */
+    #entriesLinkOverlayWidget(element) {
+        const widgetElement = element.querySelector('devtools-widget');
+        const widget = widgetElement ? UI.Widget.Widget.get(widgetElement) : undefined;
+        return widget instanceof Components.EntriesLinkOverlay.EntriesLinkOverlay ? widget : null;
     }
     /**
      * Some overlays have custom logic within them to manage visibility of

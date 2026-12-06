@@ -3,12 +3,17 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { it } from 'mocha';
-import { assertScreenshot } from '../../../../testing/DOMHelpers.js';
+import sinon from 'sinon';
+import * as Common from '../../../../core/common/common.js';
+import { assertScreenshot, renderElementIntoDOM } from '../../../../testing/DOMHelpers.js';
 import { describeWithEnvironment } from '../../../../testing/EnvironmentHelpers.js';
 import { renderWidgetInVbox, } from '../../../../testing/TraceHelpers.js';
+import { createViewFunctionStub } from '../../../../testing/ViewFunctionHelpers.js';
+import * as RenderCoordinator from '../../../components/render_coordinator/render_coordinator.js';
+import * as SettingsUI from '../../../settings/settings.js';
 import * as PerfUI from './perf_ui.js';
 class FakeChartViewportDelegate {
-    windowChanged() {
+    windowChanged(_startTime, _endTime, _animate) {
     }
     updateRangeSelection() {
     }
@@ -106,6 +111,250 @@ describeWithEnvironment('ChartViewport', () => {
         assert.isAbove(viewport.windowLeftTime(), leftAfterFrame1);
         assert.isBelow(viewport.windowRightTime(), rightAfterFrame1);
         viewport.willHide();
+    });
+});
+describeWithEnvironment('ChartViewport presenter', () => {
+    const { ChartViewport } = PerfUI.ChartViewport;
+    function createViewport(config = { enableCursorElement: true }, outputValues) {
+        const delegate = new FakeChartViewportDelegate();
+        const view = createViewFunctionStub(ChartViewport, outputValues);
+        const viewport = new ChartViewport(delegate, config, view);
+        return { delegate, view, viewport };
+    }
+    function stubSize(viewport, width, height) {
+        sinon.stub(viewport.contentElement, 'offsetWidth').get(() => width);
+        sinon.stub(viewport.contentElement, 'offsetHeight').get(() => height);
+        viewport.updateContentElementSize();
+    }
+    function createScrollOutput() {
+        let scrollTop = 0;
+        return {
+            getScrollTop: () => scrollTop,
+            setScrollTop: sinon.spy((value) => {
+                scrollTop = value;
+            }),
+        };
+    }
+    it('renders synchronously on construction', () => {
+        const { view, viewport } = createViewport();
+        sinon.assert.calledOnce(view);
+        assert.strictEqual(view.lastCall.args[2], viewport.contentElement);
+        assert.isFalse(view.input.alwaysShowVerticalScroll);
+        assert.isTrue(view.input.verticalScrollVisible);
+        assert.strictEqual(view.input.contentHeight, 0);
+        assert.isFalse(view.input.cursorVisible);
+        assert.isNull(view.input.cursorPosition);
+    });
+    it('shows the vertical scrollbar only when the content is taller than the chart', () => {
+        const { view, viewport } = createViewport();
+        stubSize(viewport, 600, 400);
+        viewport.setContentHeight(300);
+        assert.strictEqual(view.input.contentHeight, 300);
+        assert.isFalse(view.input.verticalScrollVisible);
+        assert.isFalse(viewport.verticalScrollBarVisible());
+        viewport.setContentHeight(1000);
+        assert.strictEqual(view.input.contentHeight, 1000);
+        assert.isTrue(view.input.verticalScrollVisible);
+        assert.isTrue(viewport.verticalScrollBarVisible());
+    });
+    it('keeps the vertical scrollbar when it is set to always show', async () => {
+        const { view, viewport } = createViewport();
+        stubSize(viewport, 600, 400);
+        viewport.alwaysShowVerticalScroll();
+        assert.isTrue((await view.nextInput).alwaysShowVerticalScroll);
+        viewport.setContentHeight(300);
+        assert.isTrue(view.input.verticalScrollVisible);
+    });
+    it('clamps the scroll position when the content gets shorter', () => {
+        const output = createScrollOutput();
+        const { view, viewport } = createViewport(undefined, output);
+        stubSize(viewport, 600, 400);
+        view.input.onScroll(500);
+        viewport.setContentHeight(600);
+        assert.strictEqual(viewport.scrollOffset(), 200);
+        sinon.assert.calledWith(output.setScrollTop, 200);
+    });
+    it('updates the chart after a scroll', async () => {
+        const { delegate, view, viewport } = createViewport();
+        const update = sinon.spy(delegate, 'update');
+        view.input.onScroll(120);
+        await RenderCoordinator.done();
+        assert.strictEqual(viewport.scrollOffset(), 120);
+        sinon.assert.calledOnce(update);
+    });
+    it('shows the cursor at the mouse position while Shift is held', async () => {
+        const { view } = createViewport();
+        view.input.onMouseMove({ offsetX: 42, shiftKey: true, metaKey: false });
+        const input = await view.nextInput;
+        assert.isTrue(input.cursorVisible);
+        assert.strictEqual(input.cursorPosition, 42);
+        view.input.onMouseOut();
+        assert.isFalse((await view.nextInput).cursorVisible);
+    });
+    it('does not show the cursor when it is disabled in the config', async () => {
+        const { view, viewport } = createViewport({ enableCursorElement: false });
+        view.input.onMouseMove({ offsetX: 42, shiftKey: true, metaKey: false });
+        await viewport.updateComplete;
+        sinon.assert.calledOnce(view);
+        assert.isFalse(view.input.cursorVisible);
+    });
+    it('pans the chart with the keyboard', () => {
+        const { delegate, view, viewport } = createViewport();
+        const windowChanged = sinon.spy(delegate, 'windowChanged');
+        stubSize(viewport, 1000, 400);
+        viewport.setBoundaries(0, 1000);
+        viewport.setWindowTimes(0, 500, false);
+        assert.isTrue(view.input.onKeyDown({ code: 'KeyD', shiftKey: false, hasModifier: false }));
+        sinon.assert.calledOnceWithExactly(windowChanged, 80, 580, true);
+    });
+    it('ignores keys that it does not handle', () => {
+        const { delegate, view, viewport } = createViewport();
+        const windowChanged = sinon.spy(delegate, 'windowChanged');
+        stubSize(viewport, 1000, 400);
+        viewport.setBoundaries(0, 1000);
+        viewport.setWindowTimes(0, 500, false);
+        assert.isFalse(view.input.onKeyDown({ code: 'KeyX', shiftKey: false, hasModifier: false }));
+        assert.isFalse(view.input.onKeyDown({ code: 'KeyD', shiftKey: false, hasModifier: true }));
+        sinon.assert.notCalled(windowChanged);
+    });
+    it('scrolls with Shift and the arrow keys', () => {
+        const output = createScrollOutput();
+        const { view } = createViewport(undefined, output);
+        assert.isTrue(view.input.onKeyDown({ code: 'ArrowDown', shiftKey: true, hasModifier: true }));
+        sinon.assert.calledWith(output.setScrollTop, 50);
+    });
+    function setNavigation(navigation) {
+        Common.Settings.Settings.instance()
+            .resolve(SettingsUI.TimelineSettings.flamechartSelectedNavigationSettingDescriptor)
+            .set(navigation);
+    }
+    it('scrolls with Shift and the mouse wheel in the classic navigation', () => {
+        setNavigation('classic');
+        const output = createScrollOutput();
+        const { view, viewport } = createViewport(undefined, output);
+        stubSize(viewport, 600, 400);
+        view.input.onWheel({ deltaX: 0, deltaY: 53, shiftKey: true, ctrlOrCmd: false });
+        sinon.assert.calledWith(output.setScrollTop, 50);
+    });
+    it('pans the chart with Shift and the mouse wheel in the modern navigation', () => {
+        setNavigation('modern');
+        const { delegate, view, viewport } = createViewport();
+        const windowChanged = sinon.spy(delegate, 'windowChanged');
+        stubSize(viewport, 1000, 400);
+        viewport.setBoundaries(0, 1000);
+        viewport.setWindowTimes(0, 500, false);
+        view.input.onWheel({ deltaX: 0, deltaY: 53, shiftKey: true, ctrlOrCmd: false });
+        sinon.assert.calledOnceWithExactly(windowChanged, 25, 525, true);
+    });
+});
+describeWithEnvironment('ChartViewport view', () => {
+    const { DEFAULT_VIEW } = PerfUI.ChartViewport;
+    function createInput(overrides = {}) {
+        return {
+            alwaysShowVerticalScroll: false,
+            verticalScrollVisible: true,
+            contentHeight: 0,
+            cursorVisible: false,
+            cursorPosition: null,
+            onMouseMove: sinon.stub(),
+            onMouseOut: sinon.stub(),
+            onWheel: sinon.stub(),
+            onKeyDown: sinon.stub().returns(false),
+            onKeyUp: sinon.stub(),
+            onScroll: sinon.stub(),
+            ...overrides,
+        };
+    }
+    function renderView(input, output = {}) {
+        const target = renderElementIntoDOM(document.createElement('div'));
+        DEFAULT_VIEW(input, output, target);
+        const [styleElement, viewportElement, scrollElement, cursorElement] = target.children;
+        assert.instanceOf(styleElement, HTMLStyleElement);
+        assert.instanceOf(viewportElement, HTMLElement);
+        assert.instanceOf(scrollElement, HTMLElement);
+        assert.instanceOf(cursorElement, HTMLElement);
+        return { target, viewportElement, scrollElement, cursorElement };
+    }
+    it('renders the viewport, the vertical scrollbar and a hidden cursor', () => {
+        const output = {};
+        const { viewportElement, scrollElement, cursorElement } = renderView(createInput({ contentHeight: 300 }), output);
+        assert.deepEqual([...viewportElement.classList], ['fill']);
+        assert.strictEqual(output.viewportElement, viewportElement);
+        assert.deepEqual([...scrollElement.classList], ['chart-viewport-v-scroll']);
+        assert.isFalse(scrollElement.hidden);
+        assert.strictEqual(scrollElement.querySelector('div')?.style.height, '300px');
+        assert.deepEqual([...cursorElement.classList], ['chart-cursor-element']);
+        assert.isTrue(cursorElement.hidden);
+        assert.strictEqual(cursorElement.style.left, '');
+    });
+    it('renders the scrollbar state and the visible cursor', () => {
+        const { scrollElement, cursorElement } = renderView(createInput({
+            alwaysShowVerticalScroll: true,
+            verticalScrollVisible: false,
+            cursorVisible: true,
+            cursorPosition: 12,
+        }));
+        assert.deepEqual([...scrollElement.classList], ['chart-viewport-v-scroll', 'always-show-scrollbar']);
+        assert.isTrue(scrollElement.hidden);
+        assert.deepEqual([...cursorElement.classList], ['chart-cursor-element']);
+        assert.isFalse(cursorElement.hidden);
+        assert.strictEqual(cursorElement.style.left, '12px');
+    });
+    it('gives access to the scroll position through the output', () => {
+        const output = {};
+        const { scrollElement } = renderView(createInput({ contentHeight: 1000 }), output);
+        let scrollTop = 0;
+        sinon.stub(scrollElement, 'scrollTop').get(() => scrollTop).set((value) => {
+            scrollTop = value;
+        });
+        output.setScrollTop?.(250);
+        assert.strictEqual(scrollElement.scrollTop, 250);
+        assert.strictEqual(output.getScrollTop?.(), 250);
+        assert.strictEqual(output.verticalScrollLeft?.(), scrollElement.offsetLeft);
+        assert.deepEqual(output.scrollPositionElements?.(), [scrollElement]);
+    });
+    it('passes the scroll position to the presenter', () => {
+        const input = createInput();
+        const { scrollElement } = renderView(input);
+        scrollElement.dispatchEvent(new Event('scroll'));
+        sinon.assert.calledOnceWithExactly(input.onScroll, 0);
+    });
+    it('passes the mouse state to the presenter', () => {
+        const input = createInput();
+        const { viewportElement } = renderView(input);
+        viewportElement.dispatchEvent(new MouseEvent('mousemove', { shiftKey: true, metaKey: true }));
+        viewportElement.dispatchEvent(new MouseEvent('mouseout'));
+        sinon.assert.calledOnceWithMatch(input.onMouseMove, { shiftKey: true, metaKey: true });
+        sinon.assert.calledOnce(input.onMouseOut);
+    });
+    it('passes the wheel deltas to the presenter and consumes the event', () => {
+        const input = createInput();
+        const { viewportElement } = renderView(input);
+        const event = new WheelEvent('wheel', { deltaX: 1, deltaY: 2, shiftKey: true, cancelable: true });
+        viewportElement.dispatchEvent(event);
+        sinon.assert.calledOnceWithExactly(input.onWheel, { deltaX: 1, deltaY: 2, shiftKey: true, ctrlOrCmd: false });
+        assert.isTrue(event.defaultPrevented);
+    });
+    it('consumes only the keys that the presenter handles', () => {
+        const onKeyDown = sinon.stub();
+        onKeyDown.withArgs(sinon.match({ code: 'KeyD' })).returns(true);
+        onKeyDown.returns(false);
+        const input = createInput({ onKeyDown });
+        const { viewportElement } = renderView(input);
+        const handled = new KeyboardEvent('keydown', { code: 'KeyD', cancelable: true });
+        const ignored = new KeyboardEvent('keydown', { code: 'KeyX', ctrlKey: true, cancelable: true });
+        viewportElement.dispatchEvent(handled);
+        viewportElement.dispatchEvent(ignored);
+        sinon.assert.calledWithExactly(onKeyDown, { code: 'KeyD', shiftKey: false, hasModifier: false });
+        sinon.assert.calledWithExactly(onKeyDown, { code: 'KeyX', shiftKey: false, hasModifier: true });
+        assert.isTrue(handled.defaultPrevented);
+        assert.isFalse(ignored.defaultPrevented);
+    });
+    it('passes the Shift state on keyup to the presenter', () => {
+        const input = createInput();
+        const { viewportElement } = renderView(input);
+        viewportElement.dispatchEvent(new KeyboardEvent('keyup', { shiftKey: true }));
+        sinon.assert.calledOnceWithExactly(input.onKeyUp, true);
     });
 });
 describeWithEnvironment('ChartViewport with the default view', () => {

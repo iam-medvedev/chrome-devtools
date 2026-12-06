@@ -581,10 +581,12 @@ var ContentData = class _ContentData {
   /**
    * Gets the image as either a data: or blob: URL.
    *
-   * We prefer data: for simplicity, but these are limited in size to 1MB. If
-   * the resource is >1MB, we fall back to a blob: URL.
+   * We prefer data: for simplicity, but these are limited in size to 1MB. If a
+   * raster image is >1MB, we fall back to a blob: URL. Non-raster types (such
+   * as SVG) never fall back to blob: URLs to avoid minting scriptable
+   * same-origin documents, and return `null` above 1MB.
    *
-   * @returns An object URL, or `null` if the content exceeds the 10MB safety limit.
+   * @returns A preview URL, or `null` if the content exceeds the size limit.
    */
   asImagePreviewUrl() {
     if (this.#imagePreviewUrl) {
@@ -594,6 +596,9 @@ var ContentData = class _ContentData {
     if (url !== null) {
       this.#imagePreviewUrl = url;
       return this.#imagePreviewUrl;
+    }
+    if (!Platform4.MimeType.isRasterImageType(this.mimeType)) {
+      return null;
     }
     const blob = this.asBlob();
     if (blob === null) {
@@ -656,6 +661,7 @@ var EMPTY_TEXT_CONTENT_DATA = new ContentData(
 var Markdown_exports = {};
 __export(Markdown_exports, {
   VALID_PLACEHOLDER_MATCH_PATTERN: () => VALID_PLACEHOLDER_MATCH_PATTERN,
+  normalizeOverIndentedClosingFences: () => normalizeOverIndentedClosingFences,
   tokenizeWithPlaceholders: () => tokenizeWithPlaceholders,
   validateSubstitutions: () => validateSubstitutions
 });
@@ -710,6 +716,71 @@ function tokenizeWithPlaceholders(markdown, substitutions) {
     extensions: [placeholderExtension]
   });
   return markedInstance.lexer(rawMarkdown);
+}
+var FENCE_PATTERN = /^([ \t]*)(`{3,}(?=[^`]*$)|~{3,})([^\r]*)(\r?)$/;
+function measureIndentWidth(whitespace) {
+  let width = 0;
+  for (const ch of whitespace) {
+    width += ch === "	" ? 4 - width % 4 : 1;
+  }
+  return width;
+}
+function hasEvenValidClosingFencesAhead(lines, startIndex, openFence) {
+  let validClosingCount = 0;
+  for (let i = startIndex; i < lines.length; i++) {
+    const match = FENCE_PATTERN.exec(lines[i]);
+    if (!match) {
+      continue;
+    }
+    const [, indent, fence, info] = match;
+    if (fence[0] !== openFence.char || fence.length < openFence.len || measureIndentWidth(indent) > openFence.maxValidIndent) {
+      continue;
+    }
+    if (/[^ \t]/.test(info)) {
+      break;
+    }
+    validClosingCount += 1;
+  }
+  return validClosingCount % 2 === 0;
+}
+function normalizeOverIndentedClosingFences(markdown) {
+  if (!markdown.includes("```") && !markdown.includes("~~~")) {
+    return markdown;
+  }
+  const lines = markdown.split("\n");
+  let changed = false;
+  let openFence = null;
+  for (let i = 0; i < lines.length; i++) {
+    const match = FENCE_PATTERN.exec(lines[i]);
+    if (!match) {
+      continue;
+    }
+    const [, indent, fence, info, cr] = match;
+    if (!openFence) {
+      openFence = {
+        char: fence[0] === "`" ? "`" : "~",
+        len: fence.length,
+        indent,
+        maxValidIndent: Math.max(3, measureIndentWidth(indent))
+      };
+      continue;
+    }
+    if (/[^ \t]/.test(info) || fence[0] !== openFence.char || fence.length < openFence.len) {
+      continue;
+    }
+    if (measureIndentWidth(indent) <= openFence.maxValidIndent) {
+      openFence = null;
+    } else if (!openFence.hasValidCloseAhead) {
+      if (hasEvenValidClosingFencesAhead(lines, i + 1, openFence)) {
+        lines[i] = `${openFence.indent}${fence}${cr}`;
+        changed = true;
+        openFence = null;
+      } else {
+        openFence.hasValidCloseAhead = true;
+      }
+    }
+  }
+  return changed ? lines.join("\n") : markdown;
 }
 
 // ../../front_end/core/text_utils/StaticContentProvider.ts
@@ -791,9 +862,9 @@ var Utils = {
   }
 };
 var FilterParser = class {
-  keys;
+  #keys;
   constructor(keys) {
-    this.keys = keys;
+    this.#keys = keys;
   }
   static cloneFilter(filter) {
     return { key: filter.key, text: filter.text, regex: filter.regex, negative: filter.negative };
@@ -809,7 +880,7 @@ var FilterParser = class {
         const startsWithMinus = captureGroups[0];
         const parsedKey = captureGroups[1];
         const parsedValue = captureGroups[2];
-        if (this.keys.indexOf(parsedKey) !== -1) {
+        if (this.#keys.indexOf(parsedKey) !== -1) {
           parsedFilters.push({
             key: parsedKey,
             text: parsedValue,
@@ -848,68 +919,68 @@ var FilterParser = class {
   }
 };
 var BalancedJSONTokenizer = class {
-  callback;
-  index;
-  balance;
-  buffer;
-  findMultiple;
-  closingDoubleQuoteRegex;
-  lastBalancedIndex;
+  #callback;
+  #index;
+  #balance;
+  #buffer;
+  #findMultiple;
+  #closingDoubleQuoteRegex;
+  #lastBalancedIndex;
   constructor(callback, findMultiple) {
-    this.callback = callback;
-    this.index = 0;
-    this.balance = 0;
-    this.buffer = "";
-    this.findMultiple = findMultiple || false;
-    this.closingDoubleQuoteRegex = /[^\\](?:\\\\)*"/g;
+    this.#callback = callback;
+    this.#index = 0;
+    this.#balance = 0;
+    this.#buffer = "";
+    this.#findMultiple = findMultiple || false;
+    this.#closingDoubleQuoteRegex = /[^\\](?:\\\\)*"/g;
   }
   write(chunk) {
-    this.buffer += chunk;
-    const lastIndex = this.buffer.length;
-    const buffer = this.buffer;
+    this.#buffer += chunk;
+    const lastIndex = this.#buffer.length;
+    const buffer = this.#buffer;
     let index;
-    for (index = this.index; index < lastIndex; ++index) {
+    for (index = this.#index; index < lastIndex; ++index) {
       const character = buffer[index];
       if (character === '"') {
-        this.closingDoubleQuoteRegex.lastIndex = index;
-        if (!this.closingDoubleQuoteRegex.test(buffer)) {
+        this.#closingDoubleQuoteRegex.lastIndex = index;
+        if (!this.#closingDoubleQuoteRegex.test(buffer)) {
           break;
         }
-        index = this.closingDoubleQuoteRegex.lastIndex - 1;
+        index = this.#closingDoubleQuoteRegex.lastIndex - 1;
       } else if (character === "{") {
-        ++this.balance;
+        ++this.#balance;
       } else if (character === "}") {
-        --this.balance;
-        if (this.balance < 0) {
-          this.reportBalanced();
+        --this.#balance;
+        if (this.#balance < 0) {
+          this.#reportBalanced();
           return false;
         }
-        if (!this.balance) {
-          this.lastBalancedIndex = index + 1;
-          if (!this.findMultiple) {
+        if (!this.#balance) {
+          this.#lastBalancedIndex = index + 1;
+          if (!this.#findMultiple) {
             break;
           }
         }
-      } else if (character === "]" && !this.balance) {
-        this.reportBalanced();
+      } else if (character === "]" && !this.#balance) {
+        this.#reportBalanced();
         return false;
       }
     }
-    this.index = index;
-    this.reportBalanced();
+    this.#index = index;
+    this.#reportBalanced();
     return true;
   }
-  reportBalanced() {
-    if (!this.lastBalancedIndex) {
+  #reportBalanced() {
+    if (!this.#lastBalancedIndex) {
       return;
     }
-    this.callback(this.buffer.slice(0, this.lastBalancedIndex));
-    this.buffer = this.buffer.slice(this.lastBalancedIndex);
-    this.index -= this.lastBalancedIndex;
-    this.lastBalancedIndex = 0;
+    this.#callback(this.#buffer.slice(0, this.#lastBalancedIndex));
+    this.#buffer = this.#buffer.slice(this.#lastBalancedIndex);
+    this.#index -= this.#lastBalancedIndex;
+    this.#lastBalancedIndex = 0;
   }
   remainder() {
-    return this.buffer;
+    return this.#buffer;
   }
 };
 var detectIndentation = function(lines) {

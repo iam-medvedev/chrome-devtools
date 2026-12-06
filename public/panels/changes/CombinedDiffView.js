@@ -64,7 +64,7 @@ function renderSingleDiffView(singleDiffViewInput) {
   `;
     // clang-format on
 }
-const DEFAULT_VIEW = (input, output, target) => {
+export const DEFAULT_VIEW = (input, output, target) => {
     // clang-format off
     Lit.render(html `
       <style>${combinedDiffViewStyles}</style>

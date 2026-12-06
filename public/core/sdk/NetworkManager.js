@@ -105,6 +105,7 @@ const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
 const i18nLazyString = i18n.i18n.getLazilyComputedLocalizedString.bind(undefined, str_);
 const requestToManagerMap = new WeakMap();
 const requestToExecutionContextMap = new WeakMap();
+const requestToExtraHTTPHeaderNamesMap = new WeakMap();
 /** Resource types eligible for resend with full fidelity. */
 const FULL_FIDELITY_RESEND_TYPES = new Set([
     Common.ResourceType.resourceTypes.XHR,
@@ -248,7 +249,19 @@ export class NetworkManager extends SDKModel {
         const method = request.requestMethod;
         const url = request.url();
         const headers = [];
-        for (const { name, value } of request.requestHeaders()) {
+        // The fetch() call runs in the page, so only replay the headers reported
+        // before the network stack. requestHeaders() is later replaced by the
+        // headers the network stack sent, which can include browser-held
+        // credentials. Blink applies Network.setExtraHTTPHeaders before
+        // requestWillBeSent, so skip the union of the extra headers DevTools had
+        // set when the request started and those active now; Blink adds the
+        // current ones to the replayed request itself. Extra headers set by other
+        // CDP clients cannot be told apart and are still replayed.
+        const extraHeaderNames = new Set(requestToExtraHTTPHeaderNamesMap.get(request));
+        for (const name of Object.keys(target.targetManager().getNetworkManager().extraHTTPHeaders())) {
+            extraHeaderNames.add(name.toLowerCase());
+        }
+        for (const { name, value } of request.provisionalRequestHeaders()) {
             // Skip HTTP/2+ pseudo-headers (e.g. :authority, :method, :path, :scheme).
             if (name.startsWith(':')) {
                 continue;
@@ -256,7 +269,7 @@ export class NetworkManager extends SDKModel {
             // Skip headers the browser sets automatically for fetch.
             const lower = name.toLowerCase();
             if (lower === 'host' || lower === 'connection' || lower === 'content-length' || lower === 'cookie' ||
-                lower === 'origin' || lower === 'referer') {
+                lower === 'origin' || lower === 'referer' || extraHeaderNames.has(lower)) {
                 continue;
             }
             headers.push([name, value]);
@@ -687,7 +700,16 @@ export class NetworkDispatcher {
     }
     updateNetworkRequestWithRequest(networkRequest, request) {
         networkRequest.requestMethod = request.method;
-        networkRequest.setRequestHeaders(this.headersMapToHeadersArray(request.headers));
+        const headers = this.headersMapToHeadersArray(request.headers);
+        networkRequest.setProvisionalRequestHeaders(headers);
+        const extraHeaderNames = Object.keys(this.#multitargetNetworkManager.extraHTTPHeaders());
+        if (extraHeaderNames.length > 0) {
+            requestToExtraHTTPHeaderNamesMap.set(networkRequest, new Set(extraHeaderNames.map(name => name.toLowerCase())));
+        }
+        else {
+            requestToExtraHTTPHeaderNamesMap.delete(networkRequest);
+        }
+        networkRequest.setRequestHeaders(headers);
         // If the request body is compressed, discard the inline postData which is
         // garbled (binary-as-text). The getRequestPostData command will provide
         // properly base64-encoded data that we can decompress.
@@ -697,7 +719,8 @@ export class NetworkDispatcher {
         networkRequest.mixedContentType = request.mixedContentType || "none" /* Protocol.Security.MixedContentType.None */;
         networkRequest.setReferrerPolicy(request.referrerPolicy);
         networkRequest.setIsSameSite(request.isSameSite || false);
-        networkRequest.setIsAdRelated(request.isAdRelated || false);
+        networkRequest.setIsAdRelated(request.isAdRelated || Boolean(request.adProvenance));
+        networkRequest.setAdProvenance(request.adProvenance);
         networkRequest.setIsLinkPreload(request.isLinkPreload || false);
     }
     updateNetworkRequestWithResponse(networkRequest, response) {
@@ -2025,6 +2048,9 @@ export class MultitargetNetworkManager extends Common.ObjectWrapper.ObjectWrappe
         for (const agent of this.#networkAgents) {
             void agent.invoke_setExtraHTTPHeaders({ headers: this.#extraHeaders });
         }
+    }
+    extraHTTPHeaders() {
+        return this.#extraHeaders ?? {};
     }
     customUserAgent() {
         return this.#customUserAgent.agent;

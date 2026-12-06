@@ -9,6 +9,7 @@ export default `/*
  * found in the LICENSE file.
  */
 
+@scope to (devtools-widget > *) {
 .add-network-target-button {
   margin: 10px 25px;
   align-self: center;
@@ -42,14 +43,6 @@ export default `/*
   flex: 3 1 0;
 }
 
-.list-item .network-discovery-value {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  user-select: none;
-  color: var(--sys-color-on-surface);
-  overflow: hidden;
-}
-
 .network-discovery-footer {
   margin: 0;
   overflow: hidden;
@@ -72,15 +65,6 @@ export default `/*
   text-align: left;
 }
 
-:host-context(.node-frontend) .network-discovery-list-empty {
-  height: var(--sys-size-14);
-}
-
-:host-context(.node-frontend) .network-discovery-list-item {
-  padding: 3px 15px;
-  height: var(--sys-size-14);
-}
-
 .node-panel-center {
   max-width: 600px;
   padding-top: 50px;
@@ -90,6 +74,7 @@ export default `/*
 .node-panel-logo {
   width: 400px;
   margin-bottom: 50px;
+}
 }
 
 /*# sourceURL=${import.meta.resolve('./nodeConnectionsPanel.css')} */`;

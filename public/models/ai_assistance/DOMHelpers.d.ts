@@ -29,6 +29,17 @@ export interface StringifiedPageObject {
     elements: unknown[];
 }
 /**
+ * Placeholder emitted instead of serializing `CSSStyleDeclaration` instances
+ * (such as `getComputedStyle()` or `el.style`), whose hundreds of CSS
+ * properties otherwise exceed the observation byte budget.
+ *
+ * Must not contain characters that `JSON.stringify()` escapes (such as `"`,
+ * `\`, or newlines) so substring checks against raw JSON-encoded output
+ * (for example `'{"styles":"CSSStyleDeclaration (...)"}'`) match verbatim.
+ * Keep identical to the inline string literal in `stringifyObjectOnThePage()`.
+ */
+export declare const CSS_STYLE_DECLARATION_PLACEHOLDER: string;
+/**
  * Serializes `this` to JSON inside the inspected page through
  * `RemoteObject#callFunction` with `throwOnSideEffect: true`.
  *
@@ -38,24 +49,23 @@ export interface StringifiedPageObject {
  *
  * When `options` is provided, collects up to `options.maxElements` DOM
  * `Element` handles in `JSON.stringify` traversal order (replacing repeated
- * object references with `"(cycle)"` and skipping numeric `CSSStyleDeclaration`
- * keys) and prefixes each collected element tag with
- * `${options.uidPlaceholderPrefix}${index}__`.
+ * object references with `"(cycle)"` and replacing `CSSStyleDeclaration`
+ * instances with `CSS_STYLE_DECLARATION_PLACEHOLDER`) and prefixes each
+ * collected element tag with `${options.uidPlaceholderPrefix}${index}__`.
  */
 export declare function stringifyObjectOnThePage(this: unknown, options?: StringifyObjectOptions): StringifiedPageObject;
 /**
  * Sanitizes a record of CSS property declarations against the browser's CSS
  * parser and rejects URL-referencing values.
  *
- * 1. Converts camelCase property names to kebab-case.
+ * 1. Drops invalid property names and converts camelCase names to kebab-case.
  * 2. Drops empty values and values containing CSS backslash escapes (`\`),
  *    comment openers (`/*`), or external URL functions (`url()`,
- *    `image-set()`, `-webkit-image-set()`, `src()`) so style edits cannot
- *    trigger outbound network requests.
- * 3. Validates the remaining declarations with `CSSStyleSheet` so unknown
- *    property names and invalid property values are omitted, re-checks
- *    serialized CSSOM values against `DISALLOWED_CSS_URL_FUNCTION_REGEX`, and
- *    preserves `!important` priority on valid declarations.
+ *    `image-set()`, `-webkit-image-set()`, `src()`).
+ * 3. Validates each remaining declaration with `CSSStyleSheet`, retains valid
+ *    shorthands with empty Blink CSSOM serialization when expanded longhands
+ *    exist, re-checks `cssRule.style.cssText` against
+ *    `DISALLOWED_CSS_URL_FUNCTION_REGEX`, and preserves `!important` priority.
  */
 export declare function sanitizeStyleChanges(selector: string, styles: Record<string, string>): Promise<Record<string, string>>;
 /**

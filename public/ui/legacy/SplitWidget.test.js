@@ -4,13 +4,18 @@
 import { assert } from 'chai';
 import { describe, it } from 'mocha';
 import sinon from 'sinon';
-import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import { getEventPromise, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
 import { Directives, html, nothing, render } from '../../ui/lit/lit.js';
 import * as UI from './legacy.js';
 const { ifDefined } = Directives;
 const widgetRef = UI.Widget.widgetRef;
 const SplitWidget = UI.SplitWidget.SplitWidget;
+function slotChanged(splitWidget, slotName) {
+    const slot = splitWidget.contentElement.querySelector(`slot[name="${slotName}"]`);
+    assert.exists(slot);
+    return getEventPromise(slot, 'slotchange');
+}
 describeWithEnvironment('SplitWidget', () => {
     describe('toggling', () => {
         it('returns the open state of the sidebar', async () => {
@@ -108,7 +113,7 @@ describeWithEnvironment('SplitWidget', () => {
         <div slot="sidebar">Sidebar content</div>
       </devtools-split-view>`, container, { host: this });
         // clang-format on
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await Promise.all([slotChanged(widget, 'main'), slotChanged(widget, 'sidebar')]);
         assert.exists(widget);
         assert.exists(widget.mainWidget());
         assert.strictEqual(widget.mainWidget().contentElement.textContent.trim(), 'Main content');
@@ -129,7 +134,7 @@ describeWithEnvironment('SplitWidget', () => {
         const widget2 = new UI.Widget.Widget();
         splitWidget.setMainWidget(widget2);
         assert.strictEqual(splitWidget.mainWidget(), widget2);
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await slotChanged(splitWidget, 'main');
         assert.strictEqual(splitWidget.mainWidget(), widget2);
         splitWidget.detach();
     });
@@ -149,18 +154,16 @@ describeWithEnvironment('SplitWidget', () => {
             // clang-format on
         };
         renderSplitView('sidebar');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await Promise.all([slotChanged(splitWidget, 'main'), slotChanged(splitWidget, 'sidebar')]);
         assert.exists(splitWidget);
         assert.strictEqual(splitWidget.showMode(), "OnlySidebar" /* UI.SplitWidget.ShowMode.ONLY_SIDEBAR */);
         assert.isFalse(splitWidget.mainWidget()?.isShowing());
         assert.isTrue(splitWidget.sidebarWidget()?.isShowing());
         renderSplitView('both');
-        await new Promise(resolve => setTimeout(resolve, 0));
         assert.strictEqual(splitWidget.showMode(), "Both" /* UI.SplitWidget.ShowMode.BOTH */);
         assert.isTrue(splitWidget.mainWidget()?.isShowing());
         assert.isTrue(splitWidget.sidebarWidget()?.isShowing());
         renderSplitView('sidebar');
-        await new Promise(resolve => setTimeout(resolve, 0));
         assert.strictEqual(splitWidget.showMode(), "OnlySidebar" /* UI.SplitWidget.ShowMode.ONLY_SIDEBAR */);
         assert.isFalse(splitWidget.mainWidget()?.isShowing());
         assert.isTrue(splitWidget.sidebarWidget()?.isShowing());
@@ -182,18 +185,16 @@ describeWithEnvironment('SplitWidget', () => {
             // clang-format on
         };
         renderSplitView('main');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await Promise.all([slotChanged(splitWidget, 'main'), slotChanged(splitWidget, 'sidebar')]);
         assert.exists(splitWidget);
         assert.strictEqual(splitWidget.showMode(), "OnlyMain" /* UI.SplitWidget.ShowMode.ONLY_MAIN */);
         assert.isTrue(splitWidget.mainWidget()?.isShowing());
         assert.isFalse(splitWidget.sidebarWidget()?.isShowing());
         renderSplitView('both');
-        await new Promise(resolve => setTimeout(resolve, 0));
         assert.strictEqual(splitWidget.showMode(), "Both" /* UI.SplitWidget.ShowMode.BOTH */);
         assert.isTrue(splitWidget.mainWidget()?.isShowing());
         assert.isTrue(splitWidget.sidebarWidget()?.isShowing());
         renderSplitView('main');
-        await new Promise(resolve => setTimeout(resolve, 0));
         assert.strictEqual(splitWidget.showMode(), "OnlyMain" /* UI.SplitWidget.ShowMode.ONLY_MAIN */);
         assert.isTrue(splitWidget.mainWidget()?.isShowing());
         assert.isFalse(splitWidget.sidebarWidget()?.isShowing());
@@ -215,19 +216,19 @@ describeWithEnvironment('SplitWidget', () => {
             // clang-format on
         };
         renderSplitView(false, true, 'sidebar');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await slotChanged(splitWidget, 'sidebar');
         assert.isNull(splitWidget.mainWidget());
         assert.isTrue(splitWidget.sidebarWidget()?.isShowing());
         renderSplitView(true, true, 'sidebar');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await slotChanged(splitWidget, 'main');
         assert.exists(splitWidget.mainWidget());
         assert.isFalse(splitWidget.mainWidget()?.isShowing());
         assert.isTrue(splitWidget.sidebarWidget()?.isShowing());
         renderSplitView(true, false, 'main');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await slotChanged(splitWidget, 'sidebar');
         assert.isTrue(splitWidget.mainWidget()?.isShowing());
         renderSplitView(true, true, 'main');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await slotChanged(splitWidget, 'sidebar');
         assert.exists(splitWidget.sidebarWidget());
         assert.isTrue(splitWidget.mainWidget()?.isShowing());
         assert.isFalse(splitWidget.sidebarWidget()?.isShowing());

@@ -6,9 +6,6 @@ import sinon from 'sinon';
 import * as Host from '../../../core/host/host.js';
 import * as Models from './models.js';
 describe('RecorderShortcutHelper', () => {
-    function waitFor(time) {
-        return new Promise(resolve => setTimeout(resolve, time));
-    }
     function dispatchShortcut() {
         const event = new KeyboardEvent('keyup', {
             key: 'E',
@@ -20,24 +17,26 @@ describe('RecorderShortcutHelper', () => {
         document.dispatchEvent(event);
     }
     it('should wait for timeout', async () => {
+        const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         const time = 10;
         const helper = new Models.RecorderShortcutHelper.RecorderShortcutHelper(time);
         const stub = sinon.stub();
         helper.handleShortcut(stub);
-        await waitFor(time + 10);
+        await clock.tickAsync(time + 10);
         sinon.assert.callCount(stub, 1);
         dispatchShortcut();
         sinon.assert.callCount(stub, 1);
     });
     it('should stop on click', async () => {
+        const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         const time = 100;
         const helper = new Models.RecorderShortcutHelper.RecorderShortcutHelper(time);
         const stub = sinon.stub();
         helper.handleShortcut(stub);
         dispatchShortcut();
-        await waitFor(time / 2);
+        await clock.tickAsync(time / 2);
         sinon.assert.callCount(stub, 1);
-        await waitFor(time);
+        await clock.tickAsync(time);
         sinon.assert.callCount(stub, 1);
     });
 });

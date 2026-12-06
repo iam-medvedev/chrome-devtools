@@ -208,9 +208,10 @@ describeWithEnvironment('NetworkThrottlingSelect listeners', () => {
         assert.instanceOf(select, NetworkThrottlingSelect);
         assert.isTrue(listensToCustomConditions(select));
         assert.isTrue(cruxManager.hasEventListeners("field-data-changed" /* CrUXManager.Events.FIELD_DATA_CHANGED */));
+        const clock = sinon.useFakeTimers({ toFake: ['setTimeout'] });
         selectElement.remove();
-        // The widget is detached asynchronously after its element was disconnected.
-        await new Promise(resolve => setTimeout(resolve, 0));
+        // The widget is detached in a timeout after its element was disconnected.
+        await clock.tickAsync(0);
         assert.isFalse(listensToCustomConditions(select));
         assert.isFalse(cruxManager.hasEventListeners("field-data-changed" /* CrUXManager.Events.FIELD_DATA_CHANGED */));
         changeGlobalConditionsAndFieldData();

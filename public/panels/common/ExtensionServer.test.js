@@ -16,7 +16,7 @@ import * as Persistence from '../../models/persistence/persistence.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { createTarget, describeWithEnvironment, expectConsoleLogs } from '../../testing/EnvironmentHelpers.js';
-import { spyCall } from '../../testing/ExpectStubCall.js';
+import { expectCall, spyCall } from '../../testing/ExpectStubCall.js';
 import { getExtensionOrigin, setupDevtoolsExtensionHooks, } from '../../testing/ExtensionHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
@@ -427,7 +427,7 @@ describe('Extensions', () => {
     it('cannot show a Recorder view registered by another extension', async () => {
         sinon.stub(console, 'error');
         const view = await context.chrome.devtools?.recorder.createView('Test', 'test.html');
-        assert.isNotNull(view);
+        assert.exists(view);
         const viewId = view._id;
         const server = PanelCommon.ExtensionServer.ExtensionServer.instance();
         const attackerOrigin = Platform.DevToolsPath.urlString `chrome-extension://attacker`;
@@ -788,8 +788,6 @@ describe('Runtime hosts policy', () => {
         assert.isUndefined(context.chrome.devtools);
         const parentFrameUrl = allowedUrl;
         const parentFrame = await setUpFrame('parent', parentFrameUrl, undefined, parentFrameUrl);
-        // Yield to the microtask queue to allow the extension to be initialized.
-        await new Promise(r => setTimeout(r, 0));
         // Create a non-default context with a different extension origin.
         const otherExtensionOrigin = urlString `chrome-extension://other-extension`;
         const runtimeModel = parentFrame.resourceTreeModel()?.target().model(SDK.RuntimeModel.RuntimeModel);
@@ -1625,9 +1623,7 @@ describe('Runtime hosts policy', () => {
             },
         };
         createRequest(networkManager, frameId, 'clean-entry', allowedUrl, [{ name: 'Location', value: `${allowedRedirectUrl}` }], allowedInitiator);
-        await waitForFunction(() => requests.length >= 1);
-        // Give a tick for any additional events to arrive.
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await waitForFunction(() => requests.length >= 3);
         // Expect all 3 requests to be present, with the first two sanitized and the last intact.
         assert.lengthOf(requests, 3);
         assert.strictEqual(requests[0].request.url, allowedUrl);
@@ -1685,6 +1681,101 @@ describe('Runtime hosts policy', () => {
         await waitForFunction(() => requests.length >= 1);
         assert.lengthOf(requests, 1);
         assert.strictEqual(requests[0].request.url, requestUrlFromAllowed);
+    });
+    it('includes same-origin service worker and dedicated worker requests in HAR and onRequestFinished', async () => {
+        Logs.NetworkLog.NetworkLog.instance();
+        const frameId = 'frame-id';
+        const pageTarget = getBackend(context).createTarget({ id: 'page-target' });
+        pageTarget.setInspectedURL(allowedUrl);
+        const serviceWorkerTarget = getBackend(context).createTarget({
+            id: 'sw-target',
+            type: SDK.Target.Type.ServiceWorker,
+            parentTarget: pageTarget,
+            url: urlString `${allowedUrl}sw.js`,
+        });
+        const dedicatedWorkerTarget = getBackend(context).createTarget({
+            id: 'worker-target',
+            type: SDK.Target.Type.Worker,
+            parentTarget: pageTarget,
+            url: urlString `${allowedUrl}worker.js`,
+        });
+        const swRequestUrl = urlString `${allowedUrl}?fromServiceWorker`;
+        const workerRequestUrl = urlString `${allowedUrl}?fromDedicatedWorker`;
+        const requests = [];
+        context.chrome.devtools?.network.onRequestFinished.addListener(r => requests.push(r));
+        await waitForFunction(() => PanelCommon.ExtensionServer.ExtensionServer.instance().hasSubscribers("network-request-finished" /* Extensions.ExtensionAPI.PrivateAPI.Events.NetworkRequestFinished */));
+        const swNetworkManager = serviceWorkerTarget.model(SDK.NetworkManager.NetworkManager);
+        assert.exists(swNetworkManager);
+        createRequest(swNetworkManager, frameId, 'sw-request', swRequestUrl);
+        const workerNetworkManager = dedicatedWorkerTarget.model(SDK.NetworkManager.NetworkManager);
+        assert.exists(workerNetworkManager);
+        createRequest(workerNetworkManager, frameId, 'worker-request', workerRequestUrl);
+        await waitForFunction(() => requests.length >= 2);
+        assert.deepEqual(requests.map(e => e.request.url).sort(), [workerRequestUrl, swRequestUrl].sort());
+        const harLog = await context.chrome.devtools.network.getHAR();
+        assert.deepEqual(harLog.entries.map(e => e.request.url).sort(), [workerRequestUrl, swRequestUrl].sort());
+        assert.deepEqual(await harLog.entries[0].getContent(), { content: 'content', encoding: '' });
+        assert.deepEqual(await harLog.entries[1].getContent(), { content: 'content', encoding: '' });
+    });
+    it('does not include requests from another extension worker in HAR or onRequestFinished', async () => {
+        Logs.NetworkLog.NetworkLog.instance();
+        const frameId = 'frame-id';
+        const pageTarget = getBackend(context).createTarget({ id: 'page-target' });
+        pageTarget.setInspectedURL(allowedUrl);
+        const otherExtWorkerTarget = getBackend(context).createTarget({
+            id: 'other-ext-worker',
+            type: SDK.Target.Type.Worker,
+            parentTarget: pageTarget,
+            url: 'chrome-extension://other-extension/worker.js',
+        });
+        const otherExtSwTarget = getBackend(context).createTarget({
+            id: 'other-ext-sw',
+            type: SDK.Target.Type.ServiceWorker,
+            parentTarget: pageTarget,
+            url: 'chrome-extension://other-extension/sw.js',
+        });
+        const otherExtWorkerUrl = urlString `${allowedUrl}?fromOtherExtWorker`;
+        const otherExtSwUrl = urlString `${allowedUrl}?fromOtherExtSw`;
+        const pageRequestUrl = urlString `${allowedUrl}?fromPage`;
+        const requests = [];
+        context.chrome.devtools?.network.onRequestFinished.addListener(r => requests.push(r));
+        await waitForFunction(() => PanelCommon.ExtensionServer.ExtensionServer.instance().hasSubscribers("network-request-finished" /* Extensions.ExtensionAPI.PrivateAPI.Events.NetworkRequestFinished */));
+        const otherWorkerNetworkManager = otherExtWorkerTarget.model(SDK.NetworkManager.NetworkManager);
+        assert.exists(otherWorkerNetworkManager);
+        createRequest(otherWorkerNetworkManager, frameId, 'other-worker-request', otherExtWorkerUrl);
+        const otherSwNetworkManager = otherExtSwTarget.model(SDK.NetworkManager.NetworkManager);
+        assert.exists(otherSwNetworkManager);
+        createRequest(otherSwNetworkManager, frameId, 'other-sw-request', otherExtSwUrl);
+        const pageNetworkManager = pageTarget.model(SDK.NetworkManager.NetworkManager);
+        assert.exists(pageNetworkManager);
+        createRequest(pageNetworkManager, frameId, 'page-request', pageRequestUrl);
+        await waitForFunction(() => requests.length >= 1);
+        assert.deepEqual(requests.map(e => e.request.url), [pageRequestUrl]);
+        const harLog = await context.chrome.devtools.network.getHAR();
+        assert.deepEqual(harLog.entries.map(e => e.request.url), [pageRequestUrl]);
+    });
+    it('refuses targets with empty URLs but allows targets with targetInfo url before inspectedURL is set', async () => {
+        Logs.NetworkLog.NetworkLog.instance();
+        const frameId = 'frame-id';
+        const pageTarget = getBackend(context).createTarget({ id: 'page-target', url: allowedUrl });
+        pageTarget.setInspectedURL(allowedUrl);
+        const emptyTarget = getBackend(context).createTarget({ id: 'empty-target', parentTarget: pageTarget, url: '' });
+        const navigatingTarget = getBackend(context).createTarget({ id: 'navigating-target', parentTarget: pageTarget, url: allowedUrl });
+        const emptyTargetUrl = urlString `${allowedUrl}?fromEmptyTarget`;
+        const navigatingTargetUrl = urlString `${allowedUrl}?fromNavigatingTarget`;
+        const requests = [];
+        context.chrome.devtools?.network.onRequestFinished.addListener(r => requests.push(r));
+        await waitForFunction(() => PanelCommon.ExtensionServer.ExtensionServer.instance().hasSubscribers("network-request-finished" /* Extensions.ExtensionAPI.PrivateAPI.Events.NetworkRequestFinished */));
+        const emptyNetworkManager = emptyTarget.model(SDK.NetworkManager.NetworkManager);
+        assert.exists(emptyNetworkManager);
+        createRequest(emptyNetworkManager, frameId, 'empty-request', emptyTargetUrl);
+        const navigatingNetworkManager = navigatingTarget.model(SDK.NetworkManager.NetworkManager);
+        assert.exists(navigatingNetworkManager);
+        createRequest(navigatingNetworkManager, frameId, 'navigating-request', navigatingTargetUrl);
+        await waitForFunction(() => requests.length >= 1);
+        assert.deepEqual(requests.map(e => e.request.url), [navigatingTargetUrl]);
+        const harLog = await context.chrome.devtools.network.getHAR();
+        assert.deepEqual(harLog.entries.map(e => e.request.url), [navigatingTargetUrl]);
     });
     it('blocks setting resource contents on blocked urls', async () => {
         const target = getBackend(context).createTarget({ id: 'target' });
@@ -3191,6 +3282,7 @@ describe('Extension Panels', () => {
                     sendRequestStub = sinon.stub(client, 'sendRequest');
                 }, 1, fakeWindow);
                 assert.exists(sendRequestStub);
+                const eventForwarded = expectCall(sendRequestStub);
                 let keyReadCount = 0;
                 let ctrlKeyReadCount = 0;
                 let keyCodeReadCount = 0;
@@ -3225,7 +3317,7 @@ describe('Extension Panels', () => {
                 assert.strictEqual(keyReadCount, 1);
                 assert.strictEqual(keyCodeReadCount, 1);
                 // Wait for forwardTimer debounce.
-                await new Promise(resolve => setTimeout(resolve, 10));
+                await eventForwarded;
                 sinon.assert.calledWith(sendRequestStub, sinon.match({
                     command: "_forwardKeyboardEvent" /* Extensions.ExtensionAPI.PrivateAPI.Commands.ForwardKeyboardEvent */,
                     entries: sinon.match.some(sinon.match({
@@ -3281,9 +3373,11 @@ describe('Extension Panels', () => {
                     cancelable: true,
                 });
                 const preventDefaultSpy = sinon.spy(keydownEvent, 'preventDefault');
+                // Forwarded events are batched with a 0ms `setTimeout`.
+                const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
                 fakeDocument.dispatchEvent(keydownEvent);
                 sinon.assert.notCalled(preventDefaultSpy);
-                await new Promise(resolve => setTimeout(resolve, 10));
+                await clock.tickAsync(0);
                 sinon.assert.notCalled(sendRequestStub);
             }
             finally {

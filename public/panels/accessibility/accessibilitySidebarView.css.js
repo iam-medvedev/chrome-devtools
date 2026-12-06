@@ -10,6 +10,10 @@ export default `/*
  */
 
 @scope to (devtools-widget > *) {
+  :scope {
+    --override-expandable-section-focus-background-color: var(--sys-color-tonal-container);
+  }
+
   .accessibility-toggle-container {
     padding: var(--sys-size-6) 18px;
     border-bottom: var(--sys-size-1) solid var(--sys-color-divider);

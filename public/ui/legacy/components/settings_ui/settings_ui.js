@@ -7,7 +7,6 @@ var __export = (target, all) => {
 // ../../front_end/ui/legacy/components/settings_ui/SettingsUI.ts
 var SettingsUI_exports = {};
 __export(SettingsUI_exports, {
-  createControlForSetting: () => createControlForSetting,
   createSettingCheckbox: () => createSettingCheckbox,
   renderControlForSetting: () => renderControlForSetting,
   renderSettingSelect: () => renderSettingSelect
@@ -16,7 +15,7 @@ import "../../../components/settings/settings.js";
 import * as Common from "../../../../core/common/common.js";
 import * as i18n from "../../../../core/i18n/i18n.js";
 import * as Platform from "../../../../core/platform/platform.js";
-import { Directives, html, nothing, render } from "../../../lit/lit.js";
+import { Directives, html, nothing } from "../../../lit/lit.js";
 import * as SettingUIRegistration from "../../../settings/settings.js";
 import * as VisualLogging from "../../../visual_logging/visual_logging.js";
 import * as UI from "../../legacy.js";
@@ -42,16 +41,17 @@ function createSettingCheckbox(name, setting, tooltip) {
   }
   return label;
 }
-function renderSettingSelect(setting, subtitle, disabled, optionTextOverrides) {
+function renderSettingSelect(setting, options = {}) {
+  const { subtitle, disabled, controlRef, optionTextOverrides } = options;
   const uiDescriptor = SettingUIRegistration.SettingUIRegistration.resolve(setting.descriptor());
   const name = uiDescriptor.title;
-  const options = uiDescriptor.options;
+  const descriptorOptions = uiDescriptor.options;
   const requiresReload = uiDescriptor.reloadRequired;
   const controlId = UI.ARIAUtils.nextId("labelledControl");
   const reloadWarningRef = createRef();
   const onSelectChange = (e) => {
     const select = e.target;
-    setting.set(options[select.selectedIndex].value);
+    setting.set(descriptorOptions[select.selectedIndex].value);
     if (requiresReload) {
       UI.InspectorView.InspectorView.instance().displayReloadRequiredWarning(
         i18nString(UIStrings.settingsChangedReloadDevTools)
@@ -74,8 +74,9 @@ function renderSettingSelect(setting, subtitle, disabled, optionTextOverrides) {
           .disabled=${Boolean(disabled)}
           @change=${onSelectChange}
           jslog=${VisualLogging.dropDown().track({ change: true }).context(setting.name)}
+          ${controlRef ? ref(controlRef) : nothing}
         >
-          ${options.map((option) => {
+          ${descriptorOptions.map((option) => {
     if (option.text && typeof option.value === "string") {
       return html`
                 <option
@@ -98,7 +99,7 @@ function renderSettingSelect(setting, subtitle, disabled, optionTextOverrides) {
     </div>
   `;
 }
-var renderControlForSetting = function(setting, subtitle, disabled) {
+var renderControlForSetting = function(setting, options = {}) {
   switch (setting.type()) {
     case Common.Settings.SettingType.BOOLEAN: {
       const onchange = () => {
@@ -109,27 +110,18 @@ var renderControlForSetting = function(setting, subtitle, disabled) {
           );
         }
       };
-      return html`<setting-checkbox .data=${{
+      return html`<setting-checkbox ${options.controlRef ? ref(options.controlRef) : nothing} .data=${{
         setting,
-        disabled
+        disabled: options.disabled
       }} @change=${onchange}></setting-checkbox>`;
     }
     case Common.Settings.SettingType.ENUM: {
-      return renderSettingSelect(setting, subtitle, disabled);
+      return renderSettingSelect(setting, options);
     }
     default:
       console.error("Invalid setting type: " + setting.type());
       return nothing;
   }
-};
-var createControlForSetting = function(setting, subtitle, disabled) {
-  const template = renderControlForSetting(setting, subtitle, disabled);
-  if (template === nothing) {
-    return null;
-  }
-  const fragment = document.createDocumentFragment();
-  render(template, fragment);
-  return fragment.firstElementChild;
 };
 export {
   SettingsUI_exports as SettingsUI

@@ -609,6 +609,33 @@ describe('TreeOutline', () => {
             });
             assert.strictEqual(getFocusableTreeNode(shadowRoot), getVisibleTreeNodeByText(shadowRoot, 'Offices'));
         });
+        it('defaults to the first root node as active when data is populated after an initial empty render', async () => {
+            const { component, shadowRoot } = await renderTreeOutline({
+                tree: [],
+            });
+            component.data = {
+                tree: basicTreeData,
+                defaultRenderer: (node => html `${node.treeNodeData}`),
+            };
+            await RenderCoordinator.done();
+            assert.strictEqual(getFocusableTreeNode(shadowRoot), getVisibleTreeNodeByText(shadowRoot, 'Offices'));
+        });
+        it('defaults to the first root node as active when repopulated after being cleared', async () => {
+            const { component, shadowRoot } = await renderTreeOutline({
+                tree: basicTreeData,
+            });
+            component.data = {
+                tree: [],
+                defaultRenderer: (node => html `${node.treeNodeData}`),
+            };
+            await RenderCoordinator.done();
+            component.data = {
+                tree: [{ treeNodeData: 'Reloaded', id: 'Reloaded' }],
+                defaultRenderer: (node => html `${node.treeNodeData}`),
+            };
+            await RenderCoordinator.done();
+            assert.strictEqual(getFocusableTreeNode(shadowRoot), getVisibleTreeNodeByText(shadowRoot, 'Reloaded'));
+        });
         describe('pressing the ENTER key', () => {
             it('expands the node if it is closed', async () => {
                 const { shadowRoot } = await renderTreeOutline({

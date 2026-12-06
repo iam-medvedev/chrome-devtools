@@ -1,12 +1,12 @@
 import * as Common from '../../core/common/common.js';
-import type * as CommentManager from '../../models/comment_manager/comment_manager.js';
+import * as CommentManager from '../../models/comment_manager/comment_manager.js';
 import * as Trace from '../../models/trace/trace.js';
 import * as PerfUI from '../../ui/legacy/components/perf_ui/perf_ui.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import type * as TimelineComponents from './components/components.js';
 import { type CountersModel } from './CountersGraph.js';
 import * as Overlays from './overlays/overlays.js';
-import { type Tab, type TimelineDetailsModel } from './TimelineDetailsView.js';
+import { type Tab, type TimelineDetailsModel, TimelineDetailsPane } from './TimelineDetailsView.js';
 import { TimelineFlameChartDataProvider } from './TimelineFlameChartDataProvider.js';
 import { TimelineFlameChartNetworkDataProvider } from './TimelineFlameChartNetworkDataProvider.js';
 import type { TimelineModeViewDelegate } from './TimelinePanel.js';
@@ -24,9 +24,6 @@ type TreeRowEvent = TimelineTreeView.EventTypes[TimelineTreeView.Events.TREE_ROW
 export interface ViewInput {
     mainFlameChart: PerfUI.FlameChart.FlameChart;
     networkFlameChart: PerfUI.FlameChart.FlameChart;
-    overlaysContainer: HTMLElement;
-    tooltipElement: HTMLElement;
-    delegate: TimelineModeViewDelegate;
     countersModel: CountersModel;
     detailsModel: TimelineDetailsModel;
     showMemoryGraph: boolean;
@@ -42,23 +39,32 @@ export interface ViewInput {
     onEventReferenceClick: (event: Trace.Types.Events.Event) => void;
     onTreeRowHovered: (data: TreeRowEvent) => void;
     onTreeRowClicked: (data: TreeRowEvent) => void;
+    delegate?: TimelineModeViewDelegate;
 }
 export interface ViewOutput {
     setDetailsSelection?: (selection: TimelineSelection | null) => Promise<void>;
     selectDetailsTab?: (tabName: Tab, node: Trace.Extras.TraceTree.Node | null) => void;
     revealEventInTreeView?: (event: Trace.Types.Events.Event | null) => void;
     setNetworkSidebarSize?: (size: number) => boolean;
+    mountOverlays?: (overlays: Overlays.Overlays.Overlays) => void;
 }
 export type View = (input: ViewInput, output: ViewOutput, target: HTMLElement) => void;
 export declare const DEFAULT_VIEW: View;
 declare const TimelineFlameChartViewBase: Common.ObjectWrapper.EventMixin<EventTypes, typeof UI.Widget.VBox>;
 export declare class TimelineFlameChartView extends TimelineFlameChartViewBase implements PerfUI.FlameChart.FlameChartDelegate, UI.SearchableView.Searchable {
     #private;
+    static readonly INJECT: readonly [typeof CommentManager.CommentManager.CommentManager];
     private mainDataProvider;
     private readonly mainFlameChart;
     private readonly networkFlameChart;
-    private get detailsView();
-    constructor(delegate: TimelineModeViewDelegate, commentManager: CommentManager.CommentManager.CommentManager, view?: View);
+    /**
+     * Accessed in Chromium web_tests.
+     * @internal
+     */
+    get detailsView(): TimelineDetailsPane | undefined;
+    constructor(element: HTMLElement | undefined, [commentManager]: UI.Widget.WidgetDependencies<typeof TimelineFlameChartView>, view?: View);
+    get delegate(): TimelineModeViewDelegate | undefined;
+    set delegate(delegate: TimelineModeViewDelegate | undefined);
     containingElement(): HTMLElement;
     dimThirdPartiesIfRequired(): void;
     setMarkers(parsedTrace: Trace.TraceModel.ParsedTrace | null): void;
@@ -116,7 +122,7 @@ export declare class TimelineFlameChartView extends TimelineFlameChartViewBase i
     willHide(): void;
     onDetach(): void;
     wasShown(): void;
-    performUpdate(): void;
+    performUpdate(): Promise<void>;
     updateCountersGraphToggle(showMemoryGraph: boolean): void;
     zoomEvent(event: Trace.Types.Events.Event): void;
     revealEvent(event: Trace.Types.Events.Event): void;

@@ -384,7 +384,7 @@ describeWithEnvironment('DeviceBoundSessionsView', () => {
         const targetWidget = new UI.Widget.VBox();
         targetWidget.element.style.width = '800px';
         targetWidget.element.style.height = '800px';
-        renderElementIntoDOM(targetWidget);
+        renderElementIntoDOM(targetWidget, { includeCommonStyles: true });
         Application.DeviceBoundSessionsView.DEFAULT_VIEW(viewInput, undefined, targetWidget.contentElement);
         await assertScreenshot('application/DeviceBoundSessionsView/session.png');
     });
@@ -414,7 +414,7 @@ describeWithEnvironment('DeviceBoundSessionsView', () => {
         const targetWidget = new UI.Widget.VBox();
         targetWidget.element.style.width = '800px';
         targetWidget.element.style.height = '400px';
-        renderElementIntoDOM(targetWidget);
+        renderElementIntoDOM(targetWidget, { includeCommonStyles: true });
         Application.DeviceBoundSessionsView.DEFAULT_VIEW(viewInput, undefined, targetWidget.contentElement);
         await assertScreenshot('application/DeviceBoundSessionsView/events.png');
     });
@@ -429,7 +429,7 @@ describeWithEnvironment('DeviceBoundSessionsView', () => {
         const targetWidget = new UI.Widget.VBox();
         targetWidget.element.style.width = '800px';
         targetWidget.element.style.height = '850px';
-        renderElementIntoDOM(targetWidget);
+        renderElementIntoDOM(targetWidget, { includeCommonStyles: true });
         Application.DeviceBoundSessionsView.DEFAULT_VIEW(viewInput, undefined, targetWidget.contentElement);
         await assertScreenshot('application/DeviceBoundSessionsView/session_and_events.png');
     });
@@ -442,7 +442,7 @@ describeWithEnvironment('DeviceBoundSessionsView', () => {
         const targetWidget = new UI.Widget.VBox();
         targetWidget.element.style.width = '300px';
         targetWidget.element.style.height = '300px';
-        renderElementIntoDOM(targetWidget);
+        renderElementIntoDOM(targetWidget, { includeCommonStyles: true });
         Application.DeviceBoundSessionsView.DEFAULT_VIEW(viewInput, undefined, targetWidget.contentElement);
         await assertScreenshot('application/DeviceBoundSessionsView/default_view.png');
     });
@@ -459,7 +459,7 @@ describeWithEnvironment('DeviceBoundSessionsView', () => {
         const targetWidget = new UI.Widget.VBox();
         targetWidget.element.style.width = '800px';
         targetWidget.element.style.height = '800px';
-        renderElementIntoDOM(targetWidget);
+        renderElementIntoDOM(targetWidget, { includeCommonStyles: true });
         Application.DeviceBoundSessionsView.DEFAULT_VIEW(viewInput, undefined, targetWidget.contentElement);
         await assertScreenshot(`application/DeviceBoundSessionsView/session_and_events_and_event_details.png`);
     });

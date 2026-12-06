@@ -309,7 +309,8 @@ var accessibilityNode_css_default = `/*
  * found in the LICENSE file.
  */
 
-.widget.ax-subpane {
+@scope to (devtools-widget > *) {
+:scope.widget.ax-subpane {
   overflow-x: hidden;
   user-select: text;
 }
@@ -318,7 +319,7 @@ var accessibilityNode_css_default = `/*
   padding: var(--sys-size-4);
 }
 
-.ax-ignored-node-pane {
+:scope.ax-ignored-node-pane {
   flex: none;
 }
 
@@ -395,6 +396,7 @@ span.ax-value-undefined {
   .tree-outline-disclosure:hover li.parent::before {
     background-color: ButtonText;
   }
+}
 }
 
 /*# sourceURL=${import.meta.resolve("./accessibilityNode.css")} */`;
@@ -1815,10 +1817,9 @@ var AccessibilityAnnouncementRecordingListView = class _AccessibilityAnnouncemen
 var AccessibilityNodeView_exports = {};
 __export(AccessibilityNodeView_exports, {
   AXNodeSubPane: () => AXNodeSubPane,
+  DEFAULT_VIEW: () => DEFAULT_VIEW3,
   StringProperties: () => StringProperties,
-  TypeStyles: () => TypeStyles,
-  renderExposedView: () => renderExposedView,
-  renderIgnoredView: () => renderIgnoredView
+  TypeStyles: () => TypeStyles
 });
 import "../../ui/kit/kit.js";
 import * as Common3 from "../../core/common/common.js";
@@ -2759,6 +2760,7 @@ var Emulation;
   let SetDeviceMetricsOverrideRequestScrollbarType;
   ((SetDeviceMetricsOverrideRequestScrollbarType2) => {
     SetDeviceMetricsOverrideRequestScrollbarType2["Overlay"] = "overlay";
+    SetDeviceMetricsOverrideRequestScrollbarType2["Classic"] = "classic";
     SetDeviceMetricsOverrideRequestScrollbarType2["Default"] = "default";
   })(SetDeviceMetricsOverrideRequestScrollbarType = Emulation2.SetDeviceMetricsOverrideRequestScrollbarType || (Emulation2.SetDeviceMetricsOverrideRequestScrollbarType = {}));
   let SetDeviceMetricsOverrideRequestViewportMeta;
@@ -3410,7 +3412,6 @@ var Network;
     DeviceBoundSessionFetchResult2["FailedToUnwrapKey"] = "FailedToUnwrapKey";
     DeviceBoundSessionFetchResult2["SessionDeletedDuringRefresh"] = "SessionDeletedDuringRefresh";
     DeviceBoundSessionFetchResult2["CrossOriginRegistrationSiteNotIncluded"] = "CrossOriginRegistrationSiteNotIncluded";
-    DeviceBoundSessionFetchResult2["InvalidPreProvisionedKeyInitiatorMissing"] = "InvalidPreProvisionedKeyInitiatorMissing";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyAccessNotGranted"] = "PreProvisionedKeyAccessNotGranted";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyNotFound"] = "PreProvisionedKeyNotFound";
     DeviceBoundSessionFetchResult2["AttestationCertificationError"] = "AttestationCertificationError";
@@ -5748,70 +5749,101 @@ function renderIgnoredReasonTreeElement(property, roleName, resolvedNodes, onRev
   return html3`<li role="treeitem" ?toggle-on-click=${true} selectable="false"
       ?open=${expanded && children.length > 0}>${reasonTemplate}${inline}${children.length > 0 ? html3`<ul role="group">${children}</ul>` : nothing2}</li>`;
 }
-function renderIgnoredView(input) {
-  return html3`
-    <devtools-widget
-      ${widget2(UI4.EmptyWidget.EmptyWidget, { text: i18nString3(UIStrings4.accessibilityNodeNotExposed) })}
-      class="ax-ignored-info info-message-overflow"></devtools-widget>
-    ${input.ignoredReasons.length > 0 ? html3`
-      <devtools-tree
-        hide-overflow
-        .template=${html3`
-          <style>${accessibilityNode_css_default}</style>
-          <style>${accessibilityProperties_css_default}</style>
-          <style>${objectValue_css_default}</style>
-          <ul role="tree">
-            ${repeat(
-    input.ignoredReasons,
-    (property, index) => `${property.name}:${index}`,
-    (property) => renderIgnoredReasonTreeElement(
-      property,
-      input.roleName,
-      input.resolvedNodes,
-      input.onRevealNode
-    )
-  )}
-          </ul>
-        `}></devtools-tree>` : nothing2}`;
+function renderViewContent(input) {
+  switch (input.state) {
+    case "no-node":
+      return html3`
+        <devtools-widget
+          ${widget2(UI4.EmptyWidget.EmptyWidget, { text: i18nString3(UIStrings4.noAccessibilityNode) })}
+          class="gray-info-message info-message-overflow"></devtools-widget>
+      `;
+    case "ignored":
+      return html3`
+        <devtools-widget
+          ${widget2(UI4.EmptyWidget.EmptyWidget, { text: i18nString3(UIStrings4.accessibilityNodeNotExposed) })}
+          class="ax-ignored-info info-message-overflow"></devtools-widget>
+        ${input.ignoredReasons.length > 0 ? html3`
+          <devtools-tree
+            hide-overflow
+            .template=${html3`
+              <style>${accessibilityNode_css_default}</style>
+              <style>${accessibilityProperties_css_default}</style>
+              <style>${objectValue_css_default}</style>
+              <ul role="tree">
+                ${repeat(
+        input.ignoredReasons,
+        (property, index) => `${property.name}:${index}`,
+        (property) => renderIgnoredReasonTreeElement(
+          property,
+          input.roleName,
+          input.resolvedNodes,
+          input.onRevealNode
+        )
+      )}
+              </ul>
+            `}></devtools-tree>` : nothing2}
+      `;
+    case "exposed":
+      return html3`
+        <devtools-tree
+          hide-overflow
+          .template=${html3`
+            <style>${accessibilityNode_css_default}</style>
+            <style>${accessibilityProperties_css_default}</style>
+            <style>${objectValue_css_default}</style>
+            <ul role="tree">
+              ${repeat(
+        input.properties,
+        (property) => property.name,
+        (property, index) => renderPropertyTreeElement(
+          property,
+          index,
+          input.resolvedNodes,
+          input.onRevealNode
+        )
+      )}
+            </ul>
+          `}></devtools-tree>
+      `;
+    default:
+      Platform2.assertNever(input, `Unknown ViewInput state: ${JSON.stringify(input)}`);
+  }
 }
-function renderExposedView(input) {
-  return html3`
-    <devtools-tree
-      hide-overflow
-      .template=${html3`
+var DEFAULT_VIEW3 = (input, _output, target) => {
+  render3(
+    html3`
         <style>${accessibilityNode_css_default}</style>
         <style>${accessibilityProperties_css_default}</style>
-        <style>${objectValue_css_default}</style>
-        <ul role="tree">
-          ${repeat(
-    input.properties,
-    (property) => property.name,
-    (property, index) => renderPropertyTreeElement(
-      property,
-      index,
-      input.resolvedNodes,
-      input.onRevealNode
-    )
-  )}
-        </ul>
-      `}></devtools-tree>`;
-}
+        ${renderViewContent(input)}
+      `,
+    target,
+    {
+      container: {
+        classes: [
+          "ax-subpane",
+          "accessibility-computed",
+          ...input.state === "no-node" || input.state === "ignored" ? ["ax-ignored-node-pane"] : []
+        ],
+        attributes: {
+          jslog: `${VisualLogging2.section("computed-properties")}`
+        }
+      }
+    }
+  );
+};
 var AXNodeSubPane = class extends AccessibilitySubPane {
-  noNodeInfo;
-  #declarativeContainer = document.createElement("div");
+  #view;
   #resolvedNodes = /* @__PURE__ */ new Map();
-  constructor(element) {
+  constructor(element, view = DEFAULT_VIEW3) {
     super(element, {
       title: i18nString3(UIStrings4.computedProperties),
-      viewId: "computed-properties",
-      jslog: `${VisualLogging2.section("computed-properties")}`
+      viewId: "computed-properties"
     });
-    this.registerRequiredCSS(accessibilityNode_css_default);
-    this.contentElement.classList.add("ax-subpane");
-    this.noNodeInfo = this.createInfo(i18nString3(UIStrings4.noAccessibilityNode));
-    this.#declarativeContainer.style.display = "contents";
-    this.contentElement.appendChild(this.#declarativeContainer);
-    this.element.classList.add("accessibility-computed");
+    this.#view = view;
+  }
+  wasShown() {
+    super.wasShown();
+    this.requestUpdate();
   }
   setAXNode(axNode) {
     if (this.axNode === axNode) {
@@ -5822,8 +5854,6 @@ var AXNodeSubPane = class extends AccessibilitySubPane {
     if (axNode) {
       this.#resolveRelatedNodes(axNode);
     }
-    this.element.classList.toggle("ax-ignored-node-pane", !axNode || axNode.ignored());
-    this.noNodeInfo.element.classList.toggle("hidden", Boolean(axNode));
     this.requestUpdate();
   }
   setNode(node) {
@@ -5832,6 +5862,7 @@ var AXNodeSubPane = class extends AccessibilitySubPane {
     }
     super.setNode(node);
     this.setAXNode(null);
+    this.requestUpdate();
   }
   #resolveRelatedNodes(axNode) {
     const backendNodeIds = /* @__PURE__ */ new Set();
@@ -5890,19 +5921,21 @@ var AXNodeSubPane = class extends AccessibilitySubPane {
   performUpdate() {
     const axNode = this.axNode;
     if (!axNode) {
-      render3(nothing2, this.#declarativeContainer);
+      this.#view({ state: "no-node" }, void 0, this.contentElement);
       return;
     }
     if (axNode.ignored()) {
       const ignoredReasons = axNode.ignoredReasons() ?? [];
-      render3(
-        renderIgnoredView({
+      this.#view(
+        {
+          state: "ignored",
           roleName: String(axNode.role()?.value || ""),
           ignoredReasons,
           resolvedNodes: new Map(this.#resolvedNodes),
           onRevealNode: this.#onRevealNode
-        }),
-        this.#declarativeContainer
+        },
+        void 0,
+        this.contentElement
       );
       return;
     }
@@ -5914,13 +5947,15 @@ var AXNodeSubPane = class extends AccessibilitySubPane {
     for (const property of axNode.properties() ?? []) {
       properties.push(property);
     }
-    render3(
-      renderExposedView({
+    this.#view(
+      {
+        state: "exposed",
         properties,
         resolvedNodes: new Map(this.#resolvedNodes),
         onRevealNode: this.#onRevealNode
-      }),
-      this.#declarativeContainer
+      },
+      void 0,
+      this.contentElement
     );
   }
 };
@@ -5950,7 +5985,7 @@ var StringProperties = /* @__PURE__ */ new Set([
 var AccessibilitySidebarView_exports = {};
 __export(AccessibilitySidebarView_exports, {
   AccessibilitySidebarView: () => AccessibilitySidebarView,
-  DEFAULT_VIEW: () => DEFAULT_VIEW5
+  DEFAULT_VIEW: () => DEFAULT_VIEW6
 });
 import "../../ui/components/switch/switch.js";
 import * as i18n13 from "../../core/i18n/i18n.js";
@@ -5967,6 +6002,10 @@ var accessibilitySidebarView_css_default = `/*
  */
 
 @scope to (devtools-widget > *) {
+  :scope {
+    --override-expandable-section-focus-background-color: var(--sys-color-tonal-container);
+  }
+
   .accessibility-toggle-container {
     padding: var(--sys-size-6) 18px;
     border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
@@ -5979,7 +6018,7 @@ var accessibilitySidebarView_css_default = `/*
 var ARIAAttributesView_exports = {};
 __export(ARIAAttributesView_exports, {
   ARIAAttributesPane: () => ARIAAttributesPane,
-  DEFAULT_VIEW: () => DEFAULT_VIEW3
+  DEFAULT_VIEW: () => DEFAULT_VIEW4
 });
 import * as i18n9 from "../../core/i18n/i18n.js";
 import * as Platform3 from "../../core/platform/platform.js";
@@ -8710,7 +8749,7 @@ var str_5 = i18n9.i18n.registerUIStrings("panels/accessibility/ARIAAttributesVie
 var i18nString4 = i18n9.i18n.getLocalizedString.bind(void 0, str_5);
 var { render: render4, html: html4 } = Lit3;
 var { widget: widget3 } = UI5.Widget;
-var DEFAULT_VIEW3 = (input, output, target) => {
+var DEFAULT_VIEW4 = (input, output, target) => {
   const MAX_CONTENT_LENGTH2 = 1e4;
   const onStartEditing = (attribute, e) => {
     e.consume(true);
@@ -8773,7 +8812,7 @@ var DEFAULT_VIEW3 = (input, output, target) => {
 var ARIAAttributesPane = class extends AccessibilitySubPane {
   #view;
   #attributeBeingEdited = null;
-  constructor(element, view = DEFAULT_VIEW3) {
+  constructor(element, view = DEFAULT_VIEW4) {
     super(element, {
       title: i18nString4(UIStrings5.ariaAttributes),
       viewId: "aria-attributes",
@@ -8854,7 +8893,7 @@ var UIStrings6 = {
 var str_6 = i18n11.i18n.registerUIStrings("panels/accessibility/SourceOrderView.ts", UIStrings6);
 var i18nString5 = i18n11.i18n.getLocalizedString.bind(void 0, str_6);
 var MAX_CHILD_ELEMENTS_THRESHOLD = 300;
-var DEFAULT_VIEW4 = (input, _output, target) => {
+var DEFAULT_VIEW5 = (input, _output, target) => {
   function onShowSourceOrderChanged(event) {
     const checkbox = event.currentTarget;
     input.onShowSourceOrderChanged(checkbox.checked);
@@ -8885,7 +8924,7 @@ var SourceOrderPane = class extends AccessibilitySubPane {
   #childCount = 0;
   #showSourceOrder = void 0;
   #view;
-  constructor(element, view = DEFAULT_VIEW4) {
+  constructor(element, view = DEFAULT_VIEW5) {
     super(element, {
       title: i18nString5(UIStrings6.sourceOrderViewer),
       viewId: "source-order-viewer",
@@ -8954,7 +8993,7 @@ var UIStrings7 = {
 };
 var str_7 = i18n13.i18n.registerUIStrings("panels/accessibility/AccessibilitySidebarView.ts", UIStrings7);
 var i18nString6 = i18n13.i18n.getLocalizedString.bind(void 0, str_7);
-var DEFAULT_VIEW5 = (input, _output, target) => {
+var DEFAULT_VIEW6 = (input, _output, target) => {
   render6(
     html6`
       <style>${accessibilitySidebarView_css_default}</style>
@@ -8994,7 +9033,7 @@ var AccessibilitySidebarView = class _AccessibilitySidebarView extends UI6.Widge
   #showAriaSubPane = true;
   skipNextPullNode;
   toggleAction;
-  constructor(view = DEFAULT_VIEW5) {
+  constructor(view = DEFAULT_VIEW6) {
     super();
     this.#view = view;
     this.#node = null;

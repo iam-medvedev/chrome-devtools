@@ -40,7 +40,7 @@ describe('ChangeManager', () => {
         return cssModel;
     }
     it('can register a change', async () => {
-        const changeManager = new AiAssistanceModel.ChangeManager.ChangeManager();
+        const changeManager = new AiAssistanceModel.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager));
         const cssModel = createModel();
         await changeManager.addChange(cssModel, frameId, {
             groupId: agentId,
@@ -54,7 +54,7 @@ describe('ChangeManager', () => {
         assert.deepEqual(cssModel.setStyleSheetText.lastCall.args, ['1', '.ai-style-change-1 {\n  div& {\n    color: blue;\n  }\n}', true]);
     });
     it('can merge multiple changes with same className', async () => {
-        const changeManager = new AiAssistanceModel.ChangeManager.ChangeManager();
+        const changeManager = new AiAssistanceModel.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager));
         const cssModel = createModel();
         await changeManager.addChange(cssModel, frameId, {
             groupId: agentId,
@@ -78,7 +78,7 @@ describe('ChangeManager', () => {
         assert.deepEqual(cssModel.setStyleSheetText.lastCall.args, ['1', '.ai-style-change-1 {\n  div& {\n    color: green;\n  }\n}', true]);
     });
     it('can register multiple changes with the same selector', async () => {
-        const changeManager = new AiAssistanceModel.ChangeManager.ChangeManager();
+        const changeManager = new AiAssistanceModel.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager));
         const cssModel = createModel();
         await changeManager.addChange(cssModel, frameId, {
             groupId: agentId,
@@ -104,7 +104,7 @@ describe('ChangeManager', () => {
         ]);
     });
     it('creates a stylesheet per frame', async () => {
-        const changeManager = new AiAssistanceModel.ChangeManager.ChangeManager();
+        const changeManager = new AiAssistanceModel.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager));
         const cssModel = createModel();
         await changeManager.addChange(cssModel, frameId, {
             groupId: agentId,
@@ -128,7 +128,7 @@ describe('ChangeManager', () => {
         assert.deepEqual(cssModel.setStyleSheetText.lastCall.args, ['2', '.ai-style-change-2 {\n  div& {\n    color: green;\n  }\n}', true]);
     });
     it('can clear changes', async () => {
-        const changeManager = new AiAssistanceModel.ChangeManager.ChangeManager();
+        const changeManager = new AiAssistanceModel.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager));
         let cssModel = createModel();
         await changeManager.addChange(cssModel, frameId, {
             groupId: agentId,

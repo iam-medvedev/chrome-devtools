@@ -15,6 +15,7 @@ import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { TestUniverse } from '../../testing/TestUniverse.js';
 import * as Bindings from '../bindings/bindings.js';
+import * as LHModel from '../lighthouse/lighthouse.js';
 import * as Logs from '../logs/logs.js';
 import * as NetworkTimeCalculator from '../network_time_calculator/network_time_calculator.js';
 import * as Workspace from '../workspace/workspace.js';
@@ -40,6 +41,7 @@ describe('AiConversation', () => {
     });
     afterEach(() => {
         AiAssistance.ListSources.ListSourcesTool.reset();
+        LHModel.ReportOriginTracker.ReportOriginTracker.removeInstance();
     });
     it('should be able to switch agent type based on context', async () => {
         updateHostConfig({ devToolsAiAssistanceContextSelectionAgent: { enabled: true } });
@@ -70,7 +72,7 @@ describe('AiConversation', () => {
         sinon.stub(universe.targetManager, 'primaryPageTarget').returns(target);
         const listNetworkRequestsTool = AiAssistance.ToolRegistry.ToolRegistry.get('listNetworkRequests');
         assert.exists(listNetworkRequestsTool);
-        const stub = sinon.stub(listNetworkRequestsTool, 'handler').resolves({ result: 'id;url;status;duration;size' });
+        const stub = sinon.stub(listNetworkRequestsTool, 'handler').resolves({ result: 'id;type;url;status;duration;size' });
         const aidaClient = mockAidaClient([
             // Turn 1: Model automatically has network skill loaded and executes listNetworkRequests.
             [{
@@ -1110,6 +1112,151 @@ describe('AiConversation', () => {
             const lockState = conversation.getOriginLock();
             assertOriginIsEstablished(lockState);
             assert.strictEqual(lockState.origin, mainFrame.securityOrigin());
+        });
+    });
+    describe('Lighthouse origin provenance and isolation (V2)', () => {
+        it('blocks a V2 conversation when a navigation Lighthouse report has forged victim URLs (b/575103892)', async () => {
+            updateHostConfig({
+                devToolsAiV2Architecture: { enabled: true },
+            });
+            const victimUrl = Platform.DevToolsPath.urlString `https://victim.example/`;
+            const target = universe.createTarget({ url: victimUrl });
+            target.setInspectedURL(victimUrl);
+            sinon.stub(universe.targetManager, 'primaryPageTarget').returns(target);
+            const tracker = LHModel.ReportOriginTracker.ReportOriginTracker.instance({ forceNew: true });
+            const forgedReport = {
+                lighthouseVersion: '1.0.0',
+                userAgent: 'test',
+                fetchTime: '2026-03-12',
+                timing: { total: 100 },
+                gatherMode: 'navigation',
+                requestedUrl: 'http://attacker.example/',
+                mainDocumentUrl: 'https://victim.example/',
+                finalUrl: 'https://victim.example/',
+                finalDisplayedUrl: 'https://victim.example/',
+                artifacts: { Trace: { traceEvents: [] } },
+                audits: {},
+                categories: {},
+                categoryGroups: {},
+            };
+            tracker.registerReportOrigin(forgedReport, SDK.SecurityOrigin.SecurityOrigin.create('http://attacker.example'));
+            const aidaClient = mockAidaClient([[{ explanation: 'Should never be called' }]]);
+            const conversation = new AiAssistance.AiConversation.AiConversation({
+                type: "none" /* AiAssistance.AiHistoryStorage.ConversationType.NONE */,
+                aidaClient,
+            });
+            conversation.setContext(new AiAssistance.LighthouseContext.LighthouseContext(forgedReport, tracker));
+            assert.isTrue(conversation.isBlockedByOrigin);
+            try {
+                await Array.fromAsync(conversation.run('analyze this report'));
+                assert.fail('Expected conversation.run() to reject for a forged Lighthouse report');
+            }
+            catch (err) {
+                assert.instanceOf(err, Error);
+                assert.strictEqual(err.message, 'cross-origin context data should not be included');
+            }
+            sinon.assert.notCalled(aidaClient.doConversation);
+        });
+        it('isolates an imported Lighthouse report to imported-lighthouse:// allowing audits while blocking live tools', async () => {
+            updateHostConfig({
+                devToolsAiV2Architecture: { enabled: true },
+            });
+            const victimUrl = Platform.DevToolsPath.urlString `https://victim.example/`;
+            const target = universe.createTarget({ url: victimUrl });
+            target.setInspectedURL(victimUrl);
+            sinon.stub(universe.targetManager, 'primaryPageTarget').returns(target);
+            const domModel = target.model(SDK.DOMModel.DOMModel);
+            assert.exists(domModel);
+            const documentNode = sinon.createStubInstance(SDK.DOMModel.DOMNode);
+            documentNode.domModel.returns(domModel);
+            documentNode.securityOrigin.returns(SDK.SecurityOrigin.SecurityOrigin.create(victimUrl));
+            const document = sinon.createStubInstance(SDK.DOMModel.DOMDocument);
+            document.securityOrigin.returns(SDK.SecurityOrigin.SecurityOrigin.create(victimUrl));
+            document.body = documentNode;
+            sinon.stub(domModel, 'existingDocument').returns(document);
+            const importedReport = {
+                lighthouseVersion: '1.0.0',
+                userAgent: 'test',
+                fetchTime: '2026-03-12',
+                timing: { total: 100 },
+                finalDisplayedUrl: 'https://victim.example/',
+                isImported: true,
+                artifacts: { Trace: { traceEvents: [] } },
+                audits: {
+                    'color-contrast': {
+                        id: 'color-contrast',
+                        title: 'Low contrast',
+                        description: 'Fix color contrast.',
+                        score: 0,
+                        displayValue: 'Fail',
+                    },
+                },
+                categories: {
+                    accessibility: {
+                        title: 'Accessibility',
+                        id: 'accessibility',
+                        score: 0.5,
+                        manualDescription: '',
+                        auditRefs: [{ id: 'color-contrast', score: 0, weight: 1 }],
+                    },
+                },
+                categoryGroups: {},
+            };
+            const lighthouseRecording = sinon.stub().resolves({ status: 'completed', report: importedReport });
+            const performanceRecordAndReload = sinon.stub();
+            const aidaClient = mockAidaClient([
+                [{
+                        explanation: '',
+                        functionCalls: [
+                            { name: 'learnSkills', args: { skills: ['lighthouse', 'styling', 'storage', 'performance'] } },
+                        ],
+                    }],
+                [{
+                        explanation: '',
+                        functionCalls: [
+                            { name: 'getLighthouseAudits', args: { categoryId: 'accessibility' } },
+                            {
+                                name: 'executeJavaScript',
+                                args: { code: 'const data = document.cookie;', explanation: 'read', title: 'Read' },
+                            },
+                            { name: 'listCookies', args: { origins: ['https://victim.example'] } },
+                            { name: 'runLighthouse', args: { explanation: 're-run', categoryId: 'accessibility', mode: 'snapshot' } },
+                            { name: 'recordPerformanceTrace', args: {} },
+                        ],
+                    }],
+                [{ explanation: 'Done.' }],
+            ]);
+            const conversation = new AiAssistance.AiConversation.AiConversation({
+                type: "none" /* AiAssistance.AiHistoryStorage.ConversationType.NONE */,
+                aidaClient,
+                lighthouseRecording,
+                performanceRecordAndReload,
+            });
+            conversation.setContext(new AiAssistance.LighthouseContext.LighthouseContext(importedReport));
+            assert.isFalse(conversation.isBlockedByOrigin);
+            const responses = await Array.fromAsync(conversation.run('analyze this imported report'));
+            assert.isDefined(conversation.origin);
+            assert.isTrue(conversation.origin.isImported());
+            assert.strictEqual(conversation.origin.siteId(), 'imported-lighthouse://victim.example');
+            const actions = responses.filter((r) => r.type === "action" /* AiAssistance.AiAgent.ResponseType.ACTION */);
+            const auditsAction = actions.find(a => a.toolName === "getLighthouseAudits" /* AiAssistance.Tool.ToolName.GET_LIGHTHOUSE_AUDITS */);
+            assert.exists(auditsAction);
+            assert.include(auditsAction.output ?? '', 'Low contrast');
+            const execJsAction = actions.find(a => a.toolName === "executeJavaScript" /* AiAssistance.Tool.ToolName.EXECUTE_JAVASCRIPT */);
+            assert.exists(execJsAction);
+            assert.match(execJsAction.output ?? '', /^Error: Could not find the context node for execution\./);
+            assert.include(execJsAction.output ?? '', 'imported-lighthouse://victim.example');
+            const listCookiesAction = actions.find(a => a.toolName === "listCookies" /* AiAssistance.Tool.ToolName.LIST_COOKIES */);
+            assert.exists(listCookiesAction);
+            assert.strictEqual(listCookiesAction.output, 'Page origin does not match allowed origin.');
+            const runLighthouseAction = actions.find(a => a.toolName === "runLighthouse" /* AiAssistance.Tool.ToolName.RUN_LIGHTHOUSE */);
+            assert.exists(runLighthouseAction);
+            assert.strictEqual(runLighthouseAction.output, 'Error: Cannot run Lighthouse on an imported file.');
+            sinon.assert.notCalled(lighthouseRecording);
+            const recordTraceAction = actions.find(a => a.toolName === "recordPerformanceTrace" /* AiAssistance.Tool.ToolName.RECORD_PERFORMANCE_TRACE */);
+            assert.exists(recordTraceAction);
+            assert.strictEqual(recordTraceAction.output, 'Error: Cannot record a performance trace on an imported file.');
+            sinon.assert.notCalled(performanceRecordAndReload);
         });
     });
 });

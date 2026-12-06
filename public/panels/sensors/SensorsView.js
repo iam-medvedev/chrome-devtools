@@ -528,21 +528,24 @@ const DEFAULT_VIEW = (input, output, target) => {
       </section>
       <div class="panel-section-separator"></div>
       <div class="touch-section">
-        ${SettingsUI.SettingsUI.renderControlForSetting(input.touchSetting, i18nString(UIStrings.forcesTouchInsteadOfClick))}
+        ${SettingsUI.SettingsUI.renderControlForSetting(input.touchSetting, { subtitle: i18nString(UIStrings.forcesTouchInsteadOfClick) })}
       </div>
       <div class="panel-section-separator"></div>
       <div class="idle-section">
-        ${SettingsUI.SettingsUI.renderControlForSetting(input.idleDetectionSetting, i18nString(UIStrings.forcesSelectedIdleStateEmulation))}
+        ${SettingsUI.SettingsUI.renderControlForSetting(input.idleDetectionSetting, { subtitle: i18nString(UIStrings.forcesSelectedIdleStateEmulation) })}
       </div>
       <div class="panel-section-separator"></div>
       ${widget(MobileThrottling.ThrottlingManager.HardwareConcurrencySelector)}
       <div class="panel-section-separator"></div>
       <div class="pressure-section">
-        ${SettingsUI.SettingsUI.renderControlForSetting(input.cpuPressureSetting, i18nString(UIStrings.forcesSelectedPressureStateEmulation))}
+        ${SettingsUI.SettingsUI.renderControlForSetting(input.cpuPressureSetting, { subtitle: i18nString(UIStrings.forcesSelectedPressureStateEmulation) })}
       </div>
       <div class="panel-section-separator"></div>
       <div class="cpu-performance-section">
-        ${SettingsUI.SettingsUI.renderSettingSelect(input.cpuPerformanceSetting, i18nString(UIStrings.forcesSelectedCpuPerformanceTierEmulation), false, new Map([['no-override', input.cpuPerformanceNoOverrideLabel]]))}
+        ${SettingsUI.SettingsUI.renderSettingSelect(input.cpuPerformanceSetting, {
+        subtitle: i18nString(UIStrings.forcesSelectedCpuPerformanceTierEmulation),
+        optionTextOverrides: new Map([['no-override', input.cpuPerformanceNoOverrideLabel]]),
+    })}
       </div>
       <div class="panel-section-separator"></div>
     </div>`, target, {

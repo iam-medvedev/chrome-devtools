@@ -4,7 +4,6 @@
 import { assert } from 'chai';
 import { describe, it } from '../../../test/api/mocha-interface.js';
 import * as SDK from '../../core/sdk/sdk.js';
-import * as Formatter from '../formatter/formatter.js';
 import * as Workspace from './workspace.js';
 /**
  * Formats the call stack, including async call frames, like the Sources panel does and marks the
@@ -106,9 +105,6 @@ describe('IgnoreListManager API Test', () => {
             if (debuggerModel.isPaused()) {
                 debuggerModel.resume();
             }
-            // Resolving the original function names of the paused call frames starts a formatter worker, which would
-            // otherwise keep the test runner alive.
-            Formatter.FormatterWorkerPool.FormatterWorkerPool.removeInstance();
         }
     });
 });

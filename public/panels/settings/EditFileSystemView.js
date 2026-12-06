@@ -159,14 +159,14 @@ export class EditFileSystemView extends UI.Widget.VBox {
         this.requestUpdate();
     }
     #onCancel() {
-        if (!this.isShowing() || this.#editingIndex === null) {
+        if (this.isHidden() || this.#editingIndex === null) {
             return;
         }
         this.#editingIndex = null;
         this.requestUpdate();
     }
     #onCommit(index, rawValue) {
-        if (!this.isShowing() || this.#editingIndex === null) {
+        if (this.isHidden() || this.#editingIndex === null) {
             return;
         }
         const isNew = index === this.#excludedFolders.length;

@@ -17,7 +17,8 @@
       "ES2024.Promise",
       "ESNext.Iterator",
       "ESNext.Collection",
-      "ESNext.Array"
+      "ESNext.Array",
+      "ESNext.Disposable"
     ],
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -47,6 +48,7 @@
   },
   "files": [
     "../../../../../front_end/testing/ConsoleHelpers.test.ts",
+    "../../../../../front_end/testing/DOMHelpers.test.ts",
     "../../../../../front_end/testing/MockCDPConnection.test.ts",
     "../../../../../front_end/testing/MockScopeChain.test.ts",
     "../../../../../front_end/testing/MutationHelpers.test.ts",

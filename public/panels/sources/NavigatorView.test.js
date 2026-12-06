@@ -9,7 +9,6 @@ import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
 import * as Bindings from '../../models/bindings/bindings.js';
-import * as Breakpoints from '../../models/breakpoints/breakpoints.js';
 import * as Persistence from '../../models/persistence/persistence.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
@@ -43,21 +42,13 @@ describeWithEnvironment('NavigatorView', () => {
         const resourceMapping = new Bindings.ResourceMapping.ResourceMapping(targetManager, workspace);
         Bindings.CSSWorkspaceBinding.CSSWorkspaceBinding.instance({ forceNew: true, resourceMapping, targetManager });
         const ignoreListManager = Workspace.IgnoreListManager.IgnoreListManager.instance({ forceNew: true });
-        const debuggerWorkspaceBinding = Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance({
+        Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance({
             forceNew: true,
             resourceMapping,
             targetManager,
             ignoreListManager,
             workspace,
         });
-        const breakpointManager = Breakpoints.BreakpointManager.BreakpointManager.instance({
-            forceNew: true,
-            targetManager,
-            workspace,
-            debuggerWorkspaceBinding,
-            settings: Common.Settings.Settings.instance(),
-        });
-        Persistence.Persistence.PersistenceImpl.instance({ forceNew: true, workspace, breakpointManager });
         Persistence.NetworkPersistenceManager.NetworkPersistenceManager.instance({ forceNew: true, workspace });
         networkProjectManager = new Bindings.NetworkProject.NetworkProjectManager();
     });
@@ -811,11 +802,10 @@ describeWithEnvironment('NavigatorView', () => {
         });
     });
     describe('authored and deployed grouping', () => {
-        afterEach(async () => {
+        afterEach(() => {
             Common.Settings.Settings.instance()
                 .resolve(SettingsUI.SourcesSettings.navigatorGroupByAuthoredSettingDescriptor)
                 .set(false);
-            await new Promise(resolve => setTimeout(resolve, 0));
         });
         it('groups source-mapped files under Authored and network files under Deployed', async () => {
             Common.Settings.Settings.instance()
@@ -1644,12 +1634,11 @@ describeWithEnvironment('NavigatorView', () => {
             project.addUISourceCodeWithProvider(uiSourceCode, contentProvider, metadata, mimeType);
             return uiSourceCode;
         }
-        afterEach(async () => {
+        afterEach(() => {
             Common.Settings.Settings.instance()
                 .resolve(SettingsUI.SourcesSettings.navigatorGroupByAuthoredSettingDescriptor)
                 .set(false);
             Workspace.IgnoreListManager.IgnoreListManager.instance().enableIgnoreListing = false;
-            await new Promise(resolve => setTimeout(resolve, 0));
         });
         async function flushTreeUpdates(navigatorView) {
             navigatorView.contentElement.querySelector('devtools-tree')
@@ -2172,6 +2161,47 @@ describeWithEnvironment('NavigatorView', () => {
                 navigatorView.willHide();
             }
             sinon.assert.calledOnceWithExactly(mockTargetManager.unobserveTargets, navigatorView);
+        });
+        it('computes data-badge using injected persistence and networkPersistenceManager', async () => {
+            const mainFrame = await getMainFrame(target);
+            const { project, uiSourceCode } = addResourceAndUISourceCode(urlString `http://example.com/app.js`, mainFrame, '', 'text/javascript');
+            const { project: fileSystemProject, uiSourceCode: fileSystemUISourceCode } = createFileSystemUISourceCode({
+                url: urlString `file:///path/to/local.js`,
+                fileSystemPath: urlString `file:///path/to`,
+                mimeType: 'text/javascript',
+                content: '',
+            });
+            const mockPersistence = sinon.createStubInstance(Persistence.Persistence.PersistenceImpl);
+            const mockNetworkPersistenceManager = sinon.createStubInstance(Persistence.NetworkPersistenceManager.NetworkPersistenceManager);
+            mockPersistence.binding.returns(null);
+            mockNetworkPersistenceManager.project.returns(null);
+            mockNetworkPersistenceManager.isActiveHeaderOverrides.returns(false);
+            const navigatorView = new Sources.NavigatorView.NavigatorView(undefined, [
+                networkProjectManager,
+                workspace,
+                Workspace.IgnoreListManager.IgnoreListManager.instance(),
+                mockPersistence,
+                mockNetworkPersistenceManager,
+                target.targetManager(),
+                Common.Settings.Settings.instance(),
+            ]);
+            renderElementIntoDOM(navigatorView);
+            const node = new Sources.NavigatorView.NavigatorUISourceCodeTreeNode(navigatorView, uiSourceCode, mainFrame);
+            navigatorView.rootNode.appendChild(node);
+            const getBadge = () => getTreeElement(navigatorView, 'app.js')
+                .listItemElement.querySelector('.leading-icons')
+                ?.getAttribute('data-badge');
+            assert.strictEqual(getBadge(), 'none');
+            mockPersistence.binding.withArgs(uiSourceCode)
+                .returns(new Persistence.Persistence.PersistenceBinding(uiSourceCode, fileSystemUISourceCode));
+            assert.strictEqual(getBadge(), 'green');
+            mockNetworkPersistenceManager.project.returns(fileSystemProject);
+            assert.strictEqual(getBadge(), 'purple');
+            mockPersistence.binding.withArgs(uiSourceCode).returns(null);
+            mockNetworkPersistenceManager.isActiveHeaderOverrides.withArgs(uiSourceCode).returns(true);
+            assert.strictEqual(getBadge(), 'purple');
+            project.removeProject();
+            fileSystemProject.removeProject();
         });
     });
     describe('legacy web-test coverage scenarios', () => {

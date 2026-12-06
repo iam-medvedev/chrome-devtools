@@ -9,37 +9,75 @@ import type * as PerfUI from '../../ui/legacy/components/perf_ui/perf_ui.js';
 import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Lit from '../../ui/lit/lit.js';
-import { AllocationDataGrid, HeapSnapshotConstructorsDataGrid, HeapSnapshotContainmentDataGrid, HeapSnapshotDiffDataGrid, HeapSnapshotRetainmentDataGrid, type HeapSnapshotSortableDataGrid } from './HeapSnapshotDataGrids.js';
 import { type HeapSnapshotGridNode } from './HeapSnapshotGridNodes.js';
-import { HeapTimelineOverview, type IdsRangeChangedEvent, Samples } from './HeapTimelineOverview.js';
+import { type IdsRangeChangedEvent, Samples } from './HeapTimelineOverview.js';
 import { type DataDisplayDelegate, ProfileHeader, ProfileType } from './ProfileHeader.js';
 import type { ProfileTypeRegistry } from './ProfileTypeRegistry.js';
 interface NamedFilter {
     uiName: string;
     filterName: string;
 }
-export declare class HeapSnapshotView extends UI.View.SimpleView implements DataDisplayDelegate, UI.SearchableView.Searchable {
+export declare const enum PerspectiveType {
+    SUMMARY = "Summary",
+    COMPARISON = "Comparison",
+    CONTAINMENT = "Containment",
+    ALLOCATION = "Allocation",
+    STATISTICS = "Statistics"
+}
+export interface ViewInput {
+    heapProfilerModel: SDK.HeapProfilerModel.HeapProfilerModel | null;
+    dataDisplayDelegate: DataDisplayDelegate;
+    searchProvider: UI.SearchableView.Searchable;
+    searchTarget: UI.SearchableView.SearchTarget;
+    isHeapTimeline: boolean;
+    hasAllocationStacks: boolean;
+    perspectiveType: PerspectiveType;
+    overviewSamples: Samples;
+    overviewRunning: boolean;
+    allocationStackFrames: HeapSnapshotModel.HeapSnapshotModel.AllocationStackFrame[] | null | undefined;
+    statisticsTotal: number;
+    statisticsRecords: PerfUI.PieChart.Slice[];
+    onSelectNode: (node: DataGrid.DataGrid.DataGridNode<HeapSnapshotGridNode>) => void;
+    onSelectAllocationNode: (node: DataGrid.DataGrid.DataGridNode<HeapSnapshotGridNode>) => void;
+    onInspectedObjectChanged: (node: DataGrid.DataGrid.DataGridNode<HeapSnapshotGridNode>) => void;
+    onAggregatesReceived: (aggregates: {
+        count: number;
+        size: number;
+    }) => void;
+    onIdsRangeChanged: (range: IdsRangeChangedEvent) => void;
+    onScroll: () => void;
+}
+export interface ViewOutput {
+    connectToolbarControls?: (nameFilter: UI.Toolbar.ToolbarInput, resetRetainersButton: UI.Toolbar.ToolbarButton) => void;
+    resetRetainers?: () => Promise<void>;
+    hasSnapshot?: (perspectiveType: PerspectiveType) => boolean;
+    setDataSource?: (perspectiveType: PerspectiveType, snapshotProxy: HeapSnapshotModel.HeapSnapshotProxy.HeapSnapshotProxy) => Promise<void>;
+    setBaseDataSource?: (baseSnapshotProxy: HeapSnapshotModel.HeapSnapshotProxy.HeapSnapshotProxy) => void;
+    setConstructorSelectionRange?: (minId: number, maxId: number) => void;
+    applyConstructorFilter?: (profiles: HeapProfileHeader[], profileIndex: number, filterName: string | undefined) => void;
+    setAllocationNodeId?: (allocationNodeId: number) => void;
+    activateAllocationPerspective?: () => void;
+    setRetainersDataSource?: (dataSource: {
+        snapshot: HeapSnapshotModel.HeapSnapshotProxy.HeapSnapshotProxy;
+        snapshotNodeIndex: number;
+        snapshotNodeId: number | undefined;
+    } | null) => Promise<void>;
+    waitForContentShown?: (perspectiveType: PerspectiveType) => Promise<void>;
+    refreshVisibleData?: (perspectiveType: PerspectiveType) => void;
+    updateWidths?: (perspectiveType: PerspectiveType) => void;
+    getNodeFilter?: (perspectiveType: PerspectiveType) => HeapSnapshotModel.HeapSnapshotModel.NodeFilter | undefined;
+    revealObjectById?: (perspectiveType: PerspectiveType, snapshotObjectId: string) => Promise<HeapSnapshotGridNode | null>;
+    gridNodeFromRow?: (row: Node) => HeapSnapshotGridNode | null;
+    disposeGrids?: () => void;
+}
+export type View = (input: ViewInput, output: ViewOutput, target: HTMLElement) => void;
+export declare const DEFAULT_VIEW: View;
+export declare class HeapSnapshotView extends UI.View.SimpleView implements DataDisplayDelegate, UI.SearchableView.Searchable, UI.SearchableView.SearchTarget {
     #private;
     searchResults: number[];
     profile: HeapProfileHeader;
     readonly linkifier: Components.Linkifier.Linkifier;
     readonly parentDataDisplayDelegate: DataDisplayDelegate;
-    readonly searchableViewInternal: UI.SearchableView.SearchableView;
-    readonly splitWidget: UI.SplitWidget.SplitWidget;
-    readonly containmentDataGrid: HeapSnapshotContainmentDataGrid;
-    readonly containmentWidget: DataGrid.DataGrid.DataGridWidget<HeapSnapshotGridNode>;
-    readonly statisticsView: HeapSnapshotStatisticsView;
-    readonly constructorsDataGrid: HeapSnapshotConstructorsDataGrid;
-    readonly constructorsWidget: DataGrid.DataGrid.DataGridWidget<HeapSnapshotGridNode>;
-    readonly diffDataGrid: HeapSnapshotDiffDataGrid;
-    readonly diffWidget: DataGrid.DataGrid.DataGridWidget<HeapSnapshotGridNode>;
-    readonly allocationDataGrid: AllocationDataGrid | null;
-    readonly allocationWidget: DataGrid.DataGrid.DataGridWidget<HeapSnapshotGridNode> | undefined;
-    readonly allocationStackView: HeapAllocationStackView | undefined;
-    readonly tabbedPane: UI.TabbedPane.TabbedPane | undefined;
-    readonly retainmentDataGrid: HeapSnapshotRetainmentDataGrid;
-    readonly retainmentWidget: DataGrid.DataGrid.DataGridWidget<HeapSnapshotGridNode>;
-    readonly objectDetailsView: UI.Widget.VBox;
     readonly perspectives: Array<SummaryPerspective | ComparisonPerspective | ContainmentPerspective | AllocationPerspective | StatisticsPerspective>;
     readonly comparisonPerspective: ComparisonPerspective;
     readonly perspectiveSelect: UI.Toolbar.ToolbarComboBox;
@@ -51,26 +89,28 @@ export declare class HeapSnapshotView extends UI.View.SimpleView implements Data
     readonly popoverHelper: UI.PopoverHelper.PopoverHelper;
     currentPerspectiveIndex: number;
     currentPerspective: SummaryPerspective | ComparisonPerspective | ContainmentPerspective | AllocationPerspective | StatisticsPerspective;
-    dataGrid: HeapSnapshotSortableDataGrid | null;
     readonly searchThrottler: Common.Throttler.Throttler;
     baseProfile: HeapProfileHeader | null;
-    trackingOverviewGrid?: HeapTimelineOverview;
     currentSearchResultIndex: number;
     currentSearch?: HeapSnapshotModel.HeapSnapshotModel.SearchConfig;
     get currentQuery(): string | undefined;
     set currentQuery(value: string);
-    constructor(dataDisplayDelegate: DataDisplayDelegate, profile: HeapProfileHeader, registry: ProfileTypeRegistry);
+    constructor(dataDisplayDelegate: DataDisplayDelegate, profile: HeapProfileHeader, registry: ProfileTypeRegistry, view?: View);
+    wasShown(): void;
+    performUpdate(): void;
     createOverview(): void;
     onStopTracking(): void;
     onHeapStatsUpdate({ data: samples }: Common.EventTarget.EventTargetEvent<Samples>): void;
-    searchableView(): UI.SearchableView.SearchableView;
+    setSearchableView(view: UI.SearchableView.SearchResultsListener | null): void;
+    searchableView(): UI.SearchableView.SearchableView | null;
     showProfile(profile: ProfileHeader | null): UI.Widget.Widget | null;
     showObject(snapshotObjectId: string, perspectiveName: string): void;
     linkifyObject(nodeIndex: number): Promise<Element | null>;
     populate(): Promise<void>;
     retrieveStatistics(heapSnapshotProxy: HeapSnapshotModel.HeapSnapshotProxy.HeapSnapshotProxy): Promise<HeapSnapshotModel.HeapSnapshotModel.Statistics>;
     updateNativeContextFilters(heapSnapshotProxy: HeapSnapshotModel.HeapSnapshotProxy.HeapSnapshotProxy): Promise<void>;
-    onIdsRangeChanged(event: Common.EventTarget.EventTargetEvent<IdsRangeChangedEvent>): void;
+    onIdsRangeChanged({ minId, maxId }: IdsRangeChangedEvent): void;
+    applyOverviewSelectionRange(): void;
     updateFilterSummaryText(totals?: {
         count: number;
         size: number;
@@ -92,9 +132,10 @@ export declare class HeapSnapshotView extends UI.View.SimpleView implements Data
     static get alwaysAvailableFilters(): readonly NamedFilter[];
     changeFilter(): void;
     profiles(): HeapProfileHeader[];
-    selectionChanged(event: Common.EventTarget.EventTargetEvent<DataGrid.DataGrid.DataGridNode<HeapSnapshotGridNode>>): void;
-    onSelectAllocationNode(event: Common.EventTarget.EventTargetEvent<DataGrid.DataGrid.DataGridNode<HeapSnapshotGridNode>>): void;
-    inspectedObjectChanged(event: Common.EventTarget.EventTargetEvent<DataGrid.DataGrid.DataGridNode<HeapSnapshotGridNode>>): void;
+    selectionChanged(node: DataGrid.DataGrid.DataGridNode<HeapSnapshotGridNode>): void;
+    onSelectAllocationNode(node: DataGrid.DataGrid.DataGridNode<HeapSnapshotGridNode>): void;
+    activateAllocationPerspective(): void;
+    inspectedObjectChanged(selectedNode: DataGrid.DataGrid.DataGridNode<HeapSnapshotGridNode>): void;
     setSelectedNodeForDetailsView(nodeItem: HeapSnapshotGridNode | null): void;
     changePerspectiveAndWait(perspectiveTitle: string): Promise<void>;
     updateDataSourceAndView(): Promise<void>;
@@ -112,41 +153,37 @@ export declare class HeapSnapshotView extends UI.View.SimpleView implements Data
 }
 export declare class Perspective {
     readonly titleInternal: string;
-    constructor(title: string);
+    readonly type: PerspectiveType;
+    constructor(title: string, type: PerspectiveType);
     activate(_heapSnapshotView: HeapSnapshotView): void;
     deactivate(heapSnapshotView: HeapSnapshotView): void;
-    masterGrid(_heapSnapshotView: HeapSnapshotView): HeapSnapshotSortableDataGrid | null;
+    hasMasterGrid(): boolean;
     title(): string;
     supportsSearch(): boolean;
 }
 export declare class SummaryPerspective extends Perspective {
     constructor();
     activate(heapSnapshotView: HeapSnapshotView): void;
-    masterGrid(heapSnapshotView: HeapSnapshotView): HeapSnapshotSortableDataGrid;
+    hasMasterGrid(): boolean;
     supportsSearch(): boolean;
 }
 export declare class ComparisonPerspective extends Perspective {
     constructor();
     activate(heapSnapshotView: HeapSnapshotView): void;
-    masterGrid(heapSnapshotView: HeapSnapshotView): HeapSnapshotSortableDataGrid;
+    hasMasterGrid(): boolean;
     supportsSearch(): boolean;
 }
 export declare class ContainmentPerspective extends Perspective {
     constructor();
-    activate(heapSnapshotView: HeapSnapshotView): void;
-    masterGrid(heapSnapshotView: HeapSnapshotView): HeapSnapshotSortableDataGrid;
+    hasMasterGrid(): boolean;
 }
 export declare class AllocationPerspective extends Perspective {
-    readonly allocationSplitWidget: UI.SplitWidget.SplitWidget;
     constructor();
     activate(heapSnapshotView: HeapSnapshotView): void;
-    deactivate(heapSnapshotView: HeapSnapshotView): void;
-    masterGrid(heapSnapshotView: HeapSnapshotView): HeapSnapshotSortableDataGrid | null;
+    hasMasterGrid(): boolean;
 }
 export declare class StatisticsPerspective extends Perspective {
     constructor();
-    activate(heapSnapshotView: HeapSnapshotView): void;
-    masterGrid(_heapSnapshotView: HeapSnapshotView): HeapSnapshotSortableDataGrid | null;
 }
 declare const HeapSnapshotProfileTypeBase: Common.ObjectWrapper.EventMixin<HeapSnapshotProfileTypeEventTypes, typeof ProfileType>;
 export declare class HeapSnapshotProfileType extends HeapSnapshotProfileTypeBase implements SDK.TargetManager.SDKModelObserver<SDK.HeapProfilerModel.HeapProfilerModel> {

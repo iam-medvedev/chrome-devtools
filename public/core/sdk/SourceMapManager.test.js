@@ -381,7 +381,7 @@ describe('SourceMapManager', () => {
             await sourceMapCache.set(debugId, origin, origin, cachedMap);
             sourceMapManager.attachSourceMap(client, sourceURL, sourceMappingURL, "cdp" /* SDK.SourceMap.SourceMapProvenance.CDP */);
             const sourceMap = await sourceMapManager.sourceMapForClientPromise(client);
-            assert.isNotNull(sourceMap);
+            assert.exists(sourceMap);
             assert.deepEqual(sourceMap?.sourceURLs(), [urlString `http://localhost/cached.ts`]);
             assert.strictEqual(loadResourceSpy.callCount, 0, 'loadResource should not have been called');
         });
@@ -425,7 +425,7 @@ describe('SourceMapManager', () => {
             await sourceMapCache.set(debugId, cachedOrigin, cachedOrigin, cachedMap);
             sourceMapManager.attachSourceMap(client, sourceURL, sourceMappingURL, "cdp" /* SDK.SourceMap.SourceMapProvenance.CDP */);
             const sourceMap = await sourceMapManager.sourceMapForClientPromise(client);
-            assert.isNotNull(sourceMap);
+            assert.exists(sourceMap);
             assert.deepEqual(sourceMap?.sourceURLs(), [urlString `http://localhost/network.ts`]);
             assert.strictEqual(loadResourceSpy.callCount, 1, 'loadResource should have been called');
             const storedMap = await sourceMapCache.get(debugId, clientOrigin, cachedOrigin);
@@ -571,6 +571,10 @@ describe('SourceMapManager', () => {
                 url: urlString `https://victim.com/sandboxed.html`,
                 securityOrigin: 'null',
             });
+            const rawOpaqueFrame = await addChildFrame(target, {
+                url: urlString `https://victim.com/csp-sandboxed.html`,
+                securityOrigin: '://',
+            });
             const sourceMapManager = new SDK.SourceMapManager.SourceMapManager(target);
             const missingFrameClient = new MockClient(target, debugId, scriptUrl, null);
             sourceMapManager.attachSourceMap(missingFrameClient, sourceURL, sourceMappingURL, "cdp" /* SDK.SourceMap.SourceMapProvenance.CDP */);
@@ -586,6 +590,11 @@ describe('SourceMapManager', () => {
             sourceMapManager.attachSourceMap(opaqueClient, sourceURL, sourceMappingURL, "cdp" /* SDK.SourceMap.SourceMapProvenance.CDP */);
             await sourceMapManager.sourceMapForClientPromise(opaqueClient);
             assert.strictEqual(callCount, 3);
+            assert.isNull(await sourceMapCache.get(debugId, victimOrigin, victimOrigin));
+            const rawOpaqueClient = new MockClient(target, debugId, scriptUrl, rawOpaqueFrame.id);
+            sourceMapManager.attachSourceMap(rawOpaqueClient, sourceURL, sourceMappingURL, "cdp" /* SDK.SourceMap.SourceMapProvenance.CDP */);
+            await sourceMapManager.sourceMapForClientPromise(rawOpaqueClient);
+            assert.strictEqual(callCount, 4);
             assert.isNull(await sourceMapCache.get(debugId, victimOrigin, victimOrigin));
         });
         it('falls back to target URL for non-frame targets without ResourceTreeModel (e.g. workers)', async () => {
@@ -685,7 +694,7 @@ describe('SourceMapManager', () => {
             const victimClient = new MockClient(target, debugId, victimFileUrl, mainFrame.id);
             sourceMapManager.attachSourceMap(victimClient, sourceURL, sourceMappingURL, "cdp" /* SDK.SourceMap.SourceMapProvenance.CDP */);
             const victimSourceMap = await sourceMapManager.sourceMapForClientPromise(victimClient);
-            assert.isNotNull(victimSourceMap);
+            assert.exists(victimSourceMap);
             assert.deepEqual(victimSourceMap?.sourceURLs(), [urlString `http://localhost/genuine.ts`]);
             assert.strictEqual(loadResourceSpy.callCount, 1, 'loadResource should have been called for a different file:// path');
             const storedVictimMap = await sourceMapCache.get(debugId, victimScriptOrigin, victimFrameOrigin);
@@ -694,7 +703,7 @@ describe('SourceMapManager', () => {
             const sameVictimClient = new MockClient(target, debugId, victimFileUrl, mainFrame.id);
             sourceMapManager.attachSourceMap(sameVictimClient, sourceURL, sourceMappingURL, "cdp" /* SDK.SourceMap.SourceMapProvenance.CDP */);
             const cachedVictimSourceMap = await sourceMapManager.sourceMapForClientPromise(sameVictimClient);
-            assert.isNotNull(cachedVictimSourceMap);
+            assert.exists(cachedVictimSourceMap);
             assert.deepEqual(cachedVictimSourceMap?.sourceURLs(), [urlString `http://localhost/genuine.ts`]);
             assert.strictEqual(loadResourceSpy.callCount, 1, 'loadResource should not be called again for the same file:// path');
         });
@@ -741,6 +750,118 @@ describe('SourceMapManager', () => {
             assert.deepEqual(sourceMap2?.sourceURLs(), [urlString `http://localhost/eval2.ts`]);
             assert.strictEqual(callCount, 2, 'anonymous scripts must not share a cache entry');
         });
+        it('does NOT read from or write to SourceMapCache for USER or EXTENSION provenance', async () => {
+            const debugId = 'test-debug-id';
+            const originUrl = urlString `https://example.com`;
+            const origin = SecurityOrigin.create(originUrl);
+            const userMap = {
+                version: 3,
+                sources: ['user-supplied.ts'],
+                mappings: '',
+                debugId,
+            };
+            const extensionMap = {
+                version: 3,
+                sources: ['extension-supplied.ts'],
+                mappings: '',
+                debugId,
+            };
+            const cdpMap = {
+                version: 3,
+                sources: ['cdp-genuine.ts'],
+                mappings: '',
+                debugId,
+            };
+            const responses = [userMap, extensionMap, cdpMap, userMap, extensionMap];
+            let callCount = 0;
+            const universe = new TestUniverse({
+                pageResourceLoaderOptions: {
+                    loadOverride: async () => {
+                        const payload = responses[callCount++];
+                        return {
+                            success: true,
+                            content: JSON.stringify(payload),
+                            errorDescription: { message: '', statusCode: 0, netError: 0, netErrorName: '', urlValid: true },
+                        };
+                    },
+                },
+            });
+            const target = universe.createTarget({ url: originUrl });
+            const mainFrame = getMainFrame(target, {
+                url: urlString `https://example.com/index.html`,
+                securityOrigin: originUrl,
+            });
+            const sourceMapManager = new SDK.SourceMapManager.SourceMapManager(target);
+            // USER provenance must not populate the cache.
+            const userClient = new MockClient(target, debugId, originUrl, mainFrame.id);
+            sourceMapManager.attachSourceMap(userClient, sourceURL, sourceMappingURL, "user" /* SDK.SourceMap.SourceMapProvenance.USER */);
+            const attachedUserMap = await sourceMapManager.sourceMapForClientPromise(userClient);
+            assert.deepEqual(attachedUserMap?.sourceURLs(), [urlString `http://localhost/user-supplied.ts`]);
+            assert.isNull(await sourceMapCache.get(debugId, origin, origin));
+            // EXTENSION provenance must not populate the cache.
+            const extClient = new MockClient(target, debugId, originUrl, mainFrame.id);
+            sourceMapManager.attachSourceMap(extClient, sourceURL, sourceMappingURL, "extension" /* SDK.SourceMap.SourceMapProvenance.EXTENSION */);
+            const attachedExtMap = await sourceMapManager.sourceMapForClientPromise(extClient);
+            assert.deepEqual(attachedExtMap?.sourceURLs(), [urlString `http://localhost/extension-supplied.ts`]);
+            assert.isNull(await sourceMapCache.get(debugId, origin, origin));
+            // Subsequent CDP attach must fetch the genuine map and populate the cache.
+            const cdpClient = new MockClient(target, debugId, originUrl, mainFrame.id);
+            sourceMapManager.attachSourceMap(cdpClient, sourceURL, sourceMappingURL, "cdp" /* SDK.SourceMap.SourceMapProvenance.CDP */);
+            const attachedCdpMap = await sourceMapManager.sourceMapForClientPromise(cdpClient);
+            assert.deepEqual(attachedCdpMap?.sourceURLs(), [urlString `http://localhost/cdp-genuine.ts`]);
+            assert.deepEqual(await sourceMapCache.get(debugId, origin, origin), cdpMap);
+            // With a CDP entry cached, USER and EXTENSION attaches must still bypass the cache.
+            const userOverrideClient = new MockClient(target, debugId, originUrl, mainFrame.id);
+            sourceMapManager.attachSourceMap(userOverrideClient, sourceURL, sourceMappingURL, "user" /* SDK.SourceMap.SourceMapProvenance.USER */);
+            const overriddenUserMap = await sourceMapManager.sourceMapForClientPromise(userOverrideClient);
+            assert.deepEqual(overriddenUserMap?.sourceURLs(), [urlString `http://localhost/user-supplied.ts`]);
+            const extOverrideClient = new MockClient(target, debugId, originUrl, mainFrame.id);
+            sourceMapManager.attachSourceMap(extOverrideClient, sourceURL, sourceMappingURL, "extension" /* SDK.SourceMap.SourceMapProvenance.EXTENSION */);
+            const overriddenExtMap = await sourceMapManager.sourceMapForClientPromise(extOverrideClient);
+            assert.deepEqual(overriddenExtMap?.sourceURLs(), [urlString `http://localhost/extension-supplied.ts`]);
+            assert.strictEqual(callCount, 5);
+        });
+        it('skips caching for a Script whose execution context is missing rather than falling back to mainFrame', async () => {
+            const debugId = 'test-debug-id';
+            const victimUrl = urlString `https://victim.com/index.html`;
+            const scriptUrl = urlString `https://victim.com/app.js`;
+            const victimOrigin = SecurityOrigin.create('https://victim.com');
+            const poisonedMap = {
+                version: 3,
+                sources: ['poisoned.ts'],
+                mappings: '',
+                debugId,
+            };
+            let callCount = 0;
+            const universe = new TestUniverse({
+                pageResourceLoaderOptions: {
+                    loadOverride: async () => {
+                        callCount++;
+                        return {
+                            success: true,
+                            content: JSON.stringify(poisonedMap),
+                            errorDescription: { message: '', statusCode: 0, netError: 0, netErrorName: '', urlValid: true },
+                        };
+                    },
+                },
+            });
+            const target = universe.createTarget({ url: victimUrl });
+            getMainFrame(target, {
+                url: victimUrl,
+                securityOrigin: 'https://victim.com',
+            });
+            const debuggerModel = target.model(SDK.DebuggerModel.DebuggerModel);
+            assert.isNotNull(debuggerModel);
+            // Script with an executionContextId not present in RuntimeModel (e.g. a destroyed
+            // sandboxed iframe replayed from compilation cache).
+            const script = new SDK.Script.Script(debuggerModel, '1', scriptUrl, 0, 0, 0, 0, 999, '', false, sourceMappingURL, false, 0, null, null, null, null, null, scriptUrl, debugId);
+            assert.isNull(script.createPageResourceLoadInitiator().frameId);
+            const sourceMapManager = debuggerModel.sourceMapManager();
+            sourceMapManager.attachSourceMap(script, scriptUrl, sourceMappingURL, "cdp" /* SDK.SourceMap.SourceMapProvenance.CDP */);
+            await sourceMapManager.sourceMapForClientPromise(script);
+            assert.strictEqual(callCount, 1);
+            assert.isNull(await sourceMapCache.get(debugId, victimOrigin, victimOrigin));
+        });
     });
     describe('lazy loading source maps', () => {
         it('defers loading until sourceMapForClientPromise is called when lazyLoading is enabled', async () => {
@@ -775,7 +896,7 @@ describe('SourceMapManager', () => {
             assert.strictEqual(promise1, promise2, 'repeated calls should return the same promise');
             assert.strictEqual(sourceMapWillAttach.callCount, 1, 'SourceMapWillAttach should fire once');
             const sourceMap = await promise1;
-            assert.isNotNull(sourceMap);
+            assert.exists(sourceMap);
             assert.strictEqual(sourceMapAttached.callCount, 1, 'SourceMapAttached should fire once');
             assert.strictEqual(loadResourceSpy.callCount, 1, 'loadResource should be called once');
             assert.strictEqual(sourceMapManager.sourceMapForClient(client), sourceMap, 'sourceMapForClient should return loaded map');

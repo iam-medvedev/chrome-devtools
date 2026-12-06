@@ -5,6 +5,8 @@ import { assert } from 'chai';
 import { after, afterEach, before, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
+import * as Platform from '../../core/platform/platform.js';
+import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as AIAssistance from '../../models/ai_assistance/ai_assistance.js';
 import * as Bindings from '../../models/bindings/bindings.js';
@@ -546,7 +548,7 @@ describe('TimelinePanel', function () {
                 const chromeExtensionSourceMaps = file.metadata.sourceMaps?.filter(value => {
                     return value.url.startsWith('chrome-extension:');
                 });
-                assert.isNotNull(chromeExtensionSourceMaps);
+                assert.exists(chromeExtensionSourceMaps);
                 assert.strictEqual(chromeExtensionSourceMaps?.length, 0);
             });
         });
@@ -677,8 +679,12 @@ describe('TimelinePanel', function () {
             const firstDialogPromise = new Promise(resolve => {
                 resolveFirstDialog = resolve;
             });
+            const { promise: firstDialogShown, resolve: resolveFirstDialogShown } = Promise.withResolvers();
             const showDialogStub = sinon.stub(UI.UIUtils.ConfirmDialog, 'show');
-            showDialogStub.onFirstCall().returns(firstDialogPromise);
+            showDialogStub.onFirstCall().callsFake(() => {
+                resolveFirstDialogShown();
+                return firstDialogPromise;
+            });
             showDialogStub.onSecondCall().resolves(true);
             sinon.stub(timeline, 'loadFromCpuProfile');
             sinon.stub(UI.ViewManager.ViewManager.instance(), 'showView').resolves();
@@ -687,7 +693,7 @@ describe('TimelinePanel', function () {
             const revealer2 = new Timeline.TimelinePanel.ProfileFinishedRevealer();
             const p1 = revealer1.reveal({ title: 'Profile 1', cpuProfile: fakeCpuProfile });
             const p2 = revealer2.reveal({ title: 'Profile 2', cpuProfile: fakeCpuProfile });
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await firstDialogShown;
             sinon.assert.calledOnce(showDialogStub);
             resolveFirstDialog(true);
             await p1;
@@ -890,6 +896,77 @@ describe('TimelinePanel', function () {
             radios[1].dispatchEvent(new Event('change'));
             sinon.assert.calledOnceWithExactly(onNavRadioChange, 'classic');
         });
+    });
+    it('renders and updates the Node.js isolate selector in the main toolbar', async () => {
+        sinon.stub(Root.Runtime.Runtime, 'isNode').returns(true);
+        let observer;
+        let fakeIsolate = null;
+        const fakeIsolateManager = sinon.createStubInstance(SDK.IsolateManager.IsolateManager);
+        fakeIsolateManager.observeIsolates.callsFake((obs) => {
+            observer = obs;
+        });
+        fakeIsolateManager.isolateByModel.callsFake(() => fakeIsolate);
+        timeline.detach(/* overrideHideOnDetach= */ true);
+        timeline = Timeline.TimelinePanel.TimelinePanel.instance({
+            forceNew: true,
+            resourceLoader,
+            targetManager,
+            isolateManager: fakeIsolateManager,
+            commentManager: new CommentManager.CommentManager.CommentManager(),
+            traceModel,
+        });
+        renderElementIntoDOM(timeline);
+        await timeline.updateComplete;
+        assert.exists(observer);
+        const target = createTarget({ id: 'node-target' });
+        const secondTarget = createTarget({ id: 'node-target-2', name: 'worker2' });
+        try {
+            target.setInspectedURL(Platform.DevToolsPath.urlString `https://worker.example.com/app.js`);
+            secondTarget.setInspectedURL(Platform.DevToolsPath.urlString `https://other.example.com/app.js`);
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const secondRuntimeModel = secondTarget.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            assert.exists(secondRuntimeModel);
+            const cpuProfilerModel = target.model(SDK.CPUProfilerModel.CPUProfilerModel);
+            const isolateStub = sinon.createStubInstance(SDK.IsolateManager.Isolate);
+            isolateStub.id.returns('iso-1');
+            isolateStub.models.returns(new Set([runtimeModel]));
+            isolateStub.runtimeModel.returns(runtimeModel);
+            const secondIsolateStub = sinon.createStubInstance(SDK.IsolateManager.Isolate);
+            secondIsolateStub.id.returns('iso-2');
+            secondIsolateStub.models.returns(new Set([secondRuntimeModel]));
+            secondIsolateStub.runtimeModel.returns(secondRuntimeModel);
+            fakeIsolate = isolateStub;
+            observer.isolateAdded(fakeIsolate);
+            observer.isolateAdded(secondIsolateStub);
+            await timeline.updateComplete;
+            const toolbar = timeline.element.querySelector('.timeline-main-toolbar');
+            assert.exists(toolbar);
+            const historyButton = toolbar.querySelector('.history-dropdown-button');
+            assert.exists(historyButton);
+            assert.strictEqual(historyButton.parentElement, toolbar);
+            const select = toolbar.querySelector('select');
+            assert.exists(select);
+            assert.strictEqual(select.parentElement, toolbar);
+            assert.isFalse(select.classList.contains('toolbar-item'));
+            assert.deepEqual([...select.options].map(o => o.text), ['Select JavaScript VM instance', 'worker.example.com', 'other.example.com: worker2']);
+            select.value = 'iso-1';
+            select.dispatchEvent(new Event('change'));
+            assert.strictEqual(UI.Context.Context.instance().flavor(SDK.CPUProfilerModel.CPUProfilerModel), cpuProfilerModel);
+            // Removing the selected isolate before the next frame must reset selection to the placeholder.
+            observer.isolateRemoved(fakeIsolate);
+            await timeline.updateComplete;
+            assert.isNull(UI.Context.Context.instance().flavor(SDK.CPUProfilerModel.CPUProfilerModel));
+            const updatedSelect = toolbar.querySelector('select');
+            assert.exists(updatedSelect);
+            assert.deepEqual([...updatedSelect.options].map(o => o.text), ['Select JavaScript VM instance', 'other.example.com: worker2']);
+            assert.strictEqual(updatedSelect.value, '');
+            assert.strictEqual(updatedSelect.selectedIndex, 0);
+        }
+        finally {
+            target.dispose('test');
+            secondTarget.dispose('test');
+        }
     });
 });
 //# sourceMappingURL=TimelinePanel.test.js.map

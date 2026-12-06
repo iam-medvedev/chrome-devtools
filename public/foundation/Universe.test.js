@@ -8,12 +8,15 @@ import * as Common from '../core/common/common.js';
 import * as Host from '../core/host/host.js';
 import * as SDK from '../core/sdk/sdk.js';
 import * as DevToolsState from '../models/devtools_state/devtools_state.js';
+import * as Persistence from '../models/persistence/persistence.js';
+import { setupLocaleHooks } from '../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../testing/MockCDPConnection.js';
 import { setupRuntimeHooks } from '../testing/RuntimeHelpers.js';
 import { createTarget } from '../testing/TargetHelpers.js';
 import { TestUniverse } from '../testing/TestUniverse.js';
 import * as Foundation from './foundation.js';
 describe('Universe', () => {
+    setupLocaleHooks();
     setupRuntimeHooks();
     function createSettingsCreationOptions() {
         return {
@@ -138,11 +141,9 @@ describe('Universe', () => {
             parentTarget: mainFrameTarget,
             targetManager: universe.targetManager,
         });
-        // Wait a couple of event loop ticks to allow async initialization tasks to run.
-        const EVENT_LOOP_TICKS = 5;
-        for (let i = 0; i < EVENT_LOOP_TICKS; ++i) {
-            await new Promise(resolve => setTimeout(resolve, 0));
-        }
+        // The only async bootstrapping work that sends CDP commands is the OverlayModel wiring its agent to the
+        // settings. Wait for it to finish on every target.
+        await Promise.all(universe.targetManager.models(SDK.OverlayModel.OverlayModel).map(m => m.wireAgentToSettingsPromiseForTest()));
         // CDP commands that are currently called during bootstrapping. Ideally we reduce this to near 0.
         // TODO(crbug.com/493763857): Clean these up so bootstrapping doesn't produce CDP traffic.
         const toleratedCommands = [
@@ -293,6 +294,42 @@ describe('Universe', () => {
         listener.resetHistory();
         universe.get(SDK.NetworkManager.MultitargetNetworkManager).setCustomUserAgentOverride('CustomAgent');
         sinon.assert.notCalled(listener);
+    });
+    it('wires StateManager to network throttling changes', () => {
+        const universe = new Foundation.Universe.Universe({
+            settingsCreationOptions: createSettingsCreationOptions(),
+            hostConfig: {},
+            inspectorFrontendHost: Host.InspectorFrontendHost.InspectorFrontendHostInstance,
+            supportsEmulation: false,
+        });
+        const listener = sinon.spy();
+        universe.stateManager.addEventListener("StateChanged" /* DevToolsState.State.Events.STATE_CHANGED */, listener);
+        universe.get(SDK.NetworkManager.MultitargetNetworkManager)
+            .setNetworkConditions(SDK.NetworkManager.Slow3GConditions);
+        sinon.assert.calledOnce(listener);
+        assert.deepEqual(universe.stateManager.nonDefaultStates(), [
+            { kind: "network-throttling" /* DevToolsState.State.StateKind.NETWORK_THROTTLING */, value: '3G', isDefault: false },
+        ]);
+        universe.stateManager.reset("network-throttling" /* DevToolsState.State.StateKind.NETWORK_THROTTLING */);
+        assert.deepEqual(universe.stateManager.nonDefaultStates(), []);
+        universe.dispose();
+    });
+    it('wires StateManager to local overrides changes', async () => {
+        const universe = new Foundation.Universe.Universe({
+            settingsCreationOptions: createSettingsCreationOptions(),
+            hostConfig: {},
+            inspectorFrontendHost: Host.InspectorFrontendHost.InspectorFrontendHostInstance,
+            supportsEmulation: false,
+        });
+        const enabledSetting = universe.settings.resolve(Persistence.NetworkPersistenceManager.persistenceNetworkOverridesEnabledSettingDescriptor);
+        enabledSetting.set(false);
+        const stateChanged = universe.stateManager.once("StateChanged" /* DevToolsState.State.Events.STATE_CHANGED */);
+        enabledSetting.set(true);
+        const state = await stateChanged;
+        assert.strictEqual(state.kind, "local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */);
+        universe.stateManager.reset("local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */);
+        assert.isFalse(enabledSetting.get());
+        universe.dispose();
     });
 });
 //# sourceMappingURL=Universe.test.js.map

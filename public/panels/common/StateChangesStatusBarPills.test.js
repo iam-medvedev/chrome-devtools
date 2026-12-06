@@ -4,19 +4,25 @@
 import { assert } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
+import * as Common from '../../core/common/common.js';
 import * as i18n from '../../core/i18n/i18n.js';
+import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as DevToolsState from '../../models/devtools_state/devtools_state.js';
+import * as Persistence from '../../models/persistence/persistence.js';
 import { findMenuItemWithLabel, getMenu, getMenuItemLabels } from '../../testing/ContextMenuHelpers.js';
 import { assertScreenshot, doubleRaf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
 import { TestUniverse } from '../../testing/TestUniverse.js';
+import { createFileSystemUISourceCode } from '../../testing/UISourceCodeHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as PanelCommon from './common.js';
 const { StateChangesStatusBarPills, DEFAULT_VIEW } = PanelCommon.StateChangesStatusBarPills;
+const { urlString } = Platform.DevToolsPath;
 describe('StateChangesStatusBarPills', () => {
     setupLocaleHooks();
     setupRuntimeHooks();
@@ -26,6 +32,30 @@ describe('StateChangesStatusBarPills', () => {
         universe = new TestUniverse();
         cacheDisabledSetting = universe.settings.resolve(SDK.SDKSettings.cacheDisabledSettingDescriptor);
     });
+    afterEach(() => {
+        universe.dispose();
+    });
+    async function enableLocalOverrides() {
+        const connection = new MockCDPConnection();
+        connection.setSuccessHandler('Fetch.enable', () => ({}));
+        connection.setSuccessHandler('Fetch.disable', () => ({}));
+        const target = universe.createTarget({ connection, url: urlString `https://www.google.com/` });
+        target.setInspectedURL(urlString `https://www.google.com/`);
+        const manager = universe.networkPersistenceManager;
+        universe.settings.resolve(Persistence.NetworkPersistenceManager.persistenceNetworkOverridesEnabledSettingDescriptor)
+            .set(true);
+        const projectChanged = manager.once("ProjectChanged" /* Persistence.NetworkPersistenceManager.Events.PROJECT_CHANGED */);
+        const { project } = createFileSystemUISourceCode({
+            url: urlString `file:///path/to/devtools-overrides/www.google.com/index.html`,
+            mimeType: 'text/html',
+            fileSystemPath: 'file:///path/to/devtools-overrides',
+            type: Persistence.PlatformFileSystem.PlatformFileSystemType.OVERRIDES,
+            universe,
+        });
+        project.addUISourceCode(project.createUISourceCode(urlString `file:///path/to/devtools-overrides/www.google.com/.headers`, Common.ResourceType.resourceTypes.Document));
+        project.addUISourceCode(project.createUISourceCode(urlString `file:///path/to/devtools-overrides/other.example.com/ignored.js`, Common.ResourceType.resourceTypes.Script));
+        await projectChanged;
+    }
     async function createWidget(outputValues) {
         const view = createViewFunctionStub(StateChangesStatusBarPills, outputValues);
         const widget = new StateChangesStatusBarPills(undefined, [universe.stateManager], view);
@@ -42,16 +72,44 @@ describe('StateChangesStatusBarPills', () => {
     });
     it('shows a pill for each state change', async () => {
         universe.cpuThrottlingManager.setCPUThrottlingRate(4);
+        universe.multitargetNetworkManager.setNetworkConditions(SDK.NetworkManager.Slow3GConditions);
         universe.multitargetNetworkManager.setCustomUserAgentOverride('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)');
+        await enableLocalOverrides();
         cacheDisabledSetting.set(true);
         universe.settings.resolve(SDK.SDKSettings.javaScriptDisabledSettingDescriptor).set(true);
         const { view } = await createWidget();
         assert.deepEqual(view.input.pills.map(({ id, title, resetTitle }) => ({ id, title, resetTitle })), [
             { id: 'cpu-throttling', title: 'CPU (4×)', resetTitle: 'Stop CPU throttling' },
+            { id: 'network-throttling', title: 'Network (3G)', resetTitle: 'Reset network throttling' },
             { id: 'user-agent', title: 'User agent (Googlebot)', resetTitle: 'Reset user agent' },
+            { id: 'local-overrides', title: 'Overrides (2)', resetTitle: 'Disable local overrides' },
             { id: 'cache-disabled', title: 'Cache disabled', resetTitle: 'Enable cache' },
             { id: 'java-script-disabled', title: 'JavaScript disabled', resetTitle: 'Enable JavaScript' },
         ]);
+    });
+    it('populates override file menu items for the current domain that reveal individual files', async () => {
+        const revealStub = sinon.stub(universe.stateManager, 'reveal').resolves();
+        await enableLocalOverrides();
+        const { view } = await createWidget();
+        const overridesPill = view.input.pills[0];
+        assert.isOk(overridesPill);
+        assert.strictEqual(overridesPill.title, 'Overrides (2)');
+        assert.deepEqual(overridesPill.menuItems?.map(item => item.title), [
+            'devtools-overrides/www.google.com/index.html',
+            'devtools-overrides/www.google.com/.headers',
+        ]);
+        overridesPill.menuItems?.[0].onSelect();
+        sinon.assert.calledOnceWithExactly(revealStub, "local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */, 'devtools-overrides/www.google.com/index.html');
+    });
+    it('shows the network throttling pill for Slow 4G', async () => {
+        universe.multitargetNetworkManager.setNetworkConditions(SDK.NetworkManager.Slow4GConditions);
+        const { view } = await createWidget();
+        assert.deepEqual(pillTitles(view.input), ['Network (Slow 4G)']);
+    });
+    it('shows the network throttling pill for Offline', async () => {
+        universe.multitargetNetworkManager.setNetworkConditions(SDK.NetworkManager.OfflineConditions);
+        const { view } = await createWidget();
+        assert.deepEqual(pillTitles(view.input), ['Network (Offline)']);
     });
     it('shows the preset name when the user agent matches a preset', async () => {
         universe.multitargetNetworkManager.setCustomUserAgentOverride('Mozilla/5.0 (Linux; U; Android 4.0.2; en-us; Galaxy Nexus Build/ICL53F) AppleWebKit/534.30 (KHTML, like Gecko) Version/4.0 Mobile Safari/534.30');
@@ -176,6 +234,19 @@ describe('StateChangesStatusBarPills', () => {
         view.input.onShowMoreMenuClosed();
         assert.isFalse((await view.nextInput).showMoreMenuOpen);
     });
+    it('sets openMenuPillId when a pill menu opens', async () => {
+        const { view } = await createWidget();
+        assert.isUndefined(view.input.openMenuPillId);
+        view.input.onPillMenuOpen?.('cache-disabled');
+        assert.strictEqual((await view.nextInput).openMenuPillId, 'cache-disabled');
+    });
+    it('clears openMenuPillId when a pill menu closes', async () => {
+        const { view } = await createWidget();
+        view.input.onPillMenuOpen?.('cache-disabled');
+        await view.nextInput;
+        view.input.onPillMenuClosed?.();
+        assert.isUndefined((await view.nextInput).openMenuPillId);
+    });
     describe('view', () => {
         function createPill(id, title, onReset = sinon.spy(), onReveal = sinon.spy(), resetTitle = 'Enable cache') {
             return {
@@ -184,6 +255,7 @@ describe('StateChangesStatusBarPills', () => {
                 resetTitle: i18n.i18n.lockedString(resetTitle),
                 onReveal,
                 onReset,
+                menuItems: [],
             };
         }
         function renderView(pills, onResetAll = sinon.spy(), width = 600, visiblePillCount = pills.length, output = {}, showMoreMenuOpen = false, onShowMoreMenuOpen = sinon.spy(), onShowMoreMenuClosed = sinon.spy()) {
@@ -371,6 +443,123 @@ describe('StateChangesStatusBarPills', () => {
             const moreButton = target.querySelector('devtools-button.more-pills:not(.collapsed)');
             assert.exists(moreButton);
             assert.isTrue(moreButton.accessibleExpanded);
+        });
+        it('opens a context menu with items when clicking a pill with menuItems', () => {
+            const onSelectFile = sinon.spy();
+            const onReveal = sinon.spy();
+            const onPillMenuOpen = sinon.spy();
+            const pill = createPill('cache-disabled', 'Overrides (2)', sinon.spy(), onReveal);
+            pill.menuItems = [
+                {
+                    title: 'devtools-overrides/www.google.com/index.html',
+                    jslogContext: 'devtools-override',
+                    onSelect: onSelectFile,
+                },
+                { title: 'devtools-overrides/www.google.com/.headers', jslogContext: 'devtools-override', onSelect: sinon.spy() },
+            ];
+            const target = renderElementIntoDOM(document.createElement('div'), { includeCommonStyles: true });
+            DEFAULT_VIEW({
+                pills: [pill],
+                visiblePillCount: 1,
+                showMoreMenuOpen: false,
+                onResetAll: sinon.spy(),
+                onShowMoreMenuOpen: sinon.spy(),
+                onShowMoreMenuClosed: sinon.spy(),
+                onPillMenuOpen,
+            }, {}, target);
+            const labelButton = target.querySelector('.pill-label');
+            assert.isOk(labelButton);
+            assert.strictEqual(labelButton.getAttribute('aria-haspopup'), 'menu');
+            assert.strictEqual(labelButton.getAttribute('aria-expanded'), 'false');
+            const menu = getMenu(() => labelButton.click());
+            sinon.assert.calledOnceWithExactly(onPillMenuOpen, 'cache-disabled');
+            assert.deepEqual(getMenuItemLabels(menu.defaultSection()), [
+                'devtools-overrides/www.google.com/index.html',
+                'devtools-overrides/www.google.com/.headers',
+            ]);
+            assert.isEmpty(getMenuItemLabels(menu.footerSection()));
+            const fileItem = findMenuItemWithLabel(menu.defaultSection(), 'devtools-overrides/www.google.com/index.html');
+            assert.isOk(fileItem);
+            menu.invokeHandler(fileItem.id());
+            sinon.assert.calledOnce(onSelectFile);
+            sinon.assert.notCalled(onReveal);
+        });
+        it('marks a pill label as expanded when openMenuPillId matches', () => {
+            const pill = createPill('cache-disabled', 'Overrides (1)');
+            pill.menuItems = [
+                {
+                    title: 'devtools-overrides/www.google.com/index.html',
+                    jslogContext: 'devtools-override',
+                    onSelect: sinon.spy(),
+                },
+            ];
+            const target = renderElementIntoDOM(document.createElement('div'), { includeCommonStyles: true });
+            DEFAULT_VIEW({
+                pills: [pill],
+                visiblePillCount: 1,
+                showMoreMenuOpen: false,
+                openMenuPillId: 'cache-disabled',
+                onResetAll: sinon.spy(),
+                onShowMoreMenuOpen: sinon.spy(),
+                onShowMoreMenuClosed: sinon.spy(),
+            }, {}, target);
+            assert.strictEqual(target.querySelector('.pill-label')?.getAttribute('aria-expanded'), 'true');
+        });
+        it('includes pill menuItems above Reset in the overflow submenu', () => {
+            const onSelectFile = sinon.spy();
+            const onReveal = sinon.spy();
+            const onReset = sinon.spy();
+            const menuPill = createPill('cache-disabled', 'Overrides (1)', onReset, onReveal);
+            menuPill.menuItems = [
+                {
+                    title: 'devtools-overrides/www.google.com/index.html',
+                    jslogContext: 'devtools-override',
+                    onSelect: onSelectFile,
+                },
+            ];
+            const target = renderView([createPill('cpu-throttling', 'CPU (4×)'), menuPill], sinon.spy(), 300, 1);
+            const moreButton = target.querySelector('devtools-button.more-pills:not(.collapsed)');
+            assert.isOk(moreButton);
+            const menu = getMenu(() => moreButton.click());
+            const subMenu = findMenuItemWithLabel(menu.defaultSection(), 'Overrides (1)');
+            assert.instanceOf(subMenu, UI.ContextMenu.SubMenu);
+            assert.deepEqual(getMenuItemLabels(subMenu.defaultSection()), ['devtools-overrides/www.google.com/index.html', 'Reset']);
+        });
+        it('uses each menu item jslogContext in the pill menu', () => {
+            const pill = createPill('rendering', 'Rendering (1)');
+            pill.menuItems = [
+                {
+                    title: 'prefers-color-scheme: dark',
+                    jslogContext: 'emulated-css-media-feature-prefers-color-scheme',
+                    onSelect: sinon.spy(),
+                },
+            ];
+            const target = renderView([pill]);
+            const labelButton = target.querySelector('.pill-label');
+            assert.isOk(labelButton);
+            const menu = getMenu(() => labelButton.click());
+            const item = findMenuItemWithLabel(menu.defaultSection(), 'prefers-color-scheme: dark');
+            assert.isOk(item);
+            assert.strictEqual(item.buildDescriptor().jslogContext, 'emulated-css-media-feature-prefers-color-scheme');
+        });
+        it('uses each menu item jslogContext in the overflow submenu', () => {
+            const menuPill = createPill('rendering', 'Rendering (1)');
+            menuPill.menuItems = [
+                {
+                    title: 'prefers-color-scheme: dark',
+                    jslogContext: 'emulated-css-media-feature-prefers-color-scheme',
+                    onSelect: sinon.spy(),
+                },
+            ];
+            const target = renderView([createPill('cpu-throttling', 'CPU (4×)'), menuPill], sinon.spy(), 300, 1);
+            const moreButton = target.querySelector('devtools-button.more-pills:not(.collapsed)');
+            assert.isOk(moreButton);
+            const menu = getMenu(() => moreButton.click());
+            const subMenu = findMenuItemWithLabel(menu.defaultSection(), 'Rendering (1)');
+            assert.instanceOf(subMenu, UI.ContextMenu.SubMenu);
+            const item = findMenuItemWithLabel(subMenu.defaultSection(), 'prefers-color-scheme: dark');
+            assert.isOk(item);
+            assert.strictEqual(item.buildDescriptor().jslogContext, 'emulated-css-media-feature-prefers-color-scheme');
         });
     });
     describe('in the status bar', () => {

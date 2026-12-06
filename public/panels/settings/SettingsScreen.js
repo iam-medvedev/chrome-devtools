@@ -352,6 +352,23 @@ export const GENERIC_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
         }
     };
 };
+// AI, GRID, MOBILE, EMULATION, and RENDERING are intentionally excluded from this list.
+// AI settings are displayed in their own tab.
+const EXPLICIT_SECTION_ORDER = [
+    "" /* Common.Settings.SettingCategory.NONE */,
+    "APPEARANCE" /* Common.Settings.SettingCategory.APPEARANCE */,
+    "SOURCES" /* Common.Settings.SettingCategory.SOURCES */,
+    "ELEMENTS" /* Common.Settings.SettingCategory.ELEMENTS */,
+    "NETWORK" /* Common.Settings.SettingCategory.NETWORK */,
+    "PERFORMANCE" /* Common.Settings.SettingCategory.PERFORMANCE */,
+    "MEMORY" /* Common.Settings.SettingCategory.MEMORY */,
+    "CONSOLE" /* Common.Settings.SettingCategory.CONSOLE */,
+    "EXTENSIONS" /* Common.Settings.SettingCategory.EXTENSIONS */,
+    "PERSISTENCE" /* Common.Settings.SettingCategory.PERSISTENCE */,
+    "DEBUGGER" /* Common.Settings.SettingCategory.DEBUGGER */,
+    "GLOBAL" /* Common.Settings.SettingCategory.GLOBAL */,
+    "ACCOUNT" /* Common.Settings.SettingCategory.ACCOUNT */,
+];
 export class GenericSettingsTab extends UI.Widget.VBox {
     #sections = [];
     #view;
@@ -362,23 +379,6 @@ export class GenericSettingsTab extends UI.Widget.VBox {
     constructor(element, view = GENERIC_SETTINGS_TAB_DEFAULT_VIEW) {
         super(element);
         this.#view = view;
-        // AI, GRID, MOBILE, EMULATION, and RENDERING are intentionally excluded from this list.
-        // AI settings are displayed in their own tab.
-        const explicitSectionOrder = [
-            "" /* Common.Settings.SettingCategory.NONE */,
-            "APPEARANCE" /* Common.Settings.SettingCategory.APPEARANCE */,
-            "SOURCES" /* Common.Settings.SettingCategory.SOURCES */,
-            "ELEMENTS" /* Common.Settings.SettingCategory.ELEMENTS */,
-            "NETWORK" /* Common.Settings.SettingCategory.NETWORK */,
-            "PERFORMANCE" /* Common.Settings.SettingCategory.PERFORMANCE */,
-            "MEMORY" /* Common.Settings.SettingCategory.MEMORY */,
-            "CONSOLE" /* Common.Settings.SettingCategory.CONSOLE */,
-            "EXTENSIONS" /* Common.Settings.SettingCategory.EXTENSIONS */,
-            "PERSISTENCE" /* Common.Settings.SettingCategory.PERSISTENCE */,
-            "DEBUGGER" /* Common.Settings.SettingCategory.DEBUGGER */,
-            "GLOBAL" /* Common.Settings.SettingCategory.GLOBAL */,
-            "ACCOUNT" /* Common.Settings.SettingCategory.ACCOUNT */,
-        ];
         // Some settings define their initial ordering.
         const preRegisteredSettings = Array.from(SettingUIRegistration.SettingUIRegistration.getRegisteredSettings())
             .sort((firstSetting, secondSetting) => {
@@ -395,7 +395,7 @@ export class GenericSettingsTab extends UI.Widget.VBox {
             }
             return 0;
         });
-        for (const sectionCategory of explicitSectionOrder) {
+        for (const sectionCategory of EXPLICIT_SECTION_ORDER) {
             const settingsForSection = preRegisteredSettings.filter(setting => setting.uiDescriptor.category === sectionCategory && GenericSettingsTab.isSettingVisible(setting));
             this.createSectionElement(sectionCategory, settingsForSection);
         }
@@ -413,7 +413,8 @@ export class GenericSettingsTab extends UI.Widget.VBox {
         }, this.#viewOutput, this.contentElement);
     }
     static isSettingVisible(setting) {
-        return Boolean(setting.uiDescriptor.title?.()) && Boolean(setting.uiDescriptor.category);
+        const { category, title } = setting.uiDescriptor;
+        return Boolean(title?.() && category && EXPLICIT_SECTION_ORDER.includes(category));
     }
     wasShown() {
         UI.Context.Context.instance().setFlavor(GenericSettingsTab, this);
@@ -668,23 +669,27 @@ export class Revealer {
                 return;
             }
         }
-        // Reveal settings views
-        for (const view of UI.ViewManager.ViewManager.instance().getRegisteredViewExtensions()) {
-            const id = view.viewId();
-            const location = view.location();
-            if (location !== "settings-view" /* UI.ViewManager.ViewLocationValues.SETTINGS_VIEW */) {
+        // Reveal views that own the setting.
+        const viewManager = UI.ViewManager.ViewManager.instance();
+        for (const view of viewManager.getRegisteredViewExtensions()) {
+            const settings = view.settings();
+            if (!settings?.includes(object.name)) {
                 continue;
             }
-            const settings = view.settings();
-            if (settings && settings.indexOf(object.name) !== -1) {
-                Host.InspectorFrontendHost.InspectorFrontendHostInstance.bringToFront();
+            const id = view.viewId();
+            // Settings tabs live in the Settings dialog; other views (such as drawers) are shown via ViewManager.
+            Host.InspectorFrontendHost.InspectorFrontendHostInstance.bringToFront();
+            if (view.location() === "settings-view" /* UI.ViewManager.ViewLocationValues.SETTINGS_VIEW */) {
                 await SettingsScreen.showSettingsScreen({ name: id });
-                const widget = await view.widget();
-                if ('highlightObject' in widget && typeof widget.highlightObject === 'function') {
-                    widget.highlightObject(object);
-                }
-                return;
             }
+            else {
+                await viewManager.showView(id);
+            }
+            const widget = await view.widget();
+            if ('highlightObject' in widget && typeof widget.highlightObject === 'function') {
+                widget.highlightObject(object);
+            }
+            return;
         }
     }
 }

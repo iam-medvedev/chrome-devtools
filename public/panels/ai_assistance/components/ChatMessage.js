@@ -35,6 +35,7 @@ import * as Timeline from '../../timeline/timeline.js';
 import * as TimelineUtils from '../../timeline/utils/utils.js';
 import { PanelUtils } from '../../utils/utils.js';
 import chatMessageStyles from './chatMessage.css.js';
+import { renderApprovalDescription } from './PermissionPrompt.js';
 import { getButtonLabel } from './WalkthroughUtils.js';
 import { walkthroughCloseTitle, walkthroughTitle, WalkthroughView } from './WalkthroughView.js';
 const { html, Directives: { ref, ifDefined } } = Lit;
@@ -1059,6 +1060,14 @@ async function makeBottomUpTimelineTreeWidget(widgetData) {
         jslogContext: 'bottom-up',
     };
 }
+function revealWithSnackbar(revealable) {
+    Common.Revealer.reveal(revealable).catch((error) => {
+        if (!(error instanceof Error) || !error.message) {
+            return;
+        }
+        Snackbars.Snackbar.Snackbar.show({ message: error.message });
+    });
+}
 function renderWidgetResponse(response) {
     if (response === null) {
         return Lit.nothing;
@@ -1067,12 +1076,7 @@ function renderWidgetResponse(response) {
         if (response === null) {
             return;
         }
-        Common.Revealer.reveal(response?.revealable).catch((error) => {
-            if (!error.message) {
-                return;
-            }
-            Snackbars.Snackbar.Snackbar.show({ message: error.message });
-        });
+        revealWithSnackbar(response.revealable);
     }
     const classes = Lit.Directives.classMap({
         'widget-and-revealer-container': true,
@@ -1124,9 +1128,14 @@ async function makePerformanceTraceWidget(widgetData) {
         jslogContext: 'performance-trace',
     };
 }
+/**
+ * Creates a revealer-only widget for a source file. Uses `displayName()` rather than `name()`
+ * so trailing-slash/root URLs fall back to `(index)` instead of an empty label and overly long
+ * filenames are trimmed.
+ */
 async function makeSourceFileWidget(widgetData) {
     const file = widgetData.data.uiSourceCode;
-    const customRevealTitle = i18n.i18n.lockedString(`Show ${file.name()}`);
+    const customRevealTitle = i18n.i18n.lockedString(`Show ${file.displayName()}`);
     return {
         renderedWidget: null,
         title: null,
@@ -1173,14 +1182,15 @@ async function makeSourceCodeWidget(widgetData) {
         jslogContext: 'source-code-widget',
     };
 }
-function renderFileRevealButton(file, collapsed) {
+const SOURCE_FILES_LIST_PREVIEW_LIMIT = 10;
+const expandedSourceFilesWidgets = new WeakSet();
+function renderFileRevealButton(file) {
     const onReveal = () => {
-        void Common.Revealer.reveal(file);
+        revealWithSnackbar(file);
     };
     const accessibleLabel = i18n.i18n.lockedString(`Show ${file.fullDisplayName()}`);
-    const className = `widget-reveal-button ${collapsed ? 'collapsed-file' : 'visible-file'}`;
     return html `
-    <devtools-button class=${className}
+    <devtools-button class="widget-reveal-button visible-file"
       .variant=${"text" /* Buttons.Button.Variant.TEXT */}
       .accessibleLabel=${accessibleLabel}
       .jslogContext=${'reveal'}
@@ -1195,16 +1205,29 @@ async function makeSourceFilesListWidget(widgetData) {
     if (files.length === 0) {
         return null;
     }
-    // If there are more than 10 files, only show the first 10, and hide the rest unless "Show all" is clicked.
+    const isExpanded = expandedSourceFilesWidgets.has(widgetData);
+    const displayedFiles = isExpanded ? files : files.slice(0, SOURCE_FILES_LIST_PREVIEW_LIMIT);
+    const onShowAll = (event) => {
+        expandedSourceFilesWidgets.add(widgetData);
+        if (!(event.currentTarget instanceof HTMLElement)) {
+            return;
+        }
+        const widgetEl = event.currentTarget.closest('.widget');
+        const widget = widgetEl ? UI.Widget.Widget.get(widgetEl) : undefined;
+        widget?.requestUpdate();
+    };
+    // Omit rows past the first 10 from the DOM until "Show all" is clicked.
     // clang-format off
     const renderedWidget = html `
     <div class="source-files-widget">
-      ${files.slice(0, 10).map(file => renderFileRevealButton(file, /* collapsed */ false))}
-      ${files.length > 10 ? html `
-        <details class="source-files-details">
-          <summary class="show-more-summary">${i18n.i18n.lockedString(`Show all ${files.length} files`)}</summary>
-          ${files.slice(10).map(file => renderFileRevealButton(file, /* collapsed */ true))}
-        </details> ` : Lit.nothing}
+      ${displayedFiles.map(file => renderFileRevealButton(file))}
+      ${!isExpanded && files.length > SOURCE_FILES_LIST_PREVIEW_LIMIT ? html `
+        <div class="show-all-container">
+          <devtools-button class="show-all-widget-files-button"
+            .variant=${"outlined" /* Buttons.Button.Variant.OUTLINED */}
+            .jslogContext=${'show-all'}
+            @click=${onShowAll}>${i18n.i18n.lockedString(`Show all ${files.length} files`)}</devtools-button>
+        </div>` : Lit.nothing}
     </div>`;
     // clang-format on
     const title = lockedString(UIStringsNotTranslate.inspectedFileNames);
@@ -1400,7 +1423,9 @@ export function getWidgetSignature(widget) {
         case 'NETWORK_TRACK':
             return `${widget.name}:${widget.data.bounds.min}-${widget.data.bounds.max}`;
         case 'SOURCE_FILE':
-            return `${widget.name}:${widget.data.uiSourceCode.url()}`;
+            // Include project().id() and canonicalScriptId() (contentType,url) instead of url() alone so
+            // distinct files sharing a URL across projects or resource types do not collide.
+            return `${widget.name}:${widget.data.uiSourceCode.project().id()}:${widget.data.uiSourceCode.canonicalScriptId()}`;
         case 'SOURCE_FILES_LIST':
             return `${widget.name}:${widget.data.uiSourceCodes.map(f => f.url()).join(',')}`;
         case 'LIGHTHOUSE_REPORT':
@@ -1459,10 +1484,15 @@ export function getDeduplicatedWidgetsMessage(message) {
         parts: deduplicatedParts,
     };
 }
-async function renderWidgets(widgets, options = {}) {
+function renderWidgets(widgets, options = {}) {
+    // Return synchronously when there is nothing to render, so `until` renders
+    // the final result right away instead of waiting on a promise.
     if (!widgets || widgets.length === 0) {
         return Lit.nothing;
     }
+    return renderNonEmptyWidgets(widgets, options);
+}
+async function renderNonEmptyWidgets(widgets, options) {
     const ui = await Promise.all(widgets.map(async (widgetData) => {
         let response = null;
         switch (widgetData.name) {
@@ -1543,7 +1573,7 @@ function renderSideEffectConfirmationUi(step) {
     class="side-effect-confirmation"
     jslog=${VisualLogging.section('side-effect-confirmation')}
   >
-    ${dialog.description ? html `<p>${dialog.description}</p>` : Lit.nothing}
+    ${dialog.description ? html `<p>${renderApprovalDescription(dialog.description)}</p>` : Lit.nothing}
     <div class="side-effect-buttons-container">
       <devtools-button
         .data=${{

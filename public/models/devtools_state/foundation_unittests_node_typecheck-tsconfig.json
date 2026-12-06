@@ -15,7 +15,8 @@
       "ES2024.Promise",
       "ESNext.Iterator",
       "ESNext.Collection",
-      "ESNext.Array"
+      "ESNext.Array",
+      "ESNext.Disposable"
     ],
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -48,6 +49,7 @@
   "files": [
     "../../../../../../front_end/models/devtools_state/StateManager.test.ts",
     "../../../../../../front_end/models/devtools_state/providers/CPUThrottlingStateProvider.test.ts",
+    "../../../../../../front_end/models/devtools_state/providers/LocalOverridesStateProvider.test.ts",
     "../../../../../../front_end/models/devtools_state/providers/NetworkStateProvider.test.ts",
     "../../../../../../front_end/models/devtools_state/providers/SettingsStateProvider.test.ts"
   ],
@@ -59,10 +61,19 @@
       "path": "../../core/common/bundle-tsconfig.ref.json"
     },
     {
+      "path": "../../core/platform/bundle-tsconfig.ref.json"
+    },
+    {
       "path": "../../core/sdk/bundle-tsconfig.ref.json"
     },
     {
       "path": "../../testing/testing-tsconfig.ref.json"
+    },
+    {
+      "path": "../persistence/bundle-tsconfig.ref.json"
+    },
+    {
+      "path": "../workspace/bundle-tsconfig.ref.json"
     }
   ]
 }

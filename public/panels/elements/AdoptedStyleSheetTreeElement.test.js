@@ -7,6 +7,7 @@ import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
 import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { spyCall } from '../../testing/ExpectStubCall.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Elements from './elements.js';
 describeWithEnvironment('AdoptedStyleSheetContentsWidget', () => {
@@ -68,12 +69,11 @@ describeWithEnvironment('AdoptedStyleSheetContentsWidget', () => {
         assert.exists(textElementDOM);
         assert.strictEqual(textElementDOM.textContent, initialCSS);
         // Start editing by double clicking the text node.
+        const inplaceEditorStarted = spyCall(UI.InplaceEditor.InplaceEditor, 'startEditing');
         textElementDOM.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
         assert.isTrue(widget.isEditing());
         // startEditing re-requests the content before the inplace editor is attached.
-        for (let i = 0; i < 10 && !UI.UIUtils.isBeingEdited(textElementDOM); i++) {
-            await new Promise(resolve => setTimeout(resolve, 0));
-        }
+        await inplaceEditorStarted;
         assert.isTrue(UI.UIUtils.isBeingEdited(textElementDOM));
         sinon.assert.calledTwice(getStyleSheetTextStub);
         assert.strictEqual(textElementDOM.textContent, initialCSS);

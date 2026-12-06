@@ -1,6 +1,7 @@
 // Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
+import { createSeededRandom, deriveSuiteSeed, shuffleInPlace } from './Shuffle.js';
 import { checkForDuplicateTestIds, computeBuildTestId, listContainsTestOrSuite, } from './TestIdGeneration.js';
 export function createTestIdMap(suite) {
     const map = new Map();
@@ -64,5 +65,27 @@ export function duplicateTests(suite, repetitions) {
     for (const subSuite of suite.suites) {
         duplicateTests(subSuite, repetitions);
     }
+}
+/**
+ * Recursively shuffles nested suites and tests within `suite` using a single
+ * deterministic PRNG stream derived from `seed`.
+ */
+export function shuffleSuite(suite, seed) {
+    const random = createSeededRandom(deriveSuiteSeed(seed));
+    function shuffle(s) {
+        shuffleInPlace(s.suites, random);
+        shuffleInPlace(s.tests, random);
+        // @ts-expect-error _onlyTests is internal.
+        if (s._onlyTests.length > 0) {
+            // @ts-expect-error _onlyTests is internal.
+            const onlySet = new Set(s._onlyTests);
+            // @ts-expect-error _onlyTests is internal.
+            s._onlyTests = s.tests.filter(test => onlySet.has(test));
+        }
+        for (const subSuite of s.suites) {
+            shuffle(subSuite);
+        }
+    }
+    shuffle(suite);
 }
 //# sourceMappingURL=MochaHelpers.js.map

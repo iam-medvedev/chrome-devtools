@@ -49,6 +49,10 @@ li.wait .icon {
   content: none;
 }
 
+li devtools-widget {
+  display: contents;
+}
+
 li devtools-menu-button {
   min-width: var(--sys-size-12);
   visibility: hidden;
@@ -97,6 +101,13 @@ ol.tree-outline {
   & .selection {
     border-radius: 0 var(--sys-shape-corner-full) var(--sys-shape-corner-full) 0;
   }
+
+  & > .tree-element-title {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    overflow: hidden;
+  }
 }
 
 .tree-outline .profile-launcher-view-tree-item,
@@ -112,7 +123,7 @@ ol.tree-outline {
       color: var(--app-color-navigation-drawer-label-selected);
     }
 
-    & > .icon:not(.spinner) {
+    & .icon:not(.spinner) {
       background-color: var(--app-color-navigation-drawer-label-selected);
     }
   }
@@ -251,7 +262,7 @@ li.selected:hover devtools-menu-button {
         color: HighlightText;
       }
 
-      & > .icon:not(.spinner) {
+      & .icon:not(.spinner) {
         background-color: HighlightText;
       }
     }

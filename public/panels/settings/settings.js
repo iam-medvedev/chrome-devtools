@@ -538,6 +538,21 @@ var GENERIC_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
     }
   };
 };
+var EXPLICIT_SECTION_ORDER = [
+  Common.Settings.SettingCategory.NONE,
+  Common.Settings.SettingCategory.APPEARANCE,
+  Common.Settings.SettingCategory.SOURCES,
+  Common.Settings.SettingCategory.ELEMENTS,
+  Common.Settings.SettingCategory.NETWORK,
+  Common.Settings.SettingCategory.PERFORMANCE,
+  Common.Settings.SettingCategory.MEMORY,
+  Common.Settings.SettingCategory.CONSOLE,
+  Common.Settings.SettingCategory.EXTENSIONS,
+  Common.Settings.SettingCategory.PERSISTENCE,
+  Common.Settings.SettingCategory.DEBUGGER,
+  Common.Settings.SettingCategory.GLOBAL,
+  Common.Settings.SettingCategory.ACCOUNT
+];
 var GenericSettingsTab = class _GenericSettingsTab extends UI.Widget.VBox {
   #sections = [];
   #view;
@@ -548,21 +563,6 @@ var GenericSettingsTab = class _GenericSettingsTab extends UI.Widget.VBox {
   constructor(element, view = GENERIC_SETTINGS_TAB_DEFAULT_VIEW) {
     super(element);
     this.#view = view;
-    const explicitSectionOrder = [
-      Common.Settings.SettingCategory.NONE,
-      Common.Settings.SettingCategory.APPEARANCE,
-      Common.Settings.SettingCategory.SOURCES,
-      Common.Settings.SettingCategory.ELEMENTS,
-      Common.Settings.SettingCategory.NETWORK,
-      Common.Settings.SettingCategory.PERFORMANCE,
-      Common.Settings.SettingCategory.MEMORY,
-      Common.Settings.SettingCategory.CONSOLE,
-      Common.Settings.SettingCategory.EXTENSIONS,
-      Common.Settings.SettingCategory.PERSISTENCE,
-      Common.Settings.SettingCategory.DEBUGGER,
-      Common.Settings.SettingCategory.GLOBAL,
-      Common.Settings.SettingCategory.ACCOUNT
-    ];
     const preRegisteredSettings = Array.from(SettingUIRegistration.SettingUIRegistration.getRegisteredSettings()).sort(
       (firstSetting, secondSetting) => {
         const firstOrder = firstSetting.uiDescriptor.order;
@@ -579,7 +579,7 @@ var GenericSettingsTab = class _GenericSettingsTab extends UI.Widget.VBox {
         return 0;
       }
     );
-    for (const sectionCategory of explicitSectionOrder) {
+    for (const sectionCategory of EXPLICIT_SECTION_ORDER) {
       const settingsForSection = preRegisteredSettings.filter(
         (setting) => setting.uiDescriptor.category === sectionCategory && _GenericSettingsTab.isSettingVisible(setting)
       );
@@ -603,7 +603,8 @@ var GenericSettingsTab = class _GenericSettingsTab extends UI.Widget.VBox {
     );
   }
   static isSettingVisible(setting) {
-    return Boolean(setting.uiDescriptor.title?.()) && Boolean(setting.uiDescriptor.category);
+    const { category, title } = setting.uiDescriptor;
+    return Boolean(title?.() && category && EXPLICIT_SECTION_ORDER.includes(category));
   }
   wasShown() {
     UI.Context.Context.instance().setFlavor(_GenericSettingsTab, this);
@@ -864,22 +865,24 @@ var Revealer = class {
         return;
       }
     }
-    for (const view of UI.ViewManager.ViewManager.instance().getRegisteredViewExtensions()) {
-      const id = view.viewId();
-      const location = view.location();
-      if (location !== UI.ViewManager.ViewLocationValues.SETTINGS_VIEW) {
+    const viewManager = UI.ViewManager.ViewManager.instance();
+    for (const view of viewManager.getRegisteredViewExtensions()) {
+      const settings = view.settings();
+      if (!settings?.includes(object.name)) {
         continue;
       }
-      const settings = view.settings();
-      if (settings && settings.indexOf(object.name) !== -1) {
-        Host.InspectorFrontendHost.InspectorFrontendHostInstance.bringToFront();
+      const id = view.viewId();
+      Host.InspectorFrontendHost.InspectorFrontendHostInstance.bringToFront();
+      if (view.location() === UI.ViewManager.ViewLocationValues.SETTINGS_VIEW) {
         await SettingsScreen.showSettingsScreen({ name: id });
-        const widget3 = await view.widget();
-        if ("highlightObject" in widget3 && typeof widget3.highlightObject === "function") {
-          widget3.highlightObject(object);
-        }
-        return;
+      } else {
+        await viewManager.showView(id);
       }
+      const widget3 = await view.widget();
+      if ("highlightObject" in widget3 && typeof widget3.highlightObject === "function") {
+        widget3.highlightObject(object);
+      }
+      return;
     }
   }
 };
@@ -984,7 +987,7 @@ var aiSettingsTab_css_default = `/*
   .toggle-container {
     padding: 0 var(--sys-size-8) 0 var(--sys-size-9);
 
-    &:hover {
+    &:not(.disabled):hover {
       background-color: var(--sys-color-state-hover-on-subtle);
     }
   }
@@ -1374,6 +1377,15 @@ var UIStringsNotTranslate = {
   noAllowedTools: "No tools allowed yet"
 };
 var lockedString = i18n3.i18n.lockedString;
+function isSettingDisabled(settingData, disabledReasons) {
+  if (!settingData.setting) {
+    return true;
+  }
+  if (disabledReasons.length > 0 || Boolean(settingData.disabledReasons?.length)) {
+    return true;
+  }
+  return settingData.setting instanceof AiAssistanceModel.AiSetting.AiSetting && settingData.setting.disabled;
+}
 var AI_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
   const disabledReasonsExplainer = input.disabledReasons.length ? html2`
     <div class="disabled-explainer">
@@ -1407,7 +1419,6 @@ var AI_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
       <div class="padded">${settingItem.text}</div>
     `;
   };
-  const isDisabled = input.disabledReasons.length > 0;
   const disabledReasonsJoined = input.disabledReasons.join("\n") || void 0;
   const settings = Array.from(input.settingToParams.entries()).map(([settingName, settingData]) => {
     const isChecked = settingData.setting ? Boolean(settingData.setting.get()) : false;
@@ -1416,7 +1427,7 @@ var AI_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
       open: settingData.settingExpandState.isSettingExpanded
     };
     const tabindex = settingData.settingExpandState.isSettingExpanded ? "0" : "-1";
-    const isSettingDisabled = isDisabled || Boolean(settingData.disabledReasons?.length) || settingData.setting instanceof AiAssistanceModel.AiSetting.AiSetting && settingData.setting.disabled;
+    const isDisabled = isSettingDisabled(settingData, input.disabledReasons);
     return html2`
       <div class="accordion-header" @click=${input.expandSetting.bind(void 0, settingName)}>
         <div class="icon-container centered">
@@ -1440,17 +1451,17 @@ var AI_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
         </div>
       </div>
       <div class="divider"></div>
-      <div class="toggle-container centered"
+      <div class=${classMap({ "toggle-container": true, centered: true, disabled: isDisabled })}
         title=${ifDefined(disabledReasonsJoined)}
-        @click=${settingData.setting ? input.toggleSetting.bind(void 0, settingName) : nothing3}
+        @click=${isDisabled ? nothing3 : input.toggleSetting.bind(void 0, settingName)}
       >
         <devtools-switch
-          .checked=${isChecked && !isSettingDisabled}
+          .checked=${isChecked && !isDisabled}
           .jslogContext=${settingName}
-          .disabled=${isSettingDisabled || !settingData.setting}
+          .disabled=${isDisabled}
           .label=${disabledReasonsJoined || settingData.enableSettingText}
           data-testid=${settingData.enableSettingText}
-          @switchchange=${settingData.setting ? input.toggleSetting.bind(void 0, settingName) : nothing3}
+          @switchchange=${isDisabled ? nothing3 : input.toggleSetting.bind(void 0, settingName)}
         ></devtools-switch>
       </div>
       <div class=${classMap(detailsClasses)}>
@@ -1807,7 +1818,7 @@ var AISettingsTab = class extends UI2.Widget.VBox {
       return;
     }
     const settingData = this.#settingToParams.get(settingName);
-    if (!settingData || !settingData.setting) {
+    if (!settingData?.setting || isSettingDisabled(settingData, this.#getDisabledReasons())) {
       return;
     }
     const setting = settingData.setting;
@@ -2463,14 +2474,14 @@ var EditFileSystemView = class _EditFileSystemView extends UI4.Widget.VBox {
     this.requestUpdate();
   }
   #onCancel() {
-    if (!this.isShowing() || this.#editingIndex === null) {
+    if (this.isHidden() || this.#editingIndex === null) {
       return;
     }
     this.#editingIndex = null;
     this.requestUpdate();
   }
   #onCommit(index, rawValue) {
-    if (!this.isShowing() || this.#editingIndex === null) {
+    if (this.isHidden() || this.#editingIndex === null) {
       return;
     }
     const isNew = index === this.#excludedFolders.length;
@@ -3583,7 +3594,7 @@ var DEFAULT_VIEW4 = (input, _output, target) => {
               <div class="keybinds-set-select">
                 ${SettingsUI3.SettingsUI.renderControlForSetting(
       input.keybindsSetSetting,
-      i18nString6(UIStrings6.matchShortcutsFromPreset)
+      { subtitle: i18nString6(UIStrings6.matchShortcutsFromPreset) }
     )}
               </div>
               <div

@@ -8,7 +8,6 @@ export declare class ProfileEntry {
     profileNode: CPUProfile.ProfileTreeModel.ProfileNode;
     tree: ProfileDataGridTree;
     childrenByCallUID: Map<string, ProfileEntry>;
-    lastComparator: unknown;
     callUID: string;
     self: number;
     total: number;
@@ -25,7 +24,6 @@ export declare class ProfileEntry {
     private hasChildrenInternal;
     private savedPosition;
     constructor(profileNode: CPUProfile.ProfileTreeModel.ProfileNode, owningTree: ProfileDataGridTree, hasChildren: boolean);
-    static sort<T>(gridNodeGroups: ProfileEntry[][], comparator: (arg0: T, arg1: T) => number, force: boolean): void;
     static merge(container: ProfileDataGridTree | ProfileEntry, child: ProfileEntry, shouldAbsorb: boolean): void;
     static populate(container: ProfileDataGridTree | ProfileEntry): void;
     hasChildren(): boolean;
@@ -44,7 +42,6 @@ export declare class ProfileEntry {
     merge(child: ProfileEntry, shouldAbsorb: boolean): void;
     savePosition(): void;
     restorePosition(): void;
-    sort(comparator: (arg0: ProfileEntry, arg1: ProfileEntry) => number, force: boolean): void;
 }
 export declare class ProfileDataGridTree implements UI.SearchableView.Searchable {
     tree: this;
@@ -53,7 +50,6 @@ export declare class ProfileDataGridTree implements UI.SearchableView.Searchable
     readonly formatter: Formatter;
     readonly searchableView: UI.SearchableView.SearchableView;
     total: number;
-    lastComparator: ((arg0: ProfileEntry, arg1: ProfileEntry) => number) | null;
     childrenByCallUID: Map<string, ProfileEntry>;
     deepSearch: boolean;
     populated: boolean;
@@ -64,7 +60,6 @@ export declare class ProfileDataGridTree implements UI.SearchableView.Searchable
     savedChildren?: ProfileEntry[] | null;
     searchResultIndex: number;
     constructor(formatter: Formatter, searchableView: UI.SearchableView.SearchableView, total: number);
-    static propertyComparator(property: string, isAscending: boolean): (arg0: Record<string, unknown>, arg1: Record<string, unknown>) => number;
     get expanded(): boolean;
     appendChild(child: ProfileEntry): void;
     focus(_profileDataGridNode: ProfileEntry): void;
@@ -74,7 +69,6 @@ export declare class ProfileDataGridTree implements UI.SearchableView.Searchable
     removeChildren(): void;
     populateChildren(): void;
     findChild(node: CPUProfile.ProfileTreeModel.ProfileNode): ProfileEntry | null;
-    sort<T>(comparator: (arg0: T, arg1: T) => number, force: boolean): void;
     save(): void;
     restore(): void;
     matchFunction(searchConfig: UI.SearchableView.SearchConfig): ((arg0: ProfileEntry) => boolean) | null;

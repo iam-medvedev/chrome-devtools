@@ -226,7 +226,8 @@ export declare class HeapSnapshotDiffNode extends HeapSnapshotGridNode {
     constructor(dataGrid: HeapSnapshotDiffDataGrid, classKey: string, diffForClass: HeapSnapshotModel.HeapSnapshotModel.Diff);
     get name(): string | undefined;
     createProvider(): HeapSnapshotDiffNodesProvider;
-    createCell(columnId: string): HTMLElement;
+    createCells(element: Element): void;
+    cellViewInput(columnId: string): CellViewInput;
     createChildNode(item: HeapSnapshotModel.HeapSnapshotModel.Node | HeapSnapshotModel.HeapSnapshotModel.Edge): HeapSnapshotInstanceNode;
     comparator(): HeapSnapshotModel.HeapSnapshotModel.ComparatorConfig;
     filteredOut(filterValue: string): boolean;

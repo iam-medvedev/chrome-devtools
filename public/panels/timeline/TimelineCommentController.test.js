@@ -40,7 +40,8 @@ const activeFlameChartViews = [];
 async function setupFlameChartView(context) {
     const parsedTrace = await TraceLoader.traceEngine(context, 'web-dev-with-commit.json.gz', { withModificationsManager: true });
     const commentManager = new CommentManager.CommentManager.CommentManager();
-    const flameChartView = new Timeline.TimelineFlameChartView.TimelineFlameChartView(new MockViewDelegate(), commentManager);
+    const flameChartView = new Timeline.TimelineFlameChartView.TimelineFlameChartView(undefined, [commentManager]);
+    flameChartView.delegate = new MockViewDelegate();
     activeFlameChartViews.push(flameChartView);
     renderWidgetInVbox(flameChartView, { width: 1500, height: 2000 });
     await flameChartView.updateComplete;

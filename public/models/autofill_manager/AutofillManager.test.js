@@ -28,7 +28,6 @@ describe('AutofillManager', () => {
             const dispatchedAutofillEvents = [];
             autofillManager.addEventListener("AddressFormFilled" /* AutofillManager.AutofillManager.Events.ADDRESS_FORM_FILLED */, event => dispatchedAutofillEvents.push(event.data));
             model.dispatchEventToListeners("AddressFormFilled" /* SDK.AutofillModel.Events.ADDRESS_FORM_FILLED */, { autofillModel: model, event: inEvent });
-            await new Promise(resolve => setTimeout(resolve, 0));
             assert.deepEqual(dispatchedAutofillEvents, [outEvent]);
         };
         it('with a single match', async () => {

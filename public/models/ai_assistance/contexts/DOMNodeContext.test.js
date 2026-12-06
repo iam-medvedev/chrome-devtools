@@ -37,6 +37,8 @@ describe('DOMNodeContext', function () {
         const nodeContext = new AiAssistance.DOMNodeContext.DOMNodeContext(element);
         const details = await nodeContext.getUserFacingDetails();
         assert.isNotNull(details);
+        assert.notInclude(details[0].text, 'executeJavaScript');
+        assert.notInclude(details[0].text, '$0');
         snapshotTester.assert(this, JSON.stringify(details, null, 2));
     });
     it('describes an element with child nodes not loaded', async function () {

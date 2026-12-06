@@ -1,8 +1,6 @@
 // Copyright 2016 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-/* eslint-disable @devtools/no-imperative-dom-api */
-/* eslint-disable @devtools/no-lit-render-outside-of-view */
 import '../../ui/kit/kit.js';
 import * as Common from '../../core/common/common.js';
 import * as i18n from '../../core/i18n/i18n.js';
@@ -368,56 +366,83 @@ function renderIgnoredReasonTreeElement(property, roleName, resolvedNodes, onRev
     return html `<li role="treeitem" ?toggle-on-click=${true} selectable="false"
       ?open=${expanded && children.length > 0}>${reasonTemplate}${inline}${children.length > 0 ? html `<ul role="group">${children}</ul>` : nothing}</li>`;
 }
-export function renderIgnoredView(input) {
+function renderViewContent(input) {
     // clang-format off
-    return html `
-    <devtools-widget
-      ${widget(UI.EmptyWidget.EmptyWidget, { text: i18nString(UIStrings.accessibilityNodeNotExposed) })}
-      class="ax-ignored-info info-message-overflow"></devtools-widget>
-    ${input.ignoredReasons.length > 0 ? html `
-      <devtools-tree
-        hide-overflow
-        .template=${html `
-          <style>${accessibilityNodeStyles}</style>
-          <style>${accessibilityPropertiesStyles}</style>
-          <style>${objectValueStyles}</style>
-          <ul role="tree">
-            ${repeat(input.ignoredReasons, (property, index) => `${property.name}:${index}`, property => renderIgnoredReasonTreeElement(property, input.roleName, input.resolvedNodes, input.onRevealNode))}
-          </ul>
-        `}></devtools-tree>` : nothing}`;
+    switch (input.state) {
+        case 'no-node':
+            return html `
+        <devtools-widget
+          ${widget(UI.EmptyWidget.EmptyWidget, { text: i18nString(UIStrings.noAccessibilityNode) })}
+          class="gray-info-message info-message-overflow"></devtools-widget>
+      `;
+        case 'ignored':
+            return html `
+        <devtools-widget
+          ${widget(UI.EmptyWidget.EmptyWidget, { text: i18nString(UIStrings.accessibilityNodeNotExposed) })}
+          class="ax-ignored-info info-message-overflow"></devtools-widget>
+        ${input.ignoredReasons.length > 0 ? html `
+          <devtools-tree
+            hide-overflow
+            .template=${html `
+              <style>${accessibilityNodeStyles}</style>
+              <style>${accessibilityPropertiesStyles}</style>
+              <style>${objectValueStyles}</style>
+              <ul role="tree">
+                ${repeat(input.ignoredReasons, (property, index) => `${property.name}:${index}`, property => renderIgnoredReasonTreeElement(property, input.roleName, input.resolvedNodes, input.onRevealNode))}
+              </ul>
+            `}></devtools-tree>` : nothing}
+      `;
+        case 'exposed':
+            return html `
+        <devtools-tree
+          hide-overflow
+          .template=${html `
+            <style>${accessibilityNodeStyles}</style>
+            <style>${accessibilityPropertiesStyles}</style>
+            <style>${objectValueStyles}</style>
+            <ul role="tree">
+              ${repeat(input.properties, property => property.name, (property, index) => renderPropertyTreeElement(property, index, input.resolvedNodes, input.onRevealNode))}
+            </ul>
+          `}></devtools-tree>
+      `;
+        default:
+            Platform.assertNever(input, `Unknown ViewInput state: ${JSON.stringify(input)}`);
+    }
     // clang-format on
 }
-export function renderExposedView(input) {
+export const DEFAULT_VIEW = (input, _output, target) => {
     // clang-format off
-    return html `
-    <devtools-tree
-      hide-overflow
-      .template=${html `
+    render(html `
         <style>${accessibilityNodeStyles}</style>
         <style>${accessibilityPropertiesStyles}</style>
-        <style>${objectValueStyles}</style>
-        <ul role="tree">
-          ${repeat(input.properties, property => property.name, (property, index) => renderPropertyTreeElement(property, index, input.resolvedNodes, input.onRevealNode))}
-        </ul>
-      `}></devtools-tree>`;
+        ${renderViewContent(input)}
+      `, target, {
+        container: {
+            classes: [
+                'ax-subpane',
+                'accessibility-computed',
+                ...(input.state === 'no-node' || input.state === 'ignored' ? ['ax-ignored-node-pane'] : []),
+            ],
+            attributes: {
+                jslog: `${VisualLogging.section('computed-properties')}`,
+            },
+        },
+    });
     // clang-format on
-}
+};
 export class AXNodeSubPane extends AccessibilitySubPane {
-    noNodeInfo;
-    #declarativeContainer = document.createElement('div');
+    #view;
     #resolvedNodes = new Map();
-    constructor(element) {
+    constructor(element, view = DEFAULT_VIEW) {
         super(element, {
             title: i18nString(UIStrings.computedProperties),
             viewId: 'computed-properties',
-            jslog: `${VisualLogging.section('computed-properties')}`,
         });
-        this.registerRequiredCSS(accessibilityNodeStyles);
-        this.contentElement.classList.add('ax-subpane');
-        this.noNodeInfo = this.createInfo(i18nString(UIStrings.noAccessibilityNode));
-        this.#declarativeContainer.style.display = 'contents';
-        this.contentElement.appendChild(this.#declarativeContainer);
-        this.element.classList.add('accessibility-computed');
+        this.#view = view;
+    }
+    wasShown() {
+        super.wasShown();
+        this.requestUpdate();
     }
     setAXNode(axNode) {
         if (this.axNode === axNode) {
@@ -428,8 +453,6 @@ export class AXNodeSubPane extends AccessibilitySubPane {
         if (axNode) {
             this.#resolveRelatedNodes(axNode);
         }
-        this.element.classList.toggle('ax-ignored-node-pane', !axNode || axNode.ignored());
-        this.noNodeInfo.element.classList.toggle('hidden', Boolean(axNode));
         this.requestUpdate();
     }
     setNode(node) {
@@ -438,6 +461,7 @@ export class AXNodeSubPane extends AccessibilitySubPane {
         }
         super.setNode(node);
         this.setAXNode(null);
+        this.requestUpdate();
     }
     #resolveRelatedNodes(axNode) {
         const backendNodeIds = new Set();
@@ -498,17 +522,18 @@ export class AXNodeSubPane extends AccessibilitySubPane {
     performUpdate() {
         const axNode = this.axNode;
         if (!axNode) {
-            render(nothing, this.#declarativeContainer);
+            this.#view({ state: 'no-node' }, undefined, this.contentElement);
             return;
         }
         if (axNode.ignored()) {
             const ignoredReasons = axNode.ignoredReasons() ?? [];
-            render(renderIgnoredView({
+            this.#view({
+                state: 'ignored',
                 roleName: String(axNode.role()?.value || ''),
                 ignoredReasons,
                 resolvedNodes: new Map(this.#resolvedNodes),
                 onRevealNode: this.#onRevealNode,
-            }), this.#declarativeContainer);
+            }, undefined, this.contentElement);
             return;
         }
         const properties = [...axNode.coreProperties()];
@@ -519,11 +544,12 @@ export class AXNodeSubPane extends AccessibilitySubPane {
         for (const property of axNode.properties() ?? []) {
             properties.push(property);
         }
-        render(renderExposedView({
+        this.#view({
+            state: 'exposed',
             properties,
             resolvedNodes: new Map(this.#resolvedNodes),
             onRevealNode: this.#onRevealNode,
-        }), this.#declarativeContainer);
+        }, undefined, this.contentElement);
     }
 }
 export const TypeStyles = {

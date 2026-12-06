@@ -7,6 +7,7 @@ import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../../core/common/common.js';
 import { getCleanTextContentFromElements, getElementWithinComponent, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
+import { expectCalled } from '../../../testing/ExpectStubCall.js';
 import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as ReportView from '../../../ui/components/report_view/report_view.js';
 import * as UI from '../../../ui/legacy/legacy.js';
@@ -194,7 +195,7 @@ describe('StorageMetadataView', () => {
     });
     it('renders bucket controls', async () => {
         const storageBucketsModel = {
-            deleteBucket: sinon.spy(),
+            deleteBucket: sinon.stub(),
             target: () => ({
                 model: () => ({
                     getBucketByName: () => null,
@@ -221,7 +222,7 @@ describe('StorageMetadataView', () => {
         const showDialog = sinon.stub(UI.UIUtils.ConfirmDialog, 'show').resolves(true);
         deleteButton.click();
         sinon.assert.calledOnce(showDialog);
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await expectCalled(storageBucketsModel.deleteBucket);
         sinon.assert.calledOnceWithExactly(storageBucketsModel.deleteBucket, storageBucket);
     });
     it('renders bucket name as a link and reveals the bucket on click', async () => {

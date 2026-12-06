@@ -17,7 +17,8 @@
       "ES2024.Promise",
       "ESNext.Iterator",
       "ESNext.Collection",
-      "ESNext.Array"
+      "ESNext.Array",
+      "ESNext.Disposable"
     ],
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -47,6 +48,7 @@
   },
   "files": [
     "../../../../../../front_end/ui/kit/cards/Card.test.ts",
+    "../../../../../../front_end/ui/kit/expandable_section/ExpandableSection.test.ts",
     "../../../../../../front_end/ui/kit/icons/Icon.test.ts",
     "../../../../../../front_end/ui/kit/link/Link.test.ts",
     "../../../../../../front_end/legacy/legacy-defs.d.ts",

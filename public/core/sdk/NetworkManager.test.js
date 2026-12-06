@@ -2,14 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, describe, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Bindings from '../../models/bindings/bindings.js';
 import * as Persistence from '../../models/persistence/persistence.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
-import { createWorkspaceProject } from '../../testing/OverridesHelpers.js';
+import { createWorkspaceProject, tearDownEnvironment } from '../../testing/OverridesHelpers.js';
 import { getMainFrame, navigate } from '../../testing/ResourceTreeHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
@@ -66,8 +66,6 @@ describe('NetworkManager', () => {
         it('returns decompressed base64 ContentData via requestPostDataContentData for gzip bodies', async () => {
             const universe = new TestUniverse();
             const connection = new MockCDPConnection();
-            // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-            SDK.NetworkManager.MultitargetNetworkManager.instance({ forceNew: true, targetManager: universe.targetManager });
             const originalText = 'a';
             const compressedPostData = await Common.Gzip.compress(originalText);
             const encodedPostData = btoa(String.fromCharCode(...new Uint8Array(compressedPostData)));
@@ -94,8 +92,6 @@ describe('NetworkManager', () => {
         it('returns text ContentData via requestPostDataContentData for non-base64 bodies', async () => {
             const universe = new TestUniverse();
             const connection = new MockCDPConnection();
-            // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-            SDK.NetworkManager.MultitargetNetworkManager.instance({ forceNew: true, targetManager: universe.targetManager });
             const plainPostData = 'a=1&b=2';
             connection.setHandler('Network.getRequestPostData', () => ({
                 result: {
@@ -113,8 +109,6 @@ describe('NetworkManager', () => {
         it('returns decompressed base64 ContentData via requestFormDataContentData on NetworkRequest', async () => {
             const universe = new TestUniverse();
             const connection = new MockCDPConnection();
-            // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-            SDK.NetworkManager.MultitargetNetworkManager.instance({ forceNew: true, targetManager: universe.targetManager });
             const originalText = 'hello';
             const compressedPostData = await Common.Gzip.compress(originalText);
             const encodedPostData = btoa(String.fromCharCode(...new Uint8Array(compressedPostData)));
@@ -1268,6 +1262,87 @@ describe('NetworkManager', () => {
         setupLocaleHooks();
         setupSettingsHooks();
         setupRuntimeHooks();
+        const FRAME_ID = 'main-frame';
+        const REQUEST_ID = 'fetch-req';
+        /**
+         * Creates a NetworkManager whose RuntimeModel has a default execution
+         * context for FRAME_ID, then dispatches `Network.requestWillBeSent` for a
+         * GET fetch of https://example.test/data.json issued by that frame.
+         */
+        async function createFetchRequest(connection, headers, extraHeaders) {
+            const universe = new TestUniverse();
+            const networkManager = new SDK.NetworkManager.NetworkManager(universe.createTarget({ connection }));
+            if (extraHeaders) {
+                networkManager.target().targetManager().getNetworkManager().setExtraHTTPHeaders(extraHeaders);
+            }
+            const runtimeModel = networkManager.target().model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            runtimeModel.executionContextCreated({
+                id: 1,
+                origin: 'https://example.test',
+                name: 'top',
+                uniqueId: 'ctx-1',
+                auxData: { frameId: FRAME_ID, isDefault: true },
+            });
+            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
+            networkManager.dispatcher.requestWillBeSent({
+                requestId: REQUEST_ID,
+                loaderId: 'loader-1',
+                frameId: FRAME_ID,
+                documentURL: 'https://example.test/',
+                request: {
+                    url: 'https://example.test/data.json',
+                    method: 'GET',
+                    headers,
+                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
+                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                redirectHasExtraInfo: false,
+            });
+            const { request } = await requestStartedPromise;
+            return request;
+        }
+        /**
+         * Dispatches `Network.responseReceived` for the request created by
+         * createFetchRequest, which applies any pending ExtraInfo to it.
+         */
+        function receiveResponse(networkManager, { hasExtraInfo, requestHeaders }) {
+            networkManager.dispatcher.responseReceived({
+                requestId: REQUEST_ID,
+                loaderId: 'loader-1',
+                timestamp: 2,
+                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                response: {
+                    url: 'https://example.test/data.json',
+                    status: 200,
+                    statusText: 'OK',
+                    headers: {},
+                    requestHeaders,
+                    mimeType: 'application/json',
+                    charset: 'utf-8',
+                    connectionReused: false,
+                    connectionId: 1,
+                    encodedDataLength: 10,
+                    securityState: "secure" /* Protocol.Security.SecurityState.Secure */,
+                },
+                hasExtraInfo,
+                frameId: FRAME_ID,
+            });
+        }
+        /** Resends `request` and returns the `Runtime.evaluate` params it sent, if any. */
+        async function resendAndCaptureEvaluate(connection, request) {
+            let evaluateParams;
+            connection.setSuccessHandler('Runtime.evaluate', params => {
+                evaluateParams = params;
+                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
+            });
+            await SDK.NetworkManager.NetworkManager.resendRequest(request);
+            return evaluateParams;
+        }
         it('uses invoke_replayXHR for XHR requests', async () => {
             const universe = new TestUniverse();
             const connection = new MockCDPConnection();
@@ -1293,66 +1368,98 @@ describe('NetworkManager', () => {
             assert.strictEqual(replayedRequestId, 'xhr-req');
         });
         it('uses Runtime.evaluate with fetch, filtering forbidden headers', async () => {
-            const universe = new TestUniverse();
             const connection = new MockCDPConnection();
-            const networkManager = new SDK.NetworkManager.NetworkManager(universe.createTarget({ connection }));
-            const requestStartedPromise = networkManager.once(SDK.NetworkManager.Events.RequestStarted);
-            const frameId = 'main-frame';
-            // Provide a default execution context for the issuing frame.
-            const runtimeModel = networkManager.target().model(SDK.RuntimeModel.RuntimeModel);
-            assert.exists(runtimeModel);
-            runtimeModel.executionContextCreated({
-                id: 1,
-                origin: 'https://example.test',
-                name: 'top',
-                uniqueId: 'ctx-1',
-                auxData: { frameId, isDefault: true },
+            const request = await createFetchRequest(connection, {
+                accept: 'application/json',
+                ':authority': 'example.test',
+                ':method': 'GET',
+                host: 'example.test',
+                cookie: 'session=abc',
             });
-            networkManager.dispatcher.requestWillBeSent({
-                requestId: 'fetch-req',
-                loaderId: 'loader-1',
-                frameId,
-                documentURL: 'https://example.test/',
-                request: {
-                    url: 'https://example.test/data.json',
-                    method: 'GET',
-                    headers: {
-                        accept: 'application/json',
-                        ':authority': 'example.test',
-                        ':method': 'GET',
-                        host: 'example.test',
-                        cookie: 'session=abc',
-                    },
-                    initialPriority: "Medium" /* Protocol.Network.ResourcePriority.Medium */,
-                    referrerPolicy: "origin" /* Protocol.Network.RequestReferrerPolicy.Origin */,
-                },
-                timestamp: 1,
-                wallTime: 1,
-                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
-                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
-                redirectHasExtraInfo: false,
-            });
-            const { request } = await requestStartedPromise;
-            let evaluatedExpression;
-            let evaluatedUniqueContextId;
-            connection.setSuccessHandler('Runtime.evaluate', params => {
-                evaluatedExpression = params.expression;
-                evaluatedUniqueContextId = params.uniqueContextId;
-                return { result: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ } };
-            });
-            await SDK.NetworkManager.NetworkManager.resendRequest(request);
-            assert.isDefined(evaluatedExpression);
-            assert.strictEqual(evaluatedUniqueContextId, 'ctx-1');
-            assert.include(evaluatedExpression, 'fetch(');
-            assert.include(evaluatedExpression, 'https://example.test/data.json');
-            assert.include(evaluatedExpression, '"credentials":"include"');
+            const evaluateParams = await resendAndCaptureEvaluate(connection, request);
+            assert.exists(evaluateParams);
+            assert.strictEqual(evaluateParams.uniqueContextId, 'ctx-1');
+            const { expression } = evaluateParams;
+            assert.include(expression, 'fetch(');
+            assert.include(expression, 'https://example.test/data.json');
+            assert.include(expression, '"credentials":"include"');
             // Pseudo-headers and forbidden headers are excluded.
-            assert.notInclude(evaluatedExpression, ':authority');
-            assert.notInclude(evaluatedExpression, ':method');
-            assert.notInclude(evaluatedExpression, '"host"');
-            assert.notInclude(evaluatedExpression, '"cookie"');
+            assert.notInclude(expression, ':authority');
+            assert.notInclude(expression, ':method');
+            assert.notInclude(expression, '"host"');
+            assert.notInclude(expression, '"cookie"');
             // Allowed headers are included.
-            assert.include(evaluatedExpression, '"accept"');
+            assert.include(expression, '"accept"');
+        });
+        it('replays only the headers from requestWillBeSent, not the ExtraInfo headers', async () => {
+            const connection = new MockCDPConnection();
+            const request = await createFetchRequest(connection, { accept: 'application/json', 'x-page': 'page-value' });
+            const networkManager = SDK.NetworkManager.NetworkManager.forRequest(request);
+            assert.exists(networkManager);
+            networkManager.dispatcher.requestWillBeSentExtraInfo({
+                requestId: REQUEST_ID,
+                associatedCookies: [],
+                headers: {
+                    accept: 'application/json',
+                    'x-page': 'modified-value',
+                    authorization: 'Basic dXNlcjpwYXNz',
+                    'proxy-authorization': 'Basic cHJveHk6cGFzcw==',
+                    'x-injected': 'injected-value',
+                },
+                connectTiming: { requestTime: 1 },
+            });
+            receiveResponse(networkManager, { hasExtraInfo: true });
+            // The Network panel still shows the headers that were actually sent.
+            assert.strictEqual(request.requestHeaderValue('authorization'), 'Basic dXNlcjpwYXNz');
+            const evaluateParams = await resendAndCaptureEvaluate(connection, request);
+            assert.exists(evaluateParams);
+            assert.strictEqual(evaluateParams.expression, 'fetch("https://example.test/data.json", {"method":"GET","headers":[["accept","application/json"],' +
+                '["x-page","page-value"]],"credentials":"include"})');
+        });
+        it('replays only the headers from requestWillBeSent, not the response requestHeaders', async () => {
+            const connection = new MockCDPConnection();
+            const request = await createFetchRequest(connection, { accept: 'application/json' });
+            const networkManager = SDK.NetworkManager.NetworkManager.forRequest(request);
+            assert.exists(networkManager);
+            receiveResponse(networkManager, { hasExtraInfo: false, requestHeaders: { accept: 'application/json', authorization: 'Basic dXNlcjpwYXNz' } });
+            assert.strictEqual(request.requestHeaderValue('authorization'), 'Basic dXNlcjpwYXNz');
+            const evaluateParams = await resendAndCaptureEvaluate(connection, request);
+            assert.exists(evaluateParams);
+            assert.strictEqual(evaluateParams.expression, 'fetch("https://example.test/data.json", {"method":"GET","headers":[["accept","application/json"]],' +
+                '"credentials":"include"})');
+        });
+        it('does not replay extra HTTP headers that DevTools set', async () => {
+            const connection = new MockCDPConnection();
+            connection.setSuccessHandler('Network.setExtraHTTPHeaders', () => ({}));
+            // Blink applies Network.setExtraHTTPHeaders before requestWillBeSent.
+            const request = await createFetchRequest(connection, { accept: 'application/json', 'X-Extension-Token': 'secret' });
+            const networkManager = SDK.NetworkManager.NetworkManager.forRequest(request);
+            assert.exists(networkManager);
+            networkManager.target().targetManager().getNetworkManager().setExtraHTTPHeaders({ 'x-extension-token': 'secret' });
+            const evaluateParams = await resendAndCaptureEvaluate(connection, request);
+            assert.exists(evaluateParams);
+            assert.strictEqual(evaluateParams.expression, 'fetch("https://example.test/data.json", {"method":"GET","headers":[["accept","application/json"]],' +
+                '"credentials":"include"})');
+        });
+        it('does not replay extra HTTP headers that were set at request time and later cleared', async () => {
+            const connection = new MockCDPConnection();
+            connection.setSuccessHandler('Network.setExtraHTTPHeaders', () => ({}));
+            const request = await createFetchRequest(connection, { accept: 'application/json', 'X-Extension-Token': 'secret' }, { 'x-extension-token': 'secret' });
+            const networkManager = SDK.NetworkManager.NetworkManager.forRequest(request);
+            assert.exists(networkManager);
+            networkManager.target().targetManager().getNetworkManager().setExtraHTTPHeaders({});
+            const evaluateParams = await resendAndCaptureEvaluate(connection, request);
+            assert.exists(evaluateParams);
+            assert.strictEqual(evaluateParams.expression, 'fetch("https://example.test/data.json", {"method":"GET","headers":[["accept","application/json"]],' +
+                '"credentials":"include"})');
+        });
+        it('replays an Authorization header set by the page', async () => {
+            const connection = new MockCDPConnection();
+            const request = await createFetchRequest(connection, { authorization: 'Bearer page-token' });
+            const evaluateParams = await resendAndCaptureEvaluate(connection, request);
+            assert.exists(evaluateParams);
+            assert.strictEqual(evaluateParams.expression, 'fetch("https://example.test/data.json", {"method":"GET","headers":[["authorization","Bearer page-token"]],' +
+                '"credentials":"include"})');
         });
         it('refuses to resend when the frame navigated to a different origin with the same frameId', async () => {
             const universe = new TestUniverse();
@@ -3267,6 +3374,9 @@ describe('InterceptedRequest', () => {
         sinon.stub(target.fetchAgent(), 'invoke_enable');
         fulfillRequestSpy = sinon.spy(target.fetchAgent(), 'invoke_fulfillRequest');
         await networkPersistenceManager.updateInterceptionPatternsForTests();
+    });
+    afterEach(() => {
+        tearDownEnvironment();
     });
     it('can override headers-only for a status 200 request', async () => {
         const responseCode = 200;

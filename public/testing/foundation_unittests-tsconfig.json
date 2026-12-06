@@ -17,7 +17,8 @@
       "ES2024.Promise",
       "ESNext.Iterator",
       "ESNext.Collection",
-      "ESNext.Array"
+      "ESNext.Array",
+      "ESNext.Disposable"
     ],
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -56,6 +57,9 @@
   "references": [
     {
       "path": "mocha_helpers-tsconfig.ref.json"
+    },
+    {
+      "path": "shuffle-tsconfig.ref.json"
     },
     {
       "path": "test_id_generation-tsconfig.ref.json"

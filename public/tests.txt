@@ -230,6 +230,7 @@ models/cpu_profile/CPUProfileDataModel.test.js
 models/crux-manager/CrUXManager.test.js
 models/devtools_state/StateManager.test.js
 models/devtools_state/providers/CPUThrottlingStateProvider.test.js
+models/devtools_state/providers/LocalOverridesStateProvider.test.js
 models/devtools_state/providers/NetworkStateProvider.test.js
 models/devtools_state/providers/SettingsStateProvider.test.js
 models/elements/DOMChanges.test.js
@@ -268,8 +269,10 @@ models/issues_manager/SelectivePermissionsInterventionIssue.test.js
 models/issues_manager/SharedDictionaryIssue.test.js
 models/issues_manager/StylesheetLoadingIssue.test.js
 models/issues_manager/UnencodedDigestIssue.test.js
+models/issues_manager/ViewportFitCoverMissingSafeAreaInsetTopIssue.test.js
 models/issues_manager/WebInstallIssue.test.js
 models/javascript_metadata/JavaScriptMetadata.test.js
+models/lighthouse/ReportOriginTracker.test.js
 models/live-metrics/LiveMetrics.test.js
 models/logs/NetworkLog.test.js
 models/logs/RequestResolver.test.js
@@ -509,6 +512,7 @@ panels/coverage/CoverageListView.test.js
 panels/coverage/CoverageModel.test.js
 panels/coverage/CoverageView.test.js
 panels/css_overview/CSSOverviewPanel.test.js
+panels/css_overview/CSSOverviewProcessingView.test.js
 panels/developer_resources/DeveloperResourcesView.test.js
 panels/developer_resources/developer_resources.test.js
 panels/elements/AccessibilityTreeView.test.js
@@ -578,6 +582,7 @@ panels/lighthouse/LighthouseController.test.js
 panels/lighthouse/LighthousePanel.test.js
 panels/lighthouse/LighthouseProtocolService.test.js
 panels/lighthouse/LighthouseReportRenderer.test.js
+panels/lighthouse/LighthouseReportSelector.test.js
 panels/lighthouse/LighthouseStartView.test.js
 panels/lighthouse/LighthouseStatusView.test.js
 panels/lighthouse/LighthouseTimespanView.test.js
@@ -803,6 +808,7 @@ panels/timeline/utils/Treemap.test.js
 panels/utils/utils.test.js
 panels/web_audio/WebAudioModel.test.js
 panels/web_audio/WebAudioView.test.js
+panels/web_audio/WebAudioViewA11y.test.js
 panels/web_audio/web_audio.test.js
 panels/webauthn/WebauthnPane.test.js
 panels/whats_new/ReleaseNote.test.js
@@ -812,6 +818,7 @@ services/trace_bounds/TraceBounds.test.js
 services/tracing/FreshRecording.test.js
 services/tracing/TracingManager.test.js
 testing/ConsoleHelpers.test.js
+testing/DOMHelpers.test.js
 testing/MockCDPConnection.test.js
 testing/MockScopeChain.test.js
 testing/MutationHelpers.test.js
@@ -828,6 +835,7 @@ ui/components/buttons/Button.test.js
 ui/components/code_highlighter/CodeHighlighter.test.js
 ui/components/dialogs/ButtonDialog.test.js
 ui/components/dialogs/Dialog.test.js
+ui/components/dialogs/FreDialog.test.js
 ui/components/dialogs/ShortcutDialog.test.js
 ui/components/dialogs/TypeToAllowDialog.test.js
 ui/components/diff_view/DiffView.test.js
@@ -864,6 +872,7 @@ ui/components/text_editor/AiCodeCompletionTeaser.test.js
 ui/components/text_editor/AiCodeGenerationParser.test.js
 ui/components/text_editor/AiCodeGenerationProvider.test.js
 ui/components/text_editor/AiCodeGenerationTeaser.test.js
+ui/components/text_editor/AiCodeGenerationUpgradeDialog.test.js
 ui/components/text_editor/AutocompleteHistory.test.js
 ui/components/text_editor/ExecutionPositionHighlighter.test.js
 ui/components/text_editor/TextEditor.test.js
@@ -877,6 +886,7 @@ ui/geometry/Geometry.test.js
 ui/helpers/OpenInNewTab.test.js
 ui/i18n/i18n.test.js
 ui/kit/cards/Card.test.js
+ui/kit/expandable_section/ExpandableSection.test.js
 ui/kit/icons/Icon.test.js
 ui/kit/link/Link.test.js
 ui/legacy/ARIAUtils.test.js

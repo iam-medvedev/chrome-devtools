@@ -39,12 +39,12 @@ export const dynamicSetting = CM.Facet.define();
 // changes in the setting, and updating the configuration as
 // appropriate.
 export class DynamicSetting {
-    getExtension;
     compartment = new CM.Compartment();
     setting;
+    #getExtension;
     constructor(setting, getExtension) {
-        this.getExtension = getExtension;
         this.setting = setting;
+        this.#getExtension = getExtension;
     }
     get settingName() {
         return this.setting.name;
@@ -54,13 +54,13 @@ export class DynamicSetting {
     }
     instance() {
         return [
-            this.compartment.of(this.getExtension(this.settingValue())),
+            this.compartment.of(this.#getExtension(this.settingValue())),
             dynamicSetting.of(this),
         ];
     }
     sync(state, value) {
         const cur = this.compartment.get(state);
-        const needed = this.getExtension(value);
+        const needed = this.#getExtension(value);
         return cur === needed ? null : this.compartment.reconfigure(needed);
     }
     static bool(setting, enabled, disabled = empty) {
@@ -324,7 +324,7 @@ function getTooltipSpace() {
     }
     return sideBarElement.getBoundingClientRect();
 }
-export function baseConfiguration(text) {
+export function baseConfiguration(text, options) {
     return [
         theme(),
         CM.highlightSpecialChars(),
@@ -336,7 +336,7 @@ export function baseConfiguration(text) {
         CM.syntaxHighlighting(CodeHighlighter.CodeHighlighter.highlightStyle),
         baseKeymap,
         CM.EditorView.clickAddsSelectionRange.of(mouseEvent => mouseEvent.altKey || mouseEvent.ctrlKey),
-        tabMovesFocus.instance(),
+        options?.tabMovesFocus ? [] : tabMovesFocus.instance(),
         bracketMatching.instance(),
         indentUnit.instance(),
         CM.Prec.lowest(CM.EditorView.contentAttributes.of({ 'aria-label': i18nString(UIStrings.codeEditor) })),

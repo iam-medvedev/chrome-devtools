@@ -78,14 +78,38 @@ describe('DOMHelpers', () => {
                 elements: [],
             });
         });
-        it('omits number keys for CSSStyleDeclaration', () => {
-            const { json, elements } = AiAssistance.DOMHelpers.stringifyObjectOnThePage.call(getComputedStyle(document.body));
-            if (json === undefined) {
-                assert.fail('Expected JSON string');
-            }
-            const parsedResult = JSON.parse(json);
-            assert.isUndefined(parsedResult[0]);
-            assert.deepEqual(elements, []);
+        it('replaces top-level computed CSSStyleDeclaration with placeholder', () => {
+            assert.deepEqual(AiAssistance.DOMHelpers.stringifyObjectOnThePage.call(getComputedStyle(document.body)), {
+                json: JSON.stringify(AiAssistance.DOMHelpers.CSS_STYLE_DECLARATION_PLACEHOLDER),
+                elements: [],
+            });
+        });
+        it('replaces inline el.style CSSStyleDeclaration with placeholder', () => {
+            const el = document.createElement('div');
+            el.style.color = 'red';
+            assert.deepEqual(AiAssistance.DOMHelpers.stringifyObjectOnThePage.call(el.style), {
+                json: JSON.stringify(AiAssistance.DOMHelpers.CSS_STYLE_DECLARATION_PLACEHOLDER),
+                elements: [],
+            });
+        });
+        it('replaces nested CSSStyleDeclaration alongside collected elements', () => {
+            const el = document.createElement('div');
+            const result = AiAssistance.DOMHelpers.stringifyObjectOnThePage.call({ style: getComputedStyle(document.body), el }, { maxElements: 50, uidPlaceholderPrefix: '__uid_' });
+            assert.strictEqual(result.json, JSON.stringify({
+                style: AiAssistance.DOMHelpers.CSS_STYLE_DECLARATION_PLACEHOLDER,
+                el: '__uid_0__<div></div>',
+            }));
+            assert.deepEqual(result.elements, [el]);
+        });
+        it('marks repeated CSSStyleDeclaration references as cycles', () => {
+            const style = getComputedStyle(document.body);
+            assert.deepEqual(AiAssistance.DOMHelpers.stringifyObjectOnThePage.call({ first: style, second: style }), {
+                json: JSON.stringify({
+                    first: AiAssistance.DOMHelpers.CSS_STYLE_DECLARATION_PLACEHOLDER,
+                    second: '(cycle)',
+                }),
+                elements: [],
+            });
         });
         it('serializes SVGElement without options as plain JSON with empty elements', () => {
             const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -253,6 +277,102 @@ describe('DOMHelpers', () => {
                 margin: '8px !important',
                 'margin-bottom': '0px',
             });
+        });
+        it('retains valid border and directional shorthands whose CSSOM serialization is empty', async () => {
+            const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
+                border: 'none',
+                borderTop: 'none',
+                borderBottom: 'none',
+                borderBlock: 'none',
+                borderInline: 'none',
+            });
+            assert.deepEqual(sanitized, {
+                border: 'none',
+                'border-top': 'none',
+                'border-bottom': 'none',
+                'border-block': 'none',
+                'border-inline': 'none',
+            });
+        });
+        it('retains multi-token all-initial shorthands whose CSSOM serialization is empty', async () => {
+            const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
+                border: 'medium none currentcolor',
+            });
+            assert.deepEqual(sanitized, {
+                border: 'medium none currentcolor',
+            });
+        });
+        it('preserves !important priority on empty-serialization shorthands', async () => {
+            const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
+                border: 'none !important',
+                borderBottom: 'none ! important',
+                all: 'unset !important',
+            });
+            assert.deepEqual(sanitized, {
+                border: 'none !important',
+                'border-bottom': 'none !important',
+                all: 'unset !important',
+            });
+        });
+        it('tolerates a single trailing semicolon on CSS values', async () => {
+            const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
+                display: 'flex;',
+                border: 'none;',
+                color: 'red !important;',
+            });
+            assert.deepEqual(sanitized, {
+                display: 'flex',
+                border: 'none',
+                color: 'red !important',
+            });
+        });
+        it('resets CSSOM state between declarations after an empty-serialization shorthand', async () => {
+            const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
+                border: 'none',
+                color: 'not-a-color',
+                unknownProperty: '123',
+            });
+            assert.deepEqual(sanitized, {
+                border: 'none',
+            });
+        });
+        it('rejects semicolon and brace injection attempts inside CSS values', async () => {
+            const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
+                border: 'invalid; color: red',
+                borderTop: 'none; color: red;',
+                borderBottom: 'none } body { color: red',
+            });
+            assert.deepEqual(sanitized, {});
+        });
+        it('rejects duplicate !important priority tokens', async () => {
+            const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
+                border: 'none !important !important',
+                color: 'red !important !important',
+            });
+            assert.deepEqual(sanitized, {});
+        });
+        it('rejects malformed property names containing CSS syntax delimiters', async () => {
+            const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
+                '': 'red',
+                '-': 'red',
+                '1color': 'red',
+                '--} }': '1',
+                '--foo: bar': '1',
+                'border: top': 'none',
+                color: 'red',
+                'color: }': 'blue',
+            });
+            assert.deepEqual(sanitized, {
+                color: 'red',
+            });
+        });
+        it('rejects double trailing semicolons and lone semicolons', async () => {
+            const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
+                border: 'none;;',
+                display: 'flex;;',
+                color: ';',
+            });
+            assert.deepEqual(sanitized, {});
         });
     });
     describe('removeInlineStyleProperties', () => {
