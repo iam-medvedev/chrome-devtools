@@ -1974,6 +1974,7 @@ var Emulation;
   let SetDeviceMetricsOverrideRequestScrollbarType;
   ((SetDeviceMetricsOverrideRequestScrollbarType2) => {
     SetDeviceMetricsOverrideRequestScrollbarType2["Overlay"] = "overlay";
+    SetDeviceMetricsOverrideRequestScrollbarType2["Classic"] = "classic";
     SetDeviceMetricsOverrideRequestScrollbarType2["Default"] = "default";
   })(SetDeviceMetricsOverrideRequestScrollbarType = Emulation2.SetDeviceMetricsOverrideRequestScrollbarType || (Emulation2.SetDeviceMetricsOverrideRequestScrollbarType = {}));
   let SetDeviceMetricsOverrideRequestViewportMeta;
@@ -2625,7 +2626,6 @@ var Network;
     DeviceBoundSessionFetchResult2["FailedToUnwrapKey"] = "FailedToUnwrapKey";
     DeviceBoundSessionFetchResult2["SessionDeletedDuringRefresh"] = "SessionDeletedDuringRefresh";
     DeviceBoundSessionFetchResult2["CrossOriginRegistrationSiteNotIncluded"] = "CrossOriginRegistrationSiteNotIncluded";
-    DeviceBoundSessionFetchResult2["InvalidPreProvisionedKeyInitiatorMissing"] = "InvalidPreProvisionedKeyInitiatorMissing";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyAccessNotGranted"] = "PreProvisionedKeyAccessNotGranted";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyNotFound"] = "PreProvisionedKeyNotFound";
     DeviceBoundSessionFetchResult2["AttestationCertificationError"] = "AttestationCertificationError";
@@ -4037,7 +4037,7 @@ var RequestDeviceBoundSessionsView = class extends UI3.Widget.VBox {
     this.#request?.removeEventListener(SDK2.NetworkRequest.Events.RESPONSE_HEADERS_CHANGED, this.requestUpdate, this);
   }
   performUpdate() {
-    if (!this.isShowing() || !this.#request) {
+    if (this.isHidden() || !this.#request) {
       return;
     }
     this.#view({ deviceBoundSessionUsages: this.#request.getDeviceBoundSessionUsages() }, void 0, this.contentElement);
@@ -4795,6 +4795,7 @@ import * as Bindings from "../../models/bindings/bindings.js";
 import * as Logs2 from "../../models/logs/logs.js";
 import * as StackTrace from "../../models/stack_trace/stack_trace.js";
 import * as NetworkForward from "./forward/forward.js";
+import * as Tooltips from "../../ui/components/tooltips/tooltips.js";
 import * as DataGrid from "../../ui/legacy/components/data_grid/data_grid.js";
 import * as PerfUI from "../../ui/legacy/components/perf_ui/perf_ui.js";
 import * as Components from "../../ui/legacy/components/utils/utils.js";
@@ -5089,7 +5090,27 @@ var UIStrings6 = {
    * @description Tooltip for the console icon in the Network panel, indicating a request was initiated
    * from the Console.
    */
-  requestOriginatedFromConsole: "Request originated from Console"
+  requestOriginatedFromConsole: "Request originated from Console",
+  /**
+   * @description Title of a section in the ad provenance tooltip in the Network panel. Lists the ad script(s)
+   * responsible for initiating this request.
+   */
+  creatorAdScriptAncestry: "Creator ad script ancestry",
+  /**
+   * @description Title of a section in the ad provenance tooltip in the Network panel. The filter list rule that
+   * flagged the root script in 'Creator ad script ancestry' as an ad.
+   */
+  rootScriptFilterListRule: "Root script filter list rule",
+  /**
+   * @description Title of a section in the ad provenance tooltip in the Network panel. The filter list rule that
+   * directly matched this request's URL.
+   */
+  filterListRule: "Filter list rule",
+  /**
+   * @description Title of a section in the ad provenance tooltip in the Network panel when the request was
+   * identified as ad-related, but no provenance data is available.
+   */
+  noProvenanceAvailable: "No provenance data is available"
 };
 var str_6 = i18n11.i18n.registerUIStrings("panels/network/NetworkDataGridNode.ts", UIStrings6);
 var i18nString6 = i18n11.i18n.getLocalizedString.bind(void 0, str_6);
@@ -5322,6 +5343,56 @@ function renderCellLink(link2) {
       )}`;
   }
 }
+var AD_SCRIPT_LINKIFIER_OPTIONS = {
+  jslogContext: "ad-script"
+};
+var stopEventPropagation = (event) => {
+  event.stopPropagation();
+};
+function renderAdProvenanceTooltip(adProvenance) {
+  const { tooltipId, provenance, target } = adProvenance;
+  const hasAncestry = Boolean(provenance?.adScriptAncestry?.ancestryChain.length);
+  return html6`
+    <devtools-tooltip
+      id=${tooltipId}
+      variant="rich"
+      @copy=${stopEventPropagation}
+      @mousedown=${stopEventPropagation}
+      @contextmenu=${stopEventPropagation}>
+      ${Tooltips.Tooltip.ifExpanded(() => html6`
+        <div class="ad-provenance-tooltip">
+          ${provenance?.filterlistRule ? html6`
+            <div class="ad-provenance-tooltip-title">${i18nString6(UIStrings6.filterListRule)}</div>
+            <div class="ad-provenance-tooltip-content ad-provenance-tooltip-rule">${provenance.filterlistRule}</div>
+          ` : nothing4}
+          ${hasAncestry && provenance?.adScriptAncestry ? html6`
+            <div class="ad-provenance-tooltip-title">${i18nString6(UIStrings6.creatorAdScriptAncestry)}</div>
+            <div class="ad-provenance-tooltip-content">
+              ${provenance.adScriptAncestry.ancestryChain.map((script) => html6`
+                <div>
+                  ${target ? UI6.Widget.widget(Components.Linkifier.ScriptLocationLink, {
+    target,
+    scriptId: script.scriptId,
+    sourceURL: script.name,
+    options: AD_SCRIPT_LINKIFIER_OPTIONS
+  }) : script.name}
+                </div>
+              `)}
+            </div>
+            ${provenance.adScriptAncestry.rootScriptFilterlistRule ? html6`
+              <div class="ad-provenance-tooltip-title">${i18nString6(UIStrings6.rootScriptFilterListRule)}</div>
+              <div class="ad-provenance-tooltip-content ad-provenance-tooltip-rule">
+                ${provenance.adScriptAncestry.rootScriptFilterlistRule}
+              </div>
+            ` : nothing4}
+          ` : nothing4}
+          ${!hasAncestry && !provenance?.filterlistRule ? html6`
+            <div class="ad-provenance-tooltip-title">${i18nString6(UIStrings6.noProvenanceAvailable)}</div>
+          ` : nothing4}
+        </div>
+      `)}
+    </devtools-tooltip>`;
+}
 var CELL_VIEW = (input, _output, target) => {
   const primary = input.primary;
   const onAiButtonClick = {
@@ -5344,6 +5415,9 @@ var CELL_VIEW = (input, _output, target) => {
   const attributes = { title: input.title };
   if (primary) {
     attributes.tabindex = "-1";
+  }
+  if (input.adProvenance) {
+    attributes["aria-details"] = input.adProvenance.tooltipId;
   }
   const leftPadding = (primary ?? input.disclosure)?.leftPadding;
   if (leftPadding !== void 0) {
@@ -5373,7 +5447,8 @@ var CELL_VIEW = (input, _output, target) => {
     ${input.link ? renderCellLink(input.link) : nothing4}
     ${input.subtitle !== void 0 ? html6`
       <div class=${classMap2({ "network-cell-subtitle": true, "always-visible": Boolean(input.subtitleAlwaysVisible) })}
-           title=${ifDefined2(input.subtitleTitle)}>${input.subtitle}</div>` : nothing4}`,
+           title=${ifDefined2(input.subtitleTitle)}>${input.subtitle}</div>` : nothing4}
+    ${input.adProvenance ? renderAdProvenanceTooltip(input.adProvenance) : nothing4}`,
     target,
     {
       container: {
@@ -5395,6 +5470,8 @@ var NetworkRequestNode = class _NetworkRequestNode extends NetworkNode {
   #isOnInitiatorPathInternal;
   #isOnInitiatedPathInternal;
   static #requestNumberByRequest = /* @__PURE__ */ new WeakMap();
+  static #nextAdTooltipId = 0;
+  #adTooltipId = `ad-provenance-tooltip-${++_NetworkRequestNode.#nextAdTooltipId}`;
   constructor(parentView, request) {
     super(parentView);
     this.#requestInternal = request;
@@ -5861,6 +5938,27 @@ var NetworkRequestNode = class _NetworkRequestNode extends NetworkNode {
   #renderTextCell(cell, text, title) {
     CELL_VIEW({ text, title: title || text }, void 0, cell);
   }
+  #renderIsAdRelatedCell(cell) {
+    const isAdRelated = this.#requestInternal.isAdRelated();
+    const text = isAdRelated.toLocaleString();
+    if (!isAdRelated) {
+      this.#renderTextCell(cell, text);
+      return;
+    }
+    const target = SDK5.NetworkManager.NetworkManager.forRequest(this.#requestInternal)?.target() || null;
+    CELL_VIEW(
+      {
+        text,
+        adProvenance: {
+          tooltipId: this.#adTooltipId,
+          provenance: this.#requestInternal.adProvenance(),
+          target
+        }
+      },
+      void 0,
+      cell
+    );
+  }
   renderCell(c, columnId) {
     const cell = c;
     switch (columnId) {
@@ -5929,7 +6027,7 @@ var NetworkRequestNode = class _NetworkRequestNode extends NetworkNode {
         break;
       }
       case "is-ad-related": {
-        this.#renderTextCell(cell, this.#requestInternal.isAdRelated().toLocaleString());
+        this.#renderIsAdRelatedCell(cell);
         break;
       }
       case "is-preloaded": {
@@ -6748,7 +6846,7 @@ var RequestCookiesView = class extends UI7.Widget.Widget {
     return { responseCookies, responseCookieToBlockedReasons, responseCookieToExemptionReason, malformedResponseCookies };
   }
   performUpdate() {
-    if (!this.isShowing() || !this.#request) {
+    if (this.isHidden() || !this.#request) {
       return;
     }
     const { requestCookies, requestCookieToBlockedReasons, requestCookieToExemptionReason } = this.getRequestCookies();
@@ -7859,10 +7957,6 @@ var networkLogView_css_default = `/*
     z-index: 1;
   }
 
-  .empty-widget-container devtools-button {
-    margin-top: var(--sys-size-7);
-  }
-
   @media (forced-colors: active) {
     .initiator-column .devtools-link {
       color: linktext;
@@ -7915,6 +8009,35 @@ var networkLogView_css_default = `/*
     .network-waterfall-header:hover .sort-order-icon-container devtools-icon {
       color: HighlightText;
     }
+  }
+
+  .ad-provenance-tooltip {
+    user-select: text;
+    white-space: normal;
+    max-width: 400px;
+    max-height: 300px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .ad-provenance-tooltip-title {
+    color: var(--sys-color-on-surface-subtle);
+    margin-top: var(--sys-size-3);
+  }
+
+  .ad-provenance-tooltip-title:first-child {
+    margin-top: 0;
+  }
+
+  .ad-provenance-tooltip-content {
+    padding-left: var(--sys-size-8);
+  }
+
+  .ad-provenance-tooltip-rule {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
   }
 }
 
@@ -8387,7 +8510,7 @@ var NetworkOverview = class extends PerfUI2.TimelineOverviewPane.TimelineOvervie
     this.resetCanvas();
   }
   scheduleUpdate() {
-    if (!this.isShowing()) {
+    if (this.isHidden()) {
       return;
     }
     void RenderCoordinator.write("NetworkOverview.render", this.update.bind(this));
@@ -9679,17 +9802,9 @@ var NetworkWaterfallColumn = class _NetworkWaterfallColumn extends UI11.Widget.V
     const waitingStyleMap = /* @__PURE__ */ new Map();
     const downloadingStyleMap = /* @__PURE__ */ new Map();
     for (const resourceType of Object.values(Common10.ResourceType.resourceTypes)) {
-      let color = baseResourceTypeColors.get(resourceType.name());
-      if (!color) {
-        color = baseResourceTypeColors.get("other");
-      }
+      const color = baseResourceTypeColors.get(resourceType.name()) ?? baseResourceTypeColors.get("other") ?? "";
       const borderColor = toBorderColor(color);
-      waitingStyleMap.set(
-        // TODO(crbug.com/1172300) Ignored during the jsdoc to ts migration)
-        // @ts-expect-error
-        resourceType,
-        { fillStyle: toWaitingColor(color), lineWidth: 1, borderColor }
-      );
+      waitingStyleMap.set(resourceType, { fillStyle: toWaitingColor(color), lineWidth: 1, borderColor });
       downloadingStyleMap.set(resourceType, { fillStyle: color, lineWidth: 1, borderColor });
     }
     return [waitingStyleMap, downloadingStyleMap];
@@ -10707,7 +10822,7 @@ var NetworkLogViewColumns = class _NetworkLogViewColumns {
     this.hasScrollerTouchStarted = false;
   }
   syncScrollers() {
-    if (!this.waterfallColumn.isShowing()) {
+    if (this.waterfallColumn.isHidden()) {
       return;
     }
     this.waterfallScrollerContent.style.height = this.dataGridScroller.scrollHeight - this.#dataGrid.headerHeight() + "px";
@@ -13002,7 +13117,6 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
     this.didRefreshForTest();
   }
   // Accessed in web_tests / legacy_test_runner.
-  // eslint-disable-next-line @devtools/prefer-private-class-members
   didRefreshForTest() {
   }
   #parentNodeForInsert(node) {
@@ -18250,7 +18364,7 @@ var ResourceChunkView = class extends UI23.Widget.VBox {
     this.requestUpdate();
   }
   performUpdate() {
-    if (!this.isShowing() || !this.#request) {
+    if (this.isHidden() || !this.#request) {
       return;
     }
     let chunks = this.getRequestChunks();
@@ -18889,6 +19003,7 @@ var UIStrings25 = {
 var str_25 = i18n49.i18n.registerUIStrings("panels/network/NetworkItemView.ts", UIStrings25);
 var i18nString24 = i18n49.i18n.getLocalizedString.bind(void 0, str_25);
 var DEFAULT_VIEW20 = (input, output, target) => {
+  const shouldRenderTab = (tabId) => input.selectedTab === tabId || Boolean(input.visitedTabs?.has(tabId));
   render22(html23`
     <devtools-tabbed-pane
       class="network-item-view flex-auto vbox"
@@ -18910,7 +19025,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.connectionInfo)}
           tab-tooltip=${i18nString24(UIStrings25.connectionInfo)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CONNECTION)}>
-          ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CONNECTION ? widget9(NetworkComponents2.DirectSocketConnectionView.DirectSocketConnectionView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CONNECTION) ? widget9(NetworkComponents2.DirectSocketConnectionView.DirectSocketConnectionView, { request: input.request }) : nothing14}
         </div>
       ` : html23`
         <div
@@ -18919,7 +19034,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.headers)}
           tab-tooltip=${i18nString24(UIStrings25.headers)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.HEADERS_COMPONENT)}>
-          ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.HEADERS_COMPONENT ? html23`
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.HEADERS_COMPONENT) ? html23`
             <devtools-widget
               ${widget9(RequestHeadersView, { request: input.request })}
               ${widgetRef2(RequestHeadersView, (w) => {
@@ -18940,7 +19055,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.payload)}
           tab-tooltip=${i18nString24(UIStrings25.payload)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.PAYLOAD)}>
-          ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.PAYLOAD ? widget9(RequestPayloadView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.PAYLOAD) ? widget9(RequestPayloadView, { request: input.request }) : nothing14}
         </div>
       ` : nothing14}
       ${input.isWebSocket ? html23`
@@ -18950,7 +19065,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.messages)}
           tab-tooltip=${i18nString24(UIStrings25.websocketMessages)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.WS_FRAMES)}>
-          ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.WS_FRAMES ? widget9(ResourceWebSocketFrameView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.WS_FRAMES) ? widget9(ResourceWebSocketFrameView, { request: input.request }) : nothing14}
         </div>
       ` : input.isDirectSocket ? html23`
         <div
@@ -18959,7 +19074,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.messages)}
           tab-tooltip=${i18nString24(UIStrings25.directsocketMessages)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CHUNKS)}>
-          ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CHUNKS ? widget9(ResourceDirectSocketChunkView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CHUNKS) ? widget9(ResourceDirectSocketChunkView, { request: input.request }) : nothing14}
         </div>
       ` : input.isEventStream ? html23`
         <div
@@ -18967,7 +19082,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           class="vbox flex-auto"
           label=${i18nString24(UIStrings25.eventstream)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.EVENT_SOURCE)}>
-          ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.EVENT_SOURCE ? widget9(EventSourceMessagesView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.EVENT_SOURCE) ? widget9(EventSourceMessagesView, { request: input.request }) : nothing14}
         </div>
         <div
           id=${NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE}
@@ -18975,7 +19090,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.response)}
           tab-tooltip=${i18nString24(UIStrings25.rawResponseData)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE)}>
-          ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE ? html23`
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE) ? html23`
             <devtools-widget
               ${widget9(RequestResponseView, { request: input.request })}
               ${widgetRef2(RequestResponseView, (w) => {
@@ -18991,7 +19106,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.preview)}
           tab-tooltip=${i18nString24(UIStrings25.responsePreview)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.PREVIEW)}>
-          ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.PREVIEW ? widget9(RequestPreviewView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.PREVIEW) ? widget9(RequestPreviewView, { request: input.request }) : nothing14}
         </div>
         ${input.hasSignedExchangeErrors ? html23`
           <devtools-icon slot=${`icon-${NetworkForward6.UIRequestLocation.UIRequestTabs.PREVIEW}`} class="small" name="cross-circle-filled"
@@ -19003,7 +19118,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.response)}
           tab-tooltip=${i18nString24(UIStrings25.rawResponseData)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE)}>
-          ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE ? html23`
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE) ? html23`
             <devtools-widget
               ${widget9(RequestResponseView, { request: input.request })}
               ${widgetRef2(RequestResponseView, (w) => {
@@ -19023,7 +19138,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
         label=${i18nString24(UIStrings25.initiator)}
         tab-tooltip=${i18nString24(UIStrings25.requestInitiatorCallStack)}
         ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.INITIATOR)}>
-        ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.INITIATOR ? widget9(RequestInitiatorView, { request: input.request }) : nothing14}
+        ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.INITIATOR) ? widget9(RequestInitiatorView, { request: input.request }) : nothing14}
       </div>
       <div
         id=${NetworkForward6.UIRequestLocation.UIRequestTabs.TIMING}
@@ -19031,7 +19146,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
         label=${i18nString24(UIStrings25.timing)}
         tab-tooltip=${i18nString24(UIStrings25.requestAndResponseTimeline)}
         ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.TIMING)}>
-        ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.TIMING ? widget9(RequestTimingView, { request: input.request, calculator: input.calculator }) : nothing14}
+        ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.TIMING) ? widget9(RequestTimingView, { request: input.request, calculator: input.calculator }) : nothing14}
       </div>
       ${input.hasTrustTokens ? html23`
         <div
@@ -19040,7 +19155,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.trustTokens)}
           tab-tooltip=${i18nString24(UIStrings25.trustTokenOperationDetails)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.TRUST_TOKENS)}>
-          ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.TRUST_TOKENS ? widget9(NetworkComponents2.RequestTrustTokensView.RequestTrustTokensView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.TRUST_TOKENS) ? widget9(NetworkComponents2.RequestTrustTokensView.RequestTrustTokensView, { request: input.request }) : nothing14}
         </div>
         ${input.hasUnsuccessfulTrustToken ? html23`
           <devtools-icon slot=${`icon-${NetworkForward6.UIRequestLocation.UIRequestTabs.TRUST_TOKENS}`} class="small" name="cross-circle-filled"></devtools-icon>
@@ -19053,7 +19168,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.cookies)}
           tab-tooltip=${i18nString24(UIStrings25.requestAndResponseCookies)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.COOKIES)}>
-          ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.COOKIES ? widget9(RequestCookiesView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.COOKIES) ? widget9(RequestCookiesView, { request: input.request }) : nothing14}
         </div>
         ${input.hasThirdPartyCookiePhaseoutIssue ? html23`
           <devtools-icon slot=${`suffix-${NetworkForward6.UIRequestLocation.UIRequestTabs.COOKIES}`} class="small" name="warning-filled"
@@ -19067,7 +19182,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.deviceBoundSessions)}
           tab-tooltip=${i18nString24(UIStrings25.deviceBoundSessions)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.DEVICE_BOUND_SESSIONS)}>
-          ${input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.DEVICE_BOUND_SESSIONS ? widget9(RequestDeviceBoundSessionsView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.DEVICE_BOUND_SESSIONS) ? widget9(RequestDeviceBoundSessionsView, { request: input.request }) : nothing14}
         </div>
       ` : nothing14}
     </devtools-tabbed-pane>
@@ -19080,6 +19195,7 @@ var NetworkItemView = class extends UI24.Widget.VBox {
   #resourceViewTabSetting;
   #view;
   #viewOutput = {};
+  #visitedTabs = /* @__PURE__ */ new Set();
   #selectedTab;
   #hasPayload = false;
   constructor(request, calculator, initialTab, view = DEFAULT_VIEW20) {
@@ -19154,12 +19270,14 @@ var NetworkItemView = class extends UI24.Widget.VBox {
       availableTabs.add(NetworkForward6.UIRequestLocation.UIRequestTabs.DEVICE_BOUND_SESSIONS);
     }
     const selectedTab = availableTabs.has(this.#selectedTab) ? this.#selectedTab : firstTab;
+    this.#visitedTabs.add(selectedTab);
     const trustTokenResult = this.#request.trustTokenOperationDoneEvent();
     this.#view(
       {
         request: this.#request,
         calculator: this.#calculator,
         selectedTab,
+        visitedTabs: new Set(this.#visitedTabs),
         isDirectSocket,
         isWebSocket,
         isEventStream,

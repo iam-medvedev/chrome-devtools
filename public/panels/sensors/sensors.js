@@ -1511,14 +1511,14 @@ var DEFAULT_VIEW2 = (input, output, target) => {
       <div class="touch-section">
         ${SettingsUI2.SettingsUI.renderControlForSetting(
     input.touchSetting,
-    i18nString2(UIStrings2.forcesTouchInsteadOfClick)
+    { subtitle: i18nString2(UIStrings2.forcesTouchInsteadOfClick) }
   )}
       </div>
       <div class="panel-section-separator"></div>
       <div class="idle-section">
         ${SettingsUI2.SettingsUI.renderControlForSetting(
     input.idleDetectionSetting,
-    i18nString2(UIStrings2.forcesSelectedIdleStateEmulation)
+    { subtitle: i18nString2(UIStrings2.forcesSelectedIdleStateEmulation) }
   )}
       </div>
       <div class="panel-section-separator"></div>
@@ -1527,17 +1527,15 @@ var DEFAULT_VIEW2 = (input, output, target) => {
       <div class="pressure-section">
         ${SettingsUI2.SettingsUI.renderControlForSetting(
     input.cpuPressureSetting,
-    i18nString2(UIStrings2.forcesSelectedPressureStateEmulation)
+    { subtitle: i18nString2(UIStrings2.forcesSelectedPressureStateEmulation) }
   )}
       </div>
       <div class="panel-section-separator"></div>
       <div class="cpu-performance-section">
-        ${SettingsUI2.SettingsUI.renderSettingSelect(
-    input.cpuPerformanceSetting,
-    i18nString2(UIStrings2.forcesSelectedCpuPerformanceTierEmulation),
-    false,
-    /* @__PURE__ */ new Map([["no-override", input.cpuPerformanceNoOverrideLabel]])
-  )}
+        ${SettingsUI2.SettingsUI.renderSettingSelect(input.cpuPerformanceSetting, {
+    subtitle: i18nString2(UIStrings2.forcesSelectedCpuPerformanceTierEmulation),
+    optionTextOverrides: /* @__PURE__ */ new Map([["no-override", input.cpuPerformanceNoOverrideLabel]])
+  })}
       </div>
       <div class="panel-section-separator"></div>
     </div>`, target, {

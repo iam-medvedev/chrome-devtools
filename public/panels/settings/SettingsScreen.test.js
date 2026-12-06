@@ -150,13 +150,11 @@ describe('SettingsScreen', () => {
         keybindsHeader.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, composed: true }));
         await settingsScreen.updateComplete;
         await tabbedPane.updateComplete;
-        await new Promise(resolve => setTimeout(resolve, 0));
         assert.strictEqual(tabbedPaneElement.selectedTab, 'keybinds');
         assert.strictEqual(keybindsHeader.getAttribute('aria-selected'), 'true');
         const keybindsWidget = settingsScreen.contentElement.querySelector('#keybinds');
         assert.exists(keybindsWidget);
         assert.isFalse(keybindsWidget.classList.contains('hidden'));
-        await new Promise(resolve => setTimeout(resolve, 0));
         assert.isTrue(tabLinks.get('keybinds')?.isConnected);
     });
     it('has no aXe violations in the settings menu', async () => {
@@ -474,6 +472,76 @@ describe('GENERIC_SETTINGS_TAB_DEFAULT_VIEW', () => {
         const checkbox = target.querySelector('setting-checkbox');
         assert.instanceOf(checkbox, HTMLElement);
         sinon.assert.calledOnceWithExactly(highlightStub, checkbox);
+    });
+});
+describe('SettingsScreen.Revealer', () => {
+    setupLocaleHooks();
+    setupRuntimeHooks();
+    setupSettingsHooks();
+    afterEach(() => {
+        UI.ViewManager.ViewManager.removeInstance();
+        UI.ViewManager.resetViewRegistration();
+    });
+    function registerSetting(name, category) {
+        const descriptor = {
+            name,
+            type: "enum" /* Common.Settings.SettingType.ENUM */,
+            defaultValue: '',
+        };
+        SettingsUI.SettingUIRegistration.register(descriptor, {
+            category,
+            title: () => i18n.i18n.lockedString(name),
+        });
+        return Common.Settings.Settings.instance().resolve(descriptor);
+    }
+    function registerViewForSetting(id, location, settingName) {
+        const highlightObject = sinon.spy();
+        const widget = Object.assign(new UI.Widget.Widget(), { highlightObject });
+        UI.ViewManager.registerViewExtension({
+            id,
+            location,
+            title: () => i18n.i18n.lockedString(id),
+            commandPrompt: () => i18n.i18n.lockedString(id),
+            settings: [settingName],
+            async loadView() {
+                return widget;
+            },
+        });
+        const universe = new TestUniverse();
+        const viewManager = UI.ViewManager.ViewManager.instance({ forceNew: true, universe });
+        registerTestTeardown(() => universe.dispose());
+        return { highlightObject, viewManager };
+    }
+    it('does not open Preferences for a setting in an excluded category', async () => {
+        const setting = registerSetting('test-rendering-setting', "RENDERING" /* Common.Settings.SettingCategory.RENDERING */);
+        const { viewManager } = registerViewForSetting('rendering', "drawer-view" /* UI.ViewManager.ViewLocationValues.DRAWER_VIEW */, setting.name);
+        const showSettingsScreenStub = sinon.stub(Settings.SettingsScreen.SettingsScreen, 'showSettingsScreen').resolves();
+        sinon.stub(viewManager, 'showView').resolves();
+        await new Settings.SettingsScreen.Revealer().reveal(setting);
+        sinon.assert.notCalled(showSettingsScreenStub);
+    });
+    it('shows the owning drawer view when revealing its setting', async () => {
+        const setting = registerSetting('test-rendering-setting', "RENDERING" /* Common.Settings.SettingCategory.RENDERING */);
+        const { viewManager } = registerViewForSetting('rendering', "drawer-view" /* UI.ViewManager.ViewLocationValues.DRAWER_VIEW */, setting.name);
+        const showViewStub = sinon.stub(viewManager, 'showView').resolves();
+        await new Settings.SettingsScreen.Revealer().reveal(setting);
+        sinon.assert.calledOnceWithExactly(showViewStub, 'rendering');
+    });
+    it('highlights the setting on the owning drawer widget', async () => {
+        const setting = registerSetting('test-rendering-setting', "RENDERING" /* Common.Settings.SettingCategory.RENDERING */);
+        const { highlightObject, viewManager } = registerViewForSetting('rendering', "drawer-view" /* UI.ViewManager.ViewLocationValues.DRAWER_VIEW */, setting.name);
+        sinon.stub(viewManager, 'showView').resolves();
+        await new Settings.SettingsScreen.Revealer().reveal(setting);
+        sinon.assert.calledOnceWithExactly(highlightObject, setting);
+    });
+    it('shows the owning Settings tab when revealing its setting', async () => {
+        const setting = registerSetting('test-ai-setting', "AI" /* Common.Settings.SettingCategory.AI */);
+        const { viewManager } = registerViewForSetting('chrome-ai', "settings-view" /* UI.ViewManager.ViewLocationValues.SETTINGS_VIEW */, setting.name);
+        const showSettingsScreenStub = sinon.stub(Settings.SettingsScreen.SettingsScreen, 'showSettingsScreen').resolves();
+        const showViewStub = sinon.stub(viewManager, 'showView').resolves();
+        await new Settings.SettingsScreen.Revealer().reveal(setting);
+        sinon.assert.calledOnceWithExactly(showSettingsScreenStub, { name: 'chrome-ai' });
+        sinon.assert.notCalled(showViewStub);
     });
 });
 //# sourceMappingURL=SettingsScreen.test.js.map

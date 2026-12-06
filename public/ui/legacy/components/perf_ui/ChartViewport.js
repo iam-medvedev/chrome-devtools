@@ -1,7 +1,6 @@
 // Copyright 2016 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-/* eslint-disable @devtools/no-lit-render-outside-of-view */
 import * as Common from '../../../../core/common/common.js';
 import * as Platform from '../../../../core/platform/platform.js';
 import * as RenderCoordinator from '../../../components/render_coordinator/render_coordinator.js';
@@ -11,6 +10,76 @@ import * as UI from '../../legacy.js';
 import chartViewPortStyles from './chartViewport.css.js';
 import { MinimalTimeWindowMs } from './FlameChart.js';
 const { classMap, ref, styleMap } = Directives;
+export const DEFAULT_VIEW = (input, output, target) => {
+    const onMouseMove = (event) => {
+        input.onMouseMove({ offsetX: event.offsetX, shiftKey: event.shiftKey, metaKey: event.metaKey });
+    };
+    const onWheel = (event) => {
+        input.onWheel({
+            deltaX: event.deltaX,
+            deltaY: event.deltaY,
+            shiftKey: event.shiftKey,
+            ctrlOrCmd: UI.KeyboardShortcut.KeyboardShortcut.eventHasCtrlEquivalentKey(event),
+        });
+        // Block swipe gesture.
+        event.consume(true);
+    };
+    const onKeyDown = (event) => {
+        const handled = input.onKeyDown({
+            code: event.code,
+            shiftKey: event.shiftKey,
+            hasModifier: UI.KeyboardShortcut.KeyboardShortcut.hasAtLeastOneModifier(event),
+        });
+        if (handled) {
+            event.consume(true);
+        }
+    };
+    const onKeyUp = (event) => {
+        input.onKeyUp(event.shiftKey);
+    };
+    const onScroll = (event) => {
+        if (event.currentTarget instanceof HTMLElement) {
+            input.onScroll(event.currentTarget.scrollTop);
+        }
+    };
+    // clang-format off
+    render(html `
+    <style>${chartViewPortStyles}</style>
+    <div
+      class="fill"
+      @mousemove=${onMouseMove}
+      @mouseout=${input.onMouseOut}
+      @wheel=${onWheel}
+      @keydown=${onKeyDown}
+      @keyup=${onKeyUp}
+      ${ref(element => {
+        output.viewportElement = element instanceof HTMLElement ? element : undefined;
+    })}></div>
+    <div
+      class=${classMap({
+        'chart-viewport-v-scroll': true,
+        'always-show-scrollbar': input.alwaysShowVerticalScroll,
+    })}
+      ?hidden=${!input.verticalScrollVisible}
+      @scroll=${onScroll}
+      ${ref(element => {
+        const scrollElement = element instanceof HTMLElement ? element : undefined;
+        output.getScrollTop = scrollElement && (() => scrollElement.scrollTop);
+        output.setScrollTop = scrollElement && ((scrollTop) => {
+            scrollElement.scrollTop = scrollTop;
+        });
+        output.verticalScrollLeft = scrollElement && (() => scrollElement.offsetLeft);
+        output.scrollPositionElements = scrollElement && (() => [scrollElement]);
+    })}>
+      <div style=${styleMap({ height: `${input.contentHeight}px` })}></div>
+    </div>
+    <div
+      class="chart-cursor-element"
+      ?hidden=${!input.cursorVisible}
+      style=${styleMap({ left: input.cursorPosition === null ? undefined : `${input.cursorPosition}px` })}></div>
+  `, target);
+    // clang-format on
+};
 export class ChartViewport extends UI.Widget.VBox {
     delegate;
     #alwaysShowVerticalScroll;
@@ -45,22 +114,23 @@ export class ChartViewport extends UI.Widget.VBox {
      */
     #animState = null;
     #config;
-    #viewportElement;
-    #vScrollElement;
-    constructor(delegate, config) {
-        super();
+    #view;
+    #output = {};
+    constructor(elementOrDelegate, delegateOrConfig, configOrView, view = DEFAULT_VIEW) {
+        const isElement = elementOrDelegate instanceof HTMLElement || elementOrDelegate === undefined;
+        super(isElement ? elementOrDelegate : undefined);
+        const delegate = (isElement ? delegateOrConfig : elementOrDelegate);
+        const config = (isElement ? configOrView : delegateOrConfig);
         this.#config = config;
+        this.#view = (isElement ? view : configOrView) ?? DEFAULT_VIEW;
         this.delegate = delegate;
         this.#alwaysShowVerticalScroll = false;
         this.rangeSelectionEnabled = true;
         // Render synchronously: the FlameChart adds its canvas to `viewportElement`
         // right after construction, and `reset()` below measures the scrollbar.
         this.#renderNow();
-        const viewportElement = this.#viewportElement;
+        const viewportElement = this.#output.viewportElement;
         if (viewportElement) {
-            viewportElement.addEventListener('wheel', this.onMouseWheel.bind(this), false);
-            viewportElement.addEventListener('keydown', this.onChartKeyDown.bind(this), false);
-            viewportElement.addEventListener('keyup', this.onChartKeyUp.bind(this), false);
             UI.UIUtils.installDragHandle(viewportElement, this.startDragging.bind(this), this.dragging.bind(this), this.endDragging.bind(this), '-webkit-grabbing', null);
             UI.UIUtils.installDragHandle(viewportElement, this.startRangeSelection.bind(this), this.rangeSelectionDragging.bind(this), this.endRangeSelection.bind(this), 'text', null);
         }
@@ -73,36 +143,27 @@ export class ChartViewport extends UI.Widget.VBox {
      * FlameChart canvas) to it.
      */
     get viewportElement() {
-        const viewportElement = this.#viewportElement;
+        const viewportElement = this.#output.viewportElement;
         if (!viewportElement) {
             throw new Error('The ChartViewport view did not provide a viewport element');
         }
         return viewportElement;
     }
     performUpdate() {
-        // clang-format off
-        render(html `
-      <style>${chartViewPortStyles}</style>
-      <div
-        class="fill"
-        @mousemove=${(e) => this.#onMouseMove(e)}
-        @mouseout=${() => this.#onMouseOut()}
-        ${ref(el => { this.#viewportElement = el instanceof HTMLElement ? el : undefined; })}></div>
-      <div
-        class=${classMap({ 'chart-viewport-v-scroll': true, 'always-show-scrollbar': this.#alwaysShowVerticalScroll })}
-        ?hidden=${!this.#verticalScrollVisible}
-        @scroll=${(e) => { if (e.currentTarget instanceof HTMLElement) {
-            this.#onScroll(e.currentTarget.scrollTop);
-        } }}
-        ${ref(el => { this.#vScrollElement = el instanceof HTMLElement ? el : undefined; })}>
-        <div style=${styleMap({ height: `${this.totalHeight}px` })}></div>
-      </div>
-      <div
-        class="chart-cursor-element"
-        ?hidden=${!this.#cursorVisible}
-        style=${styleMap({ left: this.#cursorPosition === null ? undefined : `${this.#cursorPosition}px` })}></div>
-    `, this.contentElement);
-        // clang-format on
+        const input = {
+            alwaysShowVerticalScroll: this.#alwaysShowVerticalScroll,
+            verticalScrollVisible: this.#verticalScrollVisible,
+            contentHeight: this.totalHeight,
+            cursorVisible: this.#cursorVisible,
+            cursorPosition: this.#cursorPosition,
+            onMouseMove: this.#onMouseMove.bind(this),
+            onMouseOut: this.#onMouseOut.bind(this),
+            onWheel: this.#onMouseWheel.bind(this),
+            onKeyDown: this.#onChartKeyDown.bind(this),
+            onKeyUp: this.#onChartKeyUp.bind(this),
+            onScroll: this.#onScroll.bind(this),
+        };
+        this.#view(input, this.#output, this.contentElement);
     }
     /**
      * Renders synchronously. This is used instead of `requestUpdate()` when the
@@ -113,12 +174,10 @@ export class ChartViewport extends UI.Widget.VBox {
         this.performUpdate();
     }
     #getScrollTop() {
-        return this.#vScrollElement?.scrollTop ?? 0;
+        return this.#output.getScrollTop?.() ?? 0;
     }
     #setScrollTop(scrollTop) {
-        if (this.#vScrollElement) {
-            this.#vScrollElement.scrollTop = scrollTop;
-        }
+        this.#output.setScrollTop?.(scrollTop);
     }
     alwaysShowVerticalScroll() {
         if (this.#alwaysShowVerticalScroll) {
@@ -137,7 +196,7 @@ export class ChartViewport extends UI.Widget.VBox {
         return this.#isDragging;
     }
     elementsToRestoreScrollPositionsFor() {
-        return this.#vScrollElement ? [this.#vScrollElement] : [];
+        return this.#output.scrollPositionElements?.() ?? [];
     }
     verticalScrollBarVisible() {
         return this.#verticalScrollVisible;
@@ -176,7 +235,7 @@ export class ChartViewport extends UI.Widget.VBox {
         this.updateContentElementSize();
     }
     updateContentElementSize() {
-        let offsetWidth = this.#vScrollElement?.offsetLeft ?? 0;
+        let offsetWidth = this.#output.verticalScrollLeft?.() ?? 0;
         if (!offsetWidth) {
             offsetWidth = this.contentElement.offsetWidth;
         }
@@ -242,44 +301,41 @@ export class ChartViewport extends UI.Widget.VBox {
      * 3. Mouse Wheel + Ctrl/Cmd -> Zoom
      * 4. Trackpad: Mouse Wheel AND horizontal scroll (deltaX > deltaY): --> Zoom
      */
-    onMouseWheel(wheelEvent) {
+    #onMouseWheel(wheel) {
         const navigation = Common.Settings.Settings.instance()
             .resolve(SettingsUI.TimelineSettings.flamechartSelectedNavigationSettingDescriptor)
             .get();
         // Delta for navigation left, right, up and down.
         // Calculated from horizontal or vertical scroll delta, depending on which one exists.
-        const panDelta = (wheelEvent.deltaY || wheelEvent.deltaX) / 53 * this.offsetHeight / 8;
-        const zoomDelta = Math.pow(1.2, (wheelEvent.deltaY || wheelEvent.deltaX) * 1 / 53) - 1;
+        const panDelta = (wheel.deltaY || wheel.deltaX) / 53 * this.offsetHeight / 8;
+        const zoomDelta = Math.pow(1.2, (wheel.deltaY || wheel.deltaX) * 1 / 53) - 1;
         if (navigation === 'classic') {
-            if (wheelEvent.shiftKey) { // Scroll
+            if (wheel.shiftKey) { // Scroll
                 this.#setScrollTop(this.#getScrollTop() + panDelta);
             }
-            else if (Math.abs(wheelEvent.deltaX) > Math.abs(wheelEvent.deltaY)) { // Pan left/right on trackpad horizontal scroll
+            else if (Math.abs(wheel.deltaX) > Math.abs(wheel.deltaY)) { // Pan left/right on trackpad horizontal scroll
                 // Horizontal scroll on the trackpad feels smoother when only deltaX is taken into account
-                this.handleHorizontalPanGesture(wheelEvent.deltaX, /* animate */ true);
+                this.handleHorizontalPanGesture(wheel.deltaX, /* animate */ true);
             }
             else { // Zoom
                 this.handleZoomGesture(zoomDelta);
             }
         }
         else if (navigation === 'modern') {
-            const isCtrlOrCmd = UI.KeyboardShortcut.KeyboardShortcut.eventHasCtrlEquivalentKey(wheelEvent);
-            if (wheelEvent.shiftKey) { // Pan left/right
+            if (wheel.shiftKey) { // Pan left/right
                 this.handleHorizontalPanGesture(panDelta, /* animate */ true);
             }
-            else if (Math.abs(wheelEvent.deltaX) > Math.abs(wheelEvent.deltaY)) { // Pan left/right on trackpad horizontal scroll
+            else if (Math.abs(wheel.deltaX) > Math.abs(wheel.deltaY)) { // Pan left/right on trackpad horizontal scroll
                 // Horizontal scroll on the trackpad feels smoother when only deltaX is taken into account
-                this.handleHorizontalPanGesture(wheelEvent.deltaX, /* animate */ true);
+                this.handleHorizontalPanGesture(wheel.deltaX, /* animate */ true);
             }
-            else if (isCtrlOrCmd) { // Zoom
+            else if (wheel.ctrlOrCmd) { // Zoom
                 this.handleZoomGesture(zoomDelta);
             }
             else { // Scroll
                 this.#setScrollTop(this.#getScrollTop() + panDelta);
             }
         }
-        // Block swipe gesture.
-        wheelEvent.consume(true);
     }
     startDragging(event) {
         if (event.shiftKey) {
@@ -382,24 +438,27 @@ export class ChartViewport extends UI.Widget.VBox {
         this.#cursorPosition = position;
         this.requestUpdate();
     }
-    onChartKeyDown(keyboardEvent) {
+    #onChartKeyDown(key) {
         const position = this.lastMouseOffsetX !== undefined && this.lastMouseOffsetX >= 0 ? this.lastMouseOffsetX :
             this.#cursorPosition;
-        this.#showCursor(keyboardEvent.shiftKey, position);
-        this.handleZoomPanScrollKeys(keyboardEvent);
+        this.#showCursor(key.shiftKey, position);
+        return this.handleZoomPanScrollKeys(key);
     }
-    onChartKeyUp(keyboardEvent) {
-        this.#showCursor(keyboardEvent.shiftKey);
+    #onChartKeyUp(shiftKey) {
+        this.#showCursor(shiftKey);
     }
-    handleZoomPanScrollKeys(keyboardEvent) {
+    /**
+     * @returns `true` if the key was handled.
+     */
+    handleZoomPanScrollKeys(key) {
         // Do not zoom, pan or scroll if the key combination has any modifiers other than shift key
-        if (UI.KeyboardShortcut.KeyboardShortcut.hasAtLeastOneModifier(keyboardEvent) && !keyboardEvent.shiftKey) {
-            return;
+        if (key.hasModifier && !key.shiftKey) {
+            return false;
         }
-        const zoomFactor = keyboardEvent.shiftKey ? 0.8 : 0.3;
+        const zoomFactor = key.shiftKey ? 0.8 : 0.3;
         const panOffset = 160;
         const scrollOffset = 50;
-        switch (keyboardEvent.code) {
+        switch (key.code) {
             case 'KeyA':
                 this.handleHorizontalPanGesture(-panOffset, /* animate */ true);
                 break;
@@ -415,29 +474,29 @@ export class ChartViewport extends UI.Widget.VBox {
                 this.handleZoomGesture(zoomFactor);
                 break;
             case 'ArrowUp':
-                if (keyboardEvent.shiftKey) {
+                if (key.shiftKey) {
                     this.#setScrollTop(this.#getScrollTop() - scrollOffset);
                 }
                 break;
             case 'ArrowDown':
-                if (keyboardEvent.shiftKey) {
+                if (key.shiftKey) {
                     this.#setScrollTop(this.#getScrollTop() + scrollOffset);
                 }
                 break;
             case 'ArrowLeft':
-                if (keyboardEvent.shiftKey) {
+                if (key.shiftKey) {
                     this.handleHorizontalPanGesture(-panOffset, /* animate */ true);
                 }
                 break;
             case 'ArrowRight':
-                if (keyboardEvent.shiftKey) {
+                if (key.shiftKey) {
                     this.handleHorizontalPanGesture(panOffset, /* animate */ true);
                 }
                 break;
             default:
-                return;
+                return false;
         }
-        keyboardEvent.consume(true);
+        return true;
     }
     handleZoomGesture(zoom) {
         const bounds = { left: this.targetLeftTime, right: this.targetRightTime };
@@ -568,7 +627,7 @@ export class ChartViewport extends UI.Widget.VBox {
         this.#animState = state;
         const win = this.element.window();
         const animationStep = (rafClockMs) => {
-            if (this.#animState !== state || !this.isShowing()) {
+            if (this.#animState !== state || this.isHidden()) {
                 this.#animState = null;
                 return;
             }

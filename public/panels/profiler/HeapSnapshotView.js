@@ -270,27 +270,270 @@ const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
 // eslint-disable-next-line @typescript-eslint/naming-convention
 const moduleUIstr_ = i18n.i18n.registerUIStrings('panels/profiler/ModuleUIStrings.ts', ModuleUIStrings.UIStrings);
 const moduleI18nString = i18n.i18n.getLocalizedString.bind(undefined, moduleUIstr_);
+export var PerspectiveType;
+(function (PerspectiveType) {
+    PerspectiveType["SUMMARY"] = "Summary";
+    PerspectiveType["COMPARISON"] = "Comparison";
+    PerspectiveType["CONTAINMENT"] = "Containment";
+    PerspectiveType["ALLOCATION"] = "Allocation";
+    PerspectiveType["STATISTICS"] = "Statistics";
+})(PerspectiveType || (PerspectiveType = {}));
+const gridsByTarget = new WeakMap();
+function masterGridForPerspective(state, perspectiveType) {
+    switch (perspectiveType) {
+        case "Summary" /* PerspectiveType.SUMMARY */:
+            return state.constructorsDataGrid;
+        case "Comparison" /* PerspectiveType.COMPARISON */:
+            return state.diffDataGrid;
+        case "Containment" /* PerspectiveType.CONTAINMENT */:
+            return state.containmentDataGrid;
+        case "Allocation" /* PerspectiveType.ALLOCATION */:
+            return state.allocationDataGrid;
+        case "Statistics" /* PerspectiveType.STATISTICS */:
+            return null;
+    }
+}
+export const DEFAULT_VIEW = (input, output, target) => {
+    let state = gridsByTarget.get(target);
+    if (!state) {
+        const containmentDataGrid = new HeapSnapshotContainmentDataGrid(input.heapProfilerModel, input.dataDisplayDelegate, /* displayName */ i18nString(UIStrings.containment));
+        const containmentWidget = containmentDataGrid.asWidget();
+        containmentWidget.setMinimumSize(50, 25);
+        const constructorsDataGrid = new HeapSnapshotConstructorsDataGrid(input.heapProfilerModel, input.dataDisplayDelegate);
+        const constructorsWidget = constructorsDataGrid.asWidget();
+        constructorsWidget.setMinimumSize(50, 25);
+        const diffDataGrid = new HeapSnapshotDiffDataGrid(input.heapProfilerModel, input.dataDisplayDelegate);
+        const diffWidget = diffDataGrid.asWidget();
+        diffWidget.setMinimumSize(50, 25);
+        const retainmentDataGrid = new HeapSnapshotRetainmentDataGrid(input.heapProfilerModel, input.dataDisplayDelegate);
+        retainmentDataGrid.reset();
+        const retainmentWidget = retainmentDataGrid.asWidget();
+        retainmentWidget.setMinimumSize(50, 21);
+        const newState = {
+            containmentDataGrid,
+            containmentWidget,
+            constructorsDataGrid,
+            constructorsWidget,
+            diffDataGrid,
+            diffWidget,
+            allocationDataGrid: null,
+            allocationWidget: null,
+            retainmentDataGrid,
+            retainmentWidget,
+            onSelectNode: input.onSelectNode,
+            onSelectAllocationNode: input.onSelectAllocationNode,
+            onInspectedObjectChanged: input.onInspectedObjectChanged,
+            onAggregatesReceived: input.onAggregatesReceived,
+        };
+        containmentDataGrid.addEventListener("SelectedNode" /* DataGrid.DataGrid.Events.SELECTED_NODE */, event => newState.onSelectNode(event.data));
+        constructorsDataGrid.addEventListener("SelectedNode" /* DataGrid.DataGrid.Events.SELECTED_NODE */, event => newState.onSelectNode(event.data));
+        constructorsDataGrid.addEventListener(HeapSnapshotSortableDataGridEvents.AggregatesReceived, event => newState.onAggregatesReceived(event.data));
+        diffDataGrid.addEventListener("SelectedNode" /* DataGrid.DataGrid.Events.SELECTED_NODE */, event => newState.onSelectNode(event.data));
+        retainmentDataGrid.addEventListener("SelectedNode" /* DataGrid.DataGrid.Events.SELECTED_NODE */, event => newState.onInspectedObjectChanged(event.data));
+        gridsByTarget.set(target, newState);
+        state = newState;
+    }
+    else {
+        state.onSelectNode = input.onSelectNode;
+        state.onSelectAllocationNode = input.onSelectAllocationNode;
+        state.onInspectedObjectChanged = input.onInspectedObjectChanged;
+        state.onAggregatesReceived = input.onAggregatesReceived;
+    }
+    const currentState = state;
+    if (input.isHeapTimeline && input.hasAllocationStacks && !currentState.allocationDataGrid) {
+        currentState.allocationDataGrid = new AllocationDataGrid(input.heapProfilerModel, input.dataDisplayDelegate);
+        currentState.allocationDataGrid.addEventListener("SelectedNode" /* DataGrid.DataGrid.Events.SELECTED_NODE */, event => currentState.onSelectAllocationNode(event.data));
+        currentState.allocationWidget = currentState.allocationDataGrid.asWidget();
+        currentState.allocationWidget.setMinimumSize(50, 25);
+    }
+    output.connectToolbarControls = (nameFilter, resetRetainersButton) => {
+        for (const [grid, gridWidget] of [[currentState.constructorsDataGrid, currentState.constructorsWidget],
+            [currentState.diffDataGrid, currentState.diffWidget],
+        ]) {
+            if (grid.nameFilter !== nameFilter) {
+                if (grid.nameFilter && gridWidget.isShowing()) {
+                    grid.nameFilter.removeEventListener("TextChanged" /* UI.Toolbar.ToolbarInput.Event.TEXT_CHANGED */, grid.onNameFilterChanged, grid);
+                }
+                grid.setNameFilter(nameFilter);
+                if (gridWidget.isShowing()) {
+                    nameFilter.addEventListener("TextChanged" /* UI.Toolbar.ToolbarInput.Event.TEXT_CHANGED */, grid.onNameFilterChanged, grid);
+                    grid.updateVisibleNodes(true);
+                }
+            }
+        }
+        if (currentState.retainmentDataGrid.resetRetainersButton !== resetRetainersButton) {
+            currentState.retainmentDataGrid.resetRetainersButton = resetRetainersButton;
+            currentState.retainmentDataGrid.updateResetButtonVisibility();
+        }
+    };
+    output.resetRetainers = async () => {
+        await currentState.retainmentDataGrid.snapshot?.unignoreAllNodesInRetainersView();
+        await currentState.retainmentDataGrid.dataSourceChanged();
+    };
+    output.hasSnapshot = perspectiveType => Boolean(masterGridForPerspective(currentState, perspectiveType)?.snapshot);
+    output.setDataSource = (perspectiveType, snapshotProxy) => {
+        const grid = masterGridForPerspective(currentState, perspectiveType);
+        if (grid && grid.snapshot !== snapshotProxy) {
+            return grid.setDataSource(snapshotProxy, 0);
+        }
+        return Promise.resolve();
+    };
+    output.setBaseDataSource = baseSnapshotProxy => {
+        if (currentState.diffDataGrid.snapshot && currentState.diffDataGrid.baseSnapshot !== baseSnapshotProxy) {
+            currentState.diffDataGrid.setBaseDataSource(baseSnapshotProxy);
+        }
+    };
+    output.setConstructorSelectionRange = (minId, maxId) => {
+        if (currentState.constructorsDataGrid.snapshot) {
+            currentState.constructorsDataGrid.setSelectionRange(minId, maxId);
+        }
+    };
+    output.applyConstructorFilter = (profiles, profileIndex, filterName) => {
+        currentState.constructorsDataGrid.filterSelectIndexChanged(profiles, profileIndex, filterName);
+    };
+    output.setAllocationNodeId = allocationNodeId => {
+        currentState.constructorsDataGrid.setAllocationNodeId(allocationNodeId);
+    };
+    output.activateAllocationPerspective = () => {
+        currentState.constructorsDataGrid.clear();
+        const selectedNode = currentState.allocationDataGrid?.selectedNode;
+        if (selectedNode) {
+            currentState.constructorsDataGrid.setAllocationNodeId(selectedNode.allocationNodeId());
+        }
+    };
+    output.setRetainersDataSource = async (dataSource) => {
+        if (dataSource) {
+            await currentState.retainmentDataGrid.setDataSource(dataSource.snapshot, dataSource.snapshotNodeIndex, dataSource.snapshotNodeId);
+        }
+        else {
+            currentState.retainmentDataGrid.reset();
+        }
+    };
+    output.waitForContentShown = perspectiveType => {
+        const grid = masterGridForPerspective(currentState, perspectiveType);
+        return grid ? grid.once(HeapSnapshotSortableDataGridEvents.ContentShown).then(() => { }) : Promise.resolve();
+    };
+    output.refreshVisibleData = perspectiveType => {
+        const grid = masterGridForPerspective(currentState, perspectiveType);
+        if (!grid) {
+            return;
+        }
+        let child = grid.rootNode().children[0];
+        while (child) {
+            child.refresh();
+            child = child.traverseNextNode(false, null, true);
+        }
+    };
+    output.updateWidths = perspectiveType => {
+        masterGridForPerspective(currentState, perspectiveType)?.updateWidths();
+    };
+    output.getNodeFilter = perspectiveType => masterGridForPerspective(currentState, perspectiveType)?.nodeFilter();
+    output.revealObjectById = (perspectiveType, snapshotObjectId) => {
+        const grid = masterGridForPerspective(currentState, perspectiveType);
+        return grid ? grid.revealObjectByHeapSnapshotId(snapshotObjectId) : Promise.resolve(null);
+    };
+    output.gridNodeFromRow = row => {
+        const node = currentState.containmentDataGrid.dataGridNodeFromNode(row) ||
+            currentState.constructorsDataGrid.dataGridNodeFromNode(row) ||
+            currentState.diffDataGrid.dataGridNodeFromNode(row) ||
+            currentState.allocationDataGrid?.dataGridNodeFromNode(row) ||
+            currentState.retainmentDataGrid.dataGridNodeFromNode(row);
+        return node ?? null;
+    };
+    output.disposeGrids = () => {
+        currentState.allocationDataGrid?.dispose();
+    };
+    const mainWidget = input.perspectiveType === "Comparison" /* PerspectiveType.COMPARISON */ ?
+        currentState.diffWidget :
+        (input.perspectiveType === "Containment" /* PerspectiveType.CONTAINMENT */ ? currentState.containmentWidget :
+            currentState.constructorsWidget);
+    // clang-format off
+    const constructorsLog = mainWidget === currentState.constructorsWidget ?
+        VisualLogging.pane('heap-snapshot.constructors-view').track({ resize: true }) : nothing;
+    const sidebarContent = input.isHeapTimeline && input.hasAllocationStacks ? html `
+    <devtools-tabbed-pane id="heap-snapshot-details-resizer" slot="sidebar">
+      <devtools-widget id="retainers" label=${i18nString(UIStrings.retainers)}
+          class="vbox flex-auto retaining-paths-view"
+          jslog=${VisualLogging.pane('heap-snapshot.retaining-paths-view').track({ resize: true })}
+          ${widget(UI.Widget.VBox)}>${widget(UI.Widget.WrapperWidget, { widget: currentState.retainmentWidget })}</devtools-widget>
+      <devtools-widget id="allocation-stack" label=${i18nString(UIStrings.allocationStack)}
+          ${widget(HeapAllocationStackView, {
+        heapProfilerModel: input.heapProfilerModel,
+        frames: input.allocationStackFrames,
+    })}></devtools-widget>
+    </devtools-tabbed-pane>` : html `
+    <devtools-widget slot="sidebar" ${widget(UI.Widget.VBox)}>
+      <div id="heap-snapshot-details-resizer" class="heap-snapshot-view-resizer">
+        <div class="title"><span>${i18nString(UIStrings.retainers)}</span></div>
+      </div>
+      <devtools-widget class="vbox flex-auto retaining-paths-view"
+          jslog=${VisualLogging.pane('heap-snapshot.retaining-paths-view').track({ resize: true })}
+          ${widget(UI.Widget.VBox)}>${widget(UI.Widget.WrapperWidget, { widget: currentState.retainmentWidget })}</devtools-widget>
+    </devtools-widget>`;
+    const mainSplitView = html `
+    <devtools-split-view direction="row" sidebar-position="second" name="heap-snapshot-split-view-state"
+        sidebar-initial-size="200" resizer="heap-snapshot-details-resizer"
+        ?hidden=${input.perspectiveType === "Statistics" /* PerspectiveType.STATISTICS */}>
+      <devtools-widget slot="main" class="vbox flex-auto"
+          jslog=${constructorsLog}
+          ${widget(UI.Widget.VBox)}>${widget(UI.Widget.WrapperWidget, { widget: mainWidget })}</devtools-widget>
+      ${sidebarContent}
+    </devtools-split-view>`;
+    render(html `
+    <div class="vbox flex-auto" @scroll=${{ handleEvent: () => input.onScroll(), capture: true }}>
+      <devtools-widget class="vbox flex-auto"
+          ${widget(UI.SearchableView.SearchableView, {
+        searchProvider: input.searchProvider,
+        searchTarget: input.searchTarget,
+        placeholder: i18nString(UIStrings.find),
+        searchAriaLabel: i18nString(UIStrings.find),
+    })}>
+        ${input.isHeapTimeline ? html `<devtools-widget ?hidden=${input.perspectiveType !== "Summary" /* PerspectiveType.SUMMARY */}
+            @IdsRangeChanged=${(e) => input.onIdsRangeChanged(e.detail)}
+            ${widget(HeapTimelineOverview, {
+        samples: input.overviewSamples,
+        isRunning: input.overviewRunning,
+    })}></devtools-widget>` : nothing}
+        <devtools-widget ?hidden=${input.perspectiveType !== "Statistics" /* PerspectiveType.STATISTICS */}
+            ${widget(HeapSnapshotStatisticsView, {
+        total: input.statisticsTotal,
+        records: input.statisticsRecords,
+    })}></devtools-widget>
+        ${input.perspectiveType === "Allocation" /* PerspectiveType.ALLOCATION */ ? html `
+          <devtools-split-view direction="row" sidebar-position="second"
+              name="heap-snapshot-allocation-split-view-state" sidebar-initial-size="200"
+              resizer="heap-snapshot-allocation-resizer">
+            <devtools-widget slot="main" class="vbox flex-auto" ${widget(UI.Widget.VBox)}>
+              ${widget(UI.Widget.WrapperWidget, { widget: currentState.allocationWidget })}
+            </devtools-widget>
+            <devtools-widget slot="sidebar" ${widget(UI.Widget.VBox)}>
+              <div id="heap-snapshot-allocation-resizer" class="heap-snapshot-view-resizer">
+                <div class="title"><span>${i18nString(UIStrings.liveObjects)}</span></div>
+              </div>
+              ${mainSplitView}
+            </devtools-widget>
+          </devtools-split-view>` : mainSplitView}
+      </devtools-widget>
+    </div>`, target, { container: { classes: ['heap-snapshot-view'] } });
+    // clang-format on
+};
 export class HeapSnapshotView extends UI.View.SimpleView {
+    #view;
+    #viewOutput = {};
+    #hasAllocationStacks;
+    #searchableView = null;
+    #overviewSamples = new Samples();
+    #overviewRunning = false;
+    #overviewRange;
+    #filterTotals;
+    #allocationStackFrames;
+    #allocationStackRequestId = 0;
+    #statisticsTotal = 0;
+    #statisticsRecords = [];
     searchResults = [];
     profile;
     linkifier;
     parentDataDisplayDelegate;
-    searchableViewInternal;
-    splitWidget;
-    containmentDataGrid;
-    containmentWidget;
-    statisticsView;
-    constructorsDataGrid;
-    constructorsWidget;
-    diffDataGrid;
-    diffWidget;
-    allocationDataGrid;
-    allocationWidget;
-    allocationStackView;
-    tabbedPane;
-    retainmentDataGrid;
-    retainmentWidget;
-    objectDetailsView;
     perspectives;
     comparisonPerspective;
     perspectiveSelect;
@@ -304,10 +547,8 @@ export class HeapSnapshotView extends UI.View.SimpleView {
     popoverHelper;
     currentPerspectiveIndex;
     currentPerspective;
-    dataGrid;
     searchThrottler;
     baseProfile;
-    trackingOverviewGrid;
     currentSearchResultIndex = -1;
     currentSearch;
     #registry;
@@ -322,83 +563,24 @@ export class HeapSnapshotView extends UI.View.SimpleView {
             this.currentSearch.query = value;
         }
     }
-    constructor(dataDisplayDelegate, profile, registry) {
+    constructor(dataDisplayDelegate, profile, registry, view = DEFAULT_VIEW) {
         super({
             title: i18nString(UIStrings.heapSnapshot),
             viewId: 'heap-snapshot',
         });
+        this.#view = view;
         this.#registry = registry;
-        this.element.classList.add('heap-snapshot-view');
         this.profile = profile;
         this.linkifier = new Components.Linkifier.Linkifier();
         const profileType = profile.profileType();
         profileType.addEventListener("SnapshotReceived" /* HeapSnapshotProfileTypeEvents.SNAPSHOT_RECEIVED */, this.onReceiveSnapshot, this);
         profileType.addEventListener("remove-profile-header" /* ProfileTypeEvents.REMOVE_PROFILE_HEADER */, this.onProfileHeaderRemoved, this);
         const isHeapTimeline = profileType.id === TrackingHeapSnapshotProfileType.TypeId;
-        if (isHeapTimeline) {
-            this.createOverview();
-        }
-        const hasAllocationStacks = registry.trackingHeapSnapshotProfileType.recordAllocationStacksSetting().get();
+        const hasAllocationStacks = isHeapTimeline && registry.trackingHeapSnapshotProfileType.recordAllocationStacksSetting().get();
+        this.#hasAllocationStacks = hasAllocationStacks;
         this.parentDataDisplayDelegate = dataDisplayDelegate;
-        this.searchableViewInternal = new UI.SearchableView.SearchableView(this, null);
-        this.searchableViewInternal.setPlaceholder(i18nString(UIStrings.find), i18nString(UIStrings.find));
-        this.searchableViewInternal.show(this.element);
-        this.splitWidget = new UI.SplitWidget.SplitWidget(false, true, 'heap-snapshot-split-view-state', 200, 200);
-        this.splitWidget.show(this.searchableViewInternal.element);
-        const heapProfilerModel = profile.heapProfilerModel();
-        this.containmentDataGrid = new HeapSnapshotContainmentDataGrid(heapProfilerModel, this, /* displayName */ i18nString(UIStrings.containment));
-        this.containmentDataGrid.addEventListener("SelectedNode" /* DataGrid.DataGrid.Events.SELECTED_NODE */, this.selectionChanged, this);
-        this.containmentWidget = this.containmentDataGrid.asWidget();
-        this.containmentWidget.setMinimumSize(50, 25);
-        this.statisticsView = new HeapSnapshotStatisticsView();
-        this.constructorsDataGrid = new HeapSnapshotConstructorsDataGrid(heapProfilerModel, this);
-        this.constructorsDataGrid.addEventListener("SelectedNode" /* DataGrid.DataGrid.Events.SELECTED_NODE */, this.selectionChanged, this);
-        this.constructorsDataGrid.addEventListener(HeapSnapshotSortableDataGridEvents.AggregatesReceived, this.#onAggregatesReceived, this);
-        this.constructorsWidget = this.constructorsDataGrid.asWidget();
-        this.constructorsWidget.setMinimumSize(50, 25);
-        this.constructorsWidget.element.setAttribute('jslog', `${VisualLogging.pane('heap-snapshot.constructors-view').track({ resize: true })}`);
-        this.diffDataGrid = new HeapSnapshotDiffDataGrid(heapProfilerModel, this);
-        this.diffDataGrid.addEventListener("SelectedNode" /* DataGrid.DataGrid.Events.SELECTED_NODE */, this.selectionChanged, this);
-        this.diffWidget = this.diffDataGrid.asWidget();
-        this.diffWidget.setMinimumSize(50, 25);
-        this.allocationDataGrid = null;
-        if (isHeapTimeline && hasAllocationStacks) {
-            this.allocationDataGrid = new AllocationDataGrid(heapProfilerModel, this);
-            this.allocationDataGrid.addEventListener("SelectedNode" /* DataGrid.DataGrid.Events.SELECTED_NODE */, this.onSelectAllocationNode, this);
-            this.allocationWidget = this.allocationDataGrid.asWidget();
-            this.allocationWidget.setMinimumSize(50, 25);
-            this.allocationStackView = new HeapAllocationStackView(heapProfilerModel);
-            this.allocationStackView.setMinimumSize(50, 25);
-            this.tabbedPane = new UI.TabbedPane.TabbedPane();
-        }
-        this.retainmentDataGrid = new HeapSnapshotRetainmentDataGrid(heapProfilerModel, this);
-        this.retainmentWidget = this.retainmentDataGrid.asWidget();
-        this.retainmentWidget.setMinimumSize(50, 21);
-        this.retainmentWidget.element.classList.add('retaining-paths-view');
-        this.retainmentWidget.element.setAttribute('jslog', `${VisualLogging.pane('heap-snapshot.retaining-paths-view').track({ resize: true })}`);
-        let splitWidgetResizer;
-        if (this.allocationStackView) {
-            this.tabbedPane = new UI.TabbedPane.TabbedPane();
-            this.tabbedPane.appendTab('retainers', i18nString(UIStrings.retainers), this.retainmentWidget);
-            this.tabbedPane.appendTab('allocation-stack', i18nString(UIStrings.allocationStack), this.allocationStackView);
-            splitWidgetResizer = this.tabbedPane.headerElement();
-            this.objectDetailsView = this.tabbedPane;
-        }
-        else {
-            const retainmentViewHeader = document.createElement('div');
-            retainmentViewHeader.classList.add('heap-snapshot-view-resizer');
-            const retainingPathsTitleDiv = retainmentViewHeader.createChild('div', 'title');
-            const retainingPathsTitle = retainingPathsTitleDiv.createChild('span');
-            retainingPathsTitle.textContent = i18nString(UIStrings.retainers);
-            splitWidgetResizer = retainmentViewHeader;
-            this.objectDetailsView = new UI.Widget.VBox();
-            this.objectDetailsView.element.appendChild(retainmentViewHeader);
-            this.retainmentWidget.show(this.objectDetailsView.element);
-        }
-        this.splitWidget.hideDefaultResizer();
-        this.splitWidget.installResizer(splitWidgetResizer);
-        this.retainmentDataGrid.addEventListener("SelectedNode" /* DataGrid.DataGrid.Events.SELECTED_NODE */, this.inspectedObjectChanged, this);
-        this.retainmentDataGrid.reset();
+        this.popoverHelper = new UI.PopoverHelper.PopoverHelper(this.element, this.getPopoverRequest.bind(this), 'profiler.heap-snapshot-object');
+        this.popoverHelper.setDisableOnClick(true);
         this.perspectives = [];
         this.comparisonPerspective = new ComparisonPerspective();
         this.perspectives.push(new SummaryPerspective());
@@ -406,10 +588,12 @@ export class HeapSnapshotView extends UI.View.SimpleView {
             this.perspectives.push(this.comparisonPerspective);
         }
         this.perspectives.push(new ContainmentPerspective());
-        if (this.allocationWidget) {
+        if (isHeapTimeline && hasAllocationStacks) {
             this.perspectives.push(new AllocationPerspective());
         }
         this.perspectives.push(new StatisticsPerspective());
+        this.currentPerspectiveIndex = 0;
+        this.currentPerspective = this.perspectives[0];
         this.perspectiveSelect = new UI.Toolbar.ToolbarComboBox(this.onSelectedPerspectiveChanged.bind(this), i18nString(UIStrings.perspective), undefined, 'profiler.heap-snapshot-perspective');
         this.updatePerspectiveOptions();
         this.baseSelect = new UI.Toolbar.ToolbarComboBox(this.changeBase.bind(this), i18nString(UIStrings.baseSnapshot), undefined, 'profiler.heap-snapshot-base');
@@ -420,8 +604,6 @@ export class HeapSnapshotView extends UI.View.SimpleView {
         this.updateFilterOptions();
         this.classNameFilter = new UI.Toolbar.ToolbarFilter(i18nString(UIStrings.filterByClass));
         this.classNameFilter.setVisible(false);
-        this.constructorsDataGrid.setNameFilter(this.classNameFilter);
-        this.diffDataGrid.setNameFilter(this.classNameFilter);
         this.selectedSizeText = new UI.Toolbar.ToolbarText();
         const restoreIgnoredRetainers = i18nString(UIStrings.restoreIgnoredRetainers);
         this.resetRetainersButton =
@@ -429,17 +611,13 @@ export class HeapSnapshotView extends UI.View.SimpleView {
         this.resetRetainersButton.setVisible(false);
         this.resetRetainersButton.addEventListener("Click" /* UI.Toolbar.ToolbarButton.Events.CLICK */, async () => {
             // The reset retainers button acts upon whichever snapshot is currently shown in the Retainers pane.
-            await this.retainmentDataGrid.snapshot?.unignoreAllNodesInRetainersView();
-            await this.retainmentDataGrid.dataSourceChanged();
+            await this.#viewOutput.resetRetainers?.();
         });
-        this.retainmentDataGrid.resetRetainersButton = this.resetRetainersButton;
-        this.popoverHelper = new UI.PopoverHelper.PopoverHelper(this.element, this.getPopoverRequest.bind(this), 'profiler.heap-snapshot-object');
-        this.popoverHelper.setDisableOnClick(true);
-        this.element.addEventListener('scroll', this.popoverHelper.hidePopover.bind(this.popoverHelper), true);
-        this.currentPerspectiveIndex = 0;
-        this.currentPerspective = this.perspectives[0];
+        this.performUpdate();
+        if (isHeapTimeline) {
+            this.createOverview();
+        }
         this.currentPerspective.activate(this);
-        this.dataGrid = this.currentPerspective.masterGrid(this);
         void this.populate();
         this.searchThrottler = new Common.Throttler.Throttler(0);
         for (const existingProfile of this.profiles()) {
@@ -447,33 +625,65 @@ export class HeapSnapshotView extends UI.View.SimpleView {
             this.#profilesWithTitleListener.add(existingProfile);
         }
     }
+    wasShown() {
+        super.wasShown();
+        this.requestUpdate();
+    }
+    performUpdate() {
+        const profileType = this.profile.profileType();
+        const isHeapTimeline = profileType.id === TrackingHeapSnapshotProfileType.TypeId;
+        const viewInput = {
+            heapProfilerModel: this.profile.heapProfilerModel(),
+            dataDisplayDelegate: this,
+            searchProvider: this,
+            searchTarget: this,
+            isHeapTimeline,
+            hasAllocationStacks: this.#hasAllocationStacks,
+            perspectiveType: this.currentPerspective.type,
+            overviewSamples: this.#overviewSamples,
+            overviewRunning: this.#overviewRunning,
+            allocationStackFrames: this.#allocationStackFrames,
+            statisticsTotal: this.#statisticsTotal,
+            statisticsRecords: this.#statisticsRecords,
+            onSelectNode: this.selectionChanged.bind(this),
+            onSelectAllocationNode: this.onSelectAllocationNode.bind(this),
+            onInspectedObjectChanged: this.inspectedObjectChanged.bind(this),
+            onAggregatesReceived: this.#onAggregatesReceived.bind(this),
+            onIdsRangeChanged: event => this.onIdsRangeChanged(event),
+            onScroll: this.popoverHelper.hidePopover.bind(this.popoverHelper),
+        };
+        this.#view(viewInput, this.#viewOutput, this.contentElement);
+        this.#viewOutput.connectToolbarControls?.(this.classNameFilter, this.resetRetainersButton);
+    }
     createOverview() {
         const profileType = this.profile.profileType();
-        this.trackingOverviewGrid = new HeapTimelineOverview();
-        this.trackingOverviewGrid.addEventListener("IdsRangeChanged" /* Events.IDS_RANGE_CHANGED */, this.onIdsRangeChanged, this);
         if (!this.profile.fromFile() && profileType.profileBeingRecorded() === this.profile) {
             profileType
                 .addEventListener("HeapStatsUpdate" /* TrackingHeapSnapshotProfileTypeEvents.HEAP_STATS_UPDATE */, this.onHeapStatsUpdate, this);
             profileType
                 .addEventListener("TrackingStopped" /* TrackingHeapSnapshotProfileTypeEvents.TRACKING_STOPPED */, this.onStopTracking, this);
-            this.trackingOverviewGrid.start();
+            this.#overviewRunning = true;
+            this.requestUpdate();
         }
     }
     onStopTracking() {
         const profileType = this.profile.profileType();
         profileType.removeEventListener("HeapStatsUpdate" /* TrackingHeapSnapshotProfileTypeEvents.HEAP_STATS_UPDATE */, this.onHeapStatsUpdate, this);
         profileType.removeEventListener("TrackingStopped" /* TrackingHeapSnapshotProfileTypeEvents.TRACKING_STOPPED */, this.onStopTracking, this);
-        if (this.trackingOverviewGrid) {
-            this.trackingOverviewGrid.stop();
+        if (this.#overviewRunning) {
+            this.#overviewRunning = false;
+            this.requestUpdate();
         }
     }
     onHeapStatsUpdate({ data: samples }) {
-        if (this.trackingOverviewGrid) {
-            this.trackingOverviewGrid.setSamples(samples);
-        }
+        this.#overviewSamples = Object.assign(new Samples(), samples);
+        this.requestUpdate();
+    }
+    setSearchableView(view) {
+        this.#searchableView = view instanceof UI.SearchableView.SearchableView ? view : null;
     }
     searchableView() {
-        return this.searchableViewInternal;
+        return this.#searchableView;
     }
     showProfile(profile) {
         return this.parentDataDisplayDelegate.showProfile(profile);
@@ -509,8 +719,8 @@ export class HeapSnapshotView extends UI.View.SimpleView {
         const heapSnapshotProxy = await this.profile.loadPromise;
         void this.retrieveStatistics(heapSnapshotProxy);
         void this.updateNativeContextFilters(heapSnapshotProxy);
-        if (this.dataGrid) {
-            void this.dataGrid.setDataSource(heapSnapshotProxy, 0);
+        if (this.currentPerspective.hasMasterGrid()) {
+            void this.#viewOutput.setDataSource?.(this.currentPerspective.type, heapSnapshotProxy);
         }
         if (this.profile.profileType().id === TrackingHeapSnapshotProfileType.TypeId && this.profile.fromFile()) {
             const samples = await heapSnapshotProxy.getSamples();
@@ -522,17 +732,14 @@ export class HeapSnapshotView extends UI.View.SimpleView {
                 profileSamples.timestamps = samples.timestamps;
                 profileSamples.max = samples.sizes;
                 profileSamples.totalTime = Math.max(samples.timestamps[samples.timestamps.length - 1] || 0, 10000);
-                if (this.trackingOverviewGrid) {
-                    this.trackingOverviewGrid.setSamples(profileSamples);
-                }
+                this.#overviewSamples = profileSamples;
+                this.requestUpdate();
             }
         }
         const list = this.profiles();
         const profileIndex = list.indexOf(this.profile);
         this.baseSelect.setSelectedIndex(Math.max(0, profileIndex - 1));
-        if (this.trackingOverviewGrid) {
-            this.trackingOverviewGrid.updateGrid();
-        }
+        this.applyOverviewSelectionRange();
     }
     async retrieveStatistics(heapSnapshotProxy) {
         const statistics = await heapSnapshotProxy.getStatistics();
@@ -555,7 +762,9 @@ export class HeapSnapshotView extends UI.View.SimpleView {
                 title: i18nString(UIStrings.otherNonJSObjects),
             },
         ];
-        this.statisticsView.setTotalAndRecords(statistics.total, records);
+        this.#statisticsTotal = statistics.total;
+        this.#statisticsRecords = records;
+        this.requestUpdate();
         return statistics;
     }
     async updateNativeContextFilters(heapSnapshotProxy) {
@@ -599,26 +808,29 @@ export class HeapSnapshotView extends UI.View.SimpleView {
         this.#nativeContextFilters = filters;
         this.updateFilterOptions();
     }
-    onIdsRangeChanged(event) {
-        const { minId, maxId } = event.data;
-        if (this.constructorsDataGrid.snapshot) {
-            this.constructorsDataGrid.setSelectionRange(minId, maxId);
+    onIdsRangeChanged({ minId, maxId }) {
+        this.#overviewRange = { minId, maxId };
+        this.#viewOutput.setConstructorSelectionRange?.(minId, maxId);
+    }
+    applyOverviewSelectionRange() {
+        if (this.#overviewRange) {
+            this.#viewOutput.setConstructorSelectionRange?.(this.#overviewRange.minId, this.#overviewRange.maxId);
         }
     }
     updateFilterSummaryText(totals) {
         if (this.currentPerspective instanceof SummaryPerspective) {
-            const totalCount = totals?.count ?? this.constructorsDataGrid.filterTotalCount;
-            const totalSize = totals?.size ?? this.constructorsDataGrid.filterTotalSize;
-            if (totalCount !== undefined && totalSize !== undefined) {
+            const resolvedTotals = totals ?? this.#filterTotals;
+            if (resolvedTotals !== undefined) {
                 this.selectedSizeText.setText(i18nString(UIStrings.filterSummarySObjectsS, {
-                    PH1: totalCount.toLocaleString(),
-                    PH2: i18n.ByteUtilities.bytesToString(totalSize),
+                    PH1: resolvedTotals.count.toLocaleString(),
+                    PH2: i18n.ByteUtilities.bytesToString(resolvedTotals.size),
                 }));
             }
         }
     }
-    #onAggregatesReceived(event) {
-        this.updateFilterSummaryText(event.data);
+    #onAggregatesReceived(totals) {
+        this.#filterTotals = totals;
+        this.updateFilterSummaryText(totals);
     }
     async toolbarItems() {
         const result = [this.perspectiveSelect, this.classNameFilter];
@@ -672,19 +884,19 @@ export class HeapSnapshotView extends UI.View.SimpleView {
             if (isNaN(snapshotNodeId)) {
                 return;
             }
-            if (!this.dataGrid) {
+            if (!this.currentPerspective.hasMasterGrid()) {
                 return;
             }
-            const node = await this.dataGrid.revealObjectByHeapSnapshotId(String(snapshotNodeId));
+            const node = await this.#viewOutput.revealObjectById?.(this.currentPerspective.type, String(snapshotNodeId)) ?? null;
             this.selectRevealedNode(node);
             return;
         }
-        if (!this.profile.snapshotProxy || !this.dataGrid) {
+        if (!this.profile.snapshotProxy || !this.currentPerspective.hasMasterGrid()) {
             return;
         }
-        const filter = this.dataGrid.nodeFilter();
+        const filter = this.#viewOutput.getNodeFilter?.(this.currentPerspective.type);
         this.searchResults = filter ? await this.profile.snapshotProxy.search(this.currentSearch, filter) : [];
-        this.searchableViewInternal.updateSearchMatchesCount(this.searchResults.length);
+        this.#searchableView?.updateSearchMatchesCount(this.searchResults.length);
         if (this.searchResults.length) {
             this.currentSearchResultIndex = nextQuery.jumpBackward ? this.searchResults.length - 1 : 0;
         }
@@ -706,35 +918,33 @@ export class HeapSnapshotView extends UI.View.SimpleView {
         void this.searchThrottler.schedule(this.jumpToSearchResult.bind(this, this.currentSearchResultIndex));
     }
     async jumpToSearchResult(searchResultIndex) {
-        this.searchableViewInternal.updateCurrentMatchIndex(searchResultIndex);
+        this.#searchableView?.updateCurrentMatchIndex(searchResultIndex);
         if (searchResultIndex === -1) {
             return;
         }
-        if (!this.dataGrid) {
+        if (!this.currentPerspective.hasMasterGrid()) {
             return;
         }
-        const node = await this.dataGrid.revealObjectByHeapSnapshotId(String(this.searchResults[searchResultIndex]));
+        const node = await this.#viewOutput.revealObjectById?.(this.currentPerspective.type, String(this.searchResults[searchResultIndex])) ??
+            null;
         this.selectRevealedNode(node);
     }
     refreshVisibleData() {
-        if (!this.dataGrid) {
-            return;
-        }
-        let child = this.dataGrid.rootNode().children[0];
-        while (child) {
-            child.refresh();
-            child = child.traverseNextNode(false, null, true);
-        }
+        this.#viewOutput.refreshVisibleData?.(this.currentPerspective.type);
     }
     changeBase() {
         if (this.baseProfile === this.profiles()[this.baseSelect.selectedIndex()]) {
             return;
         }
-        this.baseProfile = this.profiles()[this.baseSelect.selectedIndex()];
-        const dataGrid = this.dataGrid;
+        const baseProfile = this.profiles()[this.baseSelect.selectedIndex()];
+        this.baseProfile = baseProfile;
         // Change set base data source only if main data source is already set.
-        if (dataGrid.snapshot) {
-            void this.baseProfile.loadPromise.then(dataGrid.setBaseDataSource.bind(dataGrid));
+        if (this.#viewOutput.hasSnapshot?.("Comparison" /* PerspectiveType.COMPARISON */)) {
+            void baseProfile.loadPromise.then(baseSnapshotProxy => {
+                if (this.baseProfile === baseProfile) {
+                    this.#viewOutput.setBaseDataSource?.(baseSnapshotProxy);
+                }
+            });
         }
         if (!this.currentSearch || !this.searchResults) {
             return;
@@ -760,11 +970,10 @@ export class HeapSnapshotView extends UI.View.SimpleView {
         const selectedOption = this.#filterOptions[this.filterSelect.selectedIndex()];
         const profileIndex = selectedOption?.profileIndex ?? -1;
         const filterName = selectedOption?.filterName;
-        if (!this.dataGrid) {
+        if (this.currentPerspective.type !== "Summary" /* PerspectiveType.SUMMARY */) {
             return;
         }
-        this.dataGrid
-            .filterSelectIndexChanged(this.profiles(), profileIndex, filterName);
+        this.#viewOutput.applyConstructorFilter?.(this.profiles(), profileIndex, filterName);
         if (!this.currentSearch || !this.searchResults) {
             return;
         }
@@ -776,36 +985,38 @@ export class HeapSnapshotView extends UI.View.SimpleView {
     profiles() {
         return this.profile.profileType().getProfiles();
     }
-    selectionChanged(event) {
-        const selectedNode = event.data;
+    selectionChanged(node) {
+        const selectedNode = node;
         this.setSelectedNodeForDetailsView(selectedNode);
-        this.inspectedObjectChanged(event);
+        this.inspectedObjectChanged(node);
     }
-    onSelectAllocationNode(event) {
-        const selectedNode = event.data;
-        this.constructorsDataGrid.setAllocationNodeId(selectedNode.allocationNodeId());
+    onSelectAllocationNode(node) {
+        const selectedNode = node;
+        this.#viewOutput.setAllocationNodeId?.(selectedNode.allocationNodeId());
         this.setSelectedNodeForDetailsView(null);
     }
-    inspectedObjectChanged(event) {
-        const selectedNode = event.data;
+    activateAllocationPerspective() {
+        this.#viewOutput.activateAllocationPerspective?.();
+    }
+    inspectedObjectChanged(selectedNode) {
         const heapProfilerModel = this.profile.heapProfilerModel();
         if (heapProfilerModel && selectedNode instanceof HeapSnapshotGenericObjectNode) {
             void heapProfilerModel.addInspectedHeapObject(String(selectedNode.snapshotNodeId));
         }
     }
     setSelectedNodeForDetailsView(nodeItem) {
-        const dataSource = nodeItem?.retainersDataSource();
-        if (dataSource) {
-            void this.retainmentDataGrid.setDataSource(dataSource.snapshot, dataSource.snapshotNodeIndex, dataSource.snapshotNodeId);
-            if (this.allocationStackView) {
-                void this.allocationStackView.setAllocatedObject(dataSource.snapshot, dataSource.snapshotNodeIndex);
-            }
-        }
-        else {
-            if (this.allocationStackView) {
-                this.allocationStackView.clear();
-            }
-            this.retainmentDataGrid.reset();
+        const dataSource = nodeItem?.retainersDataSource() ?? null;
+        const requestId = ++this.#allocationStackRequestId;
+        this.#allocationStackFrames = undefined;
+        this.requestUpdate();
+        void this.#viewOutput.setRetainersDataSource?.(dataSource);
+        if (dataSource && this.#hasAllocationStacks) {
+            void dataSource.snapshot.allocationStack(dataSource.snapshotNodeIndex).then(frames => {
+                if (requestId === this.#allocationStackRequestId) {
+                    this.#allocationStackFrames = frames;
+                    this.requestUpdate();
+                }
+            });
         }
     }
     async changePerspectiveAndWait(perspectiveTitle) {
@@ -813,38 +1024,34 @@ export class HeapSnapshotView extends UI.View.SimpleView {
         if (perspectiveIndex === -1 || this.currentPerspectiveIndex === perspectiveIndex) {
             return;
         }
-        const dataGrid = this.perspectives[perspectiveIndex].masterGrid(this);
-        if (!dataGrid) {
+        const perspective = this.perspectives[perspectiveIndex];
+        if (!perspective.hasMasterGrid()) {
             return;
         }
-        const promise = dataGrid.once(HeapSnapshotSortableDataGridEvents.ContentShown);
+        const promise = this.#viewOutput.waitForContentShown?.(perspective.type);
         const option = this.perspectiveSelect.options().find(option => option.value === String(perspectiveIndex));
         this.perspectiveSelect.select(option);
         this.changePerspective(perspectiveIndex);
         await promise;
     }
     async updateDataSourceAndView() {
-        const dataGrid = this.dataGrid;
-        if (!dataGrid || dataGrid.snapshot) {
+        const perspective = this.currentPerspective;
+        if (!perspective.hasMasterGrid() || this.#viewOutput.hasSnapshot?.(perspective.type)) {
             return;
         }
         const snapshotProxy = await this.profile.loadPromise;
-        if (this.dataGrid !== dataGrid) {
+        if (this.currentPerspective !== perspective) {
             return;
         }
-        if (dataGrid.snapshot !== snapshotProxy) {
-            void dataGrid.setDataSource(snapshotProxy, 0);
-        }
-        if (dataGrid !== this.diffDataGrid) {
+        void this.#viewOutput.setDataSource?.(perspective.type, snapshotProxy);
+        if (perspective.type !== "Comparison" /* PerspectiveType.COMPARISON */) {
             return;
         }
         if (!this.baseProfile) {
             this.baseProfile = this.profiles()[this.baseSelect.selectedIndex()];
         }
         const baseSnapshotProxy = await this.baseProfile.loadPromise;
-        if (this.diffDataGrid.baseSnapshot !== baseSnapshotProxy) {
-            this.diffDataGrid.setBaseDataSource(baseSnapshotProxy);
-        }
+        this.#viewOutput.setBaseDataSource?.(baseSnapshotProxy);
     }
     onSelectedPerspectiveChanged(event) {
         this.changePerspective(Number(event.target.selectedOptions[0].value));
@@ -857,12 +1064,12 @@ export class HeapSnapshotView extends UI.View.SimpleView {
         this.currentPerspective.deactivate(this);
         const perspective = this.perspectives[selectedIndex];
         this.currentPerspective = perspective;
-        this.dataGrid = perspective.masterGrid(this);
+        this.requestUpdate();
         perspective.activate(this);
         this.refreshVisibleData();
-        if (this.dataGrid) {
-            this.dataGrid.updateWidths();
-        }
+        void this.updateComplete.then(() => {
+            this.#viewOutput.updateWidths?.(this.currentPerspective.type);
+        });
         void this.updateDataSourceAndView();
         if (!this.currentSearch || !this.searchResults) {
             return;
@@ -874,10 +1081,10 @@ export class HeapSnapshotView extends UI.View.SimpleView {
     }
     async selectLiveObject(perspectiveName, snapshotObjectId) {
         await this.changePerspectiveAndWait(perspectiveName);
-        if (!this.dataGrid) {
+        if (!this.currentPerspective.hasMasterGrid()) {
             return;
         }
-        const node = await this.dataGrid.revealObjectByHeapSnapshotId(snapshotObjectId);
+        const node = await this.#viewOutput.revealObjectById?.(this.currentPerspective.type, snapshotObjectId) ?? null;
         if (node) {
             node.select();
         }
@@ -888,15 +1095,10 @@ export class HeapSnapshotView extends UI.View.SimpleView {
     getPopoverRequest(event) {
         const span = UI.UIUtils.enclosingNodeOrSelfWithNodeName(event.target, 'span');
         const row = UI.UIUtils.enclosingNodeOrSelfWithNodeName(event.target, 'tr');
-        if (!row) {
+        if (!row || !this.currentPerspective.hasMasterGrid()) {
             return null;
         }
-        if (!this.dataGrid) {
-            return null;
-        }
-        const node = this.dataGrid.dataGridNodeFromNode(row) || this.containmentDataGrid.dataGridNodeFromNode(row) ||
-            this.constructorsDataGrid.dataGridNodeFromNode(row) || this.diffDataGrid.dataGridNodeFromNode(row) ||
-            (this.allocationDataGrid?.dataGridNodeFromNode(row)) || this.retainmentDataGrid.dataGridNodeFromNode(row);
+        const node = this.#viewOutput.gridNodeFromRow?.(row) ?? null;
         const heapProfilerModel = this.profile.heapProfilerModel();
         if (!node || !span || !heapProfilerModel) {
             return null;
@@ -1026,16 +1228,10 @@ export class HeapSnapshotView extends UI.View.SimpleView {
     dispose() {
         this.linkifier.dispose();
         this.popoverHelper.dispose();
-        if (this.allocationStackView) {
-            this.allocationStackView.clear();
-            if (this.allocationDataGrid) {
-                this.allocationDataGrid.dispose();
-            }
-        }
+        ++this.#allocationStackRequestId;
+        this.#allocationStackFrames = undefined;
+        this.#viewOutput.disposeGrids?.();
         this.onStopTracking();
-        if (this.trackingOverviewGrid) {
-            this.trackingOverviewGrid.removeEventListener("IdsRangeChanged" /* Events.IDS_RANGE_CHANGED */, this.onIdsRangeChanged, this);
-        }
         for (const profile of this.#profilesWithTitleListener) {
             profile.removeEventListener("ProfileTitleChanged" /* ProfileHeaderEvents.PROFILE_TITLE_CHANGED */, this.updateControls, this);
         }
@@ -1044,8 +1240,10 @@ export class HeapSnapshotView extends UI.View.SimpleView {
 }
 export class Perspective {
     titleInternal;
-    constructor(title) {
+    type;
+    constructor(title, type) {
         this.titleInternal = title;
+        this.type = type;
     }
     activate(_heapSnapshotView) {
     }
@@ -1054,20 +1252,9 @@ export class Perspective {
         heapSnapshotView.filterSelect.setVisible(false);
         heapSnapshotView.classNameFilter.setVisible(false);
         heapSnapshotView.selectedSizeText.setText('');
-        if (heapSnapshotView.trackingOverviewGrid) {
-            heapSnapshotView.trackingOverviewGrid.detach();
-        }
-        if (heapSnapshotView.allocationWidget) {
-            heapSnapshotView.allocationWidget.detach();
-        }
-        if (heapSnapshotView.statisticsView) {
-            heapSnapshotView.statisticsView.detach();
-        }
-        heapSnapshotView.splitWidget.detach();
-        heapSnapshotView.splitWidget.detachChildWidgets();
     }
-    masterGrid(_heapSnapshotView) {
-        return null;
+    hasMasterGrid() {
+        return false;
     }
     title() {
         return this.titleInternal;
@@ -1078,24 +1265,16 @@ export class Perspective {
 }
 export class SummaryPerspective extends Perspective {
     constructor() {
-        super(i18nString(UIStrings.summary));
+        super(i18nString(UIStrings.summary), "Summary" /* PerspectiveType.SUMMARY */);
     }
     activate(heapSnapshotView) {
-        heapSnapshotView.splitWidget.setMainWidget(heapSnapshotView.constructorsWidget);
-        heapSnapshotView.splitWidget.setSidebarWidget(heapSnapshotView.objectDetailsView);
-        heapSnapshotView.splitWidget.show(heapSnapshotView.searchableViewInternal.element);
         heapSnapshotView.filterSelect.setVisible(true);
         heapSnapshotView.classNameFilter.setVisible(true);
         heapSnapshotView.updateFilterSummaryText();
-        if (!heapSnapshotView.trackingOverviewGrid) {
-            return;
-        }
-        heapSnapshotView.trackingOverviewGrid.show(heapSnapshotView.searchableViewInternal.element, heapSnapshotView.splitWidget.element);
-        heapSnapshotView.trackingOverviewGrid.update();
-        heapSnapshotView.trackingOverviewGrid.updateGrid();
+        heapSnapshotView.applyOverviewSelectionRange();
     }
-    masterGrid(heapSnapshotView) {
-        return heapSnapshotView.constructorsDataGrid;
+    hasMasterGrid() {
+        return true;
     }
     supportsSearch() {
         return true;
@@ -1103,17 +1282,14 @@ export class SummaryPerspective extends Perspective {
 }
 export class ComparisonPerspective extends Perspective {
     constructor() {
-        super(i18nString(UIStrings.comparison));
+        super(i18nString(UIStrings.comparison), "Comparison" /* PerspectiveType.COMPARISON */);
     }
     activate(heapSnapshotView) {
-        heapSnapshotView.splitWidget.setMainWidget(heapSnapshotView.diffWidget);
-        heapSnapshotView.splitWidget.setSidebarWidget(heapSnapshotView.objectDetailsView);
-        heapSnapshotView.splitWidget.show(heapSnapshotView.searchableViewInternal.element);
         heapSnapshotView.baseSelect.setVisible(true);
         heapSnapshotView.classNameFilter.setVisible(true);
     }
-    masterGrid(heapSnapshotView) {
-        return heapSnapshotView.diffDataGrid;
+    hasMasterGrid() {
+        return true;
     }
     supportsSearch() {
         return true;
@@ -1121,67 +1297,26 @@ export class ComparisonPerspective extends Perspective {
 }
 export class ContainmentPerspective extends Perspective {
     constructor() {
-        super(i18nString(UIStrings.containment));
+        super(i18nString(UIStrings.containment), "Containment" /* PerspectiveType.CONTAINMENT */);
     }
-    activate(heapSnapshotView) {
-        heapSnapshotView.splitWidget.setMainWidget(heapSnapshotView.containmentWidget);
-        heapSnapshotView.splitWidget.setSidebarWidget(heapSnapshotView.objectDetailsView);
-        heapSnapshotView.splitWidget.show(heapSnapshotView.searchableViewInternal.element);
-    }
-    masterGrid(heapSnapshotView) {
-        return heapSnapshotView.containmentDataGrid;
+    hasMasterGrid() {
+        return true;
     }
 }
 export class AllocationPerspective extends Perspective {
-    allocationSplitWidget;
     constructor() {
-        super(i18nString(UIStrings.allocation));
-        this.allocationSplitWidget =
-            new UI.SplitWidget.SplitWidget(false, true, 'heap-snapshot-allocation-split-view-state', 200, 200);
-        this.allocationSplitWidget.setSidebarWidget(new UI.Widget.VBox());
+        super(i18nString(UIStrings.allocation), "Allocation" /* PerspectiveType.ALLOCATION */);
     }
     activate(heapSnapshotView) {
-        if (heapSnapshotView.allocationWidget) {
-            this.allocationSplitWidget.setMainWidget(heapSnapshotView.allocationWidget);
-        }
-        heapSnapshotView.splitWidget.setMainWidget(heapSnapshotView.constructorsWidget);
-        heapSnapshotView.splitWidget.setSidebarWidget(heapSnapshotView.objectDetailsView);
-        const allocatedObjectsView = new UI.Widget.VBox();
-        const resizer = document.createElement('div');
-        resizer.classList.add('heap-snapshot-view-resizer');
-        const title = resizer.createChild('div', 'title').createChild('span');
-        title.textContent = i18nString(UIStrings.liveObjects);
-        this.allocationSplitWidget.hideDefaultResizer();
-        this.allocationSplitWidget.installResizer(resizer);
-        allocatedObjectsView.element.appendChild(resizer);
-        heapSnapshotView.splitWidget.show(allocatedObjectsView.element);
-        this.allocationSplitWidget.setSidebarWidget(allocatedObjectsView);
-        this.allocationSplitWidget.show(heapSnapshotView.searchableViewInternal.element);
-        heapSnapshotView.constructorsDataGrid.clear();
-        if (heapSnapshotView.allocationDataGrid) {
-            const selectedNode = heapSnapshotView.allocationDataGrid.selectedNode;
-            if (selectedNode) {
-                heapSnapshotView.constructorsDataGrid.setAllocationNodeId(selectedNode.allocationNodeId());
-            }
-        }
+        heapSnapshotView.activateAllocationPerspective();
     }
-    deactivate(heapSnapshotView) {
-        this.allocationSplitWidget.detach();
-        super.deactivate(heapSnapshotView);
-    }
-    masterGrid(heapSnapshotView) {
-        return heapSnapshotView.allocationDataGrid;
+    hasMasterGrid() {
+        return true;
     }
 }
 export class StatisticsPerspective extends Perspective {
     constructor() {
-        super(i18nString(UIStrings.statistics));
-    }
-    activate(heapSnapshotView) {
-        heapSnapshotView.statisticsView.show(heapSnapshotView.searchableViewInternal.element);
-    }
-    masterGrid(_heapSnapshotView) {
-        return null;
+        super(i18nString(UIStrings.statistics), "Statistics" /* PerspectiveType.STATISTICS */);
     }
 }
 const HeapSnapshotProfileTypeBase = Common.ObjectWrapper.eventMixin(ProfileType);
@@ -1765,6 +1900,7 @@ export class HeapAllocationStackView extends UI.Widget.Widget {
     #requestId = 0;
     constructor(heapProfilerModelOrElement, view = ALLOCATION_STACK_DEFAULT_VIEW) {
         super(heapProfilerModelOrElement instanceof HTMLElement ? heapProfilerModelOrElement : undefined);
+        this.setMinimumSize(50, 25);
         this.#heapProfilerModel =
             heapProfilerModelOrElement instanceof HTMLElement ? null : (heapProfilerModelOrElement ?? null);
         this.#view = view;

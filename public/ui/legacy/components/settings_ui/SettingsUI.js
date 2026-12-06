@@ -6,7 +6,7 @@ import '../../../components/settings/settings.js';
 import * as Common from '../../../../core/common/common.js';
 import * as i18n from '../../../../core/i18n/i18n.js';
 import * as Platform from '../../../../core/platform/platform.js';
-import { Directives, html, nothing, render } from '../../../../ui/lit/lit.js';
+import { Directives, html, nothing } from '../../../../ui/lit/lit.js';
 import * as SettingUIRegistration from '../../../settings/settings.js';
 import * as VisualLogging from '../../../visual_logging/visual_logging.js';
 import * as UI from '../../legacy.js';
@@ -32,19 +32,17 @@ export function createSettingCheckbox(name, setting, tooltip) {
     }
     return label;
 }
-/**
- * @param optionTextOverrides maps option values to the text that is shown instead of the registered option text.
- */
-export function renderSettingSelect(setting, subtitle, disabled, optionTextOverrides) {
+export function renderSettingSelect(setting, options = {}) {
+    const { subtitle, disabled, controlRef, optionTextOverrides } = options;
     const uiDescriptor = SettingUIRegistration.SettingUIRegistration.resolve(setting.descriptor());
     const name = uiDescriptor.title;
-    const options = uiDescriptor.options;
+    const descriptorOptions = uiDescriptor.options;
     const requiresReload = uiDescriptor.reloadRequired;
     const controlId = UI.ARIAUtils.nextId('labelledControl');
     const reloadWarningRef = createRef();
     const onSelectChange = (e) => {
         const select = e.target;
-        setting.set(options[select.selectedIndex].value);
+        setting.set(descriptorOptions[select.selectedIndex].value);
         if (requiresReload) {
             UI.InspectorView.InspectorView.instance().displayReloadRequiredWarning(i18nString(UIStrings.settingsChangedReloadDevTools));
             if (reloadWarningRef.value) {
@@ -66,8 +64,9 @@ export function renderSettingSelect(setting, subtitle, disabled, optionTextOverr
           .disabled=${Boolean(disabled)}
           @change=${onSelectChange}
           jslog=${VisualLogging.dropDown().track({ change: true }).context(setting.name)}
+          ${controlRef ? ref(controlRef) : nothing}
         >
-          ${options.map(option => {
+          ${descriptorOptions.map(option => {
         if (option.text && typeof option.value === 'string') {
             return html `
                 <option
@@ -91,7 +90,7 @@ export function renderSettingSelect(setting, subtitle, disabled, optionTextOverr
   `;
     // clang-format on
 }
-export const renderControlForSetting = function (setting, subtitle, disabled) {
+export const renderControlForSetting = function (setting, options = {}) {
     switch (setting.type()) {
         case "boolean" /* Common.Settings.SettingType.BOOLEAN */: {
             const onchange = () => {
@@ -100,27 +99,17 @@ export const renderControlForSetting = function (setting, subtitle, disabled) {
                     UI.InspectorView.InspectorView.instance().displayReloadRequiredWarning(i18nString(UIStrings.settingsChangedReloadDevTools));
                 }
             };
-            return html `<setting-checkbox .data=${{
+            return html `<setting-checkbox ${options.controlRef ? ref(options.controlRef) : nothing} .data=${{
                 setting: setting,
-                disabled,
+                disabled: options.disabled,
             }} @change=${onchange}></setting-checkbox>`;
         }
         case "enum" /* Common.Settings.SettingType.ENUM */: {
-            return renderSettingSelect(setting, subtitle, disabled);
+            return renderSettingSelect(setting, options);
         }
         default:
             console.error('Invalid setting type: ' + setting.type());
             return nothing;
     }
-};
-export const createControlForSetting = function (setting, subtitle, disabled) {
-    const template = renderControlForSetting(setting, subtitle, disabled);
-    if (template === nothing) {
-        return null;
-    }
-    const fragment = document.createDocumentFragment();
-    // eslint-disable-next-line @devtools/no-lit-render-outside-of-view
-    render(template, fragment);
-    return fragment.firstElementChild;
 };
 //# sourceMappingURL=SettingsUI.js.map

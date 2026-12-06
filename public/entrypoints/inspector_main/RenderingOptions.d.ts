@@ -26,7 +26,9 @@ export interface ViewInput {
     jpegXlFormatDisabledSetting: Common.Settings.Setting<boolean> | null;
     webpFormatDisabledSetting: Common.Settings.Setting<boolean>;
 }
-export type ViewOutput = undefined;
+export interface ViewOutput {
+    focusAndHighlightSetting?: (setting: Common.Settings.Setting<unknown>) => void;
+}
 export type View = (input: ViewInput, output: ViewOutput, target: HTMLElement | DocumentFragment) => void;
 export declare const DEFAULT_VIEW: View;
 export declare class RenderingOptionsView extends UI.Widget.VBox<ShadowRoot> {
@@ -35,6 +37,8 @@ export declare class RenderingOptionsView extends UI.Widget.VBox<ShadowRoot> {
     wasShown(): void;
     willHide(): void;
     performUpdate(): void;
+    /** Called by `SettingsScreen.Revealer` after this view is shown via `Common.Revealer.reveal(setting)`. */
+    highlightObject(object: Object): void;
 }
 export declare class ReloadActionDelegate implements UI.ActionRegistration.ActionDelegate {
     handleAction(_context: UI.Context.Context, actionId: string): boolean;

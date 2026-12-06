@@ -5,18 +5,21 @@ import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
+import { TestUniverse } from '../../testing/TestUniverse.js';
 import { createContentProviderUISourceCodes } from '../../testing/UISourceCodeHelpers.js';
 import * as Workspace from '../workspace/workspace.js';
 import * as Bindings from './bindings.js';
 describe('ContentProviderBasedProject', () => {
+    let universe;
     let workspace;
     beforeEach(() => {
-        // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-        workspace = Workspace.Workspace.WorkspaceImpl.instance({ forceNew: true });
+        universe = new TestUniverse();
+        workspace = universe.workspace;
     });
     describe('findFilesMatchingSearchRequest', () => {
         it('filters UISourceCodes based on search query', async () => {
             const { project, uiSourceCodes } = createContentProviderUISourceCodes({
+                universe,
                 items: [
                     {
                         url: 'http://example.com/a.js',
@@ -36,6 +39,7 @@ describe('ContentProviderBasedProject', () => {
         });
         it('only includes files if all query parts are found in that file', async () => {
             const { project, uiSourceCodes } = createContentProviderUISourceCodes({
+                universe,
                 items: [
                     {
                         url: 'http://example.com/a.js',
@@ -55,6 +59,7 @@ describe('ContentProviderBasedProject', () => {
         });
         it('does include search matches in the result', async () => {
             const { project, uiSourceCodes } = createContentProviderUISourceCodes({
+                universe,
                 items: [
                     {
                         url: 'http://example.com/a.js',
@@ -76,6 +81,7 @@ describe('ContentProviderBasedProject', () => {
         });
         it('updates the progress per file', async () => {
             const { project, uiSourceCodes } = createContentProviderUISourceCodes({
+                universe,
                 items: [
                     {
                         url: 'http://example.com/a.js',

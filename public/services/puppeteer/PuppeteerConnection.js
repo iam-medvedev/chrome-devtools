@@ -158,7 +158,7 @@ export class PuppeteerConnectionHelper {
             puppeteerConnection._createSession({ targetId }, /* emulateAutoAttach= */ true),
             browserPromise,
         ]);
-        await browser.waitForTarget(t => t.type() === 'page');
+        await browser.waitForTarget(t => t.type() === 'page' && !t.subtype());
         const pages = await browser.pages();
         return { page: pages[0], browser, puppeteerConnection };
     }

@@ -3612,10 +3612,6 @@ __export(FormattedContentBuilder_exports, {
   FormattedContentBuilder: () => FormattedContentBuilder
 });
 var FormattedContentBuilder = class {
-  constructor(indentString) {
-    this.indentString = indentString;
-  }
-  indentString;
   #lastOriginalPosition = 0;
   #formattedContent = [];
   #formattedContentLength = 0;
@@ -3627,7 +3623,11 @@ var FormattedContentBuilder = class {
   #hardSpaces = 0;
   #cachedIndents = /* @__PURE__ */ new Map();
   #canBeIdentifierOrNumber = /[$\u200C\u200D\p{ID_Continue}]/u;
+  #indentString;
   mapping = { original: [0], formatted: [0] };
+  constructor(indentString) {
+    this.#indentString = indentString;
+  }
   setEnforceSpaceBetweenWords(value) {
     const oldValue = this.#enforceSpaceBetweenWords;
     this.#enforceSpaceBetweenWords = value;
@@ -3700,7 +3700,7 @@ var FormattedContentBuilder = class {
     }
     let fullIndent = "";
     for (let i = 0; i < this.#nestingLevel; ++i) {
-      fullIndent += this.indentString;
+      fullIndent += this.#indentString;
     }
     if (this.#nestingLevel <= 20) {
       this.#cachedIndents.set(this.#nestingLevel, fullIndent);
@@ -4942,13 +4942,13 @@ var FormatterElement = class {
 
 // ../../front_end/entrypoints/formatter_worker/IdentityFormatter.ts
 var IdentityFormatter = class {
+  #builder;
   constructor(builder) {
-    this.builder = builder;
+    this.#builder = builder;
   }
-  builder;
   format(text, _lineEndings, fromOffset, toOffset) {
     const content = text.substring(fromOffset, toOffset);
-    this.builder.addToken(content, fromOffset);
+    this.#builder.addToken(content, fromOffset);
   }
 };
 
@@ -5886,7 +5886,8 @@ function parseCSS(text, chunkCallback) {
   let rules = [];
   let processedChunkCharacters = 0;
   let state = CSSParserStates.Initial;
-  let rule;
+  let styleRule;
+  let atRule;
   let property;
   const UndefTokenType = /* @__PURE__ */ new Set();
   let disabledRules = [];
@@ -5902,15 +5903,16 @@ function parseCSS(text, chunkCallback) {
     switch (state) {
       case CSSParserStates.Initial:
         if (tokenType.has("qualifier") || tokenType.has("builtin") || tokenType.has("tag")) {
-          rule = {
+          styleRule = {
             selectorText: tokenValue,
             lineNumber,
             columnNumber: column,
-            properties: []
+            properties: [],
+            styleRange: createRange(lineNumber, column)
           };
           state = CSSParserStates.Selector;
         } else if (tokenType.has("def")) {
-          rule = {
+          atRule = {
             atRule: tokenValue,
             lineNumber,
             columnNumber: column
@@ -5920,20 +5922,20 @@ function parseCSS(text, chunkCallback) {
         break;
       case CSSParserStates.Selector:
         if (tokenValue === "{" && tokenType === UndefTokenType) {
-          rule.selectorText = cssTrim(rule.selectorText);
-          rule.styleRange = createRange(lineNumber, newColumn);
+          styleRule.selectorText = cssTrim(styleRule.selectorText);
+          styleRule.styleRange = createRange(lineNumber, newColumn);
           state = CSSParserStates.Style;
         } else {
-          rule.selectorText += tokenValue;
+          styleRule.selectorText += tokenValue;
         }
         break;
       case CSSParserStates.AtRule:
         if ((tokenValue === ";" || tokenValue === "{") && tokenType === UndefTokenType) {
-          rule.atRule = cssTrim(rule.atRule);
-          rules.push(rule);
+          atRule.atRule = cssTrim(atRule.atRule);
+          rules.push(atRule);
           state = CSSParserStates.Initial;
         } else {
-          rule.atRule += tokenValue;
+          atRule.atRule += tokenValue;
         }
         break;
       case CSSParserStates.Style:
@@ -5942,13 +5944,14 @@ function parseCSS(text, chunkCallback) {
             name: tokenValue,
             value: "",
             range: createRange(lineNumber, column),
-            nameRange: createRange(lineNumber, column)
+            nameRange: createRange(lineNumber, column),
+            valueRange: createRange(lineNumber, column)
           };
           state = CSSParserStates.PropertyName;
         } else if (tokenValue === "}" && tokenType === UndefTokenType) {
-          rule.styleRange.endLine = lineNumber;
-          rule.styleRange.endColumn = column;
-          rules.push(rule);
+          styleRule.styleRange.endLine = lineNumber;
+          styleRule.styleRange.endColumn = column;
+          rules.push(styleRule);
           state = CSSParserStates.Initial;
         } else if (tokenType.has("comment")) {
           if (tokenValue.substring(0, 2) !== "/*" || tokenValue.substring(tokenValue.length - 2) !== "*/") {
@@ -5958,7 +5961,7 @@ function parseCSS(text, chunkCallback) {
           const fakeRule = "a{\n" + uncommentedText + "}";
           disabledRules = [];
           parseCSS(fakeRule, disabledRulesCallback);
-          if (disabledRules.length === 1 && disabledRules[0].properties.length === 1) {
+          if (disabledRules.length === 1 && "properties" in disabledRules[0] && disabledRules[0].properties.length === 1) {
             const disabledProperty = disabledRules[0].properties[0];
             disabledProperty.disabled = true;
             disabledProperty.range = createRange(lineNumber, column);
@@ -5973,7 +5976,7 @@ function parseCSS(text, chunkCallback) {
             disabledProperty.valueRange.startColumn += columnOffset;
             disabledProperty.valueRange.endLine += lineOffset;
             disabledProperty.valueRange.endColumn += columnOffset;
-            rule.properties.push(disabledProperty);
+            styleRule.properties.push(disabledProperty);
           }
         }
         break;
@@ -5995,11 +5998,11 @@ function parseCSS(text, chunkCallback) {
           property.valueRange.endColumn = column;
           property.range.endLine = lineNumber;
           property.range.endColumn = tokenValue === ";" ? newColumn : column;
-          rule.properties.push(property);
+          styleRule.properties.push(property);
           if (tokenValue === "}") {
-            rule.styleRange.endLine = lineNumber;
-            rule.styleRange.endColumn = column;
-            rules.push(rule);
+            styleRule.styleRange.endLine = lineNumber;
+            styleRule.styleRange.endColumn = column;
+            rules.push(styleRule);
             state = CSSParserStates.Initial;
           } else {
             state = CSSParserStates.Style;

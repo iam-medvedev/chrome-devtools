@@ -20,7 +20,8 @@ export interface ViewOutput {
 export interface ViewInput {
     singleDiffViewInputs: SingleDiffViewInput[];
 }
-type View = (input: ViewInput, output: ViewOutput, target: HTMLElement) => void;
+export type View = (input: ViewInput, output: ViewOutput, target: HTMLElement) => void;
+export declare const DEFAULT_VIEW: View;
 export declare class CombinedDiffView extends UI.Widget.Widget {
     #private;
     /**

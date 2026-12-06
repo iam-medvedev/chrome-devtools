@@ -37,7 +37,6 @@ describeWithEnvironment('MediaMainView', () => {
         const field = [{ name: 'kResolution', value: '{}', data: {}, stack: [], cause: [] }];
         const data = { playerId: PLAYER_ID, properties: field, events: field, messages: field, errors: field };
         model.dispatchEventToListeners(event, ...[data]);
-        await new Promise(resolve => setTimeout(resolve, 0));
         assert.strictEqual(expectedCall.called, inScope);
         await RenderCoordinator.done();
         mainView.detach();
@@ -50,6 +49,36 @@ describeWithEnvironment('MediaMainView', () => {
     it('does not react to messages on out of scope event', testUiUpdate("PlayerMessagesLogged" /* Media.MediaModel.Events.PLAYER_MESSAGES_LOGGED */, 'onMessage', false));
     it('reacts to error on in scope event', testUiUpdate("PlayerErrorsRaised" /* Media.MediaModel.Events.PLAYER_ERRORS_RAISED */, 'onError', true));
     it('does not react to error on out of scope event', testUiUpdate("PlayerErrorsRaised" /* Media.MediaModel.Events.PLAYER_ERRORS_RAISED */, 'onError', false));
+    it('saves player info as a JSON file', async () => {
+        const store = new Media.MainView.PlayerDataDownloadManager();
+        store.addPlayer(PLAYER_ID);
+        store.onProperty(PLAYER_ID, { name: 'kVideoDecoderName', value: 'VideoToolboxVideoDecoder' });
+        store.onProperty(PLAYER_ID, { name: 'kAudioDecoderName', value: 'OpusAudioDecoder' });
+        store.onMessage(PLAYER_ID, { level: "info" /* Protocol.Media.PlayerMessageLevel.Info */, message: 'playback started' });
+        const event = { timestamp: 1, event: 'kPlay', displayTimestamp: '0.000', value: '{"event":"kPlay"}' };
+        const error = { errorType: 'pipeline_error', code: 1, stack: [], cause: [], data: {} };
+        store.onEvent(PLAYER_ID, event);
+        store.onError(PLAYER_ID, error);
+        const view = createViewFunctionStub(Media.MainView.MainView);
+        renderElementIntoDOM(new Media.MainView.MainView(store, view));
+        const input = await view.nextInput;
+        const click = sinon.stub(HTMLAnchorElement.prototype, 'click');
+        input.onSavePlayerInfo(PLAYER_ID);
+        sinon.assert.calledOnce(click);
+        const anchor = click.firstCall.thisValue;
+        assert.instanceOf(anchor, HTMLAnchorElement);
+        assert.strictEqual(anchor.download, `${PLAYER_ID}.json`);
+        const response = await fetch(anchor.href);
+        assert.deepEqual(await response.json(), {
+            properties: {
+                kVideoDecoderName: 'VideoToolboxVideoDecoder',
+                kAudioDecoderName: 'OpusAudioDecoder',
+            },
+            messages: [{ level: 'info', message: 'playback started' }],
+            events: [event],
+            errors: [error],
+        });
+    });
     it('shows a placeholder if no player is available', async () => {
         const view = createViewFunctionStub(Media.MainView.MainView);
         const mainView = new Media.MainView.MainView(undefined, view);

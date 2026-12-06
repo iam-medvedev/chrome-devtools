@@ -50,7 +50,7 @@ describeWithEnvironment('SettingsUI', () => {
     });
     it('disables the select element when disabled is true', () => {
         const setting = setup();
-        const template = SettingsUI.SettingsUI.renderSettingSelect(setting, undefined, true);
+        const template = SettingsUI.SettingsUI.renderSettingSelect(setting, { disabled: true });
         const container = document.createElement('div');
         Lit.render(template, container);
         renderElementIntoDOM(container);
@@ -89,7 +89,7 @@ describeWithEnvironment('SettingsUI', () => {
     });
     it('renders a subtitle if provided', () => {
         const setting = setup();
-        const template = SettingsUI.SettingsUI.renderSettingSelect(setting, 'Test Subtitle');
+        const template = SettingsUI.SettingsUI.renderSettingSelect(setting, { subtitle: 'Test Subtitle' });
         const container = document.createElement('div');
         Lit.render(template, container);
         renderElementIntoDOM(container);
@@ -102,7 +102,7 @@ describeWithEnvironment('SettingsUI', () => {
         const setting = setup();
         const container = document.createElement('div');
         renderElementIntoDOM(container);
-        Lit.render(SettingsUI.SettingsUI.renderSettingSelect(setting, undefined, false, new Map([['a', 'A (default)']])), container);
+        Lit.render(SettingsUI.SettingsUI.renderSettingSelect(setting, { optionTextOverrides: new Map([['a', 'A (default)']]) }), container);
         const select = container.querySelector('select');
         assert.isNotNull(select);
         assert.deepEqual([...select.options].map(option => option.text), ['A (default)', 'B']);
@@ -110,7 +110,7 @@ describeWithEnvironment('SettingsUI', () => {
         select.value = 'b';
         select.dispatchEvent(new Event('change'));
         assert.strictEqual(setting.get(), 'b');
-        Lit.render(SettingsUI.SettingsUI.renderSettingSelect(setting, undefined, false, new Map([['a', 'A (other)']])), container);
+        Lit.render(SettingsUI.SettingsUI.renderSettingSelect(setting, { optionTextOverrides: new Map([['a', 'A (other)']]) }), container);
         assert.deepEqual([...select.options].map(option => option.text), ['A (other)', 'B']);
         assert.strictEqual(select.value, 'b');
     });
@@ -127,7 +127,37 @@ describeWithEnvironment('SettingsUI', () => {
             Lit.render(template, container);
             renderElementIntoDOM(container);
             const checkbox = container.querySelector('setting-checkbox');
-            assert.isNotNull(checkbox);
+            assert.isOk(checkbox);
+        });
+        it('forwards controlRef to the rendered checkbox', () => {
+            const setting = Common.Settings.Settings.instance().resolve({
+                name: 'test-boolean-setting',
+                type: "boolean" /* Common.Settings.SettingType.BOOLEAN */,
+                defaultValue: false,
+            });
+            let control;
+            const container = document.createElement('div');
+            Lit.render(SettingsUI.SettingsUI.renderControlForSetting(setting, {
+                controlRef: el => {
+                    control = el;
+                },
+            }), container);
+            renderElementIntoDOM(container);
+            assert.strictEqual(control, container.querySelector('setting-checkbox'));
+        });
+        it('forwards disabled option for a boolean setting', () => {
+            const setting = Common.Settings.Settings.instance().resolve({
+                name: 'test-boolean-setting',
+                type: "boolean" /* Common.Settings.SettingType.BOOLEAN */,
+                defaultValue: false,
+            });
+            const template = SettingsUI.SettingsUI.renderControlForSetting(setting, { disabled: true });
+            const container = document.createElement('div');
+            Lit.render(template, container);
+            renderElementIntoDOM(container);
+            const checkbox = container.querySelector('setting-checkbox');
+            assert.isOk(checkbox);
+            assert.isTrue(checkbox.disabled);
         });
         it('renders a select for an enum setting', () => {
             const descriptor = {
@@ -147,7 +177,49 @@ describeWithEnvironment('SettingsUI', () => {
             Lit.render(template, container);
             renderElementIntoDOM(container);
             const select = container.querySelector('select');
-            assert.isNotNull(select);
+            assert.isOk(select);
+        });
+        it('forwards controlRef to the rendered select', () => {
+            const setting = setup();
+            let control;
+            const container = document.createElement('div');
+            Lit.render(SettingsUI.SettingsUI.renderControlForSetting(setting, {
+                controlRef: el => {
+                    control = el;
+                },
+            }), container);
+            renderElementIntoDOM(container);
+            assert.strictEqual(control, container.querySelector('select'));
+        });
+        it('forwards disabled option for an enum setting', () => {
+            const setting = setup();
+            const template = SettingsUI.SettingsUI.renderControlForSetting(setting, { disabled: true });
+            const container = document.createElement('div');
+            Lit.render(template, container);
+            renderElementIntoDOM(container);
+            const select = container.querySelector('select');
+            assert.isOk(select);
+            assert.isTrue(select.disabled);
+        });
+        it('forwards subtitle option for an enum setting', () => {
+            const setting = setup();
+            const template = SettingsUI.SettingsUI.renderControlForSetting(setting, { subtitle: 'Test Subtitle' });
+            const container = document.createElement('div');
+            Lit.render(template, container);
+            renderElementIntoDOM(container);
+            const subtitle = container.querySelector('label p');
+            assert.isOk(subtitle);
+            assert.strictEqual(subtitle.textContent, 'Test Subtitle');
+        });
+        it('forwards optionTextOverrides option for an enum setting', () => {
+            const setting = setup();
+            const template = SettingsUI.SettingsUI.renderControlForSetting(setting, { optionTextOverrides: new Map([['a', 'A (custom)']]) });
+            const container = document.createElement('div');
+            Lit.render(template, container);
+            renderElementIntoDOM(container);
+            const select = container.querySelector('select');
+            assert.isOk(select);
+            assert.deepEqual([...select.options].map(option => option.text), ['A (custom)', 'B']);
         });
         it('returns nothing for an unsupported setting type', () => {
             const consoleErrorStub = sinon.stub(console, 'error');

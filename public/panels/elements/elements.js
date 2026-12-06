@@ -947,6 +947,7 @@ var Emulation;
   let SetDeviceMetricsOverrideRequestScrollbarType;
   ((SetDeviceMetricsOverrideRequestScrollbarType2) => {
     SetDeviceMetricsOverrideRequestScrollbarType2["Overlay"] = "overlay";
+    SetDeviceMetricsOverrideRequestScrollbarType2["Classic"] = "classic";
     SetDeviceMetricsOverrideRequestScrollbarType2["Default"] = "default";
   })(SetDeviceMetricsOverrideRequestScrollbarType = Emulation3.SetDeviceMetricsOverrideRequestScrollbarType || (Emulation3.SetDeviceMetricsOverrideRequestScrollbarType = {}));
   let SetDeviceMetricsOverrideRequestViewportMeta;
@@ -1598,7 +1599,6 @@ var Network;
     DeviceBoundSessionFetchResult2["FailedToUnwrapKey"] = "FailedToUnwrapKey";
     DeviceBoundSessionFetchResult2["SessionDeletedDuringRefresh"] = "SessionDeletedDuringRefresh";
     DeviceBoundSessionFetchResult2["CrossOriginRegistrationSiteNotIncluded"] = "CrossOriginRegistrationSiteNotIncluded";
-    DeviceBoundSessionFetchResult2["InvalidPreProvisionedKeyInitiatorMissing"] = "InvalidPreProvisionedKeyInitiatorMissing";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyAccessNotGranted"] = "PreProvisionedKeyAccessNotGranted";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyNotFound"] = "PreProvisionedKeyNotFound";
     DeviceBoundSessionFetchResult2["AttestationCertificationError"] = "AttestationCertificationError";
@@ -3188,7 +3188,7 @@ var AccessibilityTreeView = class extends UI2.Widget.VBox {
     if (data.root) {
       this.root = data.root;
     }
-    if (!this.isShowing()) {
+    if (this.isHidden()) {
       return;
     }
     if (!data.root) {
@@ -3233,7 +3233,9 @@ import * as UI12 from "../../ui/legacy/legacy.js";
 var PropertyRenderer_exports = {};
 __export(PropertyRenderer_exports, {
   BinOpRenderer: () => BinOpRenderer,
-  DEFAULT_VIEW: () => DEFAULT_VIEW5,
+  CSSPropertyValueWidget: () => CSSPropertyValueWidget,
+  DEFAULT_CSS_PROPERTY_VALUE_VIEW: () => DEFAULT_CSS_PROPERTY_VALUE_VIEW,
+  DEFAULT_VIEW: () => DEFAULT_VIEW6,
   EditableContent: () => EditableContent,
   Highlighting: () => Highlighting,
   Renderer: () => Renderer,
@@ -3251,7 +3253,7 @@ import * as i18n16 from "../../core/i18n/i18n.js";
 import * as SDK7 from "../../core/sdk/sdk.js";
 import * as Components4 from "../../ui/legacy/components/utils/utils.js";
 import * as UI11 from "../../ui/legacy/legacy.js";
-import { AsyncDirective, Directives as Directives5, html as html11, nothing as nothing6, render as render8 } from "../../ui/lit/lit.js";
+import { AsyncDirective as AsyncDirective2, Directives as Directives6, html as html11, nothing as nothing6, render as render8 } from "../../ui/lit/lit.js";
 import * as VisualLogging7 from "../../ui/visual_logging/visual_logging.js";
 
 // ../../front_end/panels/elements/ImagePreviewPopover.ts
@@ -3314,7 +3316,7 @@ __export(StylesSidebarPane_exports, {
   ActionDelegate: () => ActionDelegate,
   ButtonProvider: () => ButtonProvider2,
   CSSPropertyPrompt: () => CSSPropertyPrompt,
-  DEFAULT_HEADER_VIEW: () => DEFAULT_HEADER_VIEW,
+  DEFAULT_VIEW: () => DEFAULT_VIEW5,
   Events: () => Events,
   FUNCTION_SECTION_NAME: () => FUNCTION_SECTION_NAME,
   IdleCallbackManager: () => IdleCallbackManager,
@@ -3344,7 +3346,7 @@ import * as TextEditor2 from "../../ui/components/text_editor/text_editor.js";
 import * as InlineEditor2 from "../../ui/legacy/components/inline_editor/inline_editor.js";
 import * as Components3 from "../../ui/legacy/components/utils/utils.js";
 import * as UI10 from "../../ui/legacy/legacy.js";
-import { Directives as Directives4, html as html10, nothing as nothing5, render as render7 } from "../../ui/lit/lit.js";
+import { AsyncDirective, Directives as Directives5, html as html10, nothing as nothing5, render as render7 } from "../../ui/lit/lit.js";
 import * as SettingsUI3 from "../../ui/settings/settings.js";
 import * as VisualLogging6 from "../../ui/visual_logging/visual_logging.js";
 import * as PanelsCommon2 from "../common/common.js";
@@ -3540,7 +3542,7 @@ var LayersWidget = class _LayersWidget extends UI5.Widget.Widget {
     }
   }
   async revealLayer(layerName) {
-    if (!this.isShowing()) {
+    if (this.isHidden()) {
       ElementsPanel.instance().showToolbarPane(this, ButtonProvider.instance().item());
     }
     this.#layerToReveal = `implicit outer layer.${layerName}`;
@@ -3574,7 +3576,7 @@ var ButtonProvider = class _ButtonProvider {
   }
   clicked() {
     const view = LayersWidget.instance();
-    ElementsPanel.instance().showToolbarPane(!view.isShowing() ? view : null, this.button);
+    ElementsPanel.instance().showToolbarPane(view.isHidden() ? view : null, this.button);
   }
   item() {
     return this.button;
@@ -4972,10 +4974,6 @@ var CSSValueTraceView = class extends UI6.Widget.VBox {
     }
     if (this.#substitutions.length === 0 && firstSuccessfulEvalStep !== null && (this.#evaluations.length === 1 || this.#evaluations.length === 2)) {
       const autofocusTracing = new TracingContext(this.#highlighting, expandPercentagesInShorthands, shorthandPositionOffset, matchedResult);
-      for (let step = 0; step < firstSuccessfulEvalStep; step++) {
-        autofocusTracing.nextEvaluation();
-      }
-      autofocusTracing.enableAutofocusOnFirstMatch();
       const context = new RenderingContext(
         matchedResult.ast,
         property,
@@ -4986,6 +4984,12 @@ var CSSValueTraceView = class extends UI6.Widget.VBox {
         autofocusTracing,
         signal
       );
+      for (let step = 0; step + 1 < firstSuccessfulEvalStep; step++) {
+        autofocusTracing.nextEvaluation();
+        Renderer.render(matchedResult.ast.tree, context);
+      }
+      autofocusTracing.nextEvaluation();
+      autofocusTracing.enableAutofocusOnFirstMatch();
       this.#evaluations[0] = Renderer.render(matchedResult.ast.tree, context);
       await autofocusTracing.runAsyncEvaluations();
     }
@@ -6489,14 +6493,10 @@ var GridTemplateRenderer = class extends GridTemplateRendererBase {
       return Renderer.render(ASTUtils.siblings(ASTUtils.declValue(match.node)), context);
     }
     const indent = Common.Settings.Settings.instance().resolve(SDK4.SDKSettings.textEditorIndentSettingDescriptor).get();
-    return html7`
-      ${match.lines.map((line) => {
+    return html7`${match.lines.map((line) => {
       const lines = Renderer.render(line, context);
-      return html7`
-        <span class='styles-clipboard-only'>${indent.repeat(2)}</span>
-        ${lines}`;
-    })}
-    `;
+      return html7`<br><span class="styles-clipboard-only">${indent.repeat(2)}</span>${lines}`;
+    })}`;
   }
 };
 var SHORTHANDS_FOR_PERCENTAGES = /* @__PURE__ */ new Set([
@@ -7184,6 +7184,7 @@ var StylePropertyTreeElement = class _StylePropertyTreeElement extends UI7.TreeO
   computedStyleExtraFields = null;
   contextForTest;
   #gridNames = void 0;
+  #styleTooltipIdFactory;
   tooltipIdFactory;
   // The changes that renderers made to the text of the value since it was rendered. Only available if the value was
   // parsed.
@@ -7192,7 +7193,17 @@ var StylePropertyTreeElement = class _StylePropertyTreeElement extends UI7.TreeO
   // in-place mutations of `this.property` don't overwrite the baseline for change tracking.
   #lastCommittedProperty;
   #lazyRender;
-  constructor({ stylesContainer, section: section5, matchedStyles, property, isShorthand, inherited, overloaded, newProperty }) {
+  constructor({
+    stylesContainer,
+    section: section5,
+    matchedStyles,
+    property,
+    isShorthand,
+    inherited,
+    overloaded,
+    newProperty,
+    styleTooltipIdFactory
+  }) {
     const jslogContext = property.name.startsWith("--") ? "custom-property" : property.name;
     super("", isShorthand, jslogContext);
     this.style = property.ownerStyle;
@@ -7203,7 +7214,8 @@ var StylePropertyTreeElement = class _StylePropertyTreeElement extends UI7.TreeO
     this.selectable = false;
     this.#stylesContainer = stylesContainer;
     this.#parentSection = section5;
-    this.tooltipIdFactory = section5.sectionTooltipIdFactory.subfactory("swatch-tooltip", this.name);
+    this.#styleTooltipIdFactory = styleTooltipIdFactory ?? section5.sectionTooltipIdFactory;
+    this.tooltipIdFactory = this.#styleTooltipIdFactory.subfactory("swatch-tooltip", this.name);
     this.isShorthand = isShorthand;
     this.newProperty = newProperty;
     this.#lastCommittedProperty = {
@@ -7463,6 +7475,7 @@ var StylePropertyTreeElement = class _StylePropertyTreeElement extends UI7.TreeO
     if (this.childCount()) {
       return;
     }
+    const longhandTooltipIdFactory = this.#styleTooltipIdFactory.subfactory("longhand", this.style.allProperties().indexOf(this.property));
     for (const property of longhandProperties) {
       const name = property.name;
       let inherited = false;
@@ -7481,7 +7494,8 @@ var StylePropertyTreeElement = class _StylePropertyTreeElement extends UI7.TreeO
         isShorthand: false,
         inherited,
         overloaded,
-        newProperty: false
+        newProperty: false,
+        styleTooltipIdFactory: longhandTooltipIdFactory
       });
       item2.setComputedStyles(this.computedStyles);
       item2.setParentsComputedStyles(this.parentsComputedStyles);
@@ -7499,8 +7513,7 @@ var StylePropertyTreeElement = class _StylePropertyTreeElement extends UI7.TreeO
       }
       this.listItemElement.classList.toggle("inactive", !this.property.activeInStyle());
       this.listItemElement.appendChild(this.nameElement);
-      const lineBreakValue = this.valueElement.firstElementChild?.tagName === "BR";
-      this.listItemElement.createChild("span", "styles-name-value-separator").textContent = lineBreakValue ? ":" : ": ";
+      this.listItemElement.createChild("span", "styles-name-value-separator").textContent = ": ";
       this.listItemElement.appendChild(this.valueElement);
       this.listItemElement.createChild("span", "styles-semicolon").textContent = ";";
       this.#stylesContainer.trackForLazyRendering(this.listItemElement, () => {
@@ -7587,14 +7600,14 @@ var StylePropertyTreeElement = class _StylePropertyTreeElement extends UI7.TreeO
       this.getComputedStyles() ?? /* @__PURE__ */ new Map(),
       this.getComputedStyleExtraFields()
     ) : [];
-    const existingDocWidget = this.listItemElement.querySelector('devtools-tooltip[jslogcontext="elements.css-property-doc"]')?.firstElementChild;
-    if (existingDocWidget) {
-      UI7.Widget.Widget.get(existingDocWidget)?.detach(
+    this.listItemElement.removeChildren();
+    const existingValueWidget = this.valueElement?.firstElementChild;
+    if (existingValueWidget) {
+      UI7.Widget.Widget.get(existingValueWidget)?.detach(
         /* overrideHideOnDetach= */
         true
       );
     }
-    this.listItemElement.removeChildren();
     const matchedResult = this.property.parseValue(this.matchedStyles(), this.computedStyles);
     this.#edits = matchedResult ? new ValueUpdateTracking(matchedResult.ast) : void 0;
     this.valueElement = Renderer.renderValueElement(this.property, matchedResult, renderers, void 0, void 0, this.#edits);
@@ -7609,66 +7622,49 @@ var StylePropertyTreeElement = class _StylePropertyTreeElement extends UI7.TreeO
     );
     this.listItemElement.appendChild(this.nameElement);
     if (this.property.name.startsWith("--") && !(this.property.ownerStyle.parentRule instanceof SDK4.CSSRule.CSSFunctionRule)) {
-      const contents = new ElementsComponents2.CSSVariableValueView.CSSVariableValueView();
-      contents.variableName = this.property.name;
-      contents.value = this.#matchedStyles.computeCSSVariable(this.style, this.property.name)?.value;
-      contents.details = this.#stylesContainer.getRegisteredPropertyDetails(this.matchedStyles(), this.property.name);
       const tooltipId = getTooltipId(this.tooltipIdFactory, "custom-property-decl", this.property, this.getLonghand()?.name);
       this.nameElement.setAttribute("aria-details", tooltipId);
-      const tooltip = new Tooltips.Tooltip.Tooltip(
-        { anchor: this.nameElement, variant: "rich", id: tooltipId, jslogContext: "elements.css-var" }
-      );
-      contents.show(
-        tooltip,
-        void 0,
-        /* suppressOrphanWidgetError= */
-        true
-      );
-      tooltip.onbeforetoggle = (e) => {
-        if (e.newState === "open") {
-          contents.value = this.#matchedStyles.computeCSSVariable(this.style, this.property.name)?.value;
+      const fragment = document.createDocumentFragment();
+      render4(html7`<devtools-tooltip
+          id=${tooltipId}
+          variant="rich"
+          jslogContext="elements.css-var">${ifExpanded(() => html7`${widget2(
+        ElementsComponents2.CSSVariableValueView.CSSVariableValueView,
+        {
+          variableName: this.property.name,
+          value: this.#matchedStyles.computeCSSVariable(this.style, this.property.name)?.value,
+          details: this.#stylesContainer.getRegisteredPropertyDetails(this.matchedStyles(), this.property.name)
         }
-      };
-      this.listItemElement.appendChild(tooltip);
-    } else if (!this.property.name.startsWith("--") && Common.Settings.Settings.instance().resolve(SettingsUI.ElementsSettings.showCSSPropertyDocumentationOnHoverSettingDescriptor).get()) {
+      )}`)}</devtools-tooltip>`, fragment);
+      this.listItemElement.append(fragment);
+    } else if (this.property.name && !this.property.name.startsWith("--") && Common.Settings.Settings.instance().resolve(SettingsUI.ElementsSettings.showCSSPropertyDocumentationOnHoverSettingDescriptor).get()) {
       const tooltipId = getTooltipId(this.tooltipIdFactory, "property-doc", this.property, this.getLonghand()?.name);
       this.nameElement.setAttribute("aria-details", tooltipId);
-      const tooltip = new Tooltips.Tooltip.Tooltip({
-        anchor: this.nameElement,
-        variant: "rich",
-        padding: "large",
-        id: tooltipId,
-        jslogContext: "elements.css-property-doc"
-      });
-      tooltip.onbeforetoggle = (event) => {
-        if (event.newState !== "open") {
-          return;
-        }
+      const getCssProperty = () => {
         if (!Common.Settings.Settings.instance().resolve(SettingsUI.ElementsSettings.showCSSPropertyDocumentationOnHoverSettingDescriptor).get()) {
-          event.consume(true);
-          return;
+          return void 0;
         }
-        const cssProperty = this.#stylesContainer.webCustomData?.findCssProperty(this.name);
-        if (!cssProperty) {
-          event.consume(true);
-          return;
-        }
-        if (tooltip.firstElementChild) {
-          return;
-        }
-        const docsView = new ElementsComponents2.CSSPropertyDocsView.CSSPropertyDocsView(cssProperty);
-        docsView.markAsExternallyManaged();
-        docsView.show(
-          tooltip,
-          void 0,
-          /* suppressOrphanWidgetError= */
-          true
-        );
+        return this.#stylesContainer.webCustomData?.findCssProperty(this.name);
       };
-      this.listItemElement.appendChild(tooltip);
+      const fragment = document.createDocumentFragment();
+      render4(html7`<devtools-tooltip
+          id=${tooltipId}
+          variant="rich"
+          padding="large"
+          jslogContext="elements.css-property-doc"
+          @beforetoggle=${(event) => {
+        if (event.newState === "open" && !getCssProperty()) {
+          event.consume(true);
+        }
+      }}>${ifExpanded(() => {
+        const cssProperty = getCssProperty();
+        return cssProperty ? html7`${widget2(ElementsComponents2.CSSPropertyDocsView.CSSPropertyDocsView, { cssProperty })}` : nothing2;
+      })}</devtools-tooltip>`, fragment);
+      this.listItemElement.append(fragment);
     }
     if (this.valueElement) {
-      const lineBreakValue = this.valueElement.firstElementChild?.tagName === "BR";
+      const rootMatch = matchedResult?.getMatch(matchedResult.ast.tree);
+      const lineBreakValue = rootMatch instanceof SDK4.CSSPropertyParserMatchers.GridTemplateMatch && rootMatch.lines.length > 1;
       const separator = lineBreakValue ? ":" : ": ";
       this.listItemElement.createChild("span", "styles-name-value-separator").textContent = separator;
       if (this.expandElement) {
@@ -7909,7 +7905,7 @@ var StylePropertyTreeElement = class _StylePropertyTreeElement extends UI7.TreeO
   }
   async viewComputedValue() {
     const computedStyleWidget = ElementsPanel.instance().getComputedStyleWidget();
-    if (!computedStyleWidget.isShowing()) {
+    if (computedStyleWidget.isHidden()) {
       await UI7.ViewManager.ViewManager.instance().showView("computed");
     }
     let propertyNamePattern = "";
@@ -8715,35 +8711,35 @@ var StyleEditorWidget = class _StyleEditorWidget extends UI8.Widget.VBox {
       if (!triggerButton) {
         return;
       }
-      const widget9 = _StyleEditorWidget.instance();
+      const widget10 = _StyleEditorWidget.instance();
       if (popoverHelper.isShowing()) {
-        const isSameTrigger = popoverHelper.isShowing(widget9) && widget9.getTriggerKey() === triggerKey;
+        const isSameTrigger = popoverHelper.isShowing(widget10) && widget10.getTriggerKey() === triggerKey;
         popoverHelper.hide(true);
         if (isSameTrigger) {
           return;
         }
       }
-      widget9.setEditor(editorClass);
-      widget9.bindContext(stylesContainer, section5);
-      widget9.setTriggerKey(triggerKey);
-      await widget9.render();
+      widget10.setEditor(editorClass);
+      widget10.bindContext(stylesContainer, section5);
+      widget10.setTriggerKey(triggerKey);
+      await widget10.render();
       if (!triggerButton.isConnected) {
-        widget9.unbindContext();
-        widget9.#clearEditor();
+        widget10.unbindContext();
+        widget10.#clearEditor();
         return;
       }
       const scrollerElement = triggerButton.enclosingNodeOrSelfWithClass("style-panes-wrapper");
       const onScroll = () => {
         popoverHelper.hide(true);
       };
-      const onStylesUpdateCompleted = widget9.requestUpdate.bind(widget9);
+      const onStylesUpdateCompleted = widget10.requestUpdate.bind(widget10);
       stylesContainer.addStyleUpdateListener(onStylesUpdateCompleted);
       stylesContainer.setEditingStyle(true);
-      popoverHelper.show(widget9, triggerButton, () => {
+      popoverHelper.show(widget10, triggerButton, () => {
         stylesContainer.setEditingStyle(false);
-        widget9.#trackChanges();
-        widget9.unbindContext();
-        widget9.#clearEditor();
+        widget10.#trackChanges();
+        widget10.unbindContext();
+        widget10.#clearEditor();
         if (scrollerElement) {
           scrollerElement.removeEventListener("scroll", onScroll);
         }
@@ -8792,14 +8788,18 @@ var StylePropertiesSection_exports = {};
 __export(StylePropertiesSection_exports, {
   AtRuleSection: () => AtRuleSection,
   BlankStylePropertiesSection: () => BlankStylePropertiesSection,
+  FUNCTION_CONDITION_VIEW: () => FUNCTION_CONDITION_VIEW,
   FunctionRuleSection: () => FunctionRuleSection,
   HighlightPseudoStylePropertiesSection: () => HighlightPseudoStylePropertiesSection,
   KeyframePropertiesSection: () => KeyframePropertiesSection,
   PositionTryRuleSection: () => PositionTryRuleSection,
   RegisteredPropertiesSection: () => RegisteredPropertiesSection,
-  StylePropertiesSection: () => StylePropertiesSection
+  StylePropertiesSection: () => StylePropertiesSection,
+  renderSelectors: () => renderSelectors,
+  renderSpecificityTooltips: () => renderSpecificityTooltips
 });
 import "../../ui/legacy/legacy.js";
+import "../../ui/components/tooltips/tooltips.js";
 import * as Common2 from "../../core/common/common.js";
 import * as Host2 from "../../core/host/host.js";
 import * as i18n11 from "../../core/i18n/i18n.js";
@@ -8814,7 +8814,7 @@ import * as Tooltips2 from "../../ui/components/tooltips/tooltips.js";
 import { createIcon as createIcon2 } from "../../ui/kit/kit.js";
 import * as Components2 from "../../ui/legacy/components/utils/utils.js";
 import * as UI9 from "../../ui/legacy/legacy.js";
-import { html as html9, nothing as nothing4, render as render6 } from "../../ui/lit/lit.js";
+import { Directives as Directives4, html as html9, nothing as nothing4, render as render6 } from "../../ui/lit/lit.js";
 import * as SettingsUI2 from "../../ui/settings/settings.js";
 import * as VisualLogging5 from "../../ui/visual_logging/visual_logging.js";
 import * as PanelsCommon from "../common/common.js";
@@ -8970,9 +8970,89 @@ var UIStrings6 = {
 };
 var str_6 = i18n11.i18n.registerUIStrings("panels/elements/StylePropertiesSection.ts", UIStrings6);
 var i18nString6 = i18n11.i18n.getLocalizedString.bind(void 0, str_6);
-var { widget: widget3 } = UI9.Widget;
+var { widget: widget3, widgetRef } = UI9.Widget;
+var { classMap: classMap3, ifDefined: ifDefined3, repeat: repeat2, styleMap } = Directives4;
+var createEagerly = () => {
+};
 var STYLE_TAG = "<style>";
 var DEFAULT_MAX_PROPERTIES = 50;
+var renderSelectors = (selectors) => html9`${selectors.map((selector, index) => html9`${index > 0 ? ", " : nothing4}<span class=${classMap3({
+  "simple-selector": true,
+  "selector-matches": selector.matches,
+  "filter-match": selector.filterMatch
+})} aria-details=${ifDefined3(selector.tooltipId)}>${selector.text}</span>`)}`;
+var renderSpecificityTooltips = (selectors) => html9`${selectors.map((selector) => {
+  if (!selector.tooltipId || !selector.specificity) {
+    return nothing4;
+  }
+  const specificitySummary = formatSpecificitySummary(selector.specificity);
+  const breakdownLines = getSpecificityBreakdownLines(selector.specificity);
+  return html9`
+      <devtools-tooltip id=${selector.tooltipId} class="styles-specificity-tooltip" variant="rich" hover-delay="500"
+          jslogContext="elements.css-selector-specificity">${breakdownLines.length > 0 ? html9`
+        <details class="selector-specificity-tooltip-disclosure">
+          <summary>${specificitySummary}</summary>
+          <ul class="selector-specificity-tooltip-list">
+            ${breakdownLines.map((line) => html9`<li>${line}</li>`)}
+          </ul>
+        </details>` : html9`
+        <div class="selector-specificity-tooltip-summary">${specificitySummary}</div>`}
+      </devtools-tooltip>`;
+})}`;
+var renderIndent = (indent, nestingLevel, slot) => html9`<span class="styles-clipboard-only" slot=${ifDefined3(slot)}>${indent.repeat(nestingLevel)}</span>`;
+var renderAncestorRuleItem = (rule, nestingLevel, indent, onSelectorMouseLeave) => {
+  const style = styleMap({ paddingLeft: `${nestingLevel}ch` });
+  switch (rule.type) {
+    case "query":
+      return html9`
+        <devtools-widget style=${style}
+            ${widget3(ElementsComponents3.CSSQuery.CSSQuery, { data: rule.data, styleQueryContext: rule.styleQueryContext })}
+            ${widgetRef(ElementsComponents3.CSSQuery.CSSQuery, createEagerly)}>
+          ${renderIndent(indent, nestingLevel, "indent")}
+        </devtools-widget>`;
+    case "parent-rule":
+      return html9`
+        <div style=${style}>
+          ${renderIndent(indent, nestingLevel, "indent")}
+          <span class="selector" @mouseenter=${rule.onMouseEnter} @mouseleave=${onSelectorMouseLeave}>${renderSelectors(rule.selectors)}</span>
+          <span>${renderSpecificityTooltips(rule.selectors)}</span>
+          <span class="sidebar-pane-open-brace">${" {"}</span>
+        </div>`;
+    case "nesting":
+      return html9`
+        <div style=${style} @mouseenter=${rule.onMouseEnter} @mouseleave=${onSelectorMouseLeave}>
+          ${renderIndent(indent, nestingLevel, "indent")}${rule.text}
+        </div>`;
+    default:
+      Platform2.assertNever(rule, `Unhandled ancestor rule: ${JSON.stringify(rule)}`);
+  }
+};
+var renderAncestorListContent = (ancestorRulesKey, queryContainers, ancestorRules, indent, onSelectorMouseLeave) => html9`${repeat2([ancestorRulesKey], (key2) => key2, () => html9`${repeat2(queryContainers, (container) => container, (container) => html9`
+        <devtools-widget @queriedsizerequested=${(event) => {
+  const queryContainer = event.currentTarget instanceof HTMLElement ? UI9.Widget.Widget.get(event.currentTarget) : void 0;
+  if (queryContainer instanceof ElementsComponents3.QueryContainer.QueryContainer) {
+    container.onQueriedSizeRequested((details) => queryContainer.updateContainerQueriedSizeDetails(details));
+  }
+}}
+            ${widget3(ElementsComponents3.QueryContainer.QueryContainer, { data: container.data })}
+            ${widgetRef(ElementsComponents3.QueryContainer.QueryContainer, createEagerly)}></devtools-widget>`)}${ancestorRules.map(
+  (rule, index) => renderAncestorRuleItem(rule, index, indent, onSelectorMouseLeave)
+)}`)}`;
+var renderClosingBracesContent = (ancestorRules, indent, isImplicitNestedRule) => {
+  const closingBraceLevels = ancestorRules.map((_rule, index) => ancestorRules.length - 1 - index);
+  return html9`${closingBraceLevels.map((nestingLevel, index) => html9`
+    <div class=${classMap3({ "sidebar-pane-closing-brace": index === 0 && isImplicitNestedRule })}
+        style=${styleMap({ paddingLeft: `${nestingLevel}ch` })}>${renderIndent(indent, nestingLevel, "indent")}}</div>`)}`;
+};
+var FUNCTION_CONDITION_VIEW = (input, _output, target) => {
+  const indent = html9`
+    <span class="styles-clipboard-only" slot="indent">${input.indent.repeat(input.nestingLevel)}</span>`;
+  render6(input.condition ? html9`
+    <devtools-widget class="css-function-inline-block"
+        ${widget3(ElementsComponents3.CSSQuery.CSSQuery, { data: input.condition.data })}
+        ${widgetRef(ElementsComponents3.CSSQuery.CSSQuery, createEagerly)}>${indent}</devtools-widget>` : html9`
+    <div class="css-function-inline-block sidebar-pane-closing-brace">${indent}}</div>`, target);
+};
 var StylePropertiesSection = class _StylePropertiesSection {
   stylesContainer;
   styleInternal;
@@ -8993,8 +9073,8 @@ var StylePropertiesSection = class _StylePropertiesSection {
   selectorElement;
   newStyleRuleToolbar;
   selectedSinceMouseDown;
-  elementToSelectorIndex = /* @__PURE__ */ new WeakMap();
   navigable;
+  #selectors = null;
   selectorRefElement;
   hoverableSelectorsMode;
   #isHidden;
@@ -9004,12 +9084,18 @@ var StylePropertiesSection = class _StylePropertiesSection {
   nestingLevel = 0;
   #ancestorRuleListElement;
   #ancestorClosingBracesElement;
+  #ancestorRules = [];
+  #queryContainers = [];
+  #ancestorRulesKey = 0;
+  #styleRuleNestingLevel = 0;
   // Used to identify buttons that trigger a flexbox or grid editor.
   nextEditorTriggerButtonIdx = 1;
   sectionIdx = 0;
   #customHeaderText;
   #specificityTooltips;
   sectionTooltipIdFactory = new Tooltips2.Tooltip.IdFactory();
+  #nextStyleTooltipIdIdx = 0;
+  #nextBlankPropertyTooltipIdIdx = 0;
   ghostStyleTreeElements = [];
   #activeAiSuggestion;
   #isInactive = false;
@@ -9084,7 +9170,11 @@ var StylePropertiesSection = class _StylePropertiesSection {
     this.selectorElement = document.createElement("span");
     UI9.ARIAUtils.setLabel(this.selectorElement, i18nString6(UIStrings6.cssSelector));
     this.selectorElement.classList.add("selector");
-    this.selectorElement.textContent = headerText;
+    if (rule instanceof SDK5.CSSRule.CSSStyleRule) {
+      render6(html9`${headerText}`, this.selectorElement);
+    } else {
+      this.selectorElement.textContent = headerText;
+    }
     selectorContainer.appendChild(this.selectorElement);
     this.selectorElement.addEventListener("mouseenter", () => {
       if (this.styleInternal.parentRule instanceof SDK5.CSSRule.CSSStyleRule) {
@@ -9645,42 +9735,32 @@ var StylePropertiesSection = class _StylePropertiesSection {
     let navigationsIndex = 0;
     this.nestingLevel = 0;
     for (const ruleType of rule.ruleTypes) {
-      let ancestorRuleElement;
+      let ancestorRule;
       switch (ruleType) {
         case CSS2.CSSRuleType.MediaRule:
-          ancestorRuleElement = this.createMediaElement(rule.media[mediaIndex++]);
+          ancestorRule = this.createMediaQuery(rule.media[mediaIndex++]);
           break;
         case CSS2.CSSRuleType.ContainerRule:
-          ancestorRuleElement = this.createContainerQueryElement(rule.containerQueries[containerIndex++], rule.style);
+          ancestorRule = this.createContainerQuery(rule.containerQueries[containerIndex++], rule.style);
           break;
         case CSS2.CSSRuleType.ScopeRule:
-          ancestorRuleElement = this.createScopeElement(rule.scopes[scopeIndex++]);
+          ancestorRule = this.createScopeQuery(rule.scopes[scopeIndex++]);
           break;
         case CSS2.CSSRuleType.SupportsRule:
-          ancestorRuleElement = this.createSupportsElement(rule.supports[supportsIndex++]);
+          ancestorRule = this.createSupportsQuery(rule.supports[supportsIndex++]);
           break;
         case CSS2.CSSRuleType.StyleRule:
-          ancestorRuleElement = this.createNestingElement(rule, nestingIndex++);
+          ancestorRule = this.createNestingRule(rule, nestingIndex++);
           break;
         case CSS2.CSSRuleType.StartingStyleRule:
-          ancestorRuleElement = this.createStartingStyleElement();
+          ancestorRule = this.createStartingStyleQuery();
           break;
         case CSS2.CSSRuleType.NavigationRule:
-          ancestorRuleElement = this.createNavigationElement(rule.navigations[navigationsIndex++]);
+          ancestorRule = this.createNavigationQuery(rule.navigations[navigationsIndex++]);
           break;
       }
-      if (ancestorRuleElement) {
-        if (ancestorRuleElement instanceof UI9.Widget.Widget) {
-          ancestorRuleElement.show(
-            this.#ancestorRuleListElement,
-            this.#ancestorRuleListElement.firstChild,
-            /* suppressOrphanWidgetError= */
-            true
-          );
-        } else {
-          this.#ancestorRuleListElement.prepend(ancestorRuleElement);
-        }
-        this.#ancestorClosingBracesElement.prepend(this.indentElement(this.createClosingBrace(), this.nestingLevel));
+      if (ancestorRule) {
+        this.#ancestorRules.unshift(ancestorRule);
         this.nestingLevel++;
       }
     }
@@ -9690,19 +9770,14 @@ var StylePropertiesSection = class _StylePropertiesSection {
   }
   createAtRuleAncestor(rule) {
     if (rule.subsection()) {
-      const atRuleElement = new ElementsComponents3.CSSQuery.CSSQuery();
-      atRuleElement.data = {
-        queryPrefix: "@" + rule.type(),
-        queryText: rule.name()?.text ?? "",
-        jslogContext: "at-rule-" + rule.type()
-      };
-      atRuleElement.show(
-        this.#ancestorRuleListElement,
-        this.#ancestorRuleListElement.firstChild,
-        /* suppressOrphanWidgetError= */
-        true
-      );
-      this.#ancestorClosingBracesElement.prepend(this.indentElement(this.createClosingBrace(), 0));
+      this.#ancestorRules.unshift({
+        type: "query",
+        data: {
+          queryPrefix: "@" + rule.type(),
+          queryText: rule.name()?.text ?? "",
+          jslogContext: "at-rule-" + rule.type()
+        }
+      });
       this.nestingLevel = 1;
     }
   }
@@ -9713,31 +9788,11 @@ var StylePropertiesSection = class _StylePropertiesSection {
       } else if (style.parentRule instanceof SDK5.CSSRule.CSSAtRule) {
         this.createAtRuleAncestor(style.parentRule);
       }
-      let curNestingLevel = 0;
-      for (const element of this.#ancestorRuleListElement.children) {
-        this.indentElement(element, curNestingLevel);
-        curNestingLevel++;
-      }
+      this.#styleRuleNestingLevel = this.nestingLevel;
+      this.#renderAncestorRules();
     }
   }
-  createClosingBrace() {
-    const closingBrace = document.createElement("div");
-    closingBrace.append("}");
-    return closingBrace;
-  }
-  indentElement(element, nestingLevel, clipboardOnly) {
-    const indent = Common2.Settings.Settings.instance().resolve(SDK5.SDKSettings.textEditorIndentSettingDescriptor).get();
-    const indentElement = document.createElement("span");
-    indentElement.classList.add("styles-clipboard-only");
-    indentElement.setAttribute("slot", "indent");
-    indentElement.textContent = indent.repeat(nestingLevel);
-    element.prepend(indentElement);
-    if (!clipboardOnly) {
-      element.style.paddingLeft = `${nestingLevel}ch`;
-    }
-    return element;
-  }
-  createMediaElement(media) {
+  createMediaQuery(media) {
     const isMedia = !media.text || !media.text.includes("(") && media.text !== "print";
     if (isMedia) {
       return;
@@ -9764,74 +9819,56 @@ var StylePropertiesSection = class _StylePropertiesSection {
         break;
       }
     }
-    const mediaQueryElement = new ElementsComponents3.CSSQuery.CSSQuery();
-    mediaQueryElement.data = {
-      queryPrefix,
-      queryText,
-      onQueryTextClick,
-      jslogContext: "media-query"
+    return {
+      type: "query",
+      data: {
+        queryPrefix,
+        queryText,
+        onQueryTextClick,
+        jslogContext: "media-query"
+      }
     };
-    return mediaQueryElement;
   }
-  createContainerQueryElement(containerQuery, style) {
+  createContainerQuery(containerQuery, style) {
     let onQueryTextClick;
     if (containerQuery.styleSheetId) {
       onQueryTextClick = this.handleQueryRuleClick.bind(this, containerQuery);
     }
-    const containerQueryElement = new ElementsComponents3.CSSQuery.CSSQuery();
-    containerQueryElement.data = {
-      queryPrefix: "@container",
-      queryName: containerQuery.textIsConditionText ? void 0 : containerQuery.name,
-      queryText: containerQuery.text,
-      onQueryTextClick,
-      onLinkActivate: async (resolvedVariable) => {
-        handleVarDefinitionActivate(resolvedVariable, this.stylesContainer);
-      },
-      getRegisteredPropertyDetails: (variableName) => {
-        return this.stylesContainer.getRegisteredPropertyDetails(this.matchedStyles, variableName);
-      },
-      jslogContext: "container-query"
+    const ancestorQuery = {
+      type: "query",
+      data: {
+        queryPrefix: "@container",
+        queryName: containerQuery.textIsConditionText ? void 0 : containerQuery.name,
+        queryText: containerQuery.text,
+        onQueryTextClick,
+        onLinkActivate: async (resolvedVariable) => {
+          handleVarDefinitionActivate(resolvedVariable, this.stylesContainer);
+        },
+        getRegisteredPropertyDetails: (variableName) => {
+          return this.stylesContainer.getRegisteredPropertyDetails(this.matchedStyles, variableName);
+        },
+        jslogContext: "container-query"
+      }
     };
     if (style) {
       const tooltipPrefix = this.sectionTooltipIdFactory.subfactory("container", this.nestingLevel);
+      const ancestorRulesKey = this.#ancestorRulesKey;
       void containerQuery.getContainerForNode(this.matchedStyles.node().id).then((container) => {
-        if (container) {
-          containerQueryElement.styleQueryContext = {
+        if (container && ancestorRulesKey === this.#ancestorRulesKey) {
+          ancestorQuery.styleQueryContext = {
             matchedStyles: this.matchedStyles,
             style,
             containerNode: container.containerNode,
             tooltipPrefix
           };
+          this.#renderAncestorRules();
         }
       });
       void this.addContainerForContainerQuery(containerQuery);
     }
-    return containerQueryElement;
+    return ancestorQuery;
   }
-  createScopeElement(scope) {
-    let onQueryTextClick;
-    if (scope.styleSheetId) {
-      onQueryTextClick = this.handleQueryRuleClick.bind(this, scope);
-    }
-    const scopeElement = new ElementsComponents3.CSSQuery.CSSQuery();
-    scopeElement.data = {
-      queryPrefix: "@scope",
-      queryText: scope.text,
-      onQueryTextClick,
-      jslogContext: "scope"
-    };
-    return scopeElement;
-  }
-  createStartingStyleElement() {
-    const startingStyleElement = new ElementsComponents3.CSSQuery.CSSQuery();
-    startingStyleElement.data = {
-      queryPrefix: "@starting-style",
-      queryText: "",
-      jslogContext: "starting-style"
-    };
-    return startingStyleElement;
-  }
-  createSupportsElement(supports) {
+  createSupportsQuery(supports) {
     if (!supports.text) {
       return;
     }
@@ -9839,16 +9876,17 @@ var StylePropertiesSection = class _StylePropertiesSection {
     if (supports.styleSheetId) {
       onQueryTextClick = this.handleQueryRuleClick.bind(this, supports);
     }
-    const supportsElement = new ElementsComponents3.CSSQuery.CSSQuery();
-    supportsElement.data = {
-      queryPrefix: "@supports",
-      queryText: supports.text,
-      onQueryTextClick,
-      jslogContext: "supports"
+    return {
+      type: "query",
+      data: {
+        queryPrefix: "@supports",
+        queryText: supports.text,
+        onQueryTextClick,
+        jslogContext: "supports"
+      }
     };
-    return supportsElement;
   }
-  createNavigationElement(navigation) {
+  createNavigationQuery(navigation) {
     if (!navigation.text) {
       return;
     }
@@ -9856,96 +9894,129 @@ var StylePropertiesSection = class _StylePropertiesSection {
     if (navigation.styleSheetId) {
       onQueryTextClick = this.handleQueryRuleClick.bind(this, navigation);
     }
-    const navigationElement = new ElementsComponents3.CSSQuery.CSSQuery();
-    navigationElement.data = {
-      queryPrefix: "@navigation",
-      queryText: navigation.text,
-      onQueryTextClick,
-      jslogContext: "navigation"
+    return {
+      type: "query",
+      data: {
+        queryPrefix: "@navigation",
+        queryText: navigation.text,
+        onQueryTextClick,
+        jslogContext: "navigation"
+      }
     };
-    return navigationElement;
   }
-  createNestingElement(rule, nestingIndex) {
+  createScopeQuery(scope) {
+    let onQueryTextClick;
+    if (scope.styleSheetId) {
+      onQueryTextClick = this.handleQueryRuleClick.bind(this, scope);
+    }
+    return {
+      type: "query",
+      data: {
+        queryPrefix: "@scope",
+        queryText: scope.text,
+        onQueryTextClick,
+        jslogContext: "scope"
+      }
+    };
+  }
+  createStartingStyleQuery() {
+    return {
+      type: "query",
+      data: {
+        queryPrefix: "@starting-style",
+        queryText: "",
+        jslogContext: "starting-style"
+      }
+    };
+  }
+  createNestingRule(rule, nestingIndex) {
     const nestingSelector = rule.nestingSelectors?.[nestingIndex];
     if (!nestingSelector) {
       return;
     }
     const parentRule = this.matchedStyles.findParentRule(rule, nestingIndex);
     if (parentRule) {
-      const container = document.createElement("div");
       const matchingSelectorIndexes = this.matchedStyles.getMatchingSelectors(parentRule);
       const matchingSelectors = new Array(parentRule.selectors.length).fill(false);
       for (const matchingIndex of matchingSelectorIndexes) {
         matchingSelectors[matchingIndex] = true;
       }
-      const selectorElement = container.createChild("span", "selector");
-      selectorElement.addEventListener("mouseenter", () => this.onMouseEnterSelector(parentRule), false);
-      selectorElement.addEventListener("mouseleave", this.onMouseOutSelector.bind(this), false);
-      const specificityContainer = container.createChild("span");
-      this.renderSelectorsToElement(
-        parentRule.selectors,
-        matchingSelectors,
-        this.elementToSelectorIndex,
-        selectorElement,
-        specificityContainer
-      );
-      const openBrace = container.createChild("span", "sidebar-pane-open-brace");
-      openBrace.textContent = " {";
-      return container;
+      return {
+        type: "parent-rule",
+        selectors: this.#createSelectorData(parentRule.selectors, matchingSelectors),
+        onMouseEnter: () => this.onMouseEnterSelector(parentRule)
+      };
     }
-    const nestingElement = document.createElement("div");
-    nestingElement.addEventListener("mouseenter", () => this.onMouseEnterSelector(rule, nestingIndex), false);
-    nestingElement.addEventListener("mouseleave", this.onMouseOutSelector.bind(this), false);
-    nestingElement.textContent = `${nestingSelector} {`;
-    return nestingElement;
+    return {
+      type: "nesting",
+      text: `${nestingSelector} {`,
+      onMouseEnter: () => this.onMouseEnterSelector(rule, nestingIndex)
+    };
   }
   async addContainerForContainerQuery(containerQuery) {
+    const ancestorRulesKey = this.#ancestorRulesKey;
     const container = await containerQuery.getContainerForNode(this.matchedStyles.node().id);
-    if (!container) {
+    if (!container || ancestorRulesKey !== this.#ancestorRulesKey) {
       return;
     }
-    const containerElement = new ElementsComponents3.QueryContainer.QueryContainer();
-    containerElement.data = {
-      container: container.containerNode,
-      queryName: containerQuery.name,
-      onContainerLinkClick: () => {
-        void ElementsPanel.instance().revealAndSelectNode(
-          container.containerNode,
-          { showPanel: true, focusNode: true, highlightInOverlay: false }
-        );
-        void container.containerNode.scrollIntoView();
-      }
-    };
-    containerElement.element.addEventListener("queriedsizerequested", async () => {
-      const details = await container.getContainerSizeDetails();
-      if (details) {
-        containerElement.updateContainerQueriedSizeDetails(details);
+    this.#queryContainers.unshift({
+      data: {
+        container: container.containerNode,
+        queryName: containerQuery.name,
+        onContainerLinkClick: () => {
+          void ElementsPanel.instance().revealAndSelectNode(
+            container.containerNode,
+            { showPanel: true, focusNode: true, highlightInOverlay: false }
+          );
+          void container.containerNode.scrollIntoView();
+        }
+      },
+      onQueriedSizeRequested: (updateDetails) => {
+        void container.getContainerSizeDetails().then((details) => {
+          if (details) {
+            updateDetails(details);
+          }
+        });
       }
     });
-    containerElement.show(
-      this.#ancestorRuleListElement,
-      this.#ancestorRuleListElement.firstChild,
-      /* suppressOrphanWidgetError= */
-      true
-    );
+    this.#renderAncestorRules();
   }
   updateAncestorRuleList() {
-    for (const child of [...this.#ancestorRuleListElement.children]) {
-      UI9.Widget.Widget.get(child)?.detach(true);
-    }
-    this.#ancestorRuleListElement.removeChildren();
-    this.#ancestorClosingBracesElement.removeChildren();
+    ++this.#ancestorRulesKey;
+    this.#ancestorRules = [];
+    this.#queryContainers = [];
+    this.nestingLevel = 0;
     this.maybeCreateAncestorRules(this.styleInternal);
-    this.#styleRuleElement.style.paddingLeft = `${this.nestingLevel}ch`;
-    if (this.headerText().length === 0 && this.styleInternal.parentRule instanceof SDK5.CSSRule.CSSStyleRule) {
+    this.#styleRuleNestingLevel = this.nestingLevel;
+    this.#renderAncestorRules();
+  }
+  #renderAncestorRules() {
+    if (!this.#ancestorRuleListElement || !this.#ancestorClosingBracesElement) {
+      return;
+    }
+    this.#styleRuleElement.style.paddingLeft = `${this.#styleRuleNestingLevel}ch`;
+    const indent = Common2.Settings.Settings.instance().resolve(SDK5.SDKSettings.textEditorIndentSettingDescriptor).get();
+    const isImplicitNestedRule = this.headerText().length === 0 && this.styleInternal.parentRule instanceof SDK5.CSSRule.CSSStyleRule;
+    const ancestorRules = this.#ancestorRules.map((ancestorRule) => ancestorRule.type === "parent-rule" ? { ...ancestorRule, selectors: this.#withFilterMatches(ancestorRule.selectors) } : ancestorRule);
+    render6(
+      renderAncestorListContent(
+        this.#ancestorRulesKey,
+        this.#queryContainers,
+        ancestorRules,
+        indent,
+        () => this.onMouseOutSelector()
+      ),
+      this.#ancestorRuleListElement
+    );
+    if (isImplicitNestedRule) {
       const lastAncestor = this.#ancestorRuleListElement.lastElementChild;
       if (lastAncestor && this.#collapseIcon && this.#statusElement) {
         this.#collapseIcon.slot = "indent";
         lastAncestor.append(this.#collapseIcon, this.#statusElement);
         lastAncestor.classList.add("has-collapse-icon");
       }
-      this.#ancestorClosingBracesElement.firstElementChild?.classList.add("sidebar-pane-closing-brace");
     }
+    render6(renderClosingBracesContent(ancestorRules, indent, isImplicitNestedRule), this.#ancestorClosingBracesElement);
   }
   isPropertyInherited(propertyName) {
     if (this.matchedStyles.isInherited(this.styleInternal)) {
@@ -10006,7 +10077,13 @@ var StylePropertiesSection = class _StylePropertiesSection {
   }
   update(full) {
     const headerText = this.headerText();
-    this.selectorElement.textContent = headerText;
+    this.#selectors = null;
+    render6(nothing4, this.#specificityTooltips);
+    if (this.styleInternal.parentRule instanceof SDK5.CSSRule.CSSStyleRule) {
+      render6(html9`${headerText}`, this.selectorElement);
+    } else {
+      this.selectorElement.textContent = headerText;
+    }
     this.titleElement.classList.toggle("hidden", headerText.length === 0);
     this.markSelectorMatches();
     if (full) {
@@ -10037,10 +10114,12 @@ var StylePropertiesSection = class _StylePropertiesSection {
   onpopulate() {
     this.stylesContainer.setActiveProperty(null);
     this.nextEditorTriggerButtonIdx = 1;
+    this.#nextStyleTooltipIdIdx = 0;
     this.propertiesTreeOutline.removeChildren();
     this.customPopulateCallback();
   }
   populateStyle(style, parent) {
+    const styleTooltipIdFactory = this.sectionTooltipIdFactory.subfactory("style", this.#nextStyleTooltipIdIdx++);
     let count = 0;
     const properties = style.leadingProperties();
     const maxProperties = DEFAULT_MAX_PROPERTIES + properties.length - this.originalPropertiesCount;
@@ -10063,7 +10142,8 @@ var StylePropertiesSection = class _StylePropertiesSection {
         isShorthand,
         inherited,
         overloaded,
-        newProperty: false
+        newProperty: false,
+        styleTooltipIdFactory
       });
       item2.setComputedStyles(this.computedStyles);
       item2.setParentsComputedStyles(this.parentsComputedStyles);
@@ -10183,61 +10263,39 @@ var StylePropertiesSection = class _StylePropertiesSection {
     if (this.stylesContainer.isEditingStyle) {
       return;
     }
-    this.renderSelectors(rule.selectors, matchingSelectors, this.elementToSelectorIndex);
-    this.markSelectorHighlights();
+    this.renderSelectors(rule.selectors, matchingSelectors);
   }
-  renderSelectors(selectors, matchingSelectors, elementToSelectorIndex) {
-    this.selectorElement.removeChildren();
-    this.#specificityTooltips.removeChildren();
-    this.renderSelectorsToElement(
-      selectors,
-      matchingSelectors,
-      elementToSelectorIndex,
-      this.selectorElement,
-      this.#specificityTooltips
+  renderSelectors(selectors, matchingSelectors) {
+    this.#selectors = this.#createSelectorData(selectors, matchingSelectors);
+    this.#renderSelectorElements();
+  }
+  #createSelectorData(selectors, matchingSelectors) {
+    return selectors.map(
+      (selector, index) => ({
+        text: selector.text,
+        matches: Boolean(matchingSelectors[index]),
+        filterMatch: false,
+        specificity: selector.specificity,
+        tooltipId: selector.specificity ? this.sectionTooltipIdFactory.keyed("specificity-tooltip") : void 0
+      })
     );
   }
-  renderSelectorsToElement(selectors, matchingSelectors, elementToSelectorIndex, targetElement, tooltipContainer) {
-    for (const [i, selector] of selectors.entries()) {
-      if (i > 0) {
-        targetElement.append(", ");
-      }
-      const specificityTooltipId = selector.specificity ? this.sectionTooltipIdFactory.keyed("specificity-tooltip") : null;
-      const span = targetElement.createChild("span", "simple-selector");
-      span.classList.toggle("selector-matches", matchingSelectors[i]);
-      elementToSelectorIndex.set(span, i);
-      span.textContent = selectors[i].text;
-      if (specificityTooltipId && selector.specificity) {
-        span.setAttribute("aria-details", specificityTooltipId);
-        const tooltip = tooltipContainer.appendChild(new Tooltips2.Tooltip.Tooltip({
-          id: specificityTooltipId,
-          anchor: span,
-          variant: "rich",
-          jslogContext: "elements.css-selector-specificity"
-        }));
-        tooltip.classList.add("styles-specificity-tooltip");
-        tooltip.hoverDelay = 500;
-        const specificitySummary = formatSpecificitySummary(selector.specificity);
-        const breakdownLines = getSpecificityBreakdownLines(selector.specificity);
-        const tooltipContent = breakdownLines.length > 0 ? html9`
-          <details class="selector-specificity-tooltip-disclosure">
-            <summary>${specificitySummary}</summary>
-            <ul class="selector-specificity-tooltip-list">
-              ${breakdownLines.map((line) => html9`<li>${line}</li>`)}
-            </ul>
-          </details>` : html9`
-          <div class="selector-specificity-tooltip-summary">${specificitySummary}</div>`;
-        render6(tooltipContent, tooltip, { host: this });
-      }
+  #withFilterMatches(selectors) {
+    const filterRegex = this.stylesContainer.filterRegex();
+    return selectors.map((selector) => ({ ...selector, filterMatch: Boolean(filterRegex?.test(selector.text)) }));
+  }
+  #renderSelectorElements() {
+    if (!this.#selectors) {
+      render6(nothing4, this.#specificityTooltips);
+      return;
     }
+    const selectors = this.#withFilterMatches(this.#selectors);
+    render6(renderSelectors(selectors), this.selectorElement);
+    render6(renderSpecificityTooltips(selectors), this.#specificityTooltips);
   }
   markSelectorHighlights() {
-    const selectors = this.element.getElementsByClassName("simple-selector");
-    const regex = this.stylesContainer.filterRegex();
-    for (let i = 0; i < selectors.length; ++i) {
-      const selectorMatchesFilter = regex?.test(selectors[i].textContent || "");
-      selectors[i].classList.toggle("filter-match", selectorMatchesFilter);
-    }
+    this.#renderSelectorElements();
+    this.#renderAncestorRules();
   }
   addNewBlankProperty(index = this.propertiesTreeOutline.rootElement().childCount()) {
     if (this.#isCollapsed) {
@@ -10252,7 +10310,8 @@ var StylePropertiesSection = class _StylePropertiesSection {
       isShorthand: false,
       inherited: false,
       overloaded: false,
-      newProperty: true
+      newProperty: true,
+      styleTooltipIdFactory: this.sectionTooltipIdFactory.subfactory("blank", this.#nextBlankPropertyTooltipIdIdx++)
     });
     this.propertiesTreeOutline.insertChild(item2, property.index);
     return item2;
@@ -10406,8 +10465,8 @@ var StylePropertiesSection = class _StylePropertiesSection {
       return;
     }
     if (UI9.KeyboardShortcut.KeyboardShortcut.eventHasCtrlEquivalentKey(event) && this.navigable && target.classList.contains("simple-selector")) {
-      const selectorIndex = this.elementToSelectorIndex.get(target);
-      if (selectorIndex) {
+      const selectorIndex = [...this.selectorElement.querySelectorAll(".simple-selector")].indexOf(target);
+      if (selectorIndex >= 0) {
         this.navigateToSelectorSource(selectorIndex, true);
       }
       event.consume(true);
@@ -10511,7 +10570,12 @@ ${allDeclarationText}
     const textContent = element.textContent;
     if (textContent !== null) {
       this.#specificityTooltips.querySelectorAll("devtools-tooltip")?.forEach((tooltip) => tooltip.hidePopover());
-      element.textContent = textContent.replace(/\s+/g, " ").trim();
+      const normalizedText = textContent.replace(/\s+/g, " ").trim();
+      if (this.styleInternal.parentRule instanceof SDK5.CSSRule.CSSStyleRule) {
+        render6(html9`${normalizedText}`, element);
+      } else {
+        element.textContent = normalizedText;
+      }
     }
     const config = new UI9.InplaceEditor.Config(
       this.editingSelectorCommitted.bind(this),
@@ -10559,7 +10623,11 @@ ${allDeclarationText}
       newContent = newContent.trim();
     }
     if (newContent === oldContent) {
-      this.selectorElement.textContent = newContent;
+      if (this.styleInternal.parentRule instanceof SDK5.CSSRule.CSSStyleRule) {
+        render6(html9`${newContent}`, this.selectorElement);
+      } else {
+        this.selectorElement.textContent = newContent;
+      }
       this.moveEditorFromSelector(moveDirection);
       return;
     }
@@ -10612,8 +10680,31 @@ ${allDeclarationText}
     const origin = this.createRuleOriginNode(this.matchedStyles, this.stylesContainer.linkifier, this.styleInternal.parentRule);
     render6(origin, this.selectorRefElement, { host: this });
   }
+  #createSelectorElement(className) {
+    const selectorElement = document.createElement("span");
+    UI9.ARIAUtils.setLabel(selectorElement, i18nString6(UIStrings6.cssSelector));
+    selectorElement.className = className;
+    selectorElement.setAttribute(
+      "jslog",
+      `${VisualLogging5.cssRuleHeader("selector").track({ click: true, change: true })}`
+    );
+    selectorElement.addEventListener("mouseenter", () => {
+      if (this.styleInternal.parentRule instanceof SDK5.CSSRule.CSSStyleRule) {
+        this.onMouseEnterSelector(this.styleInternal.parentRule);
+      }
+    }, false);
+    selectorElement.addEventListener("mouseleave", this.onMouseOutSelector.bind(this), false);
+    selectorElement.addEventListener("click", this.handleSelectorClick.bind(this), false);
+    return selectorElement;
+  }
   editingSelectorEnded() {
     this.stylesContainer.setEditingStyle(false);
+    if (this.styleInternal.parentRule instanceof SDK5.CSSRule.CSSStyleRule && this.selectorElement.firstChild?.nodeType !== Node.COMMENT_NODE) {
+      const nextSelectorElement = this.#createSelectorElement(this.selectorElement.className);
+      render6(html9`${this.selectorElement.textContent ?? ""}`, nextSelectorElement);
+      this.selectorElement.replaceWith(nextSelectorElement);
+      this.selectorElement = nextSelectorElement;
+    }
   }
   editingSelectorCancelled() {
     this.editingSelectorEnded();
@@ -10760,22 +10851,16 @@ var RegisteredPropertiesSection = class extends StylePropertiesSection {
   }
 };
 var FunctionRuleSection = class extends StylePropertiesSection {
-  conditionWidgets;
-  constructor(stylesContainer, matchedStyles, style, children, sectionIdx, functionName, expandedByDefault) {
+  #conditionView;
+  constructor(stylesContainer, matchedStyles, style, children, sectionIdx, functionName, expandedByDefault, conditionView = FUNCTION_CONDITION_VIEW) {
     super(stylesContainer, matchedStyles, style, sectionIdx, null, null, null, functionName);
+    this.#conditionView = conditionView;
     if (!expandedByDefault) {
       this.element.classList.add("hidden");
     }
     this.selectorElement.className = "function-key";
     this.customPopulateCallback = () => this.addChildren(children, this.propertiesTreeOutline);
     this.onpopulate();
-  }
-  onpopulate() {
-    for (const widget9 of this.conditionWidgets ?? []) {
-      widget9.detach(true);
-    }
-    this.conditionWidgets = [];
-    super.onpopulate();
   }
   isHeaderEditable() {
     return false;
@@ -10793,52 +10878,52 @@ var FunctionRuleSection = class extends StylePropertiesSection {
       }
     }
   }
-  createConditionElement(condition) {
+  createConditionQuery(condition) {
     if ("media" in condition) {
-      return this.createMediaElement(condition.media);
+      return this.createMediaQuery(condition.media);
     }
     if ("container" in condition) {
-      return this.createContainerQueryElement(condition.container);
+      return this.createContainerQuery(condition.container);
     }
     if ("supports" in condition) {
-      return this.createSupportsElement(condition.supports);
+      return this.createSupportsQuery(condition.supports);
     }
     if ("navigation" in condition) {
-      return this.createNavigationElement(condition.navigation);
+      return this.createNavigationQuery(condition.navigation);
     }
     return;
   }
-  positionNestingElement(element) {
-    element.classList.add("css-function-inline-block");
-    return this.indentElement(element, this.nestingLevel, true);
+  #renderCondition(condition, treeElement) {
+    this.#conditionView(
+      {
+        condition,
+        indent: Common2.Settings.Settings.instance().resolve(SDK5.SDKSettings.textEditorIndentSettingDescriptor).get(),
+        nestingLevel: this.nestingLevel
+      },
+      void 0,
+      treeElement.listItemElement
+    );
   }
   addChildren(children, parent) {
     for (const child of children) {
       if ("style" in child) {
         this.populateStyle(child.style, parent);
       } else if ("children" in child) {
-        const conditionElement = this.createConditionElement(child);
+        const condition = this.createConditionQuery(child);
         let newParent = parent;
         this.nestingLevel++;
-        if (conditionElement) {
+        if (condition) {
           const treeElement = new UI9.TreeOutline.TreeElement();
-          this.positionNestingElement(conditionElement.element);
-          conditionElement.show(
-            treeElement.listItemElement,
-            null,
-            /* suppressOrphanWidgetError= */
-            true
-          );
-          this.conditionWidgets?.push(conditionElement);
+          this.#renderCondition(condition, treeElement);
           treeElement.setExpandable(true);
           treeElement.setCollapsible(false);
           parent.appendChild(treeElement);
           newParent = treeElement;
         }
         this.addChildren(child.children, newParent);
-        if (conditionElement) {
+        if (condition) {
           const treeElement = new UI9.TreeOutline.TreeElement();
-          treeElement.listItemElement.appendChild(this.positionNestingElement(this.createClosingBrace()));
+          this.#renderCondition(null, treeElement);
           parent.appendChild(treeElement);
         }
         this.nestingLevel--;
@@ -11786,8 +11871,30 @@ var SPINNER_TOOLTIP_ID = "styles-ai-code-completion-spinner-tooltip";
 var CITATIONS_TOOLTIP_ID = "styles-ai-code-completion-citations-tooltip";
 var TOOLBAR_PANE_SLIDE_IN_ANIMATION = "styles-element-state-pane-slidein";
 var TOOLBAR_PANE_SLIDE_OUT_ANIMATION = "styles-element-state-pane-slideout";
-var { ref: ref5, styleMap } = Directives4;
+var { classMap: classMap4, ifDefined: ifDefined4, ref: ref5, repeat: repeat3, styleMap: styleMap2 } = Directives5;
 var { widget: widget4 } = UI10.Widget;
+var StyleSectionDirective = class extends AsyncDirective.AsyncDirective {
+  #cleanup;
+  #key;
+  render(section5) {
+    let mountedElement = nothing5;
+    const cleanup = section5.mount((element) => {
+      mountedElement = element;
+    });
+    if (this.#key !== section5.key || !this.#cleanup) {
+      this.#cleanup?.();
+      this.#key = section5.key;
+      this.#cleanup = cleanup;
+    }
+    return mountedElement;
+  }
+  disconnected() {
+    this.#cleanup?.();
+    this.#cleanup = void 0;
+    this.#key = void 0;
+  }
+};
+var renderSection = AsyncDirective.directive(StyleSectionDirective);
 function sectionBlockTitleClasses(block) {
   const classes = ["sidebar-separator"];
   if (block.title?.layerName !== void 0) {
@@ -11856,7 +11963,7 @@ function renderToolbarAndEmptyState(input) {
       </div>
       <div class="styles-sidebar-toolbar-pane-container">
         <div class="styles-sidebar-toolbar-pane"
-            style=${styleMap({ "animation-name": input.toolbarPaneAnimation ?? void 0 })}
+            style=${styleMap2({ "animation-name": input.toolbarPaneAnimation ?? void 0 })}
             @animationend=${(event) => input.onToolbarPaneAnimationEnd(event.animationName)}>
           ${widget4(UI10.Widget.WrapperWidget, { widget: input.toolbarPane })}
         </div>
@@ -11866,8 +11973,74 @@ function renderToolbarAndEmptyState(input) {
       ${input.showNoMatches ? i18nString7(UIStrings7.noMatchingSelectorOrStyle) : nothing5}
     </div>`;
 }
-var DEFAULT_HEADER_VIEW = (input, _output, target) => {
-  render7(renderToolbarAndEmptyState(input), target);
+function renderSectionBlockTitle(block, onToggleSectionBlock, onRevealLayer, onRef) {
+  const title = block.title;
+  if (!title) {
+    return nothing5;
+  }
+  return html10`
+    <div class=${sectionBlockTitleClasses(block).join(" ")} ?hidden=${block.hidden}
+        jslog=${title.jslogContext ? VisualLogging6.sectionHeader(title.jslogContext) : nothing5}
+        role=${ifDefined4(block.expandable ? "button" : void 0)}
+        tabindex=${ifDefined4(block.expandable ? 0 : void 0)}
+        aria-expanded=${ifDefined4(block.expandable ? block.expanded ? "true" : "false" : void 0)}
+        @click=${block.expandable ? () => onToggleSectionBlock(block.key) : nothing5}
+        @keydown=${block.expandable ? (event) => {
+    if (!event.isComposing && Platform4.KeyboardUtilities.isEnterOrSpaceKey(event)) {
+      event.consume(true);
+      onToggleSectionBlock(block.key);
+    }
+  } : nothing5}
+        ${onRef ? ref5(onRef) : nothing5}>
+      ${renderSectionBlockTitleContent(block, onRevealLayer)}
+    </div>
+  `;
+}
+var blockTitleElements = /* @__PURE__ */ new WeakMap();
+var DEFAULT_VIEW5 = (input, output, target) => {
+  output.highlightSectionBlock = (blockKey) => {
+    const el = blockTitleElements.get(blockKey);
+    if (el) {
+      PanelUtils2.PanelUtils.highlightElement(el);
+    }
+  };
+  render7(html10`
+    <style>${stylesSidebarPane_css_default}</style>
+    <div class=${classMap4({ "styles-pane": true, "is-editing-style": input.isEditingStyle })} style="display: contents">
+      ${renderToolbarAndEmptyState(input)}
+      <div class="vbox" role="list"
+          @keydown=${(event) => {
+    if (!event.isComposing && input.onNavigateSection(event.key)) {
+      event.consume(true);
+    }
+  }}
+          @focusin=${input.onSectionsFocusChanged}
+          @focusout=${input.onSectionsFocusChanged}
+          ${ref5((element) => {
+    if (element instanceof HTMLElement) {
+      output.sectionsHaveFocus = () => element.hasFocus();
+    } else {
+      output.sectionsHaveFocus = void 0;
+    }
+  })}>
+        ${repeat3(input.sectionBlocks, (block) => block.key, (block) => html10`
+          ${renderSectionBlockTitle(block, input.onToggleSectionBlock, input.onRevealLayer, (el) => {
+    if (el instanceof HTMLElement) {
+      blockTitleElements.set(block.key, el);
+    } else {
+      blockTitleElements.delete(block.key);
+    }
+  })}
+          ${repeat3(block.sections, (section5) => section5.key, (section5) => renderSection(section5))}
+        `)}
+        ${input.showSpinner ? html10`<span class="spinner"></span>` : nothing5}
+      </div>
+    </div>`, target, {
+    container: {
+      classes: ["flex-none"],
+      listeners: { copy: input.onCopy }
+    }
+  });
 };
 var StylesSidebarPaneBase = Common4.ObjectWrapper.eventMixin(
   ElementsSidebarPane
@@ -11882,10 +12055,15 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
   lastFilterChange = null;
   visibleSections = null;
   #showNoMatches = false;
-  #headerContainer = document.createElement("div");
+  #showSpinner = false;
+  #view;
+  #viewOutput = {};
+  #requestedCascadeGeneration = 0;
+  #completedCascadeGeneration = 0;
+  #pendingViewUpdate = false;
+  #hasRenderedOnce = false;
   #toolbarItems = [];
-  #blockTitleContainers = /* @__PURE__ */ new WeakMap();
-  sectionsContainer;
+  #onSectionBlockExpandedChanged = () => this.#requestViewUpdate();
   sectionByElement = /* @__PURE__ */ new WeakMap();
   #swatchPopoverHelper = new InlineEditor2.SwatchPopoverHelper.SwatchPopoverHelper();
   linkifier = new Components3.Linkifier.Linkifier(
@@ -11931,36 +12109,14 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
   #elementsForSyncViewportCheck = [];
   #updateId = 0;
   #changeTracker;
-  #headerView;
-  constructor(computedStyleModel, changeTracker, headerView = DEFAULT_HEADER_VIEW) {
-    super(computedStyleModel, { delegatesFocus: true, useShadowDom: true, classes: ["flex-none"] });
+  constructor(computedStyleModel, changeTracker, view = DEFAULT_VIEW5) {
+    super(computedStyleModel, { delegatesFocus: true, useShadowDom: "pure" });
     this.#changeTracker = changeTracker;
-    this.#headerView = headerView;
+    this.#view = view;
     this.setMinimumSize(96, 26);
-    this.registerRequiredCSS(stylesSidebarPane_css_default);
     Common4.Settings.Settings.instance().resolve(SDK6.SDKSettings.textEditorIndentSettingDescriptor).addChangeListener(this.requestUpdate, this);
     Common4.Settings.Settings.instance().resolve(SettingsUI3.ElementsSettings.collapseNonContributingCSSRulesSettingDescriptor).addChangeListener(this.updateCollapsedSectionsSetting, this);
     Common4.Settings.Settings.instance().resolve(SettingsUI3.ElementsSettings.showInactiveCSSRulesSettingDescriptor).addChangeListener(this.requestUpdate, this);
-    this.#headerContainer.style.display = "contents";
-    this.contentElement.appendChild(this.#headerContainer);
-    this.sectionsContainer = new UI10.Widget.VBox();
-    this.sectionsContainer.show(this.contentElement);
-    UI10.ARIAUtils.markAsList(this.sectionsContainer.contentElement);
-    this.sectionsContainer.contentElement.addEventListener("keydown", (event) => {
-      if (!event.isComposing && this.#navigateSectionByKey(event.key)) {
-        event.consume(true);
-      }
-    }, false);
-    this.sectionsContainer.contentElement.addEventListener(
-      "focusin",
-      this.sectionsContainerFocusChanged.bind(this),
-      false
-    );
-    this.sectionsContainer.contentElement.addEventListener(
-      "focusout",
-      this.sectionsContainerFocusChanged.bind(this),
-      false
-    );
     this.#swatchPopoverHelper.addEventListener(
       InlineEditor2.SwatchPopoverHelper.Events.WILL_SHOW_POPOVER,
       this.hideAllPopovers,
@@ -11972,12 +12128,10 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
       this
     );
     this.decorator = new StylePropertyHighlighter(this);
-    this.contentElement.classList.add("styles-pane");
     UI10.Context.Context.instance().addFlavorChangeListener(SDK6.DOMModel.DOMNode, this.forceUpdate, this);
-    this.contentElement.addEventListener("copy", this.clipboardCopy.bind(this));
     this.boundOnScroll = this.onScroll.bind(this);
     this.imagePreviewPopover = new ImagePreviewPopover(
-      this.contentElement,
+      this.element,
       (event) => {
         const link2 = event.composedPath()[0];
         if (link2 instanceof Element) {
@@ -12015,22 +12169,37 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
       };
       this.aiCodeCompletionProvider = StylesAiCodeCompletionProvider.createInstance(this.aiCodeCompletionConfig);
     }
-    this.#renderHeader();
   }
-  #renderHeader() {
-    this.#headerView(
-      {
-        showNoMatches: this.#showNoMatches,
-        toolbarItems: this.#toolbarItems,
-        toolbarItemsLocation: "styles-sidebarpane-toolbar",
-        toolbarPane: this.currentToolbarPane ?? this.animatedToolbarPane,
-        toolbarPaneAnimation: this.#toolbarPaneAnimation,
-        onFilterChanged: (text) => this.onFilterChanged({ data: text }),
-        onRegexToggled: this.onRegexToggled.bind(this),
-        onToolbarPaneAnimationEnd: this.#onToolbarPaneAnimationEnd.bind(this)
-      },
-      void 0,
-      this.#headerContainer
+  requestUpdate() {
+    this.#requestedCascadeGeneration++;
+    super.requestUpdate();
+  }
+  #requestViewUpdate() {
+    this.#pendingViewUpdate = true;
+    super.requestUpdate();
+  }
+  #buildSectionBlockViewInputs() {
+    return this.sectionBlocks.map(
+      (block) => ({
+        key: block,
+        title: block.title,
+        expandable: block.expandable,
+        expanded: block.expanded,
+        hidden: block.isHidden(),
+        sections: block.sections.map((section5) => ({
+          key: section5,
+          mount: (renderElement) => {
+            renderElement(section5.element);
+            return () => {
+              for (const child of this.children().slice()) {
+                if (section5.element.isSelfOrAncestor(child.element)) {
+                  child.detach();
+                }
+              }
+            };
+          }
+        }))
+      })
     );
   }
   #onLiveLocationUpdated() {
@@ -12055,7 +12224,7 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
     return this.#webCustomData;
   }
   get changeTracker() {
-    this.#changeTracker ??= UI10.Widget.lookupUniverseForElement(this.contentElement)?.get(ChangeTracker.ChangeTracker.ChangeTracker);
+    this.#changeTracker ??= UI10.Widget.lookupUniverseForElement(this.element)?.get(ChangeTracker.ChangeTracker.ChangeTracker);
     return this.#changeTracker;
   }
   onScroll(_event) {
@@ -12112,7 +12281,7 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
     }
   }
   #navigateSectionByKey(key2) {
-    const activeElement = UI10.DOMUtilities.deepActiveElement(this.contentElement.ownerDocument);
+    const activeElement = UI10.DOMUtilities.deepActiveElement(this.element.ownerDocument);
     if (!activeElement) {
       return false;
     }
@@ -12171,7 +12340,7 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
         true
       );
       if (firstVisibleSection) {
-        firstVisibleSection.element.tabIndex = this.sectionsContainer.hasFocus() ? -1 : 0;
+        firstVisibleSection.element.tabIndex = this.#viewOutput.sectionsHaveFocus?.() ? -1 : 0;
       }
     }
   }
@@ -12274,16 +12443,64 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
     this.nodeStylesUpdatedForTest(node, false);
   }
   async performUpdate(signal) {
-    await this.#innerDoUpdate(signal);
-    const scrollerElementLists = this?.contentElement?.enclosingNodeOrSelfWithClass("style-panes-wrapper")?.parentElement?.querySelectorAll(".style-panes-wrapper");
-    if (scrollerElementLists && scrollerElementLists.length > 0) {
-      for (const element of scrollerElementLists) {
-        this.scrollerElement = element;
-        this.scrollerElement.addEventListener("scroll", this.boundOnScroll, false);
+    const targetCascadeGeneration = this.#requestedCascadeGeneration;
+    const rebuildCascade = targetCascadeGeneration > this.#completedCascadeGeneration || !this.#pendingViewUpdate;
+    this.#pendingViewUpdate = false;
+    const renderCurrentView = () => {
+      for (const block of this.sectionBlocks) {
+        block.onExpandedChanged = this.#onSectionBlockExpandedChanged;
+      }
+      this.#view(
+        {
+          isEditingStyle: this.isEditingStyle,
+          showNoMatches: this.#showNoMatches,
+          showSpinner: this.#showSpinner,
+          sectionBlocks: this.#buildSectionBlockViewInputs(),
+          toolbarItems: [...this.#toolbarItems],
+          toolbarItemsLocation: "styles-sidebarpane-toolbar",
+          toolbarPane: this.currentToolbarPane ?? this.animatedToolbarPane,
+          toolbarPaneAnimation: this.#toolbarPaneAnimation,
+          onFilterChanged: (text) => this.onFilterChanged({ data: text }),
+          onRegexToggled: this.onRegexToggled.bind(this),
+          onToolbarPaneAnimationEnd: this.#onToolbarPaneAnimationEnd.bind(this),
+          onNavigateSection: this.#navigateSectionByKey.bind(this),
+          onSectionsFocusChanged: this.sectionsContainerFocusChanged.bind(this),
+          onCopy: this.clipboardCopy.bind(this),
+          onToggleSectionBlock: (blockKey) => {
+            const block = this.sectionBlocks.find((candidate) => candidate === blockKey);
+            if (block) {
+              block.expand(!block.expanded);
+              this.#requestViewUpdate();
+            }
+          },
+          onRevealLayer: (layerName) => LayersWidget.instance().revealLayer(layerName)
+        },
+        this.#viewOutput,
+        this.contentElement
+      );
+      this.#hasRenderedOnce = true;
+    };
+    const postRebuild = rebuildCascade ? await this.#innerDoUpdate(signal, () => {
+      if (this.isShowing()) {
+        renderCurrentView();
+      }
+    }) : void 0;
+    if (rebuildCascade) {
+      this.#completedCascadeGeneration = Math.max(this.#completedCascadeGeneration, targetCascadeGeneration);
+    }
+    renderCurrentView();
+    postRebuild?.();
+    if (rebuildCascade) {
+      const scrollerElementLists = this.element.enclosingNodeOrSelfWithClass("style-panes-wrapper")?.parentElement?.querySelectorAll(".style-panes-wrapper");
+      if (scrollerElementLists && scrollerElementLists.length > 0) {
+        for (const element of scrollerElementLists) {
+          this.scrollerElement = element;
+          this.scrollerElement.addEventListener("scroll", this.boundOnScroll, false);
+        }
       }
     }
   }
-  async #innerDoUpdate(signal) {
+  async #innerDoUpdate(signal, onShowSpinner) {
     if (!this.initialUpdateCompleted) {
       window.setTimeout(
         () => {
@@ -12291,7 +12508,8 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
             return;
           }
           if (!this.initialUpdateCompleted) {
-            this.sectionsContainer.contentElement.createChild("span", "spinner");
+            this.#showSpinner = true;
+            onShowSpinner?.();
           }
         },
         200
@@ -12309,7 +12527,7 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
       this.fetchComputedStyleExtraFieldsFor(nodeId)
     ]);
     signal?.throwIfAborted();
-    await this.innerRebuildUpdate(
+    const postRebuildSections = await this.innerRebuildUpdate(
       signal,
       this.matchedStyles,
       computedStyles,
@@ -12317,19 +12535,25 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
       computedStyleExtraFields
     );
     signal?.throwIfAborted();
-    if (!this.initialUpdateCompleted) {
+    const isInitialUpdate = !this.initialUpdateCompleted;
+    if (isInitialUpdate) {
       this.initialUpdateCompleted = true;
-      this.appendToolbarItem(this.createRenderingShortcuts());
-      this.dispatchEventToListeners("InitialUpdateCompleted" /* INITIAL_UPDATE_COMPLETED */);
+      this.#toolbarItems.push(this.createRenderingShortcuts());
     }
-    this.#updateId += 1;
-    const currentUpdateId = this.#updateId;
-    void UI10.Widget.Widget.allUpdatesComplete.then(() => {
-      if (this.#updateId === currentUpdateId) {
-        this.nodeStylesUpdatedForTest(this.node(), true);
-        this.dispatchEventToListeners("StylesUpdateCompleted" /* STYLES_UPDATE_COMPLETED */, { hasMatchedStyles: this.hasMatchedStyles });
+    return () => {
+      postRebuildSections?.();
+      if (isInitialUpdate) {
+        this.dispatchEventToListeners("InitialUpdateCompleted" /* INITIAL_UPDATE_COMPLETED */);
       }
-    });
+      this.#updateId += 1;
+      const currentUpdateId = this.#updateId;
+      void UI10.Widget.Widget.allUpdatesComplete.then(() => {
+        if (this.#updateId === currentUpdateId) {
+          this.nodeStylesUpdatedForTest(this.node(), true);
+          this.dispatchEventToListeners("StylesUpdateCompleted" /* STYLES_UPDATE_COMPLETED */, { hasMatchedStyles: this.hasMatchedStyles });
+        }
+      });
+    };
   }
   getRegisteredPropertyDetails(matchedStyles, variableName) {
     const registration = matchedStyles.getRegisteredProperty(variableName);
@@ -12357,7 +12581,7 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
     void this.resizeThrottler.schedule(this.#resize.bind(this));
   }
   #resize() {
-    const width = this.contentElement.getBoundingClientRect().width + "px";
+    const width = this.element.getBoundingClientRect().width + "px";
     this.allSections().forEach((section5) => {
       section5.propertiesTreeOutline.element.style.width = width;
     });
@@ -12389,8 +12613,8 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
     if (this.isEditingStyle === editing) {
       return;
     }
-    this.contentElement.classList.toggle("is-editing-style", editing);
     this.isEditingStyle = editing;
+    this.#requestViewUpdate();
     if (!editing) {
       this.setActiveProperty(null);
     }
@@ -12617,10 +12841,8 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
     this.hasMatchedStyles = matchedStyles !== null && node !== null;
     if (!this.hasMatchedStyles) {
       this.sectionBlocks = [];
-      this.sectionsContainer.detachChildWidgets();
-      this.sectionsContainer.contentElement.removeChildren();
+      this.#showSpinner = false;
       this.#showNoMatches = true;
-      this.#renderHeader();
       return;
     }
     const blocks = await this.rebuildSectionsForMatchedStyleRules(
@@ -12643,46 +12865,39 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
         }
       }
     }
-    this.sectionsContainer.detachChildWidgets();
-    this.sectionsContainer.contentElement.removeChildren();
-    const fragment = document.createDocumentFragment();
     let index = 0;
     let elementToFocus = null;
     for (const block of this.sectionBlocks) {
-      if (block.title) {
-        const container = this.#renderBlockTitleContainer(block);
-        fragment.appendChild(container);
-      }
       for (const section5 of block.sections) {
-        fragment.appendChild(section5.element);
         if (index === focusedIndex) {
           elementToFocus = section5.element;
         }
         index++;
       }
     }
-    this.sectionsContainer.contentElement.appendChild(fragment);
-    this.#performSyncViewportCheck();
-    if (elementToFocus) {
-      elementToFocus.focus();
-    }
-    if (focusedIndex >= index) {
-      this.sectionBlocks[0].sections[0].element.focus();
-    }
-    this.sectionsContainerFocusChanged();
+    this.#showSpinner = false;
     if (this.#filterRegex) {
-      this.updateFilter();
+      this.#applyFilter();
     } else {
       this.#showNoMatches = this.sectionBlocks.length === 0;
-      this.#renderHeader();
     }
-    if (this.lastRevealedProperty) {
-      void this.decorator.highlightProperty(this.lastRevealedProperty);
-      this.lastRevealedProperty = null;
-    }
-    this.swatchPopoverHelper().reposition();
-    UI10.UIUserMetrics.UIUserMetrics.instance().panelLoaded("elements", "DevTools.Launch.Elements");
-    this.dispatchEventToListeners("StylesUpdateCompleted" /* STYLES_UPDATE_COMPLETED */, { hasMatchedStyles: false });
+    return () => {
+      this.#performSyncViewportCheck();
+      if (elementToFocus) {
+        elementToFocus.focus();
+      }
+      if (focusedIndex >= index) {
+        this.sectionBlocks[0]?.sections[0]?.element.focus();
+      }
+      this.sectionsContainerFocusChanged();
+      if (this.lastRevealedProperty) {
+        void this.decorator.highlightProperty(this.lastRevealedProperty);
+        this.lastRevealedProperty = null;
+      }
+      this.swatchPopoverHelper().reposition();
+      UI10.UIUserMetrics.UIUserMetrics.instance().panelLoaded("elements", "DevTools.Launch.Elements");
+      this.dispatchEventToListeners("StylesUpdateCompleted" /* STYLES_UPDATE_COMPLETED */, { hasMatchedStyles: false });
+    };
   }
   nodeStylesUpdatedForTest(_node, _rebuild) {
   }
@@ -13056,14 +13271,23 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
       insertAfterSection.style(),
       0
     );
-    this.sectionsContainer.contentElement.insertBefore(blankSection.element, insertAfterSection.element.nextSibling);
+    let inserted = false;
     for (const block of this.sectionBlocks) {
       const index = block.sections.indexOf(insertAfterSection);
       if (index === -1) {
         continue;
       }
       block.sections.splice(index + 1, 0, blankSection);
+      inserted = true;
+    }
+    this.#requestViewUpdate();
+    if (inserted) {
       blankSection.startEditingSelector();
+      void this.updateComplete.then(() => {
+        if (blankSection.element.isConnected) {
+          blankSection.element.querySelector("[contenteditable]")?.focus();
+        }
+      });
     }
     let sectionIdx = 0;
     for (const block of this.sectionBlocks) {
@@ -13080,13 +13304,13 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
         continue;
       }
       block.sections.splice(index, 1);
-      section5.element.remove();
     }
+    this.#requestViewUpdate();
   }
   filterRegex() {
     return this.#filterRegex;
   }
-  updateFilter() {
+  #applyFilter() {
     this.#filterUpdateScheduled = false;
     let hasAnyVisibleBlock = false;
     let visibleSections = 0;
@@ -13096,16 +13320,17 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
     }
     this.#showNoMatches = !hasAnyVisibleBlock;
     this.visibleSections = visibleSections;
-    for (const block of this.sectionBlocks) {
-      if (block.title) {
-        this.#renderBlockTitleContainer(block);
-      }
-    }
-    this.#renderHeader();
+  }
+  updateFilter() {
+    this.#applyFilter();
+    this.#requestViewUpdate();
   }
   wasShown() {
     UI10.Context.Context.instance().setFlavor(_StylesSidebarPane, this);
     super.wasShown();
+    if (!this.#hasRenderedOnce) {
+      this.#requestViewUpdate();
+    }
     if (this.#aiCodeCompletionEnabled && !this.#aiCodeCompletionSummaryToolbar) {
       this.#createAiCodeCompletionSummaryToolbar();
     }
@@ -13127,45 +13352,7 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
     return this.sectionBlocks.find((block) => block.titleText() === name);
   }
   highlightSectionBlock(block) {
-    const el = this.#blockTitleContainers.get(block);
-    if (el) {
-      PanelUtils2.PanelUtils.highlightElement(el);
-    }
-  }
-  #renderBlockTitleContainer(block) {
-    let container = this.#blockTitleContainers.get(block);
-    if (!container) {
-      container = document.createElement("div");
-      this.#blockTitleContainers.set(block, container);
-      block.onExpandedChanged = () => this.#renderBlockTitleContainer(block);
-    }
-    const jslog = block.title?.jslogContext ? VisualLogging6.sectionHeader(block.title.jslogContext) : void 0;
-    render7(
-      renderSectionBlockTitleContent(block, (name) => LayersWidget.instance().revealLayer(name)),
-      container,
-      {
-        container: {
-          classes: sectionBlockTitleClasses(block),
-          attributes: {
-            hidden: block.isHidden(),
-            jslog,
-            role: block.expandable ? "button" : void 0,
-            tabindex: block.expandable ? "0" : void 0,
-            "aria-expanded": block.expandable ? String(block.expanded) : void 0
-          },
-          listeners: block.expandable ? {
-            click: () => block.expand(!block.expanded),
-            keydown: (e) => {
-              if (e instanceof KeyboardEvent && !e.isComposing && Platform4.KeyboardUtilities.isEnterOrSpaceKey(e)) {
-                e.consume(true);
-                block.expand(!block.expanded);
-              }
-            }
-          } : void 0
-        }
-      }
-    );
-    return container;
+    this.#viewOutput.highlightSectionBlock?.(block);
   }
   allSections() {
     let sections = [];
@@ -13174,26 +13361,26 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
     }
     return sections;
   }
-  clipboardCopy(_event) {
+  clipboardCopy() {
     Host4.userMetrics.actionTaken(Host4.UserMetrics.Action.StyleRuleCopied);
   }
-  showToolbarPane(widget9, toggle5) {
+  showToolbarPane(widget10, toggle5) {
     if (this.pendingWidgetToggle) {
       this.pendingWidgetToggle.setToggled(false);
     }
     this.pendingWidgetToggle = toggle5;
     if (this.animatedToolbarPane) {
-      this.pendingWidget = widget9;
+      this.pendingWidget = widget10;
     } else {
-      this.startToolbarPaneAnimation(widget9);
+      this.startToolbarPaneAnimation(widget10);
     }
-    if (widget9 && toggle5) {
+    if (widget10 && toggle5) {
       toggle5.setToggled(true);
     }
   }
   appendToolbarItem(item2) {
     this.#toolbarItems.push(item2);
-    this.#renderHeader();
+    this.#requestViewUpdate();
   }
   addStyleUpdateListener(listener) {
     this.addEventListener("StylesUpdateCompleted" /* STYLES_UPDATE_COMPLETED */, listener);
@@ -13201,24 +13388,29 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
   removeStyleUpdateListener(listener) {
     this.removeEventListener("StylesUpdateCompleted" /* STYLES_UPDATE_COMPLETED */, listener);
   }
-  startToolbarPaneAnimation(widget9) {
-    if (widget9 === this.currentToolbarPane) {
+  startToolbarPaneAnimation(widget10) {
+    if (widget10 === this.currentToolbarPane) {
       return;
     }
-    if (widget9 && this.currentToolbarPane) {
-      this.currentToolbarPane = widget9;
+    if (widget10 && this.currentToolbarPane) {
+      this.currentToolbarPane = widget10;
       this.#toolbarPaneAnimation = null;
-      this.#renderHeader();
-      this.currentToolbarPane.focus();
+      this.#requestViewUpdate();
+      const paneToFocus = widget10;
+      void this.updateComplete.then(() => {
+        if (this.currentToolbarPane === paneToFocus) {
+          paneToFocus.focus();
+        }
+      });
       return;
     }
-    this.animatedToolbarPane = widget9;
+    this.animatedToolbarPane = widget10;
     if (this.currentToolbarPane) {
       this.#toolbarPaneAnimation = TOOLBAR_PANE_SLIDE_OUT_ANIMATION;
-    } else if (widget9) {
+    } else if (widget10) {
       this.#toolbarPaneAnimation = TOOLBAR_PANE_SLIDE_IN_ANIMATION;
     }
-    this.#renderHeader();
+    this.#requestViewUpdate();
   }
   #onToolbarPaneAnimationEnd(animationName) {
     if (!this.#toolbarPaneAnimation || animationName !== this.#toolbarPaneAnimation) {
@@ -13227,9 +13419,14 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
     this.#toolbarPaneAnimation = null;
     this.currentToolbarPane = this.animatedToolbarPane;
     this.animatedToolbarPane = null;
-    this.#renderHeader();
+    this.#requestViewUpdate();
     if (this.currentToolbarPane) {
-      this.currentToolbarPane.focus();
+      const paneToFocus = this.currentToolbarPane;
+      void this.updateComplete.then(() => {
+        if (this.currentToolbarPane === paneToFocus) {
+          paneToFocus.focus();
+        }
+      });
     }
     if (this.pendingWidget) {
       const pendingWidget = this.pendingWidget;
@@ -13293,7 +13490,7 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
     if (!this.#aiCodeCompletionEnabled || this.#aiCodeCompletionSummaryToolbar) {
       return;
     }
-    const containingPane = this.contentElement.enclosingNodeOrSelfWithClass("style-panes-wrapper");
+    const containingPane = this.element.enclosingNodeOrSelfWithClass("style-panes-wrapper");
     if (!containingPane) {
       return;
     }
@@ -13869,7 +14066,7 @@ var CSSPropertyPrompt = class extends UI10.TextPrompt.TextPrompt {
       if (!iconInfo) {
         continue;
       }
-      result.iconTemplate = html10`<devtools-icon class="extra-small" name=${iconInfo.iconName} style=${styleMap({
+      result.iconTemplate = html10`<devtools-icon class="extra-small" name=${iconInfo.iconName} style=${styleMap2({
         transform: `rotate(${iconInfo.rotate}deg) scale(${iconInfo.scaleX * 1.1}, ${iconInfo.scaleY * 1.1})`,
         "max-height": "var(--sys-size-6)",
         "max-width": "var(--sys-size-6)"
@@ -14220,6 +14417,7 @@ var UIStrings8 = {
 };
 var str_8 = i18n16.i18n.registerUIStrings("panels/elements/PropertyRenderer.ts", UIStrings8);
 var i18nString8 = i18n16.i18n.getLocalizedString.bind(void 0, str_8);
+var { widget: widget5 } = UI11.Widget;
 function precedingSpace(node, ast, matchedResult) {
   let cur = node;
   while (cur && !cur.prevSibling) {
@@ -14353,7 +14551,7 @@ function highlight(highlighting, match, template, tabbable = true, autofocus = f
   if (!highlighting) {
     return template;
   }
-  const register = Directives5.ref((element) => {
+  const register = Directives6.ref((element) => {
     if (element instanceof HTMLElement) {
       highlighting.registerMatchElement(match, element);
     }
@@ -14395,7 +14593,7 @@ var LazyEvaluationBlackboard = class {
     return Boolean(result);
   };
 };
-var LazyEvaluationDirective = class extends AsyncDirective.AsyncDirective {
+var LazyEvaluationDirective = class extends AsyncDirective2.AsyncDirective {
   render(placeholder, blackboard) {
     blackboard.callback = (result) => {
       if (this.isConnected) {
@@ -14405,7 +14603,7 @@ var LazyEvaluationDirective = class extends AsyncDirective.AsyncDirective {
     return blackboard.result ?? placeholder;
   }
 };
-var lazyEvaluation = AsyncDirective.directive(LazyEvaluationDirective);
+var lazyEvaluation = AsyncDirective2.directive(LazyEvaluationDirective);
 var TracingContext = class _TracingContext {
   #substitutionDepth = 0;
   #hasMoreSubstitutions;
@@ -14689,7 +14887,7 @@ var ValueEditEvent = class _ValueEditEvent extends CustomEvent {
     super(_ValueEditEvent.eventName, { bubbles: true, detail: value5 });
   }
 };
-var DEFAULT_VIEW5 = (input, _output, target) => {
+var DEFAULT_VIEW6 = (input, _output, target) => {
   const onValueEdit = (event) => {
     event.stopPropagation();
     input.onValueEdit(event.detail);
@@ -14699,7 +14897,7 @@ var DEFAULT_VIEW5 = (input, _output, target) => {
 var EditableContent = class extends UI11.Widget.Widget {
   #editedValue = null;
   #view;
-  constructor(element, view = DEFAULT_VIEW5) {
+  constructor(element, view = DEFAULT_VIEW6) {
     super(element, { useShadowDom: "pure" });
     this.element.classList.remove("widget");
     this.#view = view;
@@ -14714,6 +14912,121 @@ var EditableContent = class extends UI11.Widget.Widget {
   };
   performUpdate() {
     this.#view({ editedValue: this.#editedValue, onValueEdit: this.#onValueEdit }, void 0, this.contentElement);
+  }
+};
+var DEFAULT_CSS_PROPERTY_VALUE_VIEW = (input, _output, target) => {
+  const nodes = Renderer.renderValueNodes(
+    input.property,
+    input.matchedResult,
+    input.renderers,
+    input.tracing,
+    input.signal,
+    input.edits
+  );
+  render8(nodes, target);
+};
+var CSSPropertyValueWidget = class extends UI11.Widget.Widget {
+  #property;
+  #matchedResult = null;
+  #renderers = [];
+  #tracing;
+  #signal;
+  #edits;
+  #needsUpdate = false;
+  #view;
+  constructor(element, view = DEFAULT_CSS_PROPERTY_VALUE_VIEW) {
+    super(element);
+    this.#view = view;
+  }
+  get property() {
+    return this.#property;
+  }
+  set property(property) {
+    if (this.#property === property) {
+      return;
+    }
+    this.#property = property;
+    this.#needsUpdate = true;
+    this.requestUpdate();
+  }
+  get matchedResult() {
+    return this.#matchedResult;
+  }
+  set matchedResult(matchedResult) {
+    if (this.#matchedResult === matchedResult) {
+      return;
+    }
+    this.#matchedResult = matchedResult;
+    this.#needsUpdate = true;
+    this.requestUpdate();
+  }
+  get renderers() {
+    return this.#renderers;
+  }
+  set renderers(renderers) {
+    if (this.#renderers === renderers) {
+      return;
+    }
+    this.#renderers = renderers;
+    this.#needsUpdate = true;
+    this.requestUpdate();
+  }
+  get tracing() {
+    return this.#tracing;
+  }
+  set tracing(tracing) {
+    if (this.#tracing === tracing) {
+      return;
+    }
+    this.#tracing = tracing;
+    this.#needsUpdate = true;
+    this.requestUpdate();
+  }
+  get signal() {
+    return this.#signal;
+  }
+  set signal(signal) {
+    if (this.#signal === signal) {
+      return;
+    }
+    this.#signal = signal;
+    this.#needsUpdate = true;
+    this.requestUpdate();
+  }
+  get edits() {
+    return this.#edits;
+  }
+  set edits(edits) {
+    if (this.#edits === edits) {
+      return;
+    }
+    this.#edits = edits;
+    this.#needsUpdate = true;
+    this.requestUpdate();
+  }
+  wasShown() {
+    super.wasShown();
+    if (this.#needsUpdate) {
+      this.requestUpdate();
+    }
+  }
+  performUpdate() {
+    if (!this.#property) {
+      return;
+    }
+    this.#needsUpdate = false;
+    this.#view(
+      {
+        property: this.#property,
+        matchedResult: this.#matchedResult,
+        renderers: this.#renderers,
+        tracing: this.#tracing,
+        signal: this.#signal,
+        edits: this.#edits
+      },
+      void 0,
+      this.contentElement
+    );
   }
 };
 var RenderingContext = class {
@@ -14874,11 +15187,13 @@ var Renderer = class _Renderer extends SDK7.CSSPropertyParser.TreeWalker {
     render8(template, fragment);
     const valueElement = fragment.firstElementChild;
     valueElement.remove();
-    valueElement.normalize();
     return valueElement;
   }
+  // When `matchedResult` is present, the value is rendered by a `CSSPropertyValueWidget` inside of the value element
+  // on the next animation frame after the element enters the document. Without a `matchedResult` (such as lazy
+  // placeholders), the plain text is rendered directly to avoid widget overhead.
   static valueTemplate(property, matchedResult, renderers, tracing, signal, edits) {
-    const nodes = this.renderValueNodes(property, matchedResult, renderers, tracing, signal, edits);
+    const content = matchedResult ? widget5(CSSPropertyValueWidget, { property, matchedResult, renderers, tracing, signal, edits }) : property.value;
     return html11`<span
       jslog=${VisualLogging7.value().track({
       change: true,
@@ -14887,7 +15202,7 @@ var Renderer = class _Renderer extends SDK7.CSSPropertyParser.TreeWalker {
       aria-label=${i18nString8(UIStrings8.cssPropertyValue, { PH1: property.value })}
       class="value"
       tabindex="-1"
-    >${nodes}</span>`;
+    >${content}</span>`;
   }
   static renderValueNodes(property, matchedResult, renderers, tracing, signal, edits, callbacks) {
     if (!matchedResult) {
@@ -15310,7 +15625,7 @@ import * as ElementsComponents8 from "./components/components.js";
 var ComputedStyleWidget_exports = {};
 __export(ComputedStyleWidget_exports, {
   ComputedStyleWidget: () => ComputedStyleWidget,
-  DEFAULT_VIEW: () => DEFAULT_VIEW6
+  DEFAULT_VIEW: () => DEFAULT_VIEW7
 });
 import "../../ui/legacy/components/inline_editor/inline_editor.js";
 import "../../ui/legacy/legacy.js";
@@ -15322,7 +15637,7 @@ import * as ComputedStyleModule from "../../models/computed_style/computed_style
 import * as TreeOutline7 from "../../ui/components/tree_outline/tree_outline.js";
 import * as Components5 from "../../ui/legacy/components/utils/utils.js";
 import * as UI13 from "../../ui/legacy/legacy.js";
-import { Directives as Directives6, html as html12, nothing as nothing7, render as render9 } from "../../ui/lit/lit.js";
+import { Directives as Directives7, html as html12, nothing as nothing7, render as render9 } from "../../ui/lit/lit.js";
 import * as ElementsComponents5 from "./components/components.js";
 
 // gen/front_end/panels/elements/computedStyleWidget.css.js
@@ -15567,9 +15882,9 @@ var categorizePropertyName = (propertyName) => {
 };
 
 // ../../front_end/panels/elements/ComputedStyleWidget.ts
-var { classMap: classMap3, ref: ref6 } = Directives6;
+var { classMap: classMap5, ref: ref6 } = Directives7;
 var { bindToSetting } = UI13.UIUtils;
-var { widget: widget5 } = UI13.Widget;
+var { widget: widget6 } = UI13.Widget;
 var UIStrings10 = {
   /**
    * @description Text for a checkbox setting that controls whether the user-supplied filter text
@@ -15634,7 +15949,7 @@ var createPropertyElement = (node, cache, propertyName, propertyValue, traceable
   const { name, value: value5 } = renderPropertyContents(node, cache, propertyName, propertyValue, category);
   return html12`<devtools-widget
         class="computed-style-property"
-        ${widget5(ElementsComponents5.ComputedStyleProperty.ComputedStyleProperty, {
+        ${widget6(ElementsComponents5.ComputedStyleProperty.ComputedStyleProperty, {
     traceable,
     inherited,
     onNavigateToSource: () => {
@@ -15669,7 +15984,7 @@ var createTraceElement = (node, property, isPropertyOverloaded, matchedStyles, l
     selector = "transitions style";
   }
   return html12`<devtools-widget
-        ${widget5(ElementsComponents5.ComputedStyleTrace.ComputedStyleTrace, {
+        ${widget6(ElementsComponents5.ComputedStyleTrace.ComputedStyleTrace, {
     selector,
     active: !isPropertyOverloaded,
     onNavigateToSource: getBoundNavigateToSource(navigateToSource, property)
@@ -15713,7 +16028,7 @@ function getBoundNavigateToSource(fn, property) {
   }
   return callback;
 }
-var DEFAULT_VIEW6 = (input, output, target) => {
+var DEFAULT_VIEW7 = (input, output, target) => {
   render9(html12`
     <style>${computedStyleWidget_css_default}</style>
     ${input.includeToolbar ? html12`
@@ -15740,7 +16055,7 @@ var DEFAULT_VIEW6 = (input, output, target) => {
       </div>
       ` : nothing7}
     <devtools-tree-outline
-      class=${classMap3({ "computed-narrow": input.isNarrow })}
+      class=${classMap5({ "computed-narrow": input.isNarrow })}
       .data=${input.treeData}
       ${ref6((el) => {
     if (el instanceof TreeOutline7.TreeOutline.TreeOutline) {
@@ -15807,7 +16122,7 @@ var ComputedStyleWidget = class extends UI13.Widget.VBox {
   #filterText = "";
   #filterIsRegex = false;
   #allowUserControl = true;
-  constructor(element, view = DEFAULT_VIEW6) {
+  constructor(element, view = DEFAULT_VIEW7) {
     super(element, { useShadowDom: true });
     this.#view = view;
     this.#showInheritedComputedStylePropertiesSetting = Common7.Settings.Settings.instance().createSetting("show-inherited-computed-style-properties", false);
@@ -16242,7 +16557,7 @@ var maxLinkLength = 30;
 // ../../front_end/panels/elements/DOMTreeWidget.ts
 var DOMTreeWidget_exports = {};
 __export(DOMTreeWidget_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW9,
+  DEFAULT_VIEW: () => DEFAULT_VIEW10,
   DOMTreeWidget: () => DOMTreeWidget,
   domTreeWidgetStyles: () => domTreeWidget_css_default
 });
@@ -16792,7 +17107,7 @@ import * as Emulation2 from "../emulation/emulation.js";
 // ../../front_end/panels/elements/DOMTreeElementWidget.ts
 var DOMTreeElementWidget_exports = {};
 __export(DOMTreeElementWidget_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW8,
+  DEFAULT_VIEW: () => DEFAULT_VIEW9,
   DOMTreeElementWidget: () => DOMTreeElementWidget,
   EditTagBlocklist: () => EditTagBlocklist,
   ForbiddenClosingTagElements: () => ForbiddenClosingTagElements,
@@ -16906,7 +17221,22 @@ var UIStrings11 = {
   /**
    * @description Tooltip text shown in the Elements panel when an interactive element is inside a summary element.
    */
-  interactiveContentSummaryDescendant: "Interactive element inside of a <summary> element"
+  interactiveContentSummaryDescendant: "Interactive element inside of a <summary> element",
+  /**
+   * @description Tooltip text shown in the Elements panel when an <a> element is inside of a
+   * <menubar> or <menulist> element.
+   */
+  anchorMenuDescendant: "<a> element inside of a <menubar> or <menulist> element",
+  /**
+   * @description Tooltip text shown in the Elements panel when an interactive element is inside
+   * of a <menubar> or <menulist> element.
+   */
+  interactiveContentMenuDescendant: "Interactive element inside of a <menubar> or <menulist> element",
+  /**
+   * @description Tooltip text shown in the Elements panel when text is outside of a menu item or
+   * <legend> element inside of a <menubar> or <menulist> element.
+   */
+  textMenuDescendant: "Text outside of a menu item or <legend> element inside of a <menubar> or <menulist> element"
 };
 var str_11 = i18n22.i18n.registerUIStrings("panels/elements/ElementIssueUtils.ts", UIStrings11);
 var i18nString11 = i18n22.i18n.getLocalizedString.bind(void 0, str_11);
@@ -16982,6 +17312,12 @@ function getTooltipFromElementAccessibilityIssue(reason) {
       return i18nString11(UIStrings11.interactiveContentLegendChild);
     case Audits.ElementAccessibilityIssueReason.InteractiveContentSummaryDescendant:
       return i18nString11(UIStrings11.interactiveContentSummaryDescendant);
+    case Audits.ElementAccessibilityIssueReason.AnchorMenuDescendant:
+      return i18nString11(UIStrings11.anchorMenuDescendant);
+    case Audits.ElementAccessibilityIssueReason.InteractiveContentMenuDescendant:
+      return i18nString11(UIStrings11.interactiveContentMenuDescendant);
+    case Audits.ElementAccessibilityIssueReason.TextMenuDescendant:
+      return i18nString11(UIStrings11.textMenuDescendant);
     default:
       return "";
   }
@@ -16991,7 +17327,7 @@ function getTooltipFromElementAccessibilityIssue(reason) {
 var ElementStatePaneWidget_exports = {};
 __export(ElementStatePaneWidget_exports, {
   ButtonProvider: () => ButtonProvider3,
-  DEFAULT_VIEW: () => DEFAULT_VIEW7,
+  DEFAULT_VIEW: () => DEFAULT_VIEW8,
   ElementStatePaneWidget: () => ElementStatePaneWidget
 });
 import * as Common8 from "../../core/common/common.js";
@@ -17093,7 +17429,7 @@ var UIStrings12 = {
 };
 var str_12 = i18n24.i18n.registerUIStrings("panels/elements/ElementStatePaneWidget.ts", UIStrings12);
 var i18nString12 = i18n24.i18n.getLocalizedString.bind(void 0, str_12);
-var DEFAULT_VIEW7 = (input, _output, target) => {
+var DEFAULT_VIEW8 = (input, _output, target) => {
   const createElementStateCheckbox = (state) => {
     return html14`
         <div id=${state.state}>
@@ -17142,7 +17478,7 @@ var ElementStatePaneWidget = class extends UI15.Widget.Widget {
   #cssModel;
   #states = /* @__PURE__ */ new Map();
   #view;
-  constructor(view = DEFAULT_VIEW7) {
+  constructor(view = DEFAULT_VIEW8) {
     super({ useShadowDom: true });
     this.#view = view;
     this.#duals = /* @__PURE__ */ new Map();
@@ -17399,7 +17735,7 @@ var ButtonProvider3 = class _ButtonProvider {
     return buttonProviderInstance3;
   }
   clicked() {
-    ElementsPanel.instance().showToolbarPane(!this.view.isShowing() ? this.view : null, this.button);
+    ElementsPanel.instance().showToolbarPane(this.view.isHidden() ? this.view : null, this.button);
   }
   showPane() {
     ElementsPanel.instance().showToolbarPane(this.view, this.button);
@@ -17487,9 +17823,9 @@ function buildChangeSelector(tracker, node) {
   }
   return void 0;
 }
-var { html: html16, nothing: nothing8, render: render12, Directives: { classMap: classMap4, ifDefined: ifDefined3, ref: ref8, repeat: repeat2, styleMap: styleMap2, until: until2 } } = Lit5;
+var { html: html16, nothing: nothing8, render: render12, Directives: { classMap: classMap6, ifDefined: ifDefined5, ref: ref8, repeat: repeat4, styleMap: styleMap3, until: until2 } } = Lit5;
 var { animateOn } = UI16.UIUtils;
-var { widget: widget6 } = UI16.Widget;
+var { widget: widget7 } = UI16.Widget;
 var { RegisteredAdorners } = ElementsComponents6.AdornerManager;
 var UIStrings14 = {
   /**
@@ -17812,7 +18148,7 @@ function renderTitle(node, input) {
       const renderClosingTag = () => renderTag(node, tagName, true, expanded, false, updateRecord, issues);
       if (isExpandable) {
         if (!expanded) {
-          return html16`${openingTag}<devtools-widget ${widget6(ElementsComponents6.ElementsTreeExpandButton.ElementsTreeExpandButton, {
+          return html16`${openingTag}<devtools-widget ${widget7(ElementsComponents6.ElementsTreeExpandButton.ElementsTreeExpandButton, {
             clickHandler: onExpand
           })}></devtools-widget><span style="font-size: 0;"
                   >\u2026</span>\u200B${renderClosingTag()}`;
@@ -17855,7 +18191,7 @@ function renderTitle(node, input) {
             void CodeHighlighter3.CodeHighlighter.highlightNode(el, "text/javascript").then(onHighlightSearchResults);
           }
         });
-        return html16`<span class=${classMap4({ ...textNodeClasses, "webkit-html-js-node": true })} jslog=${VisualLogging10.value("script-text-node").track({ change: true, dblclick: true })} ${highlightNode}></span>`;
+        return html16`<span class=${classMap6({ ...textNodeClasses, "webkit-html-js-node": true })} jslog=${VisualLogging10.value("script-text-node").track({ change: true, dblclick: true })} ${highlightNode}></span>`;
       }
       if (node.parentNode && node.parentNode.nodeName().toLowerCase() === "style") {
         const text = node.nodeValue();
@@ -17865,7 +18201,7 @@ function renderTitle(node, input) {
             void CodeHighlighter3.CodeHighlighter.highlightNode(el, "text/css").then(onHighlightSearchResults);
           }
         });
-        return html16`<span class=${classMap4({ ...textNodeClasses, "webkit-html-css-node": true })} jslog=${VisualLogging10.value("css-text-node").track({ change: true, dblclick: true })} ${highlightNode}></span>`;
+        return html16`<span class=${classMap6({ ...textNodeClasses, "webkit-html-css-node": true })} jslog=${VisualLogging10.value("css-text-node").track({ change: true, dblclick: true })} ${highlightNode}></span>`;
       }
       const result = convertUnicodeCharsToHTMLEntities(node.nodeValue());
       const textContent = Platform7.StringUtilities.collapseWhitespace(result.text);
@@ -17875,7 +18211,7 @@ function renderTitle(node, input) {
           Highlighting2.highlightRangesWithStyleClass(el, result.entityRanges, "webkit-html-entity-value");
         }
       });
-      return html16`"<span class=${classMap4(textNodeClasses)} jslog=${VisualLogging10.value("text-node").track({
+      return html16`"<span class=${classMap6(textNodeClasses)} jslog=${VisualLogging10.value("text-node").track({
         change: true,
         dblclick: true
       })} ${animateOn(Boolean(updateRecord?.isCharDataModified()), DOM_UPDATE_ANIMATION_CLASS_NAME)} ${renderTextNode}></span>"`;
@@ -17928,7 +18264,7 @@ function renderTitle(node, input) {
   }
 }
 function renderLinkifiedSrcset(tokens, node) {
-  return html16`${repeat2(tokens, (token) => {
+  return html16`${repeat4(tokens, (token) => {
     switch (token.type) {
       case Common9.Srcset.TokenType.URL:
         return renderLinkifiedValue(token.value, node);
@@ -18099,7 +18435,7 @@ function renderAttribute(attr, updateRecord, isDiff, node, issues) {
     "webkit-html-attribute-name": true,
     "violating-element": hasAttributeIssues
   };
-  return html16`<span class="webkit-html-attribute" jslog=${jslog}><span class=${classMap4(attributeNameClasses)}
+  return html16`<span class="webkit-html-attribute" jslog=${jslog}><span class=${classMap6(attributeNameClasses)}
       ${animateOn(Boolean(updateRecord?.isAttributeModified(name) && !hasText), DOM_UPDATE_ANIMATION_CLASS_NAME)}>${linkifyName && relationPromise ? until2(relationPromise, name) : name}</span>${hasText ? html16`=\u200B"<span class="webkit-html-attribute-value" ${animateOn(
     Boolean(updateRecord?.isAttributeModified(name) && hasText),
     DOM_UPDATE_ANIMATION_CLASS_NAME
@@ -18126,8 +18462,8 @@ function renderTag(node, tagName, isClosingTag, expanded, isDistinctTreeElement,
   const jslog = !isClosingTag ? VisualLogging10.value("tag-name").track({ change: true, dblclick: true }) : "";
   const ariaLabel = isClosingTag ? `</${tagName}>` : `<${tagName}${attributes.map((attr) => attr.value ? ` ${attr.name}="${attr.value}"` : ` ${attr.name}`).join("")}>`;
   return html16`<span
-      class=${classMap4(tagClasses)} aria-label=${ariaLabel}
-      >&lt;<span class=${classMap4(tagNameClasses)} jslog=${jslog || nothing8} ${animateOn(hasUpdates, DOM_UPDATE_ANIMATION_CLASS_NAME)}>${tagString}</span>${attributes.map((attr) => html16` ${renderAttribute(attr, updateRecord, false, node, issues)}`)}&gt;</span>\u200B`;
+      class=${classMap6(tagClasses)} aria-label=${ariaLabel}
+      >&lt;<span class=${classMap6(tagNameClasses)} jslog=${jslog || nothing8} ${animateOn(hasUpdates, DOM_UPDATE_ANIMATION_CLASS_NAME)}>${tagString}</span>${attributes.map((attr) => html16` ${renderAttribute(attr, updateRecord, false, node, issues)}`)}&gt;</span>\u200B`;
 }
 function renderAdorner(adorner3) {
   const interactive = Boolean(adorner3.onClick);
@@ -18136,13 +18472,13 @@ function renderAdorner(adorner3) {
   const onKeyDown = adorner3.onClick && adorner3.keyboardActivatable !== false ? handleAdornerKeydown(adorner3.onClick) : nothing8;
   return html16`<devtools-adorner
       class=${classes}
-      role=${ifDefined3(interactive ? "button" : void 0)}
-      tabindex=${ifDefined3(interactive ? 0 : void 0)}
-      toggleable=${ifDefined3(toggleable ? "true" : void 0)}
-      active=${ifDefined3(adorner3.active)}
+      role=${ifDefined5(interactive ? "button" : void 0)}
+      tabindex=${ifDefined5(interactive ? 0 : void 0)}
+      toggleable=${ifDefined5(toggleable ? "true" : void 0)}
+      active=${ifDefined5(adorner3.active)}
       .name=${adorner3.name}
       jslog=${VisualLogging10.adorner(adorner3.name).track({ click: true })}
-      aria-label=${ifDefined3(adorner3.ariaLabel)}
+      aria-label=${ifDefined5(adorner3.ariaLabel)}
       @click=${adorner3.onClick ?? nothing8}
       @keydown=${onKeyDown}
       @mousedown=${adorner3.onMouseDown ?? nothing8}
@@ -18202,7 +18538,7 @@ function maybeRenderAdAdorner(input) {
     </devtools-tooltip>
   `;
 }
-var DEFAULT_VIEW8 = (input, output, target) => {
+var DEFAULT_VIEW9 = (input, output, target) => {
   const hasAdorners = !!input.adProvenance || input.showContainerAdorner || input.showFlexAdorner || input.showGridAdorner || input.showGridLanesAdorner || input.showMediaAdorner || input.showPopoverAdorner || input.showInterestAdorner || input.showTopLayerAdorner || input.showViewSourceAdorner || input.showScrollAdorner || input.showScrollSnapAdorner || input.showSlotAdorner || input.showStartingStyleAdorner || input.showCustomElementAdorner;
   const gutterContainerClasses = {
     "has-decorations": input.decorations.length || input.descendantDecorations.length,
@@ -18213,14 +18549,14 @@ var DEFAULT_VIEW8 = (input, output, target) => {
     render12(nothing8, target);
   }
   render12(html16`
-    <div style=${styleMap2({ "--indent": `${input.indent}px` })}
+    <div style=${styleMap3({ "--indent": `${input.indent}px` })}
          @dblclick=${input.onDblClick}
          ${ref8((el) => {
     output.contentElement = el;
   })}>
       ${input.node ? html16`<span class="highlight ${input.editorState ? "hidden" : ""}">${renderTitle(input.node, input)}</span>` : nothing8}
       ${input.renderSelection !== false ? html16`<div class="selection fill ${input.editorState ? "hidden" : ""}" style=${`margin-left: ${-input.indent}px`}></div>` : nothing8}
-      <div class=${classMap4(gutterContainerClasses)}
+      <div class=${classMap6(gutterContainerClasses)}
            style="left: ${-input.indent}px"
            @click=${input.onGutterClick}>
         <devtools-icon name="dots-horizontal"></devtools-icon>
@@ -18678,7 +19014,7 @@ var DOMTreeElementWidget = class _DOMTreeElementWidget extends UI16.Widget.Widge
     this.#changeTracker ??= UI16.Widget.lookupUniverseForElement(this.contentElement)?.get(ChangeTracker3.ChangeTracker.ChangeTracker);
     return this.#changeTracker;
   }
-  constructor(element, [domIssuesManager, changeTracker] = [], view = DEFAULT_VIEW8) {
+  constructor(element, [domIssuesManager, changeTracker] = [], view = DEFAULT_VIEW9) {
     super(element);
     this.#domIssuesManager = domIssuesManager;
     this.#changeTracker = changeTracker;
@@ -18862,7 +19198,9 @@ var DOMTreeElementWidget = class _DOMTreeElementWidget extends UI16.Widget.Widge
             void action4.execute();
           }
         },
-        editorState: this.#editorState,
+        // Pass the editor's live state when mounted so re-renders (e.g. from hover
+        // or resize) do not reset CodeMirror back to the initial HTML.
+        editorState: this.#editorState ? this.#editorRef?.state ?? this.#editorState : null,
         editorWidth: this.#editorWidth,
         issues: this.issues
       },
@@ -18966,10 +19304,10 @@ var DOMTreeElementWidget = class _DOMTreeElementWidget extends UI16.Widget.Widge
     await UI16.ViewManager.ViewManager.instance().showView("medias");
     const view = UI16.ViewManager.ViewManager.instance().view("medias");
     if (view) {
-      const widget9 = await view.widget();
-      if (widget9 instanceof Media2.MainView.MainView) {
-        await widget9.waitForInitialPlayers();
-        widget9.selectPlayerByDOMNodeId(this.node.backendNodeId());
+      const widget10 = await view.widget();
+      if (widget10 instanceof Media2.MainView.MainView) {
+        await widget10.waitForInitialPlayers();
+        widget10.selectPlayerByDOMNodeId(this.node.backendNodeId());
       }
     }
   }
@@ -19361,6 +19699,7 @@ var DOMTreeElementWidget = class _DOMTreeElementWidget extends UI16.Widget.Widge
       }
       this.editing = null;
       this.#editorState = null;
+      this.#editorRef = void 0;
       this.requestUpdate();
       if (this.setMultilineEditing) {
         this.setMultilineEditing(null);
@@ -19591,7 +19930,7 @@ var DOMTreeElementWidget = class _DOMTreeElementWidget extends UI16.Widget.Widge
       (n === node ? decorations : descendantDecorations).push(decoration);
     }
     const updateDecorationsUI = () => {
-      if (!this.isShowing()) {
+      if (this.isHidden()) {
         return;
       }
       if (!decorations.length && !descendantDecorations.length) {
@@ -20774,7 +21113,7 @@ li.shadow-root + ol.children {
 /*# sourceURL=${import.meta.resolve("./domTreeWidget.css")} */`;
 
 // ../../front_end/panels/elements/DOMTreeWidget.ts
-var { html: html17, nothing: nothing9, render: render13, Directives: { classMap: classMap5, ifDefined: ifDefined4, repeat: repeat3, styleMap: styleMap3 } } = Lit6;
+var { html: html17, nothing: nothing9, render: render13, Directives: { classMap: classMap7, ifDefined: ifDefined6, repeat: repeat5, styleMap: styleMap4 } } = Lit6;
 var { clonedRef } = UI18.UIUtils;
 var scrollHighlightedRowIntoView = (element) => {
   element?.scrollIntoViewIfNeeded(
@@ -20923,7 +21262,7 @@ function findVisibleSibling(node, visibleChildren) {
 function computeLeftIndent(depth, isExpandable) {
   return 12 * (depth - 1) + (isExpandable ? 1 : 12);
 }
-var DEFAULT_VIEW9 = (input, _output, target) => {
+var DEFAULT_VIEW10 = (input, _output, target) => {
   let allRootNodes = [];
   let rootNodes = [];
   const rootDOMNode = input.rootDOMNode;
@@ -20976,7 +21315,7 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
           ?selected=${isShortcutSelected}
           ?open=${isShortcutExpanded}
           class="elements-tree-shortcut"
-          style=${styleMap3({ "--indent": `${computeLeftIndent(shortcutDepth, hasShortcutChildren)}px` })}
+          style=${styleMap4({ "--indent": `${computeLeftIndent(shortcutDepth, hasShortcutChildren)}px` })}
           @select=${on(onShortcutSelect)}
           @expand=${on(onShortcutExpand)}
           @mousemove=${on(onShortcutMouseMove)}
@@ -21025,7 +21364,7 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
           <li role="treeitem"
               ?open=${isTopLayerExpanded}
               class="elements-tree-top-layer-container"
-              style=${styleMap3({ "--indent": `${computeLeftIndent(containerDepth, true)}px` })}
+              style=${styleMap4({ "--indent": `${computeLeftIndent(containerDepth, true)}px` })}
               @select=${on(onTopLayerSelect)}
               @expand=${on(onTopLayerExpand)}
               jslog=${treeItemJslog()}>
@@ -21054,7 +21393,7 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
           ?selected=${isSelected}
           ?open=${isExpanded}
           class="elements-tree-adopted-style-sheet"
-          style=${styleMap3({ "--indent": `${computeLeftIndent(depth, true)}px` })}
+          style=${styleMap4({ "--indent": `${computeLeftIndent(depth, true)}px` })}
           @select=${on(onSelect)}
           @expand=${on(onExpand)}
           jslog=${treeItemJslog("adopted-style-sheet")}>
@@ -21068,7 +21407,7 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
             ${header ? html17`
               <li role="treeitem"
                   class="elements-tree-adopted-style-sheet-contents"
-                  style=${styleMap3({ "--indent": `${computeLeftIndent(depth + 1, false)}px` })}
+                  style=${styleMap4({ "--indent": `${computeLeftIndent(depth + 1, false)}px` })}
                   jslog=${treeItemJslog("adopted-style-sheet-contents")}>
                 ${UI18.Widget.widget(AdoptedStyleSheetContentsWidget, { styleSheetHeader: header })}
               </li>
@@ -21096,7 +21435,7 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
       <li role="treeitem"
           ?open=${isExpanded}
           class="elements-tree-adopted-style-sheets"
-          style=${styleMap3({ "--indent": `${computeLeftIndent(depth, true)}px` })}
+          style=${styleMap4({ "--indent": `${computeLeftIndent(depth, true)}px` })}
           @select=${on(onSelect)}
           @expand=${on(onExpand)}
           jslog=${treeItemJslog("adopted-style-sheets")}>
@@ -21222,7 +21561,7 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
     const isDragOver = input.dragOverNode?.node === node && !input.dragOverNode.isClosingTag;
     const isClosingTagDragOver = input.dragOverNode?.node === node && Boolean(input.dragOverNode.isClosingTag);
     const isDraggable = !input.disableEdits && input.isValidDragSource(node);
-    const classes = classMap5({
+    const classes = classMap7({
       selected: isSelected && !input.selectedClosingTag,
       hovered: isOpeningHovered,
       "in-clipboard": input.isNodeInClipboard(node),
@@ -21273,13 +21612,13 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
     };
     return html17`
       <li role="treeitem"
-          data-backend-node-id=${ifDefined4(node.backendNodeId())}
-          data-target-id=${ifDefined4(node.domModel().target().id())}
+          data-backend-node-id=${ifDefined6(node.backendNodeId())}
+          data-target-id=${ifDefined6(node.domModel().target().id())}
           selectable=${input.selectEnabled ? "true" : "false"}
           ?selected=${isSelected && !input.selectedClosingTag}
           ${input.currentHighlightedNode === node ? clonedRef(scrollHighlightedRowIntoView) : nothing9}
           class=${classes}
-          style=${styleMap3({ "--indent": `${computeLeftIndent(depth, isExpandable)}px` })}
+          style=${styleMap4({ "--indent": `${computeLeftIndent(depth, isExpandable)}px` })}
           ?open=${hasChildren && isExpanded && !isEditingAsHTML}
           draggable=${isDraggable ? "true" : "false"}
           @select=${on((event) => onSelect(false, Boolean(event.detail?.selectedByUser)))}
@@ -21344,12 +21683,12 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
     })}${hasChildren ? html17`<ul role="group">
             ${isExpanded && !isEditingAsHTML ? html17`
               ${node.adoptedStyleSheetsForNode.length > 0 ? renderAdoptedStyleSheets(node, depth + 1) : nothing9}
-              ${repeat3(children, (child) => child.id, (child) => renderNode(child, depth + 1))}
+              ${repeat5(children, (child) => child.id, (child) => renderNode(child, depth + 1))}
               ${remainingChildrenCount > 0 ? html17`
                 <li role="treeitem"
                     selectable="false"
                     class="elements-tree-expand-all"
-                    style=${styleMap3({ "--indent": `${computeLeftIndent(depth + 1, false)}px` })}
+                    style=${styleMap4({ "--indent": `${computeLeftIndent(depth + 1, false)}px` })}
                     jslog=${treeItemJslog("show-all-nodes")}><devtools-button
                       .variant=${Buttons3.Button.Variant.OUTLINED}
                       title=${i18nString15(UIStrings16.showAllNodesDMore, { PH1: remainingChildrenCount })}
@@ -21362,16 +21701,16 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
               ${node instanceof SDK15.DOMModel.DOMDocument ? renderTopLayerContainer(node, depth + 1) : nothing9}
               ${needsClosingTag ? html17`
                 <li role="treeitem"
-                    data-backend-node-id=${ifDefined4(node.backendNodeId())}
-                    data-target-id=${ifDefined4(node.domModel().target().id())}
+                    data-backend-node-id=${ifDefined6(node.backendNodeId())}
+                    data-target-id=${ifDefined6(node.domModel().target().id())}
                     selectable=${input.selectEnabled ? "true" : "false"}
                     ?selected=${isSelected && input.selectedClosingTag}
-                    class=${classMap5({
+                    class=${classMap7({
       selected: isSelected && input.selectedClosingTag,
       hovered: isClosingHovered,
       "elements-drag-over": isClosingTagDragOver
     })}
-                    style=${styleMap3({ "--indent": `${computeLeftIndent(depth + 1, false)}px` })}
+                    style=${styleMap4({ "--indent": `${computeLeftIndent(depth + 1, false)}px` })}
                     draggable=${isDraggable ? "true" : "false"}
                     jslog=${treeItemJslog(void 0, true)}
                     @select=${on((event) => onSelect(true, Boolean(event.detail?.selectedByUser)))}
@@ -21416,12 +21755,12 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
     `;
   };
   const isSingleNode = Boolean(input.deindentSingleNode && rootNodes.length === 1 && !nodeHasVisibleChildren(rootNodes[0], input));
-  const disclosureClasses = classMap5({
+  const disclosureClasses = classMap7({
     "elements-disclosure": true,
     "single-node": isSingleNode,
     "elements-tree-truncated": Boolean(input.maxRowsShown)
   });
-  const disclosureStyles = styleMap3({
+  const disclosureStyles = styleMap4({
     "--max-rows": input.maxRowsShown ? String(input.maxRowsShown) : null
   });
   const totalVisibleRows = input.maxRowsShown ? countAllVisibleRows() : 0;
@@ -21448,7 +21787,7 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
           <style>${CodeHighlighter5.codeHighlighterStyles}</style>
           <ul role="tree" class="elements-tree-outline source-code ${input.wrap ? "" : "elements-tree-nowrap"} ${input.hideGutter ? "elements-hide-gutter" : ""} ${isSingleNode ? "single-node" : ""}" aria-label=${i18nString15(UIStrings16.pageDom)}>
             ${input.omitRootDOMNode && input.rootDOMNode && input.rootDOMNode.adoptedStyleSheetsForNode.length > 0 ? renderAdoptedStyleSheets(input.rootDOMNode, 0) : nothing9}
-            ${repeat3(rootNodes, (node) => node.id, (node) => renderNode(node))}
+            ${repeat5(rootNodes, (node) => node.id, (node) => renderNode(node))}
             ${input.omitRootDOMNode && input.rootDOMNode ? (() => {
     const remaining = allRootNodes.length - rootNodes.length;
     if (remaining <= 0) {
@@ -21459,7 +21798,7 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
                 <li role="treeitem"
                     selectable="false"
                     class="elements-tree-expand-all"
-                    style=${styleMap3({ "--indent": `${computeLeftIndent(0, false)}px` })}
+                    style=${styleMap4({ "--indent": `${computeLeftIndent(0, false)}px` })}
                     jslog=${treeItemJslog("show-all-nodes")}><devtools-button
                     .variant=${Buttons3.Button.Variant.OUTLINED}
                     title=${i18nString15(UIStrings16.showAllNodesDMore, { PH1: remaining })}
@@ -21494,9 +21833,9 @@ function getElementsTreeWidgetAndNode(element) {
     if (current.tagName === "LI") {
       const devtoolsWidget = current.querySelector(":scope > devtools-widget, :scope > .tree-element-title > devtools-widget");
       if (devtoolsWidget) {
-        const widget9 = UI18.Widget.Widget.get(devtoolsWidget);
-        if (widget9 instanceof DOMTreeElementWidget) {
-          return { node: widget9.node, widget: widget9 };
+        const widget10 = UI18.Widget.Widget.get(devtoolsWidget);
+        if (widget10 instanceof DOMTreeElementWidget) {
+          return { node: widget10.node, widget: widget10 };
         }
       }
     }
@@ -21647,7 +21986,7 @@ var DOMTreeWidget = class extends UI18.Widget.Widget {
     this.#changeTracker ??= UI18.Widget.lookupUniverseForElement(this.contentElement)?.get(ChangeTracker5.ChangeTracker.ChangeTracker);
     return this.#changeTracker;
   }
-  constructor(element, [changeTracker] = [], view = DEFAULT_VIEW9) {
+  constructor(element, [changeTracker] = [], view = DEFAULT_VIEW10) {
     super(element, {
       useShadowDom: false,
       delegatesFocus: false
@@ -21724,11 +22063,11 @@ var DOMTreeWidget = class extends UI18.Widget.Widget {
       if (!violatingElement) {
         return null;
       }
-      const { node, widget: widget9 } = getElementsTreeWidgetAndNode(violatingElement);
+      const { node, widget: widget10 } = getElementsTreeWidgetAndNode(violatingElement);
       if (!node) {
         return null;
       }
-      let issues = widget9?.issues ?? [];
+      let issues = widget10?.issues ?? [];
       if (violatingElement.classList.contains("webkit-html-attribute-name")) {
         const attrName = violatingElement.textContent;
         issues = issues.filter((issue) => getElementIssueDetails(issue)?.attribute === attrName);
@@ -23558,7 +23897,7 @@ function isBooleanSetting(setting) {
   return setting.type === Common12.Settings.SettingType.BOOLEAN;
 }
 var layoutPaneInstance;
-var DEFAULT_VIEW10 = (input, output, target) => {
+var DEFAULT_VIEW11 = (input, output, target) => {
   const onColorLabelKeyUp = (event) => {
     if (event.key !== "Enter" && event.key !== " ") {
       return;
@@ -23695,7 +24034,7 @@ var LayoutPane = class _LayoutPane extends UI19.Widget.Widget {
   #uaShadowDOMSetting;
   #domModels;
   #view;
-  constructor(element, view = DEFAULT_VIEW10) {
+  constructor(element, view = DEFAULT_VIEW11) {
     super(element);
     const settings = Common12.Settings.Settings.instance();
     this.#settings = [
@@ -23917,7 +24256,7 @@ import * as Common13 from "../../core/common/common.js";
 import * as Platform9 from "../../core/platform/platform.js";
 import * as SDK17 from "../../core/sdk/sdk.js";
 import * as UI20 from "../../ui/legacy/legacy.js";
-import { Directives as Directives7, html as html19, nothing as nothing10, render as render15 } from "../../ui/lit/lit.js";
+import { Directives as Directives8, html as html19, nothing as nothing10, render as render15 } from "../../ui/lit/lit.js";
 import * as VisualLogging13 from "../../ui/visual_logging/visual_logging.js";
 
 // gen/front_end/panels/elements/metricsSidebarPane.css.js
@@ -24073,8 +24412,8 @@ visible. */
 /*# sourceURL=${import.meta.resolve("./metricsSidebarPane.css")} */`;
 
 // ../../front_end/panels/elements/MetricsSidebarPane.ts
-var { live } = Directives7;
-var DEFAULT_VIEW11 = (input, output, target) => {
+var { live } = Directives8;
+var DEFAULT_VIEW12 = (input, output, target) => {
   const { style, highlightedMode, node, contentWidth, contentHeight, onHighlightNode, onStartEditing } = input;
   function createBoxPartElement(style2, name, side, suffix) {
     const propertyName = (name !== "position" ? name + "-" : "") + side + suffix;
@@ -24206,7 +24545,7 @@ var MetricsSidebarPane = class extends ElementsSidebarPane {
   boxModelInternal = null;
   isEditingMetrics;
   view;
-  constructor(computedStyleModel, view = DEFAULT_VIEW11) {
+  constructor(computedStyleModel, view = DEFAULT_VIEW12) {
     super(computedStyleModel, { useShadowDom: "pure" });
     this.originalPropertyData = null;
     this.previousPropertyDataCandidate = null;
@@ -24531,7 +24870,7 @@ var MetricsSidebarPane = class extends ElementsSidebarPane {
 // ../../front_end/panels/elements/PlatformFontsWidget.ts
 var PlatformFontsWidget_exports = {};
 __export(PlatformFontsWidget_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW12,
+  DEFAULT_VIEW: () => DEFAULT_VIEW13,
   PlatformFontsWidget: () => PlatformFontsWidget
 });
 import * as i18n36 from "../../core/i18n/i18n.js";
@@ -24621,7 +24960,7 @@ var UIStrings18 = {
 };
 var str_18 = i18n36.i18n.registerUIStrings("panels/elements/PlatformFontsWidget.ts", UIStrings18);
 var i18nString17 = i18n36.i18n.getLocalizedString.bind(void 0, str_18);
-var DEFAULT_VIEW12 = (input, _output, target) => {
+var DEFAULT_VIEW13 = (input, _output, target) => {
   const isEmptySection = !input.platformFonts?.length;
   render16(
     html20`
@@ -24650,7 +24989,7 @@ var DEFAULT_VIEW12 = (input, _output, target) => {
 var PlatformFontsWidget = class extends UI21.Widget.VBox {
   #view;
   #sharedModel = null;
-  constructor(element, view = DEFAULT_VIEW12) {
+  constructor(element, view = DEFAULT_VIEW13) {
     super(element, { useShadowDom: true });
     this.#view = view;
   }
@@ -24988,8 +25327,8 @@ var ElementsPanel = class _ElementsPanel extends UI22.Panel.Panel {
   resolveLocation(_locationName) {
     return this.sidebarPaneView || null;
   }
-  showToolbarPane(widget9, toggle5) {
-    this.stylesWidget.showToolbarPane(widget9, toggle5);
+  showToolbarPane(widget10, toggle5) {
+    this.stylesWidget.showToolbarPane(widget10, toggle5);
   }
   modelAdded(domModel) {
     this.setupStyleTracking(domModel.cssModel());
@@ -25356,7 +25695,7 @@ ${node.simpleSelector()} {}`, false);
       return;
     }
     this.sidebarPaneView.tabbedPane().selectTab(tabId);
-    if (!this.isShowing()) {
+    if (this.isHidden()) {
       void UI22.ViewManager.ViewManager.instance().showView("elements");
     }
   }
@@ -26032,7 +26371,7 @@ var ToggleSearchActionDelegate = class {
 var EventListenersWidget_exports = {};
 __export(EventListenersWidget_exports, {
   ActionDelegate: () => ActionDelegate2,
-  DEFAULT_VIEW: () => DEFAULT_VIEW13,
+  DEFAULT_VIEW: () => DEFAULT_VIEW14,
   DispatchFilterBy: () => DispatchFilterBy,
   EventListenersWidget: () => EventListenersWidget
 });
@@ -26081,9 +26420,9 @@ var UIStrings20 = {
 };
 var str_20 = i18n40.i18n.registerUIStrings("panels/elements/EventListenersWidget.ts", UIStrings20);
 var i18nString19 = i18n40.i18n.getLocalizedString.bind(void 0, str_20);
-var { widget: widget7 } = UI24.Widget;
+var { widget: widget8 } = UI24.Widget;
 var eventListenersWidgetInstance;
-var DEFAULT_VIEW13 = (input, _output, target) => {
+var DEFAULT_VIEW14 = (input, _output, target) => {
   render17(html21`
     <div jslog=${VisualLogging16.pane("elements.event-listeners").track({ resize: true })}>
       <devtools-toolbar class="event-listener-toolbar" role="presentation">
@@ -26107,7 +26446,7 @@ var DEFAULT_VIEW13 = (input, _output, target) => {
           ${i18nString19(UIStrings20.frameworkListeners)}
         </devtools-checkbox>
       </devtools-toolbar>
-      ${widget7(EventListeners.EventListenersView.EventListenersView, {
+      ${widget8(EventListeners.EventListenersView.EventListenersView, {
     objects: input.eventListenerObjects,
     filter: input.filter
   })}
@@ -26119,7 +26458,7 @@ var EventListenersWidget = class _EventListenersWidget extends UI24.Widget.VBox 
   showFrameworkListenersSetting;
   lastRequestedNode;
   #view;
-  constructor(view = DEFAULT_VIEW13) {
+  constructor(view = DEFAULT_VIEW14) {
     super();
     this.#view = view;
     this.showForAncestorsSetting = Common16.Settings.Settings.instance().resolve(
@@ -26249,7 +26588,7 @@ var ActionDelegate2 = class {
 // ../../front_end/panels/elements/PropertiesWidget.ts
 var PropertiesWidget_exports = {};
 __export(PropertiesWidget_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW14,
+  DEFAULT_VIEW: () => DEFAULT_VIEW15,
   PropertiesWidget: () => PropertiesWidget
 });
 import "../../ui/legacy/legacy.js";
@@ -26284,7 +26623,7 @@ var propertiesWidget_css_default = `/*
 // ../../front_end/panels/elements/PropertiesWidget.ts
 var OBJECT_GROUP_NAME = "properties-sidebar-pane";
 var { bindToSetting: bindToSetting4 } = UI25.UIUtils;
-var { widget: widget8, widgetRef } = UI25.Widget;
+var { widget: widget9, widgetRef: widgetRef2 } = UI25.Widget;
 var UIStrings21 = {
   /**
    * @description Text on the checkbox in the Properties tab of the Elements panel, which controls whether
@@ -26306,7 +26645,7 @@ var UIStrings21 = {
 };
 var str_21 = i18n42.i18n.registerUIStrings("panels/elements/PropertiesWidget.ts", UIStrings21);
 var i18nString20 = i18n42.i18n.getLocalizedString.bind(void 0, str_21);
-var DEFAULT_VIEW14 = (input, _output, target) => {
+var DEFAULT_VIEW15 = (input, _output, target) => {
   render18(html22`
     <style>${propertiesWidget_css_default}</style>
     <div jslog=${VisualLogging17.pane("element-properties").track({ resize: true })}>
@@ -26330,11 +26669,11 @@ var DEFAULT_VIEW14 = (input, _output, target) => {
       <devtools-tree show-selection-on-keyboard-focus .template=${html22`
         <style>${ObjectUI.ObjectPropertiesSection.objectValueStyles}</style>
         <style>${ObjectUI.ObjectPropertiesSection.objectPropertiesSectionStyles}</style>
-        <ul role=tree open class="source-code object-properties-section" ${widget8(ObjectUI.ObjectPropertiesSection.ObjectTreeWidget, {
+        <ul role=tree open class="source-code object-properties-section" ${widget9(ObjectUI.ObjectPropertiesSection.ObjectTreeWidget, {
     objectTree: input.objectTree ?? void 0,
     skipProto: true,
     skipGettersAndSetters: true
-  })} ${widgetRef(ObjectUI.ObjectPropertiesSection.ObjectTreeWidget, () => {
+  })} ${widgetRef2(ObjectUI.ObjectPropertiesSection.ObjectTreeWidget, () => {
   })}>
         </ul>
       `}></devtools-tree>
@@ -26378,7 +26717,7 @@ var PropertiesWidget = class extends UI25.Widget.VBox {
       this
     );
   }
-  constructor(view = DEFAULT_VIEW14) {
+  constructor(view = DEFAULT_VIEW15) {
     super({ useShadowDom: true });
     this.showAllPropertiesSetting = getShowAllPropertiesSetting();
     this.showAllPropertiesSetting.addChangeListener(this.onFilterChanged.bind(this));
@@ -26520,14 +26859,14 @@ __export(ClassesPaneWidget_exports, {
   ButtonProvider: () => ButtonProvider4,
   ClassNamePrompt: () => ClassNamePrompt,
   ClassesPaneWidget: () => ClassesPaneWidget,
-  DEFAULT_VIEW: () => DEFAULT_VIEW15
+  DEFAULT_VIEW: () => DEFAULT_VIEW16
 });
 import * as Common18 from "../../core/common/common.js";
 import * as i18n44 from "../../core/i18n/i18n.js";
 import * as Platform12 from "../../core/platform/platform.js";
 import * as SDK22 from "../../core/sdk/sdk.js";
 import * as UI26 from "../../ui/legacy/legacy.js";
-import { Directives as Directives8, html as html23, render as render19 } from "../../ui/lit/lit.js";
+import { Directives as Directives9, html as html23, render as render19 } from "../../ui/lit/lit.js";
 import * as VisualLogging18 from "../../ui/visual_logging/visual_logging.js";
 
 // gen/front_end/panels/elements/classesPaneWidget.css.js
@@ -26597,8 +26936,8 @@ var UIStrings22 = {
 };
 var str_22 = i18n44.i18n.registerUIStrings("panels/elements/ClassesPaneWidget.ts", UIStrings22);
 var i18nString21 = i18n44.i18n.getLocalizedString.bind(void 0, str_22);
-var { ref: ref9, repeat: repeat4 } = Directives8;
-var DEFAULT_VIEW15 = (input, output, target) => {
+var { ref: ref9, repeat: repeat6 } = Directives9;
+var DEFAULT_VIEW16 = (input, output, target) => {
   const onKeyDown = (event) => {
     if (event.key === Platform12.KeyboardUtilities.ENTER_KEY && !event.isComposing) {
       event.consume();
@@ -26616,7 +26955,7 @@ var DEFAULT_VIEW15 = (input, output, target) => {
   })}></div>
       </div>
       <div class="source-code styles-element-classes-container">
-        ${repeat4(input.classes, (item2) => item2.className, (item2) => html23`
+        ${repeat6(input.classes, (item2) => item2.className, (item2) => html23`
           <devtools-checkbox
               class="monospace"
               small
@@ -26635,7 +26974,7 @@ var ClassesPaneWidget = class extends UI26.Widget.Widget {
   #pendingNodeClasses;
   #updateNodeThrottler;
   #previousTarget;
-  constructor(element, view = DEFAULT_VIEW15) {
+  constructor(element, view = DEFAULT_VIEW16) {
     super(element, {
       useShadowDom: true
     });
@@ -26829,7 +27168,7 @@ var ButtonProvider4 = class _ButtonProvider {
     return buttonProviderInstance4;
   }
   clicked() {
-    ElementsPanel.instance().showToolbarPane(!this.view.isShowing() ? this.view : null, this.button);
+    ElementsPanel.instance().showToolbarPane(this.view.isHidden() ? this.view : null, this.button);
   }
   item() {
     return this.button;
@@ -26909,7 +27248,7 @@ var ClassNamePrompt = class extends UI26.TextPrompt.TextPrompt {
 // ../../front_end/panels/elements/StandaloneStylesContainer.ts
 var StandaloneStylesContainer_exports = {};
 __export(StandaloneStylesContainer_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW16,
+  DEFAULT_VIEW: () => DEFAULT_VIEW17,
   Events: () => Events2,
   StandaloneStylesContainer: () => StandaloneStylesContainer
 });
@@ -26921,7 +27260,7 @@ import * as UI27 from "../../ui/legacy/legacy.js";
 import { html as html24, render as render20 } from "../../ui/lit/lit.js";
 import * as SettingsUI10 from "../../ui/settings/settings.js";
 import * as VisualLogging19 from "../../ui/visual_logging/visual_logging.js";
-var DEFAULT_VIEW16 = (input, _output, target) => {
+var DEFAULT_VIEW17 = (input, _output, target) => {
   render20(
     html24`
     <style>${stylesSidebarPane_css_default}</style>
@@ -26957,7 +27296,7 @@ var StandaloneStylesContainer = class extends StandaloneStylesContainerBase {
   #view;
   #filter = null;
   #rebuildThrottler = new Common19.Throttler.Throttler(200);
-  constructor(element, view = DEFAULT_VIEW16) {
+  constructor(element, view = DEFAULT_VIEW17) {
     super(element, { useShadowDom: true });
     this.#view = view;
   }

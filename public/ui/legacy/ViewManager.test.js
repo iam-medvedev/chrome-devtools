@@ -262,15 +262,19 @@ describeWithEnvironment('ViewManager', () => {
             });
             await stackLocation.showView(view);
             const pane = stackLocation.widget();
-            const container = pane.getContainerForView(view);
-            const title = container.element.shadowRoot.querySelector('.expandable-view-title');
+            const section = pane.getContainerForView(view);
+            assert.exists(section);
             assert.isTrue(stackLocation.isViewVisible(view), 'Initial state: location visible and view expanded -> visible');
-            title.dispatchEvent(new Event('click', { bubbles: true }));
+            // Simulate a collapse by the user.
+            section.open = false;
+            section.dispatchEvent(new Event('toggle'));
             await raf();
             assert.isFalse(stackLocation.isViewVisible(view), 'Collapse view: should be hidden');
             stackLocation.notifyVisibilityChanged(false);
             assert.isFalse(stackLocation.isViewVisible(view), 'Hide location: should remain hidden');
-            title.dispatchEvent(new Event('click', { bubbles: true })); // expand again
+            // Simulate an expand by the user.
+            section.open = true;
+            section.dispatchEvent(new Event('toggle'));
             await raf();
             assert.isFalse(stackLocation.isViewVisible(view), 'Expand view: should remain hidden while location is hidden');
         });
@@ -289,9 +293,11 @@ describeWithEnvironment('ViewManager', () => {
             // Re-start listening for collapse
             const eventListener2 = startListeningForViewVisibilityUpdates();
             const pane = stackLocation.widget();
-            const container = pane.getContainerForView(view);
-            const title = container.element.shadowRoot.querySelector('.expandable-view-title');
-            title.dispatchEvent(new Event('click', { bubbles: true }));
+            const section = pane.getContainerForView(view);
+            assert.exists(section);
+            // Simulate a collapse by the user.
+            section.open = false;
+            section.dispatchEvent(new Event('toggle'));
             await raf();
             events = eventListener2.finishAndGetEvents();
             assert.lengthOf(events, 1);

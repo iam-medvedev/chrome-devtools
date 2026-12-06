@@ -49,7 +49,6 @@ describe('LoggingDriver', () => {
         element.style.height = '300px';
         parent.appendChild(element);
         renderElementIntoDOM(parent);
-        await new Promise(resolve => setTimeout(resolve, 0));
     }
     it('logs impressions on startLogging', async () => {
         await addLoggableElements();
@@ -218,7 +217,6 @@ describe('LoggingDriver', () => {
         const recordClick = sinon.stub(Host.InspectorFrontendHost.InspectorFrontendHostInstance, 'recordClick');
         const parent = document.getElementById('parent');
         parent.click();
-        await new Promise(resolve => setTimeout(resolve, 0));
         sinon.assert.notCalled(recordClick);
     });
     it('does not log click on double click', async () => {
@@ -320,7 +318,6 @@ describe('LoggingDriver', () => {
         await VisualLoggingTesting.LoggingDriver.startLogging({ keyboardLogThrottler: throttler });
         const recordKeyDown = sinon.stub(Host.InspectorFrontendHost.InspectorFrontendHostInstance, 'recordKeyDown');
         element.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' }));
-        await new Promise(resolve => setTimeout(resolve, 0));
         sinon.assert.notCalled(throttle);
         element.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA' }));
         let [logging] = await expectCalled(throttle);
@@ -348,10 +345,8 @@ describe('LoggingDriver', () => {
         const recordChange = sinon.stub(Host.InspectorFrontendHost.InspectorFrontendHostInstance, 'recordChange');
         const element = document.getElementById('element');
         element.dispatchEvent(new InputEvent('input', { inputType: 'insertText' }));
-        await new Promise(resolve => setTimeout(resolve, 0));
         sinon.assert.notCalled(recordChange);
         element.dispatchEvent(new InputEvent('input', { inputType: 'insertText' }));
-        await new Promise(resolve => setTimeout(resolve, 0));
         sinon.assert.notCalled(recordChange);
         let logging = expectCalled(recordChange);
         element.dispatchEvent(new InputEvent('input', { inputType: 'inserFromPaste' }));
@@ -399,7 +394,6 @@ describe('LoggingDriver', () => {
         const recordChange = sinon.stub(Host.InspectorFrontendHost.InspectorFrontendHostInstance, 'recordChange');
         const element = document.getElementById('element');
         element.dispatchEvent(new Event('focusout'));
-        await new Promise(resolve => setTimeout(resolve, 0));
         assert.isFalse(recordChange.calledOnce);
     });
     it('logs state with change of a checkbox', async () => {
@@ -661,8 +655,6 @@ describe('LoggingDriver', () => {
         await expectCalled(throttle).then(([work]) => work());
         sinon.assert.called(throttle);
         sinon.assert.calledOnce(recordImpression);
-        sinon.assert.notCalled(recordResize);
-        await new Promise(resolve => setTimeout(resolve, 0));
         sinon.assert.notCalled(recordResize);
     });
     it('properly handles the switch between visible elements', async () => {

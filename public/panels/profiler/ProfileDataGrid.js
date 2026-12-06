@@ -34,7 +34,6 @@ export class ProfileEntry {
     profileNode;
     tree;
     childrenByCallUID;
-    lastComparator;
     callUID;
     self;
     total;
@@ -57,7 +56,6 @@ export class ProfileEntry {
         this.profileNode = profileNode;
         this.tree = owningTree;
         this.childrenByCallUID = new Map();
-        this.lastComparator = null;
         this.callUID = profileNode.callUID;
         this.self = profileNode.self;
         this.total = profileNode.total;
@@ -66,27 +64,6 @@ export class ProfileEntry {
         this.url = profileNode.url;
         this.populated = false;
         this.hasChildrenInternal = hasChildren;
-    }
-    static sort(gridNodeGroups, comparator, force) {
-        for (let gridNodeGroupIndex = 0; gridNodeGroupIndex < gridNodeGroups.length; ++gridNodeGroupIndex) {
-            const gridNodes = gridNodeGroups[gridNodeGroupIndex];
-            const count = gridNodes.length;
-            for (let index = 0; index < count; ++index) {
-                const gridNode = gridNodes[index];
-                if (!force && (!gridNode.expanded || gridNode.lastComparator === comparator)) {
-                    continue;
-                }
-                gridNode.lastComparator = comparator;
-                const children = gridNode.children;
-                const childCount = children.length;
-                if (childCount) {
-                    // TODO(crbug.com/1172300) Ignored during the jsdoc to ts migration)
-                    // @ts-expect-error
-                    children.sort(comparator);
-                    gridNodeGroups.push(children);
-                }
-            }
-        }
     }
     static merge(container, child, shouldAbsorb) {
         container.self += child.self;
@@ -120,10 +97,6 @@ export class ProfileEntry {
         }
         container.populated = true;
         container.populateChildren();
-        const currentComparator = container.tree.lastComparator;
-        if (currentComparator) {
-            container.sort(currentComparator, true);
-        }
     }
     hasChildren() {
         return this.hasChildrenInternal || this.children.length > 0;
@@ -224,9 +197,6 @@ export class ProfileEntry {
         }
         this.savedPosition = null;
     }
-    sort(comparator, force) {
-        return ProfileEntry.sort([[this]], comparator, force);
-    }
 }
 export class ProfileDataGridTree {
     tree;
@@ -235,7 +205,6 @@ export class ProfileDataGridTree {
     formatter;
     searchableView;
     total;
-    lastComparator;
     childrenByCallUID;
     deepSearch;
     populated;
@@ -250,43 +219,9 @@ export class ProfileDataGridTree {
         this.formatter = formatter;
         this.searchableView = searchableView;
         this.total = total;
-        this.lastComparator = null;
         this.childrenByCallUID = new Map();
         this.deepSearch = true;
         this.populated = false;
-    }
-    static propertyComparator(property, isAscending) {
-        let comparator = propertyComparators[(isAscending ? 1 : 0)][property];
-        if (!comparator) {
-            if (isAscending) {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                comparator = function (lhs, rhs) {
-                    if (lhs[property] < rhs[property]) {
-                        return -1;
-                    }
-                    if (lhs[property] > rhs[property]) {
-                        return 1;
-                    }
-                    return 0;
-                };
-            }
-            else {
-                comparator = function (
-                // TODO(crbug.com/1172300) Ignored during the jsdoc to ts migration)
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                lhs, rhs) {
-                    if (lhs[property] > rhs[property]) {
-                        return -1;
-                    }
-                    if (lhs[property] < rhs[property]) {
-                        return 1;
-                    }
-                    return 0;
-                };
-            }
-            propertyComparators[(isAscending ? 1 : 0)][property] = comparator;
-        }
-        return comparator;
     }
     get expanded() {
         return true;
@@ -333,11 +268,6 @@ export class ProfileDataGridTree {
             return null;
         }
         return this.childrenByCallUID.get(node.callUID) || null;
-    }
-    sort(comparator, force) {
-        // TODO(crbug.com/1172300) Ignored during the jsdoc to ts migration)
-        // @ts-expect-error
-        return ProfileEntry.sort([[this]], comparator, force);
     }
     save() {
         if (this.savedChildren) {
@@ -524,5 +454,4 @@ export class ProfileDataGridTree {
         this.searchableView.updateCurrentMatchIndex(index);
     }
 }
-const propertyComparators = [{}, {}];
 //# sourceMappingURL=ProfileDataGrid.js.map

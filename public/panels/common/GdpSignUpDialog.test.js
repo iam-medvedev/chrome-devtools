@@ -9,6 +9,7 @@ import * as Host from '../../core/host/host.js';
 import * as Badges from '../../models/badges/badges.js';
 import { renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
 import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { expectCalled } from '../../testing/ExpectStubCall.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as Snackbars from '../../ui/components/snackbars/snackbars.js';
 import * as UI from '../../ui/legacy/legacy.js';
@@ -72,8 +73,8 @@ describeWithEnvironment('GdpSignUpDialog', () => {
             assert.isTrue(nextInput.isSigningUp);
             resolveCreateProfile({ name: 'test/name' });
             await createProfilePromise;
-            // Wait for `Badges.UserBadges.instance().initialize` to resolve.
-            await new Promise(resolve => setTimeout(resolve, 0));
+            // Wait for the sign-up flow to finish after `Badges.UserBadges.instance().initialize` resolves.
+            await expectCalled(userBadgesRecordActionStub);
             assert.isTrue(Common.Settings.Settings.instance().resolve(Badges.receiveGdpBadgesSettingDescriptor).get());
             sinon.assert.calledOnceWithExactly(createProfileStub, { user: 'Test User', emailPreference: Host.GdpClient.EmailPreference.DISABLED });
             sinon.assert.calledOnce(userBadgesInitializeStub);
@@ -90,8 +91,8 @@ describeWithEnvironment('GdpSignUpDialog', () => {
             assert.isTrue(nextInput.isSigningUp);
             resolveCreateProfile({ name: 'user/name' });
             await createProfilePromise;
-            // Wait for `Badges.UserBadges.instance().initialize` to resolve.
-            await new Promise(resolve => setTimeout(resolve, 0));
+            // Wait for the sign-up flow to finish after `Badges.UserBadges.instance().initialize` resolves.
+            await expectCalled(userBadgesRecordActionStub);
             assert.isTrue(Common.Settings.Settings.instance().resolve(Badges.receiveGdpBadgesSettingDescriptor).get());
             sinon.assert.calledOnceWithExactly(createProfileStub, { user: 'Test User', emailPreference: Host.GdpClient.EmailPreference.ENABLED });
             sinon.assert.calledOnce(userBadgesInitializeStub);
@@ -106,8 +107,7 @@ describeWithEnvironment('GdpSignUpDialog', () => {
             assert.isTrue(nextInput.isSigningUp);
             resolveCreateProfile(null);
             await createProfilePromise;
-            // Wait for `Badges.UserBadges.instance().initialize` to resolve.
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await expectCalled(snackbarShowStub);
             assert.isFalse(Common.Settings.Settings.instance().resolve(Badges.receiveGdpBadgesSettingDescriptor).get());
             sinon.assert.calledOnce(createProfileStub);
             sinon.assert.calledOnce(snackbarShowStub);
@@ -126,8 +126,8 @@ describeWithEnvironment('GdpSignUpDialog', () => {
             assert.isTrue(nextInput.isSigningUp);
             resolveCreateProfile({ name: 'test/name' });
             await createProfilePromise;
-            // Wait for `Badges.UserBadges.instance().initialize` to resolve.
-            await new Promise(resolve => setTimeout(resolve, 0));
+            // Wait for the sign-up flow to finish after `Badges.UserBadges.instance().initialize` resolves.
+            await expectCalled(userBadgesRecordActionStub);
             sinon.assert.calledOnce(createProfileStub);
             sinon.assert.calledOnce(onSuccessSpy);
             sinon.assert.calledOnce(hideSpy);

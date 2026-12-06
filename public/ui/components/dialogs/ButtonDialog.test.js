@@ -71,6 +71,38 @@ describeWithEnvironment('ButtonDialog', () => {
         await RenderCoordinator.done();
         assert.isTrue(dialog.hasAttribute('open'));
     });
+    it('exposes disabled state and ignores click() when disabled', async () => {
+        const buttonDialog = await getButtonDialog({ disabled: true });
+        renderElementIntoDOM(buttonDialog);
+        await RenderCoordinator.done();
+        assert.isTrue(buttonDialog.disabled);
+        buttonDialog.click();
+        await RenderCoordinator.done();
+        assert.isFalse(buttonDialog.open);
+    });
+    it('opens dialog on host click() when enabled', async () => {
+        const buttonDialog = await getButtonDialog({ disabled: false });
+        renderElementIntoDOM(buttonDialog);
+        await RenderCoordinator.done();
+        assert.isFalse(buttonDialog.disabled);
+        buttonDialog.click();
+        await RenderCoordinator.done();
+        assert.isTrue(buttonDialog.open);
+    });
+    it('forwards setBoundingElementForTesting to dialog', async () => {
+        const { buttonDialog, container } = prepareButtonDialogForScreenshot();
+        renderElementIntoDOM(container, { includeCommonStyles: true });
+        await RenderCoordinator.done();
+        const dialog = getDialogFromButtonDialog(buttonDialog);
+        let boundingElement = null;
+        const originalSetBoundingElement = dialog.setBoundingElementForTesting.bind(dialog);
+        dialog.setBoundingElementForTesting = (element) => {
+            boundingElement = element;
+            originalSetBoundingElement(element);
+        };
+        buttonDialog.setBoundingElementForTesting(container);
+        assert.strictEqual(boundingElement, container);
+    });
     function prepareButtonDialogForScreenshot() {
         const buttonDialog = new Dialogs.ButtonDialog.ButtonDialog();
         buttonDialog.data = {

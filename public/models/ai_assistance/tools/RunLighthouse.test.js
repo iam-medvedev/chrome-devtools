@@ -65,10 +65,20 @@ describe('RunLighthouseTool', () => {
         });
     });
     describe('handler', () => {
-        function createContext(runLighthouse, target = null) {
+        const defaultOriginLock = {
+            status: 'ESTABLISHED_ORIGIN',
+            origin: SDK.SecurityOrigin.SecurityOrigin.create('https://example.com'),
+        };
+        function createDefaultTarget() {
+            const target = sinon.createStubInstance(SDK.Target.Target);
+            target.inspectedSecurityOrigin.returns(SDK.SecurityOrigin.SecurityOrigin.create('https://example.com'));
+            return target;
+        }
+        function createContext(runLighthouse, target = createDefaultTarget(), originLock = defaultOriginLock) {
             return {
                 runLighthouse,
                 getTarget: () => target,
+                getOriginLock: () => originLock,
             };
         }
         it('runs dynamic audits for a specified category and mode', async () => {
@@ -151,6 +161,7 @@ describe('RunLighthouseTool', () => {
         it('returns error ahead of mode validation when JavaScript execution is paused on a breakpoint', async () => {
             const recordingStub = sinon.stub().resolves({ status: 'completed', report: mockReport });
             const target = sinon.createStubInstance(SDK.Target.Target);
+            target.inspectedSecurityOrigin.returns(SDK.SecurityOrigin.SecurityOrigin.create('https://example.com'));
             const debuggerModel = sinon.createStubInstance(SDK.DebuggerModel.DebuggerModel);
             debuggerModel.isPaused.returns(true);
             target.model.withArgs(SDK.DebuggerModel.DebuggerModel).returns(debuggerModel);
@@ -162,6 +173,7 @@ describe('RunLighthouseTool', () => {
         it('proceeds to run Lighthouse when the debugger is not paused', async () => {
             const recordingStub = sinon.stub().resolves({ status: 'completed', report: mockReport });
             const target = sinon.createStubInstance(SDK.Target.Target);
+            target.inspectedSecurityOrigin.returns(SDK.SecurityOrigin.SecurityOrigin.create('https://example.com'));
             const debuggerModel = sinon.createStubInstance(SDK.DebuggerModel.DebuggerModel);
             debuggerModel.isPaused.returns(false);
             target.model.withArgs(SDK.DebuggerModel.DebuggerModel).returns(debuggerModel);
@@ -174,6 +186,24 @@ describe('RunLighthouseTool', () => {
                 categoryIds: ['accessibility'],
                 isAIControlled: true,
             });
+        });
+        it('enforces origin lock and fails closed when target is missing, imported, or cross-origin', async () => {
+            const recordingStub = sinon.stub().resolves({ status: 'completed', report: mockReport });
+            const missingTargetResult = await tool.handler({ explanation: 're-audit', categoryId: 'accessibility', mode: 'snapshot' }, createContext(recordingStub, null));
+            assertIsError(missingTargetResult);
+            assert.strictEqual(missingTargetResult.error, 'Error: Cannot run Lighthouse because no active page target was found.');
+            const importedResult = await tool.handler({ explanation: 're-audit', categoryId: 'accessibility', mode: 'snapshot' }, createContext(recordingStub, createDefaultTarget(), {
+                status: 'ESTABLISHED_ORIGIN',
+                origin: SDK.SecurityOrigin.SecurityOrigin.createForImportedLighthouse('https://example.com'),
+            }));
+            assertIsError(importedResult);
+            assert.strictEqual(importedResult.error, 'Error: Cannot run Lighthouse on an imported file.');
+            const crossOriginTarget = sinon.createStubInstance(SDK.Target.Target);
+            crossOriginTarget.inspectedSecurityOrigin.returns(SDK.SecurityOrigin.SecurityOrigin.create('https://victim.example'));
+            const crossOriginResult = await tool.handler({ explanation: 're-audit', categoryId: 'accessibility', mode: 'snapshot' }, createContext(recordingStub, crossOriginTarget));
+            assertIsError(crossOriginResult);
+            assert.strictEqual(crossOriginResult.error, 'Error: Cannot run Lighthouse on a cross-origin page.');
+            sinon.assert.notCalled(recordingStub);
         });
     });
 });

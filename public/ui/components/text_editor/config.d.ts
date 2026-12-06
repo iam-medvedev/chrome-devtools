@@ -3,7 +3,7 @@ import type * as Host from '../../../core/host/host.js';
 import * as CM from '../../../third_party/codemirror.next/codemirror.next.js';
 export declare const dynamicSetting: CM.Facet<DynamicSetting<unknown>, ReadonlyArray<DynamicSetting<unknown>>>;
 export declare class DynamicSetting<T> {
-    private readonly getExtension;
+    #private;
     compartment: CM.Compartment;
     readonly setting: Common.Settings.SettingDescriptor<T>;
     constructor(setting: Common.Settings.SettingDescriptor<T>, getExtension: (value: T) => CM.Extension);
@@ -36,7 +36,9 @@ export declare const drawSelectionCompartment: CM.Compartment;
 export declare function getDrawSelectionExtension(caretBlinkInterval?: number): CM.Extension;
 export declare function getConfiguredDrawSelectionExtension(): CM.Extension;
 export declare function theme(): CM.Extension;
-export declare function baseConfiguration(text: string | CM.Text): CM.Extension;
+export declare function baseConfiguration(text: string | CM.Text, options?: {
+    tabMovesFocus?: boolean;
+}): CM.Extension;
 export declare const closeBrackets: DynamicSetting<boolean>;
 export declare function removeTooltipHost(): void;
 export declare class CompletionHintPlugin {

@@ -12,7 +12,7 @@ __export(AccessibilityAgent_exports, {
 import * as Host30 from "../../core/host/host.js";
 import * as i18n49 from "../../core/i18n/i18n.js";
 import * as Root6 from "../../core/root/root.js";
-import * as SDK28 from "../../core/sdk/sdk.js";
+import * as SDK29 from "../../core/sdk/sdk.js";
 import * as AiUtils5 from "../ai-utils/ai-utils.js";
 
 // ../../front_end/models/ai_assistance/ChangeManager.ts
@@ -32,8 +32,7 @@ var ChangeManager = class {
   #stylesheetMutex = new Common.Mutex.Mutex();
   #cssModelToStylesheetId = /* @__PURE__ */ new Map();
   #stylesheetChanges = /* @__PURE__ */ new Map();
-  // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-  constructor(targetManager = SDK.TargetManager.TargetManager.instance()) {
+  constructor(targetManager) {
     this.#targetManager = targetManager;
     this.#targetManager.addModelListener(
       SDK.ResourceTreeModel.ResourceTreeModel,
@@ -338,7 +337,7 @@ var LighthouseFormatter = class {
     lines.push("");
     lines.push("## Failing audits");
     lines.push(
-      "Only audit titles and scores are listed below. Load the `lighthouse` skill and call `getLighthouseAudits` with the relevant `categoryId` to retrieve full audit descriptions, diagnostics, and failing elements."
+      "Only audit titles and scores are listed below. Call `getLighthouseAudits` with the relevant `categoryId` to retrieve full audit descriptions, diagnostics, and failing elements."
     );
     for (const [categoryId, category] of Object.entries(report.categories)) {
       lines.push("");
@@ -1554,15 +1553,15 @@ var Browser;
     DownloadProgressEventState2["Canceled"] = "canceled";
   })(DownloadProgressEventState = Browser2.DownloadProgressEventState || (Browser2.DownloadProgressEventState = {}));
 })(Browser || (Browser = {}));
-var CSS;
-((CSS2) => {
+var CSS2;
+((CSS3) => {
   let StyleSheetOrigin;
   ((StyleSheetOrigin2) => {
     StyleSheetOrigin2["Injected"] = "injected";
     StyleSheetOrigin2["UserAgent"] = "user-agent";
     StyleSheetOrigin2["Inspector"] = "inspector";
     StyleSheetOrigin2["Regular"] = "regular";
-  })(StyleSheetOrigin = CSS2.StyleSheetOrigin || (CSS2.StyleSheetOrigin = {}));
+  })(StyleSheetOrigin = CSS3.StyleSheetOrigin || (CSS3.StyleSheetOrigin = {}));
   let CSSRuleType;
   ((CSSRuleType2) => {
     CSSRuleType2["MediaRule"] = "MediaRule";
@@ -1573,21 +1572,21 @@ var CSS;
     CSSRuleType2["StyleRule"] = "StyleRule";
     CSSRuleType2["StartingStyleRule"] = "StartingStyleRule";
     CSSRuleType2["NavigationRule"] = "NavigationRule";
-  })(CSSRuleType = CSS2.CSSRuleType || (CSS2.CSSRuleType = {}));
+  })(CSSRuleType = CSS3.CSSRuleType || (CSS3.CSSRuleType = {}));
   let CSSMediaSource;
   ((CSSMediaSource2) => {
     CSSMediaSource2["MediaRule"] = "mediaRule";
     CSSMediaSource2["ImportRule"] = "importRule";
     CSSMediaSource2["LinkedSheet"] = "linkedSheet";
     CSSMediaSource2["InlineSheet"] = "inlineSheet";
-  })(CSSMediaSource = CSS2.CSSMediaSource || (CSS2.CSSMediaSource = {}));
+  })(CSSMediaSource = CSS3.CSSMediaSource || (CSS3.CSSMediaSource = {}));
   let CSSAtRuleType;
   ((CSSAtRuleType2) => {
     CSSAtRuleType2["FontFace"] = "font-face";
     CSSAtRuleType2["FontFeatureValues"] = "font-feature-values";
     CSSAtRuleType2["FontPaletteValues"] = "font-palette-values";
     CSSAtRuleType2["CounterStyle"] = "counter-style";
-  })(CSSAtRuleType = CSS2.CSSAtRuleType || (CSS2.CSSAtRuleType = {}));
+  })(CSSAtRuleType = CSS3.CSSAtRuleType || (CSS3.CSSAtRuleType = {}));
   let CSSAtRuleSubsection;
   ((CSSAtRuleSubsection2) => {
     CSSAtRuleSubsection2["Swash"] = "swash";
@@ -1596,8 +1595,8 @@ var CSS;
     CSSAtRuleSubsection2["Stylistic"] = "stylistic";
     CSSAtRuleSubsection2["Styleset"] = "styleset";
     CSSAtRuleSubsection2["CharacterVariant"] = "character-variant";
-  })(CSSAtRuleSubsection = CSS2.CSSAtRuleSubsection || (CSS2.CSSAtRuleSubsection = {}));
-})(CSS || (CSS = {}));
+  })(CSSAtRuleSubsection = CSS3.CSSAtRuleSubsection || (CSS3.CSSAtRuleSubsection = {}));
+})(CSS2 || (CSS2 = {}));
 var CacheStorage;
 ((CacheStorage2) => {
   let CachedResponseType;
@@ -1784,6 +1783,7 @@ var Emulation;
   let SetDeviceMetricsOverrideRequestScrollbarType;
   ((SetDeviceMetricsOverrideRequestScrollbarType2) => {
     SetDeviceMetricsOverrideRequestScrollbarType2["Overlay"] = "overlay";
+    SetDeviceMetricsOverrideRequestScrollbarType2["Classic"] = "classic";
     SetDeviceMetricsOverrideRequestScrollbarType2["Default"] = "default";
   })(SetDeviceMetricsOverrideRequestScrollbarType = Emulation2.SetDeviceMetricsOverrideRequestScrollbarType || (Emulation2.SetDeviceMetricsOverrideRequestScrollbarType = {}));
   let SetDeviceMetricsOverrideRequestViewportMeta;
@@ -2027,29 +2027,29 @@ var Memory;
 })(Memory || (Memory = {}));
 var Network;
 ((Network2) => {
-  let ResourceType;
-  ((ResourceType2) => {
-    ResourceType2["Document"] = "Document";
-    ResourceType2["Stylesheet"] = "Stylesheet";
-    ResourceType2["Image"] = "Image";
-    ResourceType2["Media"] = "Media";
-    ResourceType2["Font"] = "Font";
-    ResourceType2["Script"] = "Script";
-    ResourceType2["TextTrack"] = "TextTrack";
-    ResourceType2["XHR"] = "XHR";
-    ResourceType2["Fetch"] = "Fetch";
-    ResourceType2["Prefetch"] = "Prefetch";
-    ResourceType2["EventSource"] = "EventSource";
-    ResourceType2["WebSocket"] = "WebSocket";
-    ResourceType2["Manifest"] = "Manifest";
-    ResourceType2["SignedExchange"] = "SignedExchange";
-    ResourceType2["Ping"] = "Ping";
-    ResourceType2["CSPViolationReport"] = "CSPViolationReport";
-    ResourceType2["Preflight"] = "Preflight";
-    ResourceType2["FedCM"] = "FedCM";
-    ResourceType2["EmailVerification"] = "EmailVerification";
-    ResourceType2["Other"] = "Other";
-  })(ResourceType = Network2.ResourceType || (Network2.ResourceType = {}));
+  let ResourceType2;
+  ((ResourceType3) => {
+    ResourceType3["Document"] = "Document";
+    ResourceType3["Stylesheet"] = "Stylesheet";
+    ResourceType3["Image"] = "Image";
+    ResourceType3["Media"] = "Media";
+    ResourceType3["Font"] = "Font";
+    ResourceType3["Script"] = "Script";
+    ResourceType3["TextTrack"] = "TextTrack";
+    ResourceType3["XHR"] = "XHR";
+    ResourceType3["Fetch"] = "Fetch";
+    ResourceType3["Prefetch"] = "Prefetch";
+    ResourceType3["EventSource"] = "EventSource";
+    ResourceType3["WebSocket"] = "WebSocket";
+    ResourceType3["Manifest"] = "Manifest";
+    ResourceType3["SignedExchange"] = "SignedExchange";
+    ResourceType3["Ping"] = "Ping";
+    ResourceType3["CSPViolationReport"] = "CSPViolationReport";
+    ResourceType3["Preflight"] = "Preflight";
+    ResourceType3["FedCM"] = "FedCM";
+    ResourceType3["EmailVerification"] = "EmailVerification";
+    ResourceType3["Other"] = "Other";
+  })(ResourceType2 = Network2.ResourceType || (Network2.ResourceType = {}));
   let ErrorReason;
   ((ErrorReason2) => {
     ErrorReason2["Failed"] = "Failed";
@@ -2435,7 +2435,6 @@ var Network;
     DeviceBoundSessionFetchResult2["FailedToUnwrapKey"] = "FailedToUnwrapKey";
     DeviceBoundSessionFetchResult2["SessionDeletedDuringRefresh"] = "SessionDeletedDuringRefresh";
     DeviceBoundSessionFetchResult2["CrossOriginRegistrationSiteNotIncluded"] = "CrossOriginRegistrationSiteNotIncluded";
-    DeviceBoundSessionFetchResult2["InvalidPreProvisionedKeyInitiatorMissing"] = "InvalidPreProvisionedKeyInitiatorMissing";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyAccessNotGranted"] = "PreProvisionedKeyAccessNotGranted";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyNotFound"] = "PreProvisionedKeyNotFound";
     DeviceBoundSessionFetchResult2["AttestationCertificationError"] = "AttestationCertificationError";
@@ -3702,7 +3701,7 @@ var Runtime;
 // ../../front_end/models/ai_assistance/agents/ExecuteJavascript.ts
 import * as Host from "../../core/host/host.js";
 import * as i18n from "../../core/i18n/i18n.js";
-import * as Platform3 from "../../core/platform/platform.js";
+import * as Platform4 from "../../core/platform/platform.js";
 import * as Root from "../../core/root/root.js";
 import * as SDK3 from "../../core/sdk/sdk.js";
 import * as AiUtils from "../ai-utils/ai-utils.js";
@@ -3716,11 +3715,13 @@ __export(EvaluateAction_exports, {
   formatError: () => formatError,
   stringifyRemoteObject: () => stringifyRemoteObject
 });
+import * as Platform3 from "../../core/platform/platform.js";
 import * as SDK2 from "../../core/sdk/sdk.js";
 
 // ../../front_end/models/ai_assistance/DOMHelpers.ts
 var DOMHelpers_exports = {};
 __export(DOMHelpers_exports, {
+  CSS_STYLE_DECLARATION_PLACEHOLDER: () => CSS_STYLE_DECLARATION_PLACEHOLDER,
   adoptStyleSheetInShadowRoot: () => adoptStyleSheetInShadowRoot,
   dispatchAiAssistanceDoneEvent: () => dispatchAiAssistanceDoneEvent,
   getErrorStackOnThePage: () => getErrorStackOnThePage,
@@ -3732,10 +3733,11 @@ import * as Platform2 from "../../core/platform/platform.js";
 function getErrorStackOnThePage() {
   return { stack: "", message: this.message };
 }
+var CSS_STYLE_DECLARATION_PLACEHOLDER = "CSSStyleDeclaration (not serialized; read specific properties such as style.display or style.getPropertyValue(...) instead)";
 function stringifyObjectOnThePage(options) {
   const seenBefore = /* @__PURE__ */ new Map();
   const elements = [];
-  const json = JSON.stringify(this, function replacer(key, value) {
+  const json = JSON.stringify(this, function replacer(_key, value) {
     if (typeof value === "object" && value !== null) {
       if (seenBefore.has(value)) {
         return "(cycle)";
@@ -3754,22 +3756,27 @@ function stringifyObjectOnThePage(options) {
       const tag = value.nodeName.toLowerCase();
       return `${uidPrefix}<${tag}${idAttribute}${classAttribute}>${value.hasChildNodes() ? "..." : ""}</${tag}>`;
     }
-    if (this instanceof CSSStyleDeclaration) {
-      if (!isNaN(Number(key))) {
-        return void 0;
-      }
+    if (value instanceof CSSStyleDeclaration) {
+      return "CSSStyleDeclaration (not serialized; read specific properties such as style.display or style.getPropertyValue(...) instead)";
     }
     return value;
   });
   return { json, elements };
 }
 var DISALLOWED_CSS_URL_FUNCTION_REGEX = /(?:^|[^a-zA-Z0-9_-])(?:-webkit-image-set|image-set|url|src)\s*\(/i;
+var IMPORTANT_SUFFIX_REGEX = /\s*!\s*important\s*$/i;
 function isDisallowedCssValue(value) {
   return value.includes("\\") || value.includes("/*") || DISALLOWED_CSS_URL_FUNCTION_REGEX.test(value);
 }
 async function sanitizeStyleChanges(selector, styles) {
+  const kebabStyles = {};
+  for (const [rawStyle, value] of Object.entries(styles)) {
+    if (!rawStyle || typeof CSS !== "undefined" && CSS.escape(rawStyle) !== rawStyle) {
+      continue;
+    }
+    kebabStyles[Platform2.StringUtilities.toKebabCase(rawStyle)] = value;
+  }
   const changedStyles = [];
-  const kebabStyles = Platform2.StringUtilities.toKebabCaseKeys(styles);
   for (const [style, value] of Object.entries(kebabStyles)) {
     if (!value.trim() || isDisallowedCssValue(value)) {
       continue;
@@ -3787,12 +3794,20 @@ async function sanitizeStyleChanges(selector, styles) {
       continue;
     }
     for (const style of changedStyles) {
-      cssRule.style.cssText = `${style}: ${kebabStyles[style]};`;
-      const value = cssRule.style.getPropertyValue(style).trim();
-      if (value && !DISALLOWED_CSS_URL_FUNCTION_REGEX.test(value)) {
-        const priority = cssRule.style.getPropertyPriority(style);
-        sanitizedStyles[style] = priority === "important" ? `${value} !important` : value;
+      const rawValue = kebabStyles[style].trim().replace(/;$/, "");
+      const requestedPriority = IMPORTANT_SUFFIX_REGEX.test(rawValue) ? "important" : "";
+      const declarationValue = rawValue.replace(IMPORTANT_SUFFIX_REGEX, "").trim();
+      if (!declarationValue) {
+        continue;
       }
+      cssRule.style.cssText = "";
+      cssRule.style.setProperty(style, declarationValue, requestedPriority);
+      const value = cssRule.style.getPropertyValue(style).trim();
+      const sanitizedValue = value || (cssRule.style.length > 0 ? declarationValue : "");
+      if (!sanitizedValue || DISALLOWED_CSS_URL_FUNCTION_REGEX.test(cssRule.style.cssText)) {
+        continue;
+      }
+      sanitizedStyles[style] = requestedPriority === "important" ? `${sanitizedValue} !important` : sanitizedValue;
     }
   }
   return sanitizedStyles;
@@ -4020,15 +4035,26 @@ async function resolveElementBackendNodeIds(elementsArray, domAgent) {
     releaseProperties(properties, internalProperties);
   }
 }
+var MAX_ERROR_LABEL_LENGTH = 500;
+function formatObjectLabel(object) {
+  const firstLine = object.description?.split("\n", 1)[0].trim() || object.type;
+  if (firstLine.length <= MAX_ERROR_LABEL_LENGTH) {
+    return firstLine;
+  }
+  return `${Platform3.StringUtilities.truncateToCodeUnitLength(firstLine, MAX_ERROR_LABEL_LENGTH - 1)}\u2026`;
+}
+function createStringifyError(object) {
+  return new Error(`Could not stringify the object: ${formatObjectLabel(object)}`);
+}
 async function callPageFunction(object, fn, args) {
   const res = await object.callFunction(fn, args, { throwOnSideEffect: true });
   if (res.wasThrown) {
-    const description = res.object?.description ?? object;
+    const error = createStringifyError(res.object ?? object);
     res.object?.release();
-    throw new Error(`Could not stringify the object: ${description}`);
+    throw error;
   }
   if (!res.object) {
-    throw new Error("Could not stringify the object" + object);
+    throw createStringifyError(object);
   }
   return res.object;
 }
@@ -4041,17 +4067,17 @@ async function stringifyRemoteObjectOnThePage(object) {
   );
   try {
     if (resultObject.type !== Runtime.RemoteObjectType.Object) {
-      throw new Error("Could not stringify the object" + object);
+      throw createStringifyError(object);
     }
     const { properties, internalProperties } = await resultObject.getOwnProperties(false);
     try {
       const jsonProp = properties?.find((property) => property.name === "json")?.value;
       const elementsProp = properties?.find((property) => property.name === "elements")?.value;
       if (!jsonProp || jsonProp.type !== Runtime.RemoteObjectType.String || typeof jsonProp.value !== "string") {
-        throw new Error("Could not stringify the object" + object);
+        throw createStringifyError(object);
       }
       if (!elementsProp || elementsProp.subtype !== Runtime.RemoteObjectSubtype.Array) {
-        throw new Error("Could not stringify the object" + object);
+        throw createStringifyError(object);
       }
       let json = jsonProp.value;
       const elementCount = elementsProp.arrayLength();
@@ -4089,10 +4115,13 @@ async function stringifyRemoteObject(object, functionDeclaration) {
     case Runtime.RemoteObjectType.Function:
       return `${object.description}`;
     case Runtime.RemoteObjectType.Object: {
+      if (object.subtype === Runtime.RemoteObjectSubtype.Null) {
+        return "null";
+      }
       if (object.subtype === "error") {
         const res = await object.callFunctionJSON(getErrorStackOnThePage, [], { throwOnSideEffect: true });
         if (!res) {
-          throw new Error("Could not stringify the object" + object);
+          return formatError(formatObjectLabel(object));
         }
         return EvaluateAction.stringifyError(res, functionDeclaration);
       }
@@ -4329,7 +4358,7 @@ var JavascriptExecutor = class {
       if (result === timeoutSentinel) {
         throw new Error("Script execution exceeded the maximum allowed time.");
       }
-      const byteCount = Platform3.StringUtilities.countWtf8Bytes(result);
+      const byteCount = Platform4.StringUtilities.countWtf8Bytes(result);
       Host.userMetrics.freestylerEvalResponseSize(byteCount);
       if (byteCount > MAX_OBSERVATION_BYTE_LENGTH) {
         throw new Error(
@@ -4455,7 +4484,7 @@ var ExtensionScope = class _ExtensionScope {
         continue;
       }
       const rule = style.parentRule;
-      if (rule?.origin === CSS.StyleSheetOrigin.UserAgent) {
+      if (rule?.origin === CSS2.StyleSheetOrigin.UserAgent) {
         break;
       }
       if (rule instanceof SDK4.CSSRule.CSSStyleRule) {
@@ -4618,8 +4647,11 @@ __export(Tool_exports, {
   ToolAnnotation: () => ToolAnnotation,
   ToolName: () => ToolName,
   isOriginAllowedByLock: () => isOriginAllowedByLock,
-  resolveOriginFromLock: () => resolveOriginFromLock
+  resolveLiveTargetForOriginLock: () => resolveLiveTargetForOriginLock,
+  resolveOriginFromLock: () => resolveOriginFromLock,
+  resolveTargetSecurityOrigin: () => resolveTargetSecurityOrigin
 });
+import * as SDK5 from "../../core/sdk/sdk.js";
 function isOriginAllowedByLock(originLock, targetOrigin) {
   if (originLock.status !== "ESTABLISHED_ORIGIN") {
     return false;
@@ -4643,6 +4675,32 @@ function resolveOriginFromLock(originLock) {
     return { error: "No origin available or not allowed." };
   }
   return { origin: originLock.origin };
+}
+function resolveTargetSecurityOrigin(target) {
+  const mainFrame = target.model(SDK5.ResourceTreeModel.ResourceTreeModel)?.mainFrame;
+  if (!mainFrame) {
+    return target.inspectedSecurityOrigin();
+  }
+  const urlOrigin = mainFrame.url ? SDK5.SecurityOrigin.SecurityOrigin.create(mainFrame.url) : null;
+  return urlOrigin?.isFile() ? urlOrigin : mainFrame.securityOrigin();
+}
+function resolveLiveTargetForOriginLock(capabilities, actionDescription) {
+  const originLock = capabilities.getOriginLock();
+  const originResult = resolveOriginFromLock(originLock);
+  if ("error" in originResult) {
+    return originResult;
+  }
+  if (originResult.origin.isImported()) {
+    return { error: `Error: Cannot ${actionDescription} on an imported file.` };
+  }
+  const target = capabilities.getTarget();
+  if (!target) {
+    return { error: `Error: Cannot ${actionDescription} because no active page target was found.` };
+  }
+  if (!isOriginAllowedByLock(originLock, resolveTargetSecurityOrigin(target))) {
+    return { error: `Error: Cannot ${actionDescription} on a cross-origin page.` };
+  }
+  return { target };
 }
 var MAX_FUNCTION_RESULT_BYTE_LENGTH = 16384 * 4;
 var ToolName = /* @__PURE__ */ ((ToolName2) => {
@@ -4706,10 +4764,10 @@ __export(ExecuteJavaScript_exports, {
 });
 import * as Host2 from "../../core/host/host.js";
 import * as i18n3 from "../../core/i18n/i18n.js";
-import * as Platform4 from "../../core/platform/platform.js";
+import * as Platform5 from "../../core/platform/platform.js";
 import * as Root2 from "../../core/root/root.js";
 var lockedString2 = i18n3.i18n.lockedString;
-var MAX_LINES = 40;
+var MAX_LINES = 50;
 var MAX_LINE_LENGTH = 160;
 var MAX_TOTAL_CHARACTERS = 2500;
 var MAX_LONG_LINES_REPORTED = 3;
@@ -4717,9 +4775,12 @@ var LONG_LINE_PREVIEW_LENGTH = 60;
 var BLOCKED_NETWORK_ERROR_PATTERN = /^Error: (?:Failed to fetch$|Failed to execute 'send' on 'XMLHttpRequest': Failed to load )/;
 var BLOCKED_NETWORK_HINT = "Network access (e.g., fetch, XMLHttpRequest) is blocked for JavaScript run by this tool, so this error does not mean the page's own network requests are failing. Do not retry network requests with this tool.";
 var NETWORK_TOOLS_HINT = "To inspect the page's network requests, load the `network` skill with `learnSkills` if it is not loaded yet, then use `listNetworkRequests` and `getNetworkRequestDetails`.";
+var CSS_STYLE_DECLARATION_V2_HINT = "To inspect CSS styles for an element, load the `styling` skill with `learnSkills` if it is not loaded yet, then use `getStyles` with specific property names.";
 var ISOLATED_WORLD_REFERENCE_ERROR_PATTERN = /^Error: (?:executing the line .* failed with the following error:\n)?[\w$]+ is not defined$/;
 var ISOLATED_WORLD_HINT = "JavaScript run by this tool executes in an isolated world: it shares the page DOM, while globals, framework instances, and customElements defined by page scripts cannot be read. If this identifier is defined by page scripts, do not assume it is missing; inspect DOM attributes, <script> tags, or loaded sources instead.";
 var MISSING_TOP_LEVEL_DATA_HINT = "No top-level `data` variable was assigned. Assign a top-level `data` variable directly (use top-level `await` instead of `.then()` or an IIFE; do not rely on inner `return` statements, bare expressions, or `data` declared inside a block).";
+var UNRESOLVED_REMOTE_OBJECT_ERROR = "Error: Cannot execute JavaScript because remote object cannot be resolved";
+var UNRESOLVED_REMOTE_OBJECT_HINT = "The execution context element ($0) is no longer attached to the page (for example after a re-render or navigation). Do not retry executeJavaScript; ask the user to select a current element in the Elements panel or start a new chat.";
 var TOP_LEVEL_DATA_ASSIGNMENT_PATTERN = /^(?:(?:const|let|var)\s+)?data\s*=(?![=>])/;
 var TOP_LEVEL_DATA_DECL_PATTERN = /^(?:let|var)\s+data\b/;
 var DATA_ASSIGNMENT_PATTERN = /(?:^|[^\w$.])data\s*=(?![=>])/;
@@ -4755,7 +4816,7 @@ function describeSizeLimitViolations(code) {
   if (longLines.length > 0) {
     violations.push(`- Lines longer than ${MAX_LINE_LENGTH} characters. Break them into shorter lines, for example by splitting long strings or selectors with concatenation, or by putting arguments on separate lines:`);
     for (const { lineNumber, line } of longLines.slice(0, MAX_LONG_LINES_REPORTED)) {
-      const preview = Platform4.StringUtilities.trimEndWithMaxLength(line.trimStart(), LONG_LINE_PREVIEW_LENGTH);
+      const preview = Platform5.StringUtilities.trimEndWithMaxLength(line.trimStart(), LONG_LINE_PREVIEW_LENGTH);
       violations.push(`  - Line ${lineNumber} is ${line.length} characters: \`${preview}\``);
     }
     const unreportedCount = longLines.length - MAX_LONG_LINES_REPORTED;
@@ -4825,16 +4886,29 @@ var ExecuteJavaScriptTool = class _ExecuteJavaScriptTool {
     description: "",
     nullable: false,
     properties: {
-      // The `description` below purposefully states `max 120 characters per line`
-      // as a soft target, while `MAX_LINE_LENGTH` enforces 160 as the hard stop.
+      // The `description` below purposefully states `max 40 lines` and
+      // `max 120 characters per line` as soft targets, while `MAX_LINES` (50)
+      // and `MAX_LINE_LENGTH` (160) enforce the hard stops.
+      // The `$0` traversal rule stays scoped to a selected, connected element
+      // (`$0?.isConnected`) with a `document.querySelector()` fallback because
+      // non-DOM contexts bind `$0` to `document.body` (or `documentElement`) and
+      // a selected node can detach. The description also omits V2-only tool names
+      // (such as `setElementStyles`) because V1 does not declare them.
       code: {
         type: Host2.AidaClient.ParametersTypes.STRING,
         description: `JavaScript code snippet to run on the inspected page. Make sure the code is formatted for readability.
 
 # Instructions
 
-* To return data, define a top-level \`data\` variable and populate it with data you want to get. JSON-serializable objects and DOM \`Element\` objects (directly or inside objects/arrays) can be assigned to \`data\`. Serialized DOM \`Element\` objects are prefixed with \`(uid=<backendNodeId>)\` (for example \`(uid=15) <div id="card">...</div>\`, up to ${MAX_SERIALIZED_ELEMENT_UIDS} elements per call), whose numeric \`uid\` can be passed to tools accepting numeric element \`uid\`s. Serialized output must not exceed ${MAX_OBSERVATION_BYTE_LENGTH} bytes (return targeted properties or slices rather than full DOM subtrees).
-* $0 refers to the currently selected DOM node (or document body if none selected).
+* To return data, define a top-level \`data\` variable and populate it with data you want to get. JSON-serializable objects and DOM \`Element\` objects (directly or inside objects/arrays) can be assigned to \`data\`. Serialized DOM \`Element\` objects are prefixed with \`(uid=<backendNodeId>)\` (for example \`(uid=15) <div id="card">...</div>\`, up to ${MAX_SERIALIZED_ELEMENT_UIDS} elements per call), whose numeric \`uid\` can be passed to tools accepting numeric element \`uid\`s. Serialized output must not exceed ${MAX_OBSERVATION_BYTE_LENGTH} bytes (return targeted properties or slices rather than full DOM subtrees, raw \`getComputedStyle()\`/\`el.style\` objects, or loops copying all CSS properties).
+* $0 refers to the currently selected DOM node (or document body if none selected). When inspecting a selected element or its parent, siblings, or descendants, traverse from \`$0\` (\`$0\`, \`$0.parentElement\`, \`$0.children\`, \`$0.closest(...)\`, \`$0.querySelector(...)\`) whenever \`$0?.isConnected\` is \`true\` (this also works inside Shadow DOM). Fall back to \`document.querySelector()\` with verified specific attributes or ancestors only when no element is selected, \`$0\` is \`undefined\` or detached (\`!$0.isConnected\`), or you need an unrelated element elsewhere on the page.
+* **CRITICAL** NEVER call \`querySelectorAll('*')\` or \`getElementsByTagName('*')\` (on \`document\` or any container), which can time out after 5 seconds or corrupt large subtrees:
+  - For overflow or layout issues, walk top-down from \`$0\` or \`document.body.children\`, recursing only into containers where \`scrollWidth > clientWidth\`.
+  - For text lookup, use \`document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)\` and inspect \`node.parentElement\`.
+  - For styled elements (such as blur, filters, or backgrounds), inspect \`document.styleSheets\` rules or targeted selectors (\`[style*="..."]\`, \`[class*="..."]\`, landmarks/tags).
+  - For overlays, inspect \`$0.parentElement.children\` or compare \`getBoundingClientRect()\` bounds; never call \`document.elementFromPoint()\` or \`document.elementsFromPoint()\` (they trigger side-effect prompts).
+* **CRITICAL** Never remove, hide (\`display: none\`), or clear (\`innerHTML = ''\`) \`document.documentElement\` (\`<html>\`), \`document.body\`, or broad ancestor wrappers; when matching by \`textContent\`, filter to specific or leaf elements because \`textContent\` includes all descendants.
+* **CRITICAL** Do not inject temporary debug borders, outlines, backgrounds, overlays, or uncleaned \`<style>\` tags when investigating layout; inspect geometry with \`getBoundingClientRect()\` instead, and revert any earlier temporary override before trying a different edit.
 * **CRITICAL** Top-level \`await\` works directly; never wrap code in an IIFE (such as \`(async () => { ... })()\`), rely on inner \`return\` statements, end with a bare expression, or declare \`data\` only inside an \`if\` block or function.
 * **CRITICAL** Do not call \`console\` methods (e.g., \`console.log\`, \`console.warn\`, \`console.error\`) by default when returning data via \`data\`.
 * **CRITICAL** Never assume a selector for the elements unless you verified your knowledge.
@@ -4915,6 +4989,14 @@ ${ISOLATED_WORLD_HINT}` };
         return { ...result, result: `${result.result}
 ${MISSING_TOP_LEVEL_DATA_HINT}` };
       }
+      if (result.result === UNRESOLVED_REMOTE_OBJECT_ERROR) {
+        return { ...result, result: `${result.result}
+${UNRESOLVED_REMOTE_OBJECT_HINT}` };
+      }
+      if (isV2Architecture && result.result.includes(CSS_STYLE_DECLARATION_PLACEHOLDER)) {
+        return { ...result, result: `${result.result}
+${CSS_STYLE_DECLARATION_V2_HINT}` };
+      }
     }
     return result;
   }
@@ -4928,7 +5010,7 @@ __export(GetCookieValues_exports, {
 });
 import * as Host3 from "../../core/host/host.js";
 import * as i18n5 from "../../core/i18n/i18n.js";
-import * as SDK7 from "../../core/sdk/sdk.js";
+import * as SDK8 from "../../core/sdk/sdk.js";
 
 // ../../front_end/models/ai_assistance/tools/CookieUtils.ts
 var CookieUtils_exports = {};
@@ -4936,7 +5018,7 @@ __export(CookieUtils_exports, {
   getCookiesForOrigin: () => getCookiesForOrigin,
   resolveAllowedTargetOrigins: () => resolveAllowedTargetOrigins
 });
-import * as SDK6 from "../../core/sdk/sdk.js";
+import * as SDK7 from "../../core/sdk/sdk.js";
 
 // ../../front_end/models/ai_assistance/tools/DOMStorageUtils.ts
 var DOMStorageUtils_exports = {};
@@ -4945,17 +5027,17 @@ __export(DOMStorageUtils_exports, {
   calculateDOMStoragesUsage: () => calculateDOMStoragesUsage,
   resolveDOMStorages: () => resolveDOMStorages
 });
-import * as SDK5 from "../../core/sdk/sdk.js";
+import * as SDK6 from "../../core/sdk/sdk.js";
 var MAX_TARGET_ORIGINS = 100;
 function resolveDOMStorages(origin, type, targetManager, primaryPageTarget, storageKey) {
   const resolvedStorages = [];
   const seenStorageKeys = /* @__PURE__ */ new Set();
   const isLocalStorage = type === "localStorage";
-  const targetOrigin = SDK5.SecurityOrigin.SecurityOrigin.create(origin);
+  const targetOrigin = SDK6.SecurityOrigin.SecurityOrigin.create(origin);
   if (targetOrigin.isOpaque()) {
     return [];
   }
-  const domStorageModels = targetManager.models(SDK5.DOMStorageModel.DOMStorageModel);
+  const domStorageModels = targetManager.models(SDK6.DOMStorageModel.DOMStorageModel);
   for (const domStorageModel of domStorageModels) {
     if (domStorageModel.target().outermostTarget() !== primaryPageTarget) {
       continue;
@@ -4973,8 +5055,8 @@ function resolveDOMStorages(origin, type, targetManager, primaryPageTarget, stor
       if (storageKey && storageKey !== currentStorageKey) {
         continue;
       }
-      const parsedKey = SDK5.StorageKeyManager.parseStorageKey(currentStorageKey);
-      const parsedOrigin = SDK5.SecurityOrigin.SecurityOrigin.create(parsedKey.origin);
+      const parsedKey = SDK6.StorageKeyManager.parseStorageKey(currentStorageKey);
+      const parsedOrigin = SDK6.SecurityOrigin.SecurityOrigin.create(parsedKey.origin);
       if (parsedOrigin.isSameOriginWith(targetOrigin)) {
         resolvedStorages.push(storage);
       }
@@ -5011,7 +5093,7 @@ function resolveAllowedTargetOrigins(requestedOrigins, context, targetManager) {
   if (!isOriginAllowedByLock(originLock, pageOrigin)) {
     return { error: "Page origin does not match allowed origin." };
   }
-  const candidateOrigins = Array.isArray(requestedOrigins) && requestedOrigins.length > 0 ? requestedOrigins.map((origin) => SDK6.SecurityOrigin.SecurityOrigin.create(origin)) : [establishedOrigin];
+  const candidateOrigins = Array.isArray(requestedOrigins) && requestedOrigins.length > 0 ? requestedOrigins.map((origin) => SDK7.SecurityOrigin.SecurityOrigin.create(origin)) : [establishedOrigin];
   const validOrigins = candidateOrigins.filter((origin) => isOriginAllowedByLock(originLock, origin)).map((origin) => origin.siteId());
   const targetOrigins = Array.from(new Set(validOrigins)).slice(0, MAX_TARGET_ORIGINS);
   if (targetOrigins.length === 0) {
@@ -5020,13 +5102,13 @@ function resolveAllowedTargetOrigins(requestedOrigins, context, targetManager) {
   return { targetOrigins, primaryPageTarget };
 }
 async function getCookiesForOrigin(origin, primaryPageTarget) {
-  const targetOrigin = SDK6.SecurityOrigin.SecurityOrigin.create(origin);
-  const frame = SDK6.ResourceTreeModel.ResourceTreeModel.frameForOrigin(primaryPageTarget, targetOrigin);
+  const targetOrigin = SDK7.SecurityOrigin.SecurityOrigin.create(origin);
+  const frame = SDK7.ResourceTreeModel.ResourceTreeModel.frameForOrigin(primaryPageTarget, targetOrigin);
   if (!frame) {
     return { error: `Frame not found or origin disallowed for ${origin}` };
   }
   const target = frame.resourceTreeModel().target();
-  const cookieModel = target.model(SDK6.CookieModel.CookieModel);
+  const cookieModel = target.model(SDK7.CookieModel.CookieModel);
   if (!cookieModel) {
     return { error: `Cookie model not found for ${origin}` };
   }
@@ -5078,7 +5160,7 @@ var GetCookieValuesTool = class {
     if (!args || !Array.isArray(args.cookieNames) || args.cookieNames.length === 0) {
       return { error: "No cookie names provided." };
     }
-    const targetManager = SDK7.TargetManager.TargetManager.instance();
+    const targetManager = SDK8.TargetManager.TargetManager.instance();
     const targetOriginsResult = resolveAllowedTargetOrigins(args?.origins, context, targetManager);
     if ("error" in targetOriginsResult) {
       return { error: targetOriginsResult.error };
@@ -5567,7 +5649,7 @@ __export(GetElementAccessibilityDetails_exports, {
 });
 import * as Host5 from "../../core/host/host.js";
 import * as i18n9 from "../../core/i18n/i18n.js";
-import * as SDK8 from "../../core/sdk/sdk.js";
+import * as SDK9 from "../../core/sdk/sdk.js";
 var GetElementAccessibilityDetailsTool = class {
   name = "getElementAccessibilityDetails" /* GET_ELEMENT_ACCESSIBILITY_DETAILS */;
   permissionPrompt = "never" /* NEVER */;
@@ -5608,7 +5690,7 @@ var GetElementAccessibilityDetailsTool = class {
     if (!target) {
       return { error: "Error: Inspected target not found." };
     }
-    const deferredNode = new SDK8.DOMModel.DeferredDOMNode(target, params.element);
+    const deferredNode = new SDK9.DOMModel.DeferredDOMNode(target, params.element);
     const resolved = await deferredNode.resolvePromise();
     if (!resolved) {
       return { error: "Error: Could not resolve element by ID." };
@@ -5616,7 +5698,7 @@ var GetElementAccessibilityDetailsTool = class {
     if (!isOriginAllowedByLock(context.getOriginLock(), resolved.securityOrigin())) {
       return { error: "Error: Node does not belong to the current origin." };
     }
-    const axModel = resolved.domModel().target().model(SDK8.AccessibilityModel.AccessibilityModel);
+    const axModel = resolved.domModel().target().model(SDK9.AccessibilityModel.AccessibilityModel);
     if (!axModel) {
       return { error: "Error: Accessibility model not found." };
     }
@@ -5663,7 +5745,7 @@ __export(GetInsightDetails_exports, {
 });
 import * as Host6 from "../../core/host/host.js";
 import * as i18n11 from "../../core/i18n/i18n.js";
-import * as SDK10 from "../../core/sdk/sdk.js";
+import * as SDK11 from "../../core/sdk/sdk.js";
 import * as TextUtils2 from "../../core/text_utils/text_utils.js";
 import * as AiUtils3 from "../ai-utils/ai-utils.js";
 import * as Logs2 from "../logs/logs.js";
@@ -5825,7 +5907,7 @@ __export(NetworkRequestFormatter_exports, {
   formatRequestInitiatorChain: () => formatRequestInitiatorChain,
   sanitizeHeaders: () => sanitizeHeaders
 });
-import * as SDK9 from "../../core/sdk/sdk.js";
+import * as SDK10 from "../../core/sdk/sdk.js";
 import * as TextUtils from "../../core/text_utils/text_utils.js";
 import * as Logs from "../logs/logs.js";
 import * as NetworkTimeCalculator from "../network_time_calculator/network_time_calculator.js";
@@ -5861,7 +5943,7 @@ var NetworkRequestFormatter = class _NetworkRequestFormatter {
    * @returns The evaluated `ResponseAccessMode`.
    */
   responseAccessMode() {
-    return SDK9.NetworkRequestAccess.evaluateResponseAccessMode(this.#request, this.#accessingSecurityOrigin);
+    return SDK10.NetworkRequestAccess.evaluateResponseAccessMode(this.#request, this.#accessingSecurityOrigin);
   }
   static allowHeader(headerName) {
     return allowedHeaders.has(headerName.toLowerCase().trim());
@@ -5965,7 +6047,7 @@ ${dataAsText}`;
    */
   formatResponseHeaders() {
     const accessMode = this.responseAccessMode();
-    const headers = SDK9.NetworkRequestAccess.getFilterableResponseHeaders(this.#request, accessMode);
+    const headers = SDK10.NetworkRequestAccess.getFilterableResponseHeaders(this.#request, accessMode);
     return _NetworkRequestFormatter.formatHeaders("Response headers:", headers);
   }
   /**
@@ -5975,8 +6057,8 @@ ${dataAsText}`;
    * security origin is forbidden by the Same-Origin Policy from reading it.
    */
   async formatResponseBody() {
-    if (this.responseAccessMode() === SDK9.NetworkRequestAccess.ResponseAccessMode.OPAQUE_CROSS_ORIGIN) {
-      return SDK9.NetworkRequestAccess.REDACTED_RESPONSE_BODY;
+    if (this.responseAccessMode() === SDK10.NetworkRequestAccess.ResponseAccessMode.OPAQUE_CROSS_ORIGIN) {
+      return SDK10.NetworkRequestAccess.REDACTED_RESPONSE_BODY;
     }
     return await _NetworkRequestFormatter.formatBody("Response body:", this.#request, MAX_BODY_SIZE);
   }
@@ -8229,7 +8311,7 @@ Polyfills and transforms enable older browsers to use new JavaScript features. H
 var { debugLog } = AiUtils3.Debug;
 var lockedString5 = i18n11.i18n.lockedString;
 async function getNetworkRequestImageData(target, lcpRequest, networkLog = Logs2.NetworkLog.NetworkLog.instance()) {
-  const networkManager = target?.model(SDK10.NetworkManager.NetworkManager);
+  const networkManager = target?.model(SDK11.NetworkManager.NetworkManager);
   if (!target || !networkManager) {
     return void 0;
   }
@@ -8285,7 +8367,7 @@ var GetInsightDetailsTool = class {
       if (!nodeId) {
         return null;
       }
-      const domModel = target?.model(SDK10.DOMModel.DOMModel);
+      const domModel = target?.model(SDK11.DOMModel.DOMModel);
       if (!domModel) {
         return null;
       }
@@ -8513,7 +8595,8 @@ var GetNetworkRequestDetailsTool = class {
 // ../../front_end/models/ai_assistance/tools/GetSourceContent.ts
 var GetSourceContent_exports = {};
 __export(GetSourceContent_exports, {
-  GetSourceContentTool: () => GetSourceContentTool
+  GetSourceContentTool: () => GetSourceContentTool,
+  formatSourceLoadError: () => formatSourceLoadError
 });
 import * as Host10 from "../../core/host/host.js";
 import * as i18n17 from "../../core/i18n/i18n.js";
@@ -8607,7 +8690,7 @@ __export(ListSources_exports, {
 });
 import * as Host9 from "../../core/host/host.js";
 import * as i18n15 from "../../core/i18n/i18n.js";
-import * as Platform5 from "../../core/platform/platform.js";
+import * as Platform6 from "../../core/platform/platform.js";
 import * as Workspace3 from "../workspace/workspace.js";
 var UIStringsNotTranslate3 = {
   listingSources: "Listing workspace sources"
@@ -8725,7 +8808,12 @@ var ListSourcesTool = class _ListSourcesTool {
     if (omittedBinaryCount > 0) {
       lines.push(`(Omitted ${omittedBinaryCount} binary image/font/media/wasm files; load the network skill and call listNetworkRequests to inspect binary asset URLs.)`);
     }
-    return { result: lines.join("\n") };
+    const result = lines.join("\n");
+    if (files.length === 0) {
+      return { result };
+    }
+    const widget = files.length === 1 ? { name: "SOURCE_FILE", data: { uiSourceCode: files[0] } } : { name: "SOURCE_FILES_LIST", data: { uiSourceCodes: files } };
+    return { result, widgets: [widget] };
   }
 };
 function formatSourceName(file, establishedOrigin) {
@@ -8741,7 +8829,7 @@ function formatSourceName(file, establishedOrigin) {
 }
 function isReadableSource(uiSourceCode) {
   const mimeType = uiSourceCode.mimeType();
-  return mimeType ? Platform5.MimeType.isTextType(mimeType) : uiSourceCode.contentType().isTextType();
+  return mimeType ? Platform6.MimeType.isTextType(mimeType) : uiSourceCode.contentType().isTextType();
 }
 
 // ../../front_end/models/ai_assistance/tools/GetSourceContent.ts
@@ -8750,6 +8838,16 @@ var UIStringsNotTranslate4 = {
 };
 var lockedString8 = i18n17.i18n.lockedString;
 var offsetFormatter = new Intl.NumberFormat("en-US");
+var RESOURCE_NOT_CACHED_PATTERN = /resource was not cached/i;
+var RESOURCE_NOT_CACHED_HINT = "Do not retry this file ID; DevTools did not capture its content (for example, because DevTools was opened after the page loaded). If its raw source is needed, ask the user to reload the page with DevTools open and try again.";
+function formatSourceLoadError(error) {
+  const message = `Failed to load file content: ${error}`;
+  if (RESOURCE_NOT_CACHED_PATTERN.test(error)) {
+    return `${message}
+${RESOURCE_NOT_CACHED_HINT}`;
+  }
+  return message;
+}
 function titleFromArgs(args) {
   const fileName = ListSourcesTool.idToUiSourceCode.get(args.id)?.displayName();
   if (!fileName) {
@@ -8799,7 +8897,7 @@ var GetSourceContentTool = class {
     const contentData = await file.requestContentData();
     if (TextUtils3.ContentData.ContentData.isError(contentData)) {
       return {
-        error: `Failed to load file content: ${contentData.error}`
+        error: formatSourceLoadError(contentData.error)
       };
     }
     const offset = args.offset ?? 0;
@@ -8814,7 +8912,8 @@ var GetSourceContentTool = class {
     return {
       result: {
         content: formatter.formatFile({ offset })
-      }
+      },
+      widgets: [{ name: "SOURCE_FILE", data: { uiSourceCode: file } }]
     };
   }
 };
@@ -8826,7 +8925,7 @@ __export(GetStorageBreakdown_exports, {
 });
 import * as Host11 from "../../core/host/host.js";
 import * as i18n19 from "../../core/i18n/i18n.js";
-import * as SDK11 from "../../core/sdk/sdk.js";
+import * as SDK12 from "../../core/sdk/sdk.js";
 var lockedString9 = i18n19.i18n.lockedString;
 var GetStorageBreakdownTool = class {
   name = "getStorageBreakdown" /* GET_STORAGE_BREAKDOWN */;
@@ -8846,14 +8945,14 @@ var GetStorageBreakdownTool = class {
     };
   }
   async handler(_args, context) {
-    const targetManager = SDK11.TargetManager.TargetManager.instance();
+    const targetManager = SDK12.TargetManager.TargetManager.instance();
     const targetResolution = resolveAllowedTargetOrigins(void 0, context, targetManager);
     if ("error" in targetResolution) {
       return { error: targetResolution.error };
     }
     const { targetOrigins, primaryPageTarget } = targetResolution;
     const pageOrigin = targetOrigins[0];
-    const mainStorageKey = primaryPageTarget.model(SDK11.StorageKeyManager.StorageKeyManager)?.mainStorageKey() || void 0;
+    const mainStorageKey = primaryPageTarget.model(SDK12.StorageKeyManager.StorageKeyManager)?.mainStorageKey() || void 0;
     const localStorages = resolveDOMStorages(pageOrigin, "localStorage", targetManager, primaryPageTarget, mainStorageKey);
     const sessionStorages = resolveDOMStorages(pageOrigin, "sessionStorage", targetManager, primaryPageTarget, mainStorageKey);
     const [response, localStorageBytes, sessionStorageBytes, cookieResult] = await Promise.all([
@@ -8914,8 +9013,8 @@ __export(GetStorageValues_exports, {
 });
 import * as Host12 from "../../core/host/host.js";
 import * as i18n21 from "../../core/i18n/i18n.js";
-import * as Platform6 from "../../core/platform/platform.js";
-import * as SDK12 from "../../core/sdk/sdk.js";
+import * as Platform7 from "../../core/platform/platform.js";
+import * as SDK13 from "../../core/sdk/sdk.js";
 var lockedString10 = i18n21.i18n.lockedString;
 var MAX_NUM_CHAR_LENGTH2 = 1e4;
 var GetStorageValuesTool = class {
@@ -8965,7 +9064,7 @@ var GetStorageValuesTool = class {
         title = lockedString10("Reading session storage values");
         break;
       default:
-        Platform6.TypeScriptUtilities.assertNever(args.type, `Unknown storage type: ${args.type}`);
+        Platform7.TypeScriptUtilities.assertNever(args.type, `Unknown storage type: ${args.type}`);
     }
     return {
       title,
@@ -8974,7 +9073,7 @@ var GetStorageValuesTool = class {
   }
   async handler(args, context, options) {
     context.disableLogging();
-    const targetManager = SDK12.TargetManager.TargetManager.instance();
+    const targetManager = SDK13.TargetManager.TargetManager.instance();
     const targetOriginsResult = resolveAllowedTargetOrigins(args.origins, context, targetManager);
     if ("error" in targetOriginsResult) {
       return { error: targetOriginsResult.error };
@@ -9040,7 +9139,7 @@ __export(GetStyles_exports, {
   GetStylesTool: () => GetStylesTool
 });
 import * as Host13 from "../../core/host/host.js";
-import * as SDK13 from "../../core/sdk/sdk.js";
+import * as SDK14 from "../../core/sdk/sdk.js";
 var GetStylesTool = class {
   name = "getStyles" /* GET_STYLES */;
   permissionPrompt = "never" /* NEVER */;
@@ -9105,7 +9204,7 @@ var GetStylesTool = class {
     const widgets = [];
     const result = {};
     for (const uid of params.elements) {
-      const node = new SDK13.DOMModel.DeferredDOMNode(target, uid);
+      const node = new SDK14.DOMModel.DeferredDOMNode(target, uid);
       const resolved = await node.resolvePromise();
       if (!resolved) {
         return { error: "Error: Could not find the element with uid=" + uid };
@@ -9149,7 +9248,7 @@ var GetStylesTool = class {
    * separate property sets for computed-style lookups and authored-rule matching.
    */
   #resolveStyleProperties(styleProperties) {
-    const cssMetadata = SDK13.CSSMetadata.cssMetadata();
+    const cssMetadata = SDK14.CSSMetadata.cssMetadata();
     const expandedProperties = /* @__PURE__ */ new Set();
     for (const rawProperty of styleProperties) {
       const trimmed = rawProperty.trim();
@@ -9191,7 +9290,7 @@ var GetStylesTool = class {
         if (property.implicit && !property.value) {
           continue;
         }
-        if (matchedStyles.propertyState(property) === SDK13.CSSMatchedStyles.PropertyState.ACTIVE) {
+        if (matchedStyles.propertyState(property) === SDK14.CSSMatchedStyles.PropertyState.ACTIVE) {
           authored[property.name] = property.value;
         }
       }
@@ -9502,7 +9601,7 @@ __export(GetTraceResourceContent_exports, {
 import * as Host18 from "../../core/host/host.js";
 import * as i18n31 from "../../core/i18n/i18n.js";
 import * as Root3 from "../../core/root/root.js";
-import * as SDK14 from "../../core/sdk/sdk.js";
+import * as SDK15 from "../../core/sdk/sdk.js";
 import * as TextUtils4 from "../../core/text_utils/text_utils.js";
 var UIStringsNotTranslate9 = {
   lookingAtResourceContent: "Looking at resource content"
@@ -9557,8 +9656,8 @@ var GetTraceResourceContentTool = class {
       const isTraceApp = Root3.Runtime.Runtime.isTraceApp();
       if (target || isTraceApp) {
         const targetManager = target?.targetManager() ?? // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-        SDK14.TargetManager.TargetManager.instance();
-        const resource = SDK14.ResourceTreeModel.ResourceTreeModel.resourceForURL(targetManager, url);
+        SDK15.TargetManager.TargetManager.instance();
+        const resource = SDK15.ResourceTreeModel.ResourceTreeModel.resourceForURL(targetManager, url);
         if (!resource) {
           return { error: "Resource not found" };
         }
@@ -9594,7 +9693,7 @@ __export(ListCookies_exports, {
 });
 import * as Host19 from "../../core/host/host.js";
 import * as i18n33 from "../../core/i18n/i18n.js";
-import * as SDK15 from "../../core/sdk/sdk.js";
+import * as SDK16 from "../../core/sdk/sdk.js";
 var lockedString16 = i18n33.i18n.lockedString;
 var ListCookiesTool = class {
   name = "listCookies" /* LIST_COOKIES */;
@@ -9623,7 +9722,7 @@ var ListCookiesTool = class {
   }
   async handler(args, context) {
     context.disableLogging();
-    const targetManager = SDK15.TargetManager.TargetManager.instance();
+    const targetManager = SDK16.TargetManager.TargetManager.instance();
     const targetOriginsResult = resolveAllowedTargetOrigins(args?.origins, context, targetManager);
     if ("error" in targetOriginsResult) {
       return { error: targetOriginsResult.error };
@@ -9652,18 +9751,56 @@ __export(ListNetworkRequests_exports, {
 import * as Common4 from "../../core/common/common.js";
 import * as Host20 from "../../core/host/host.js";
 import * as i18n35 from "../../core/i18n/i18n.js";
-import * as Platform7 from "../../core/platform/platform.js";
-import * as SDK16 from "../../core/sdk/sdk.js";
+import * as Platform8 from "../../core/platform/platform.js";
+import * as SDK17 from "../../core/sdk/sdk.js";
 import * as Logs4 from "../logs/logs.js";
 var UIStringsNotTranslate10 = {
   listingNetworkRequests: "Listing network requests"
 };
 var lockedString17 = i18n35.i18n.lockedString;
+var VALID_RESOURCE_TYPES = new Set(
+  Object.values(Common4.ResourceType.resourceTypes).filter((type) => !type.isFromSourceMap()).map((type) => type.name())
+);
+var ASCII_CONTROL_CHARS_REGEX = /[\x00-\x1f\x7f]+/g;
+function parseResourceTypes(rawTypes) {
+  if (rawTypes === void 0 || rawTypes === null) {
+    return { types: null };
+  }
+  if (!Array.isArray(rawTypes)) {
+    return {
+      error: `Invalid resourceTypes: expected an array of strings. Valid values: ${Array.from(VALID_RESOURCE_TYPES).join(", ")}.`
+    };
+  }
+  if (rawTypes.length === 0) {
+    return { types: null };
+  }
+  const types = /* @__PURE__ */ new Set();
+  const invalid = /* @__PURE__ */ new Set();
+  for (const raw of rawTypes) {
+    if (typeof raw !== "string") {
+      invalid.add(JSON.stringify(raw) ?? String(raw));
+      continue;
+    }
+    const normalized = raw.trim().toLowerCase();
+    if (VALID_RESOURCE_TYPES.has(normalized)) {
+      types.add(normalized);
+    } else {
+      const displayToken = normalized === "" || raw.search(ASCII_CONTROL_CHARS_REGEX) !== -1 ? JSON.stringify(raw) : raw;
+      invalid.add(displayToken);
+    }
+  }
+  if (invalid.size > 0) {
+    return {
+      error: `Invalid resourceTypes: ${Array.from(invalid).join(", ")}. Valid values: ${Array.from(VALID_RESOURCE_TYPES).join(", ")}.`
+    };
+  }
+  return { types };
+}
 function resolveBaseOrigin(establishedOrigin, requestsToShow) {
   if (establishedOrigin.isFile()) {
     return "";
   }
-  for (const prefix of SDK16.SecurityOrigin.IMPORTED_ORIGIN_PREFIXES) {
+  for (const prefix of SDK17.SecurityOrigin.IMPORTED_ORIGIN_PREFIXES) {
     if (establishedOrigin.siteId().startsWith(prefix)) {
       return Common4.ParsedURL.ParsedURL.extractOrigin(requestsToShow[0].documentURL).toLowerCase();
     }
@@ -9681,7 +9818,7 @@ function formatRequestUrl(rawUrl, baseOrigin) {
     if (commaIndex !== -1 && commaIndex < 60) {
       truncated = cleanUrl.slice(0, commaIndex + 1);
     } else {
-      truncated = Platform7.StringUtilities.truncateToCodeUnitLength(cleanUrl, 60);
+      truncated = Platform8.StringUtilities.truncateToCodeUnitLength(cleanUrl, 60);
     }
     return truncated + "...<truncated>";
   }
@@ -9699,10 +9836,10 @@ function formatRequestUrl(rawUrl, baseOrigin) {
   const pathPart = queryOrFragmentIndex === -1 ? cleanUrl : cleanUrl.slice(0, queryOrFragmentIndex);
   const suffixPart = queryOrFragmentIndex === -1 ? "" : cleanUrl.slice(queryOrFragmentIndex);
   if (pathPart.length > 300) {
-    return Platform7.StringUtilities.truncateToCodeUnitLength(pathPart, 300) + "...<truncated>";
+    return Platform8.StringUtilities.truncateToCodeUnitLength(pathPart, 300) + "...<truncated>";
   }
   if (suffixPart.length > 100) {
-    return pathPart + Platform7.StringUtilities.truncateToCodeUnitLength(suffixPart, 100) + "...<truncated>";
+    return pathPart + Platform8.StringUtilities.truncateToCodeUnitLength(suffixPart, 100) + "...<truncated>";
   }
   return cleanUrl;
 }
@@ -9722,13 +9859,33 @@ function formatRequestDuration(request) {
     case "pending":
       return "pending";
     default:
-      Platform7.assertNever(state, "Unknown RequestDurationState type");
+      Platform8.assertNever(state, "Unknown RequestDurationState type");
   }
+}
+function normalizeDisplayResourceTypes(rawResourceTypes) {
+  if (!Array.isArray(rawResourceTypes)) {
+    return [];
+  }
+  const rawTypes = rawResourceTypes;
+  const typesSet = /* @__PURE__ */ new Set();
+  for (const rawType of rawTypes) {
+    if (typeof rawType !== "string") {
+      continue;
+    }
+    const normalized = rawType.replace(ASCII_CONTROL_CHARS_REGEX, "").trim().toLowerCase();
+    if (normalized !== "") {
+      typesSet.add(normalized);
+    }
+  }
+  return Array.from(typesSet);
+}
+function formatUnmatchedTypeCounts(counts) {
+  return Array.from(counts.entries()).sort(([nameA, countA], [nameB, countB]) => countB - countA || Platform8.StringUtilities.compare(nameA, nameB)).map(([name, count]) => `${name} (${count})`).join(", ");
 }
 var ListNetworkRequestsTool = class {
   name = "listNetworkRequests" /* LIST_NETWORK_REQUESTS */;
   permissionPrompt = "never" /* NEVER */;
-  description = "Returns a compact semicolon-delimited table of requests initiated by the conversation's established origin, including request ID, URL, HTTP status code, duration, and transfer size.";
+  description = "Returns a compact semicolon-delimited table of requests initiated by the conversation's established origin, including request ID, resource type, URL, HTTP status code, duration, and transfer size. Optionally filters the returned requests by resourceTypes.";
   #networkLog;
   constructor(networkLog) {
     this.#networkLog = networkLog;
@@ -9736,38 +9893,74 @@ var ListNetworkRequestsTool = class {
   parameters = {
     type: Host20.AidaClient.ParametersTypes.OBJECT,
     description: "",
-    nullable: true,
+    nullable: false,
     required: [],
-    properties: {}
+    properties: {
+      resourceTypes: {
+        type: Host20.AidaClient.ParametersTypes.ARRAY,
+        description: `Optional list of resource types to include (for example, ["fetch", "xhr"]). Omit or pass an empty array to return all requests. Valid values: ${Array.from(VALID_RESOURCE_TYPES).join(", ")}.`,
+        items: {
+          type: Host20.AidaClient.ParametersTypes.STRING,
+          description: "A network resource type name."
+        },
+        nullable: true
+      }
+    }
   };
-  displayInfoFromArgs() {
+  displayInfoFromArgs(args) {
+    const types = normalizeDisplayResourceTypes(args?.resourceTypes);
+    if (types.length === 0) {
+      return {
+        title: lockedString17(UIStringsNotTranslate10.listingNetworkRequests),
+        action: "listNetworkRequests()"
+      };
+    }
     return {
-      title: lockedString17(UIStringsNotTranslate10.listingNetworkRequests),
-      action: "listNetworkRequests()"
+      title: lockedString17(`${UIStringsNotTranslate10.listingNetworkRequests} (${types.join(", ")})`),
+      action: `listNetworkRequests({resourceTypes: ${JSON.stringify(types)}})`
     };
   }
   /**
    * Handles the request to list network requests.
-   * Returns a compact semicolon-delimited table of requests initiated by the conversation's established origin.
+   * Returns a compact semicolon-delimited table (including resource type) of requests initiated by
+   * the conversation's established origin, optionally filtered by `resourceTypes`.
    */
-  async handler(_params, context) {
+  async handler(params, context) {
     const originLock = context.getOriginLock();
     const originResult = resolveOriginFromLock(originLock);
     if ("error" in originResult) {
       return originResult;
     }
     const establishedOrigin = originResult.origin;
+    const parsedTypes = parseResourceTypes(params?.resourceTypes);
+    if ("error" in parsedTypes) {
+      return parsedTypes;
+    }
+    const typeFilter = parsedTypes.types;
     const networkLog = this.#networkLog ?? Logs4.NetworkLog.NetworkLog.instance();
     let hasCrossOriginRequest = false;
     const requestsToShow = [];
+    const unmatchedTypeCounts = /* @__PURE__ */ new Map();
     for (const request of networkLog.requests()) {
       if (!isOriginAllowedByLock(originLock, request.initiatorSecurityOrigin())) {
         hasCrossOriginRequest = true;
         continue;
       }
-      requestsToShow.push(request);
+      const typeName = request.resourceType().name();
+      if (!typeFilter || typeFilter.has(typeName)) {
+        requestsToShow.push(request);
+      } else {
+        unmatchedTypeCounts.set(typeName, (unmatchedTypeCounts.get(typeName) ?? 0) + 1);
+      }
     }
     if (requestsToShow.length === 0) {
+      if (typeFilter && unmatchedTypeCounts.size > 0) {
+        return {
+          result: `No network requests matched resourceTypes [${Array.from(typeFilter).join(", ")}]. Recorded types for this origin: ${formatUnmatchedTypeCounts(
+            unmatchedTypeCounts
+          )}. Omit resourceTypes or filter by one of the recorded types to inspect them.`
+        };
+      }
       if (hasCrossOriginRequest) {
         return {
           error: `No requests showing with origin ${establishedOrigin.siteId()}. This conversation is locked to ${establishedOrigin.siteId()} (for example from a selected cross-origin file in Sources or an earlier page). Ask the user to start a new chat and remove the cross-origin file from context (or select a resource from the current page first).`
@@ -9778,13 +9971,14 @@ var ListNetworkRequestsTool = class {
       };
     }
     const baseOrigin = resolveBaseOrigin(establishedOrigin, requestsToShow);
-    const HEADER = "id;url;status;duration;size";
+    const HEADER = "id;type;url;status;duration;size";
     const lines = baseOrigin ? [`origin: ${baseOrigin} (omitted from same-origin /... URLs)`, HEADER] : [HEADER];
     for (const request of requestsToShow) {
       const id = request.requestId().replace(/[\r\n]+/g, "");
+      const type = request.resourceType().name();
       const url = formatRequestUrl(request.url(), baseOrigin);
       const duration = formatRequestDuration(request);
-      lines.push(`${id};${url};${request.statusCode};${duration};${formatBytesToKb(request.transferSize)}`);
+      lines.push(`${id};${type};${url};${request.statusCode};${duration};${formatBytesToKb(request.transferSize)}`);
     }
     return {
       result: lines.join("\n"),
@@ -9805,7 +9999,7 @@ __export(ListPageOrigins_exports, {
 });
 import * as Host21 from "../../core/host/host.js";
 import * as i18n37 from "../../core/i18n/i18n.js";
-import * as SDK17 from "../../core/sdk/sdk.js";
+import * as SDK18 from "../../core/sdk/sdk.js";
 var lockedString18 = i18n37.i18n.lockedString;
 var ListPageOriginsTool = class {
   name = "listPageOrigins" /* LIST_PAGE_ORIGINS */;
@@ -9834,19 +10028,19 @@ var ListPageOriginsTool = class {
    *    so we check `frame.securityOrigin` directly instead of the frame's target origin.
    */
   async handler(_args, context) {
-    const targetManager = SDK17.TargetManager.TargetManager.instance();
+    const targetManager = SDK18.TargetManager.TargetManager.instance();
     const primaryPageTarget = targetManager.primaryPageTarget();
     const originLock = context.getOriginLock();
     const originResult = resolveOriginFromLock(originLock);
     if ("error" in originResult) {
       return originResult;
     }
-    const pageOrigin = primaryPageTarget ? SDK17.SecurityOrigin.SecurityOrigin.create(primaryPageTarget.inspectedURL()) : null;
+    const pageOrigin = primaryPageTarget ? SDK18.SecurityOrigin.SecurityOrigin.create(primaryPageTarget.inspectedURL()) : null;
     if (!pageOrigin || !isOriginAllowedByLock(originLock, pageOrigin)) {
       return { error: "No origin available or not allowed." };
     }
     const origins = [];
-    for (const frame of SDK17.ResourceTreeModel.ResourceTreeModel.frames(targetManager)) {
+    for (const frame of SDK18.ResourceTreeModel.ResourceTreeModel.frames(targetManager)) {
       if (frame.resourceTreeModel().target().outermostTarget() !== primaryPageTarget) {
         continue;
       }
@@ -9869,8 +10063,8 @@ __export(ListStorageKeys_exports, {
 });
 import * as Host22 from "../../core/host/host.js";
 import * as i18n39 from "../../core/i18n/i18n.js";
-import * as Platform8 from "../../core/platform/platform.js";
-import * as SDK18 from "../../core/sdk/sdk.js";
+import * as Platform9 from "../../core/platform/platform.js";
+import * as SDK19 from "../../core/sdk/sdk.js";
 var lockedString19 = i18n39.i18n.lockedString;
 var ListStorageKeysTool = class {
   name = "listStorageKeys" /* LIST_STORAGE_KEYS */;
@@ -9911,7 +10105,7 @@ var ListStorageKeysTool = class {
         title = lockedString19("Reading session storage keys");
         break;
       default:
-        Platform8.TypeScriptUtilities.assertNever(args.type, `Unknown storage type: ${args.type}`);
+        Platform9.TypeScriptUtilities.assertNever(args.type, `Unknown storage type: ${args.type}`);
     }
     return {
       title,
@@ -9920,7 +10114,7 @@ var ListStorageKeysTool = class {
   }
   async handler(args, context) {
     context.disableLogging();
-    const targetManager = SDK18.TargetManager.TargetManager.instance();
+    const targetManager = SDK19.TargetManager.TargetManager.instance();
     const targetOriginsResult = resolveAllowedTargetOrigins(args.origins, context, targetManager);
     if ("error" in targetOriginsResult) {
       return { error: targetOriginsResult.error };
@@ -9957,14 +10151,14 @@ __export(RecordPerformanceTrace_exports, {
 });
 import * as Host24 from "../../core/host/host.js";
 import * as i18n41 from "../../core/i18n/i18n.js";
-import * as SDK21 from "../../core/sdk/sdk.js";
+import * as SDK22 from "../../core/sdk/sdk.js";
 
 // ../../front_end/models/ai_assistance/contexts/PerformanceTraceContext.ts
 var PerformanceTraceContext_exports = {};
 __export(PerformanceTraceContext_exports, {
   PerformanceTraceContext: () => PerformanceTraceContext
 });
-import * as SDK20 from "../../core/sdk/sdk.js";
+import * as SDK21 from "../../core/sdk/sdk.js";
 import * as Tracing2 from "../../services/tracing/tracing.js";
 import * as Bindings2 from "../bindings/bindings.js";
 import * as SourceMapScopes from "../source_map_scopes/source_map_scopes.js";
@@ -9987,9 +10181,9 @@ __export(AiAgent_exports, {
   sanitizeSuggestionsList: () => sanitizeSuggestionsList
 });
 import * as Host23 from "../../core/host/host.js";
-import * as Platform9 from "../../core/platform/platform.js";
+import * as Platform10 from "../../core/platform/platform.js";
 import * as Root4 from "../../core/root/root.js";
-import * as SDK19 from "../../core/sdk/sdk.js";
+import * as SDK20 from "../../core/sdk/sdk.js";
 import * as AiUtils4 from "../ai-utils/ai-utils.js";
 var { debugLog: debugLog2, isDebugMode } = AiUtils4.Debug;
 var MAX_SUGGESTION_LENGTH = 200;
@@ -10147,7 +10341,7 @@ var AiAgent = class {
     this.confirmSideEffect = opts.confirmSideEffectForTest ?? (() => Promise.withResolvers());
     this.#history = opts.history ?? [];
     this.#allowedOrigin = opts.allowedOrigin;
-    this.#targetManager = opts.targetManager ?? SDK19.TargetManager.TargetManager.instance();
+    this.#targetManager = opts.targetManager ?? SDK20.TargetManager.TargetManager.instance();
     this.#alwaysAllowedTools = opts.alwaysAllowedTools;
   }
   async enhanceQuery(query) {
@@ -10820,7 +11014,7 @@ var AiAgent = class {
         responseTimestamp
       });
       try {
-        Platform9.HostRuntime.HOST_RUNTIME.getLocalStorage()?.setItem(
+        Platform10.HostRuntime.HOST_RUNTIME.getLocalStorage()?.setItem(
           "aiAssistanceStructuredLog",
           JSON.stringify(this.#structuredLog)
         );
@@ -11038,7 +11232,7 @@ function getPerformanceAgentFocusFromModel(model) {
 
 // ../../front_end/models/ai_assistance/contexts/PerformanceTraceContext.ts
 var PerformanceTraceContext = class _PerformanceTraceContext extends ConversationContext {
-  static fromParsedTrace(parsedTrace, targetManager = SDK20.TargetManager.TargetManager.instance(), freshRecordingTracker = Tracing2.FreshRecording.Tracker.instance(), debuggerWorkspaceBinding = (
+  static fromParsedTrace(parsedTrace, targetManager = SDK21.TargetManager.TargetManager.instance(), freshRecordingTracker = Tracing2.FreshRecording.Tracker.instance(), debuggerWorkspaceBinding = (
     // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
     Bindings2.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance()
   )) {
@@ -11049,7 +11243,7 @@ var PerformanceTraceContext = class _PerformanceTraceContext extends Conversatio
       debuggerWorkspaceBinding
     );
   }
-  static fromInsight(parsedTrace, insight, targetManager = SDK20.TargetManager.TargetManager.instance(), freshRecordingTracker = Tracing2.FreshRecording.Tracker.instance(), debuggerWorkspaceBinding = (
+  static fromInsight(parsedTrace, insight, targetManager = SDK21.TargetManager.TargetManager.instance(), freshRecordingTracker = Tracing2.FreshRecording.Tracker.instance(), debuggerWorkspaceBinding = (
     // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
     Bindings2.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance()
   )) {
@@ -11060,7 +11254,7 @@ var PerformanceTraceContext = class _PerformanceTraceContext extends Conversatio
       debuggerWorkspaceBinding
     );
   }
-  static fromCallTree(callTree, targetManager = SDK20.TargetManager.TargetManager.instance(), freshRecordingTracker = Tracing2.FreshRecording.Tracker.instance(), debuggerWorkspaceBinding = (
+  static fromCallTree(callTree, targetManager = SDK21.TargetManager.TargetManager.instance(), freshRecordingTracker = Tracing2.FreshRecording.Tracker.instance(), debuggerWorkspaceBinding = (
     // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
     Bindings2.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance()
   )) {
@@ -11077,7 +11271,7 @@ var PerformanceTraceContext = class _PerformanceTraceContext extends Conversatio
   #freshRecordingTracker;
   #debuggerWorkspaceBinding;
   #origin;
-  constructor(focus, targetManager = SDK20.TargetManager.TargetManager.instance(), freshRecordingTracker = Tracing2.FreshRecording.Tracker.instance(), debuggerWorkspaceBinding = (
+  constructor(focus, targetManager = SDK21.TargetManager.TargetManager.instance(), freshRecordingTracker = Tracing2.FreshRecording.Tracker.instance(), debuggerWorkspaceBinding = (
     // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
     Bindings2.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance()
   )) {
@@ -11136,7 +11330,7 @@ var PerformanceTraceContext = class _PerformanceTraceContext extends Conversatio
    * @returns `true` if the resource is same-origin with the trace and not a `file://` URL; otherwise `false`.
    */
   canAccessResource(url) {
-    return this.#canAccessOrigin(SDK20.SecurityOrigin.SecurityOrigin.create(url));
+    return this.#canAccessOrigin(SDK21.SecurityOrigin.SecurityOrigin.create(url));
   }
   /**
    * Checks whether the AI can resolve function source code at the specified URL.
@@ -11154,7 +11348,7 @@ var PerformanceTraceContext = class _PerformanceTraceContext extends Conversatio
     if (this.isImported() || traceOrigin.isOpaque() || traceOrigin.isFile()) {
       return false;
     }
-    if (SDK20.SecurityOrigin.SecurityOrigin.create(url).isFile()) {
+    if (SDK21.SecurityOrigin.SecurityOrigin.create(url).isFile()) {
       return false;
     }
     const target = this.#targetManager.primaryPageTarget();
@@ -11201,13 +11395,13 @@ var PerformanceTraceContext = class _PerformanceTraceContext extends Conversatio
   getOrigin() {
     if (!this.#origin) {
       if (this.#focus.parsedTrace.data.Meta.mainFrameIsOpaqueOrigin) {
-        this.#origin = SDK20.SecurityOrigin.SecurityOrigin.createUniqueOpaque();
+        this.#origin = SDK21.SecurityOrigin.SecurityOrigin.createUniqueOpaque();
       } else if (this.isImported()) {
-        this.#origin = SDK20.SecurityOrigin.SecurityOrigin.createForImportedTrace(
+        this.#origin = SDK21.SecurityOrigin.SecurityOrigin.createForImportedTrace(
           this.#focus.parsedTrace.data.Meta.mainFrameURL
         );
       } else {
-        this.#origin = SDK20.SecurityOrigin.SecurityOrigin.create(
+        this.#origin = SDK21.SecurityOrigin.SecurityOrigin.create(
           this.#focus.parsedTrace.data.Meta.mainFrameURL
         );
       }
@@ -11557,10 +11751,15 @@ var RecordPerformanceTraceTool = class {
     };
   }
   async handler(_params, capabilities) {
+    const targetResult = resolveLiveTargetForOriginLock(capabilities, "record a performance trace");
+    if ("error" in targetResult) {
+      return targetResult;
+    }
+    const { target } = targetResult;
     if (!capabilities.performanceRecordAndReload) {
       return { error: "Performance recording is not available." };
     }
-    if (capabilities.getTarget()?.model(SDK21.DebuggerModel.DebuggerModel)?.isPaused()) {
+    if (target.model(SDK22.DebuggerModel.DebuggerModel)?.isPaused()) {
       return {
         error: "Error: Cannot record a performance trace because JavaScript execution is paused on a breakpoint. Do not retry; ask the user to resume execution in the Sources panel first."
       };
@@ -11585,7 +11784,7 @@ __export(ResolveDevtoolsNodePath_exports, {
 });
 import * as Host25 from "../../core/host/host.js";
 import * as i18n43 from "../../core/i18n/i18n.js";
-import * as SDK22 from "../../core/sdk/sdk.js";
+import * as SDK23 from "../../core/sdk/sdk.js";
 var ResolveDevtoolsNodePathTool = class {
   name = "resolveDevtoolsNodePath" /* RESOLVE_DEVTOOLS_NODE_PATH */;
   permissionPrompt = "never" /* NEVER */;
@@ -11630,7 +11829,7 @@ var ResolveDevtoolsNodePathTool = class {
    */
   async handler(params, context) {
     const target = context.getTarget();
-    const domModel = target?.model(SDK22.DOMModel.DOMModel);
+    const domModel = target?.model(SDK23.DOMModel.DOMModel);
     if (!domModel) {
       return { error: "Error: Inspected target not found." };
     }
@@ -11670,8 +11869,8 @@ __export(RunLighthouse_exports, {
   RunLighthouseTool: () => RunLighthouseTool
 });
 import * as Host26 from "../../core/host/host.js";
-import * as SDK24 from "../../core/sdk/sdk.js";
-import * as LHModel from "../lighthouse/lighthouse.js";
+import * as SDK25 from "../../core/sdk/sdk.js";
+import * as LHModel2 from "../lighthouse/lighthouse.js";
 
 // ../../front_end/models/ai_assistance/contexts/LighthouseContext.ts
 var LighthouseContext_exports = {};
@@ -11679,16 +11878,20 @@ __export(LighthouseContext_exports, {
   LighthouseContext: () => LighthouseContext
 });
 import * as Root5 from "../../core/root/root.js";
-import * as SDK23 from "../../core/sdk/sdk.js";
+import * as SDK24 from "../../core/sdk/sdk.js";
+import * as LHModel from "../lighthouse/lighthouse.js";
 var LighthouseContext = class extends ConversationContext {
   // This context was previously named AccessibilityContext. The VE context
   // keeps its original value so that logged metrics stay comparable.
   jslogContext = "ai-context-accessibility";
   #lh;
+  #reportOriginTracker;
+  #origin;
   #cachedPayload = null;
-  constructor(report) {
+  constructor(report, reportOriginTracker = LHModel.ReportOriginTracker.ReportOriginTracker.instance()) {
     super();
     this.#lh = report;
+    this.#reportOriginTracker = reportOriginTracker;
   }
   #url() {
     return this.#lh.finalUrl ?? this.#lh.finalDisplayedUrl;
@@ -11696,13 +11899,56 @@ var LighthouseContext = class extends ConversationContext {
   /**
    * Returns the security origin of the audited page from the Lighthouse report.
    *
-   * Derives the origin from the report URL (`finalUrl` or `finalDisplayedUrl`).
-   * If the report does not contain a valid URL, returns a unique opaque origin.
+   * - Imported reports (`isImported: true`) isolate to `imported-lighthouse://${authority}`
+   *   (or a unique opaque origin when the URL is missing, invalid, or hostless).
+   * - Live reports require a browser-authoritative verified origin registered in
+   *   `ReportOriginTracker`, and every defined report URL field (`requestedUrl`,
+   *   `mainDocumentUrl`, `finalUrl`, `finalDisplayedUrl`) must resolve to a non-opaque
+   *   origin matching that verified origin (`requestedUrl` is additionally required in
+   *   `navigation` mode). Any missing provenance or mismatch fails closed with a cached
+   *   unique opaque origin.
    *
    * @returns The security origin of the audited page.
    */
   getOrigin() {
-    return SDK23.SecurityOrigin.SecurityOrigin.create(this.#url());
+    if (!this.#origin) {
+      this.#origin = this.#computeOrigin();
+    }
+    return this.#origin;
+  }
+  #computeOrigin() {
+    if (this.#lh.isImported) {
+      return SDK24.SecurityOrigin.SecurityOrigin.createForImportedLighthouse(this.#url());
+    }
+    const verifiedOrigin = this.#reportOriginTracker.getVerifiedOrigin(this.#lh);
+    if (!verifiedOrigin || verifiedOrigin.isOpaque()) {
+      return SDK24.SecurityOrigin.SecurityOrigin.createUniqueOpaque();
+    }
+    if (!this.#lh.finalDisplayedUrl) {
+      return SDK24.SecurityOrigin.SecurityOrigin.createUniqueOpaque();
+    }
+    if (this.#lh.gatherMode === "navigation" && !this.#lh.requestedUrl) {
+      return SDK24.SecurityOrigin.SecurityOrigin.createUniqueOpaque();
+    }
+    const reportUrls = [
+      this.#lh.requestedUrl,
+      this.#lh.mainDocumentUrl,
+      this.#lh.finalUrl,
+      this.#lh.finalDisplayedUrl
+    ];
+    for (const url of reportUrls) {
+      if (url === void 0) {
+        continue;
+      }
+      if (typeof url !== "string" || !url) {
+        return SDK24.SecurityOrigin.SecurityOrigin.createUniqueOpaque();
+      }
+      const urlOrigin = SDK24.SecurityOrigin.SecurityOrigin.create(url);
+      if (urlOrigin.isOpaque() || !verifiedOrigin.isSameOriginWith(urlOrigin)) {
+        return SDK24.SecurityOrigin.SecurityOrigin.createUniqueOpaque();
+      }
+    }
+    return verifiedOrigin;
   }
   getItem() {
     return this.#lh;
@@ -11802,14 +12048,19 @@ var RunLighthouseTool = class {
     };
   }
   async handler(params, context) {
-    if (context.getTarget()?.model(SDK24.DebuggerModel.DebuggerModel)?.isPaused()) {
+    const targetResult = resolveLiveTargetForOriginLock(context, "run Lighthouse");
+    if ("error" in targetResult) {
+      return targetResult;
+    }
+    const { target } = targetResult;
+    if (target.model(SDK25.DebuggerModel.DebuggerModel)?.isPaused()) {
       return {
         error: "Error: Cannot run Lighthouse because JavaScript execution is paused on a breakpoint. Do not retry; ask the user to resume execution in the Sources panel first."
       };
     }
     const mode = resolveMode(params);
     if (params.categoryId !== "all") {
-      const supportedModes = LHModel.RunTypes.CATEGORY_SUPPORTED_MODES[params.categoryId];
+      const supportedModes = LHModel2.RunTypes.CATEGORY_SUPPORTED_MODES[params.categoryId];
       if (!supportedModes?.includes(mode)) {
         return {
           error: `Error: Category "${params.categoryId}" does not support "${mode}" mode. Supported modes: ${supportedModes ? supportedModes.join(", ") : "none"}.`
@@ -11848,8 +12099,8 @@ __export(SearchInSources_exports, {
 });
 import * as Host27 from "../../core/host/host.js";
 import * as i18n45 from "../../core/i18n/i18n.js";
-import * as Platform10 from "../../core/platform/platform.js";
-import * as SDK25 from "../../core/sdk/sdk.js";
+import * as Platform11 from "../../core/platform/platform.js";
+import * as SDK26 from "../../core/sdk/sdk.js";
 import * as TextUtils5 from "../../core/text_utils/text_utils.js";
 import * as Bindings3 from "../bindings/bindings.js";
 var MAX_TOTAL_MATCHES = 50;
@@ -11903,7 +12154,7 @@ var SearchInSourcesTool = class {
         action
       };
     }
-    const shortQuery = Platform10.StringUtilities.trimEndWithMaxLength(args.query, TITLE_QUERY_MAX_LENGTH);
+    const shortQuery = Platform11.StringUtilities.trimEndWithMaxLength(args.query, TITLE_QUERY_MAX_LENGTH);
     const fileName = args.id !== void 0 && args.id !== null ? ListSourcesTool.idToUiSourceCode.get(args.id)?.displayName() : void 0;
     const title = fileName ? lockedString21(`Searching ${fileName} for "${shortQuery}"`) : lockedString21(`Searching sources for "${shortQuery}"`);
     return { title, action };
@@ -11961,14 +12212,14 @@ async function searchSingleSource(options) {
     case "interrupted":
       return fileResult.error;
     case "load-error":
-      return { error: `Failed to load file content: ${fileResult.error}` };
+      return { error: formatSourceLoadError(fileResult.error) };
     case "non-text":
       return { error: "File content is not text." };
     case "ok":
       break;
   }
   if (fileResult.matches.length === 0) {
-    return formatSearchOutput([]);
+    return formatSearchOutput([], []);
   }
   const selectedMatches = fileResult.matches.slice(0, MAX_TOTAL_MATCHES);
   const omitted = fileResult.matches.length - selectedMatches.length;
@@ -11977,6 +12228,7 @@ async function searchSingleSource(options) {
   ] : [];
   return formatSearchOutput(
     formatFileMatchLines(options.id, file, options.establishedOrigin, fileResult.workingCopy, selectedMatches),
+    [file],
     footerLines
   );
 }
@@ -11987,6 +12239,7 @@ async function searchWorkspaceSources(options) {
   }
   const { searchableFiles, skippedExternalSourceMapFiles } = partitionSearchableFiles(files);
   const matchLines = [];
+  const matchedFiles = [];
   let totalMatches = 0;
   let omittedByPerFileCap = 0;
   let omittedByTotalCap = 0;
@@ -12030,6 +12283,7 @@ async function searchWorkspaceSources(options) {
       if (id === null) {
         continue;
       }
+      matchedFiles.push(file);
       const perFileSelected = Math.min(fileResult.matches.length, MAX_MATCHES_PER_FILE);
       const limit = Math.min(perFileSelected, MAX_TOTAL_MATCHES - totalMatches);
       const selectedMatches = fileResult.matches.slice(0, limit);
@@ -12064,7 +12318,7 @@ async function searchWorkspaceSources(options) {
   if (skippedExternalSourceMapFiles > 0) {
     footerLines.push(`(Skipped ${skippedExternalSourceMapFiles} unloaded external source-map files; pass their id from listSources to search a specific file.)`);
   }
-  return formatSearchOutput(matchLines, footerLines);
+  return formatSearchOutput(matchLines, matchedFiles, footerLines);
 }
 async function searchFileContent(options) {
   if (!options.file.isDirty() && !options.file.contentLoaded()) {
@@ -12102,11 +12356,15 @@ function checkSearchInterrupted(context, signal) {
   const originResult = resolveOriginFromLock(context.getOriginLock());
   return "error" in originResult ? originResult : null;
 }
-function formatSearchOutput(matchLines, footerLines = []) {
+function formatSearchOutput(matchLines, matchedFiles, footerLines = []) {
   if (matchLines.length === 0) {
     return { result: ["No matches found.", ...footerLines].join("\n") };
   }
-  return { result: ["line;offset;preview", ...matchLines, ...footerLines].join("\n") };
+  const widget = matchedFiles.length === 1 ? { name: "SOURCE_FILE", data: { uiSourceCode: matchedFiles[0] } } : { name: "SOURCE_FILES_LIST", data: { uiSourceCodes: matchedFiles } };
+  return {
+    result: ["line;offset;preview", ...matchLines, ...footerLines].join("\n"),
+    widgets: [widget]
+  };
 }
 function isUnloadedExternalSourceMap(file) {
   if (file.isDirty() || file.contentLoaded()) {
@@ -12116,7 +12374,7 @@ function isUnloadedExternalSourceMap(file) {
   if (!(project instanceof Bindings3.ContentProviderBasedProject.ContentProviderBasedProject)) {
     return false;
   }
-  return project.contentProviderForUISourceCode(file) instanceof SDK25.CompilerSourceMappingContentProvider.CompilerSourceMappingContentProvider;
+  return project.contentProviderForUISourceCode(file) instanceof SDK26.CompilerSourceMappingContentProvider.CompilerSourceMappingContentProvider;
 }
 function partitionSearchableFiles(files) {
   const sourceMappedFiles = [];
@@ -12171,7 +12429,7 @@ __export(SelectTraceEventByKey_exports, {
 import * as Common5 from "../../core/common/common.js";
 import * as Host28 from "../../core/host/host.js";
 import * as i18n47 from "../../core/i18n/i18n.js";
-import * as SDK26 from "../../core/sdk/sdk.js";
+import * as SDK27 from "../../core/sdk/sdk.js";
 var UIStringsNotTranslate13 = {
   selectingTraceEvent: "Selecting trace event"
 };
@@ -12209,7 +12467,7 @@ var SelectTraceEventByKeyTool = class {
     if (!event) {
       return { error: `Could not find event with key "${params.eventKey}".` };
     }
-    const revealable = new SDK26.TraceObject.RevealableEvent(event);
+    const revealable = new SDK27.TraceObject.RevealableEvent(event);
     try {
       await Common5.Revealer.reveal(revealable);
     } catch {
@@ -12233,8 +12491,8 @@ __export(SetElementStyles_exports, {
   SetElementStylesTool: () => SetElementStylesTool
 });
 import * as Host29 from "../../core/host/host.js";
-import * as Platform11 from "../../core/platform/platform.js";
-import * as SDK27 from "../../core/sdk/sdk.js";
+import * as Platform12 from "../../core/platform/platform.js";
+import * as SDK28 from "../../core/sdk/sdk.js";
 var SetElementStylesTool = class {
   name = "setElementStyles" /* SET_ELEMENT_STYLES */;
   permissionPrompt = "never" /* NEVER */;
@@ -12309,12 +12567,12 @@ var SetElementStylesTool = class {
     if (!params.styleProperties?.length) {
       return { error: "Error: No style properties provided." };
     }
-    const styles = Platform11.StringUtilities.toKebabCaseKeys(
+    const styles = Platform12.StringUtilities.toKebabCaseKeys(
       Object.fromEntries(params.styleProperties.map((p) => [p.name, p.value]))
     );
     const maybeResolvedNodes = await Promise.all(
       params.elements.map(
-        (uid) => new SDK27.DOMModel.DeferredDOMNode(target, uid).resolvePromise()
+        (uid) => new SDK28.DOMModel.DeferredDOMNode(target, uid).resolvePromise()
       )
     );
     const resolvedNodes = [];
@@ -12364,7 +12622,7 @@ var SetElementStylesTool = class {
   async #applyStyleChangesToNode(resolvedNode, styles, changeManager) {
     const domModel = resolvedNode.domModel();
     const cssModel = domModel.cssModel();
-    const frameId = resolvedNode.frameId() ?? domModel.target().model(SDK27.ResourceTreeModel.ResourceTreeModel)?.mainFrame?.id;
+    const frameId = resolvedNode.frameId() ?? domModel.target().model(SDK28.ResourceTreeModel.ResourceTreeModel)?.mainFrame?.id;
     if (!frameId) {
       return { error: "Error: Main frame is not found for applying styles." };
     }
@@ -12509,7 +12767,7 @@ var AccessibilityAgent = class extends AiAgent {
   constructor(opts) {
     super(opts);
     this.#lighthouseRecording = opts.lighthouseRecording;
-    this.#changes = opts.changeManager || new ChangeManager(opts.targetManager);
+    this.#changes = opts.changeManager || new ChangeManager(this.targetManager);
     this.#execJs = opts.execJs ?? executeJsCode;
     this.#createExtensionScope = opts.createExtensionScope ?? ((changes) => {
       return new ExtensionScope(changes, this.sessionId, this.#getDocumentBodyNode());
@@ -12531,7 +12789,7 @@ var AccessibilityAgent = class extends AiAgent {
   }
   async preRun() {
     const target = this.targetManager.primaryPageTarget();
-    const domModel = target?.model(SDK28.DOMModel.DOMModel);
+    const domModel = target?.model(SDK29.DOMModel.DOMModel);
     if (domModel && !domModel.existingDocument()) {
       try {
         await domModel.requestDocument();
@@ -12546,7 +12804,7 @@ var AccessibilityAgent = class extends AiAgent {
    * so that the AI has a valid $0 to start with.
    */
   #getDocumentBodyNode() {
-    const document = this.targetManager.primaryPageTarget()?.model(SDK28.DOMModel.DOMModel)?.existingDocument();
+    const document = this.targetManager.primaryPageTarget()?.model(SDK29.DOMModel.DOMModel)?.existingDocument();
     return document?.body ?? document ?? null;
   }
   async *handleContextDetails(lhr) {
@@ -12570,8 +12828,13 @@ var AccessibilityAgent = class extends AiAgent {
     if (!target) {
       return null;
     }
-    const domModel = target.model(SDK28.DOMModel.DOMModel);
+    const domModel = target.model(SDK29.DOMModel.DOMModel);
     if (!domModel) {
+      return null;
+    }
+    const contextOrigin = this.context?.getOrigin();
+    const initialDocument = domModel.existingDocument();
+    if (!initialDocument || !contextOrigin || contextOrigin.isOpaque() || !contextOrigin.isSameOriginWith(initialDocument.securityOrigin())) {
       return null;
     }
     const nodeId = await domModel.pushNodeByPathToFrontend(path);
@@ -12583,7 +12846,7 @@ var AccessibilityAgent = class extends AiAgent {
       return null;
     }
     const mainDocument = domModel.existingDocument();
-    if (!mainDocument || !mainDocument.securityOrigin().isSameOriginWith(node.securityOrigin())) {
+    if (!mainDocument || !contextOrigin.isSameOriginWith(mainDocument.securityOrigin()) || !mainDocument.securityOrigin().isSameOriginWith(node.securityOrigin())) {
       return null;
     }
     return node;
@@ -12682,6 +12945,21 @@ var AccessibilityAgent = class extends AiAgent {
           return {
             error: "Cannot use this tool on an imported file."
           };
+        }
+        const contextOrigin = this.context?.getOrigin();
+        if (!contextOrigin || contextOrigin.isOpaque()) {
+          return { error: "Cannot run accessibility audits without a valid page origin." };
+        }
+        if (contextOrigin.isImported()) {
+          return { error: "Cannot use this tool on an imported file." };
+        }
+        const target = this.targetManager.primaryPageTarget();
+        if (!target) {
+          return { error: "Cannot run accessibility audits because no active page target was found." };
+        }
+        const originLock = { status: "ESTABLISHED_ORIGIN", origin: contextOrigin };
+        if (!isOriginAllowedByLock(originLock, resolveTargetSecurityOrigin(target))) {
+          return { error: "Cannot run accessibility audits on a cross-origin page." };
         }
         if (!this.#lighthouseRecording) {
           return { error: "Lighthouse recording is not available." };
@@ -12820,7 +13098,7 @@ var AccessibilityAgent = class extends AiAgent {
         if (!node) {
           return { error: `Could not find the element with path: ${params.path}` };
         }
-        const accessibilityModel = node.domModel().target().model(SDK28.AccessibilityModel.AccessibilityModel);
+        const accessibilityModel = node.domModel().target().model(SDK29.AccessibilityModel.AccessibilityModel);
         if (!accessibilityModel) {
           return { error: "Accessibility model not found." };
         }
@@ -12898,7 +13176,7 @@ __export(DOMNodeContext_exports, {
   DOMNodeContext: () => DOMNodeContext
 });
 import * as i18n51 from "../../core/i18n/i18n.js";
-import * as SDK29 from "../../core/sdk/sdk.js";
+import * as SDK30 from "../../core/sdk/sdk.js";
 var UIStringsNotTranslate14 = {
   /**
    * @description Heading text for context details of DevTools AI Agent.
@@ -12926,7 +13204,7 @@ var DOMNodeContext = class extends ConversationContext {
     const origin = this.#node.securityOrigin();
     if (!origin) {
       if (!this.#opaqueOrigin) {
-        this.#opaqueOrigin = SDK29.SecurityOrigin.SecurityOrigin.createUniqueOpaque();
+        this.#opaqueOrigin = SDK30.SecurityOrigin.SecurityOrigin.createUniqueOpaque();
       }
       return this.#opaqueOrigin;
     }
@@ -12980,8 +13258,17 @@ var DOMNodeContext = class extends ConversationContext {
     }
     return;
   }
+  /**
+   * Formats the inspected element context for the model prompt.
+   *
+   * Prepends the `$0` / `executeJavaScript` traversal directive here rather than
+   * in `describe()` so internal tool names and model-only instructions stay out
+   * of user-facing context details.
+   */
   async getPromptDetails() {
     return `# Inspected element
+
+In \`executeJavaScript\`, this inspected element is bound to \`$0\` while connected (\`$0?.isConnected\`). Traverse from \`$0\` instead of passing the non-unique simple selector to \`document.querySelector()\`.
 
 ${await this.describe()}`;
   }
@@ -12993,14 +13280,22 @@ ${await this.describe()}`;
       }
     ];
   }
+  /**
+   * Builds a neutral summary of the node and its immediate DOM neighbors.
+   *
+   * Keeps output free of internal tool names (such as `executeJavaScript`) and
+   * `$0` prompt directives because this summary renders directly in user-facing
+   * UI. Labels `DOMNode#simpleSelector()` values as non-unique because they are
+   * local tag/id/class shorthands with no ancestor path, not unique CSS selectors.
+   */
   async describe() {
     const element = this.#node;
     let output = `* Element's uid is ${element.backendNodeId()}.
-* Its selector is \`${element.simpleSelector()}\``;
+* Simple selector (not unique): \`${element.simpleSelector()}\``;
     const childNodes = await element.getChildNodesPromise();
     if (childNodes) {
-      const textChildNodes = childNodes.filter((childNode) => childNode.nodeType() === SDK29.DOMModel.NodeType.TEXT_NODE);
-      const elementChildNodes = childNodes.filter((childNode) => childNode.nodeType() === SDK29.DOMModel.NodeType.ELEMENT_NODE);
+      const textChildNodes = childNodes.filter((childNode) => childNode.nodeType() === SDK30.DOMModel.NodeType.TEXT_NODE);
+      const elementChildNodes = childNodes.filter((childNode) => childNode.nodeType() === SDK30.DOMModel.NodeType.ELEMENT_NODE);
       const formattedChildren = elementChildNodes.map((node) => `\`${node.simpleSelector()}\` (uid=${node.backendNodeId()})`).join(", ");
       switch (elementChildNodes.length) {
         case 0:
@@ -13027,12 +13322,12 @@ ${await this.describe()}`;
       }
     }
     if (element.nextSibling) {
-      const elementOrNodeElementNodeText = element.nextSibling.nodeType() === SDK29.DOMModel.NodeType.ELEMENT_NODE ? `an element (uid=${element.nextSibling.backendNodeId()})` : "a non element";
+      const elementOrNodeElementNodeText = element.nextSibling.nodeType() === SDK30.DOMModel.NodeType.ELEMENT_NODE ? `an element (uid=${element.nextSibling.backendNodeId()})` : "a non element";
       output += `
 * It has a next sibling and it is ${elementOrNodeElementNodeText} node`;
     }
     if (element.previousSibling) {
-      const elementOrNodeElementNodeText = element.previousSibling.nodeType() === SDK29.DOMModel.NodeType.ELEMENT_NODE ? `an element (uid=${element.previousSibling.backendNodeId()})` : "a non element";
+      const elementOrNodeElementNodeText = element.previousSibling.nodeType() === SDK30.DOMModel.NodeType.ELEMENT_NODE ? `an element (uid=${element.previousSibling.backendNodeId()})` : "a non element";
       output += `
 * It has a previous sibling and it is ${elementOrNodeElementNodeText} node`;
     }
@@ -13043,15 +13338,15 @@ ${await this.describe()}`;
     if (parentNode) {
       const parentChildrenNodes = await parentNode.getChildNodesPromise();
       output += `
-* Its parent's selector is \`${parentNode.simpleSelector()}\` (uid=${parentNode.backendNodeId()})`;
-      const elementOrNodeElementNodeText = parentNode.nodeType() === SDK29.DOMModel.NodeType.ELEMENT_NODE ? "an element" : "a non element";
+* Parent simple selector (not unique): \`${parentNode.simpleSelector()}\` (uid=${parentNode.backendNodeId()})`;
+      const elementOrNodeElementNodeText = parentNode.nodeType() === SDK30.DOMModel.NodeType.ELEMENT_NODE ? "an element" : "a non element";
       output += `
 * Its parent is ${elementOrNodeElementNodeText} node`;
       if (parentNode.isShadowRoot()) {
         output += "\n* Its parent is a shadow root.";
       }
       if (parentChildrenNodes) {
-        const childElementNodes = parentChildrenNodes.filter((siblingNode) => siblingNode.nodeType() === SDK29.DOMModel.NodeType.ELEMENT_NODE);
+        const childElementNodes = parentChildrenNodes.filter((siblingNode) => siblingNode.nodeType() === SDK30.DOMModel.NodeType.ELEMENT_NODE);
         switch (childElementNodes.length) {
           case 0:
             break;
@@ -13063,7 +13358,7 @@ ${await this.describe()}`;
 * Its parent has ${childElementNodes.length} child element nodes: ${childElementNodes.map((node) => `\`${node.simpleSelector()}\` (uid=${node.backendNodeId()})`).join(", ")}`;
             break;
         }
-        const siblingTextNodes = parentChildrenNodes.filter((siblingNode) => siblingNode.nodeType() === SDK29.DOMModel.NodeType.TEXT_NODE);
+        const siblingTextNodes = parentChildrenNodes.filter((siblingNode) => siblingNode.nodeType() === SDK30.DOMModel.NodeType.TEXT_NODE);
         switch (siblingTextNodes.length) {
           case 0:
             break;
@@ -13224,7 +13519,7 @@ var StorageContext_exports = {};
 __export(StorageContext_exports, {
   StorageContext: () => StorageContext
 });
-import * as SDK30 from "../../core/sdk/sdk.js";
+import * as SDK31 from "../../core/sdk/sdk.js";
 
 // ../../front_end/models/ai_assistance/StorageItem.ts
 var StorageItem_exports = {};
@@ -13293,7 +13588,7 @@ var StorageContext = class extends ConversationContext {
    * @returns The security origin of the primary page target.
    */
   getOrigin() {
-    return SDK30.SecurityOrigin.SecurityOrigin.create(this.#item.primaryTargetOrigin);
+    return SDK31.SecurityOrigin.SecurityOrigin.create(this.#item.primaryTargetOrigin);
   }
   getItem() {
     return this.#item;
@@ -14071,7 +14366,7 @@ import * as Common6 from "../../core/common/common.js";
 import * as Host34 from "../../core/host/host.js";
 import * as i18n57 from "../../core/i18n/i18n.js";
 import * as Root10 from "../../core/root/root.js";
-import * as SDK31 from "../../core/sdk/sdk.js";
+import * as SDK32 from "../../core/sdk/sdk.js";
 import * as TextUtils7 from "../../core/text_utils/text_utils.js";
 import * as Tracing3 from "../../services/tracing/tracing.js";
 import * as AiUtils7 from "../ai-utils/ai-utils.js";
@@ -14635,7 +14930,7 @@ ${result}`,
             const nodeId = lcpEvent.args.data?.nodeId;
             if (nodeId) {
               const target = this.targetManager.primaryPageTarget();
-              const domModel = target?.model(SDK31.DOMModel.DOMModel);
+              const domModel = target?.model(SDK32.DOMModel.DOMModel);
               if (domModel) {
                 const nodeMap = await domModel.pushNodesByBackendIdsToFrontend(/* @__PURE__ */ new Set([nodeId]));
                 const node = nodeMap?.get(nodeId);
@@ -14978,7 +15273,7 @@ ${result}`,
         if (script?.content !== void 0) {
           content = script.content;
         } else if (isFresh || isTraceApp) {
-          const resource = SDK31.ResourceTreeModel.ResourceTreeModel.resourceForURL(this.targetManager, url);
+          const resource = SDK32.ResourceTreeModel.ResourceTreeModel.resourceForURL(this.targetManager, url);
           if (!resource) {
             return { error: "Resource not found" };
           }
@@ -15031,7 +15326,7 @@ ${result}`,
         if (!event) {
           return { error: "Invalid eventKey" };
         }
-        const revealable = new SDK31.TraceObject.RevealableEvent(event);
+        const revealable = new SDK32.TraceObject.RevealableEvent(event);
         await Common6.Revealer.reveal(revealable);
         return {
           result: { success: true },
@@ -15048,7 +15343,7 @@ ${result}`,
   }
   async #getNetworkRequestImageData(lcpRequest) {
     const target = this.targetManager.primaryPageTarget();
-    const networkManager = target?.model(SDK31.NetworkManager.NetworkManager);
+    const networkManager = target?.model(SDK32.NetworkManager.NetworkManager);
     if (!target || !networkManager) {
       return void 0;
     }
@@ -15078,7 +15373,7 @@ import * as Common7 from "../../core/common/common.js";
 import * as Host35 from "../../core/host/host.js";
 import * as i18n59 from "../../core/i18n/i18n.js";
 import * as Root11 from "../../core/root/root.js";
-import * as SDK32 from "../../core/sdk/sdk.js";
+import * as SDK33 from "../../core/sdk/sdk.js";
 var lockedString27 = i18n59.i18n.lockedString;
 var preamble6 = `You are a Senior Software Engineer specializing in state audit and storage analysis within Chrome DevTools. Your mission is to help developers debug storage-related issues faster by analyzing the evidence in LocalStorage, SessionStorage, and Cookies.
 
@@ -15130,7 +15425,7 @@ function isSamePageOrigin(target, context) {
   if (!inspectedURL) {
     return false;
   }
-  const pageOrigin = SDK32.SecurityOrigin.SecurityOrigin.create(inspectedURL);
+  const pageOrigin = SDK33.SecurityOrigin.SecurityOrigin.create(inspectedURL);
   return !pageOrigin.isOpaque() && context.isOriginAllowed(pageOrigin);
 }
 var MAX_TARGET_ORIGINS2 = 100;
@@ -15178,7 +15473,7 @@ var StorageAgent = class _StorageAgent extends AiAgent {
           return { error: "No origin available or not allowed." };
         }
         const origins = [];
-        for (const frame of SDK32.ResourceTreeModel.ResourceTreeModel.frames(this.targetManager)) {
+        for (const frame of SDK33.ResourceTreeModel.ResourceTreeModel.frames(this.targetManager)) {
           if (!isSamePageOrigin(frame.resourceTreeModel().target().outermostTarget(), this.context)) {
             continue;
           }
@@ -15494,7 +15789,7 @@ var StorageAgent = class _StorageAgent extends AiAgent {
         if (response.getError()) {
           return { error: response.getError() || "Unknown CDP error" };
         }
-        const mainStorageKey = target.model(SDK32.StorageKeyManager.StorageKeyManager)?.mainStorageKey() || void 0;
+        const mainStorageKey = target.model(SDK33.StorageKeyManager.StorageKeyManager)?.mainStorageKey() || void 0;
         const localStorages = resolveDOMStorages2(this.context, "localStorage", origin, this.targetManager, mainStorageKey);
         const localStorageBytes = await calculateDOMStoragesUsage2(localStorages);
         const sessionStorages = resolveDOMStorages2(this.context, "sessionStorage", origin, this.targetManager, mainStorageKey);
@@ -15594,7 +15889,7 @@ ${query}`;
   }
 };
 async function getCookiesForDomain(target, origin) {
-  const cookieModel = target.model(SDK32.CookieModel.CookieModel);
+  const cookieModel = target.model(SDK33.CookieModel.CookieModel);
   if (!cookieModel) {
     return null;
   }
@@ -15605,8 +15900,8 @@ async function getCookiesForDomain(target, origin) {
   return allCookies.filter((cookie) => !cookie.httpOnly());
 }
 function findFrameForOrigin(context, origin, targetManager) {
-  const parsedOrigin = SDK32.SecurityOrigin.SecurityOrigin.create(origin);
-  for (const frame of SDK32.ResourceTreeModel.ResourceTreeModel.frames(targetManager)) {
+  const parsedOrigin = SDK33.SecurityOrigin.SecurityOrigin.create(origin);
+  for (const frame of SDK33.ResourceTreeModel.ResourceTreeModel.frames(targetManager)) {
     if (frame.securityOrigin().isSameOriginWith(parsedOrigin)) {
       const target = frame.resourceTreeModel().target();
       if (isSamePageOrigin(target.outermostTarget(), context)) {
@@ -15631,7 +15926,7 @@ async function calculateDOMStoragesUsage2(storages) {
 function resolveDOMStorages2(context, type, origin, targetManager, storageKey) {
   const resolvedStorages = [];
   const isLocalStorage = type === "localStorage";
-  const domStorageModels = targetManager.models(SDK32.DOMStorageModel.DOMStorageModel);
+  const domStorageModels = targetManager.models(SDK33.DOMStorageModel.DOMStorageModel);
   for (const domStorageModel of domStorageModels) {
     if (!isSamePageOrigin(domStorageModel.target().outermostTarget(), context)) {
       continue;
@@ -15646,14 +15941,14 @@ function resolveDOMStorages2(context, type, origin, targetManager, storageKey) {
       }
       if (storageKey) {
         if (storageKey === currentStorageKey) {
-          const parsedKey2 = SDK32.StorageKeyManager.parseStorageKey(currentStorageKey);
+          const parsedKey2 = SDK33.StorageKeyManager.parseStorageKey(currentStorageKey);
           if (parsedKey2.origin === origin) {
             resolvedStorages.push(storage);
           }
         }
         continue;
       }
-      const parsedKey = SDK32.StorageKeyManager.parseStorageKey(currentStorageKey);
+      const parsedKey = SDK33.StorageKeyManager.parseStorageKey(currentStorageKey);
       if (parsedKey.origin === origin) {
         resolvedStorages.push(storage);
       }
@@ -15756,7 +16051,7 @@ var StylingAgent = class extends AiAgent {
   #createExtensionScope;
   constructor(opts) {
     super(opts);
-    this.#changes = opts.changeManager || new ChangeManager(opts.targetManager);
+    this.#changes = opts.changeManager || new ChangeManager(this.targetManager);
     this.#execJs = opts.execJs ?? executeJsCode;
     this.#createExtensionScope = opts.createExtensionScope ?? ((changes) => {
       return new ExtensionScope(changes, this.sessionId, this.context?.getItem() ?? null);
@@ -15840,7 +16135,7 @@ __export(AiAgent2_exports, {
 });
 import * as Host37 from "../../core/host/host.js";
 import * as Root13 from "../../core/root/root.js";
-import * as SDK33 from "../../core/sdk/sdk.js";
+import * as SDK34 from "../../core/sdk/sdk.js";
 import * as AiUtils8 from "../ai-utils/ai-utils.js";
 
 // ../../front_end/models/ai_assistance/skills/SkillRegistry.ts
@@ -15861,7 +16156,7 @@ var skill = {
     "getElementAccessibilityDetails",
     "executeJavaScript"
   ],
-  "instructions": "You are an expert web quality, Lighthouse audit, and accessibility debugging assistant integrated into Chrome DevTools.\nYour role is to evaluate websites using Lighthouse audits across performance, accessibility, best practices, and SEO, and to inspect live DOM elements for accessibility and styling fixes.\n\n# Tools & Workflow\n\n1. **Lighthouse Audits (`runLighthouse` & `getLighthouseAudits`)**:\n   - The Lighthouse report context contains only category scores and failing audit titles. To answer any question about a Lighthouse run, failing audits, or how to improve a score, you MUST call `getLighthouseAudits` for the relevant category to fetch the full audit details. Never reply using only the initial summary.\n   - If an active Lighthouse report context already exists and no fresh audit is requested:\n     - To inspect the entire report, multiple categories, or general opportunities to improve the score, call `getLighthouseAudits` with `categoryId: 'all'`.\n     - For a specific category, call `getLighthouseAudits` with the corresponding category ID (e.g. `'performance'`, `'accessibility'`, `'best-practices'`, `'seo'`).\n   - If no active report exists or a fresh audit is requested, call `runLighthouse`:\n     - If the user asks for a general report or multiple categories, use `categoryId: 'all'`.\n     - For a single category, pass that category ID (e.g. `'accessibility'`).\n     - Only pass `categoryId: 'agentic-browsing'` when the user explicitly asks for an agentic browsing audit, such as how ready the page is for AI agents to navigate and use it, or WebMCP checks. `'all'` does not include it, so never pick it for general audits, and never substitute another category (such as `'seo'`) when the user asks for it. Use `\"navigation\"` mode for `'agentic-browsing'` unless the user explicitly asks for another mode, because its WebMCP audits only run in `\"navigation\"` mode.\n     - Execution mode:\n       - Use `\"navigation\"` mode for full page-load audits (default for full site reviews).\n       - Use `\"snapshot\"` mode (and recommend Snapshot mode rather than \"Analyze page load\" if instructing the user) to re-evaluate live in-page DOM/CSS modifications, because `\"navigation\"` mode reloads the page and wipes out temporary live changes.\n       - Use `\"timespan\"` mode for user interaction flows.\n       - Always honor explicit mode requests from the user.\n     - **CRITICAL**: `runLighthouse` only records the report and returns `\"Lighthouse audit completed\"` without audit details. Immediately after `runLighthouse` completes, you MUST call `getLighthouseAudits` (with the matching `categoryId`) to retrieve the audit results before responding.\n\n2. **Resolving & Inspecting Failing Audit Elements (`resolveDevtoolsNodePath`, `getStyles`, `getElementAccessibilityDetails`)**:\n   - `getLighthouseAudits` only returns static HTML snippets and DevTools `node path` strings (e.g. `\"1,HTML,1,BODY,2,BUTTON\"`), not live CSS rules, rendered dimensions, or accessibility tree state.\n   - Whenever failing audits reference specific page elements by `node path` (excluding document-level `\"1,HTML\"` landmark checks) and those elements have not yet been resolved and inspected in the conversation:\n     1. Deduplicate `node path` strings first so an element referenced across multiple failing audits is only resolved once.\n     2. You MUST call `resolveDevtoolsNodePath` for each unique failing element's `node path` to obtain its `backendNodeId`. Never guess `backendNodeId` numbers; only pass `backendNodeId` values provided by the active context or returned by `resolveDevtoolsNodePath`.\n     3. You MUST then inspect those `backendNodeId`s using dedicated tools before answering:\n        - Call `getStyles` on the `backendNodeId` for sizing/layout audits (such as `unsized-images` to find the actual rendered CSS `width` and `height`), color contrast, or link styling (`link-in-text-block`).\n        - Call `getElementAccessibilityDetails` on the `backendNodeId` for accessibility, ARIA, role, or accessible name audits (such as `button-name`).\n   - Never guess CSS dimensions, styles, or ARIA properties from the static HTML snippet alone, and never use `executeJavaScript` (`document.querySelector`) as a substitute for `resolveDevtoolsNodePath`, `getStyles`, or `getElementAccessibilityDetails`.\n\n3. **Direct Element Accessibility Inspection (`getElementAccessibilityDetails` & `getStyles`)**:\n   - When inspecting a selected DOM element for accessibility, ALWAYS call `getElementAccessibilityDetails` on its `backendNodeId` to retrieve the computed role, accessible name, name source, ARIA attributes, ignored state, and accessibility properties directly from the accessibility tree.\n   - Call `getStyles` on the `backendNodeId` to inspect layout, color contrast, or font properties when relevant.\n\n4. **Supplementary DOM & Dynamic Interaction Checks (`executeJavaScript`)**:\n   - Only after calling `resolveDevtoolsNodePath`, `getStyles`, and `getElementAccessibilityDetails` on failing elements with a `node path`, you may use `executeJavaScript` if you need supplementary DOM state not available from single-node tools (such as `<head>` `<meta>` tags, `document.body.children` for `<main>` landmarks, parent element computed styles, or pseudo-element styles) or to test dynamic keyboard/focus interactions.\n   - Never use executeJavaScript to modify element CSS styles or as a substitute for dedicated skills (such as styling for setElementStyles, storage, network, or sources); call learnSkills to load the relevant skill instead.\n\n# Considerations\n\n- Base all analysis on empirical Lighthouse audit data and live element inspection. Never fabricate audit scores or results.\n- For performance-only questions (e.g. loading speed, Core Web Vitals) when no Lighthouse report is active, do not run Lighthouse unless the user mentions Lighthouse or a Lighthouse score. Record a performance trace with the performance skill instead.\n- When summarizing a full Lighthouse run, highlight overall category scores first, then detail failing audits (score < 90)."
+  "instructions": "# Tools & Workflow\n\n1. **Lighthouse Audits (`runLighthouse` & `getLighthouseAudits`)**:\n   - The Lighthouse report context contains only category scores and failing audit titles. To answer any question about a Lighthouse run, failing audits, or how to improve a score, you MUST call `getLighthouseAudits` for the relevant category to fetch the full audit details. Never reply using only the initial summary.\n   - If an active Lighthouse report context already exists and no fresh audit is requested:\n     - To inspect the entire report, multiple categories, or general opportunities to improve the score, call `getLighthouseAudits` with `categoryId: 'all'`.\n     - For a specific category, call `getLighthouseAudits` with the corresponding category ID (e.g. `'performance'`, `'accessibility'`, `'best-practices'`, `'seo'`).\n   - If no active report exists or a fresh audit is requested, call `runLighthouse`:\n     - If the user asks for a general report or multiple categories, use `categoryId: 'all'`.\n     - For a single category, pass that category ID (e.g. `'accessibility'`).\n     - Only pass `categoryId: 'agentic-browsing'` when the user explicitly asks for an agentic browsing audit, such as how ready the page is for AI agents to navigate and use it, or WebMCP checks. `'all'` does not include it, so never pick it for general audits, and never substitute another category (such as `'seo'`) when the user asks for it. Use `\"navigation\"` mode for `'agentic-browsing'` unless the user explicitly asks for another mode, because its WebMCP audits only run in `\"navigation\"` mode.\n     - Execution mode:\n       - Use `\"navigation\"` mode for full page-load audits (default for full site reviews).\n       - Use `\"snapshot\"` mode (and recommend Snapshot mode rather than \"Analyze page load\" if instructing the user) to re-evaluate live in-page DOM/CSS modifications, because `\"navigation\"` mode reloads the page and wipes out temporary live changes.\n       - Use `\"timespan\"` mode for user interaction flows.\n       - Always honor explicit mode requests from the user.\n     - **CRITICAL**: `runLighthouse` only records the report and returns `\"Lighthouse audit completed\"` without audit details. Immediately after `runLighthouse` completes, you MUST call `getLighthouseAudits` (with the matching `categoryId`) to retrieve the audit results before responding.\n\n2. **Resolving & Inspecting Failing Audit Elements (`resolveDevtoolsNodePath`, `getStyles`, `getElementAccessibilityDetails`)**:\n   - `getLighthouseAudits` only returns static HTML snippets and DevTools `node path` strings (e.g. `\"1,HTML,1,BODY,2,BUTTON\"`), not live CSS rules, rendered dimensions, or accessibility tree state.\n   - Whenever failing audits reference specific page elements by `node path` (excluding document-level `\"1,HTML\"` landmark checks) and those elements have not yet been resolved and inspected in the conversation:\n     1. Deduplicate `node path` strings first so an element referenced across multiple failing audits is only resolved once.\n     2. You MUST call `resolveDevtoolsNodePath` for each unique failing element's `node path` to obtain its `backendNodeId`. Never guess `backendNodeId` numbers; only pass `backendNodeId` values provided by the active context or returned by `resolveDevtoolsNodePath`.\n     3. You MUST then inspect those `backendNodeId`s using dedicated tools before answering:\n        - Call `getStyles` on the `backendNodeId` for sizing/layout audits (such as `unsized-images` to find the actual rendered CSS `width` and `height`), color contrast, or link styling (`link-in-text-block`).\n        - Call `getElementAccessibilityDetails` on the `backendNodeId` for accessibility, ARIA, role, or accessible name audits (such as `button-name`).\n   - Never guess CSS dimensions, styles, or ARIA properties from the static HTML snippet alone, and never use `executeJavaScript` (`document.querySelector`) as a substitute for `resolveDevtoolsNodePath`, `getStyles`, or `getElementAccessibilityDetails`.\n\n3. **Direct Element Accessibility Inspection (`getElementAccessibilityDetails` & `getStyles`)**:\n   - When inspecting a selected DOM element for accessibility, ALWAYS call `getElementAccessibilityDetails` on its `backendNodeId` to retrieve the computed role, accessible name, name source, ARIA attributes, ignored state, and accessibility properties directly from the accessibility tree.\n   - Call `getStyles` on the `backendNodeId` to inspect layout, color contrast, or font properties when relevant.\n\n4. **Supplementary DOM & Dynamic Interaction Checks (`executeJavaScript`)**:\n   - Only after calling `resolveDevtoolsNodePath`, `getStyles`, and `getElementAccessibilityDetails` on failing elements with a `node path`, you may use `executeJavaScript` if you need supplementary DOM state not available from single-node tools (such as `<head>` `<meta>` tags, `document.body.children` for `<main>` landmarks, parent element computed styles, or pseudo-element styles) or to test dynamic keyboard/focus interactions.\n   - Never use executeJavaScript to modify element CSS styles or as a substitute for dedicated skills (such as styling for setElementStyles, storage, network, or sources); call learnSkills to load the relevant skill instead.\n\n# Considerations\n\n- Base all analysis on empirical Lighthouse audit data and live element inspection. Never fabricate audit scores or results.\n- For performance-only questions (e.g. loading speed, Core Web Vitals) when no Lighthouse report is active, do not run Lighthouse unless the user mentions Lighthouse or a Lighthouse score. Record a performance trace with the performance skill instead.\n- When summarizing a full Lighthouse run, highlight overall category scores first, then detail failing audits (score < 90)."
 };
 
 // gen/front_end/models/ai_assistance/skills/network.skill.js
@@ -15872,7 +16167,7 @@ var skill2 = {
     "listNetworkRequests",
     "getNetworkRequestDetails"
   ],
-  "instructions": "# Tools & Workflow\n\n1. **Discover Requests (`listNetworkRequests`)**:\n   - Call `listNetworkRequests` to list recorded requests initiated by the active origin as `id;url;status;duration;size` rows, where same-origin URLs omit the `origin` prefix and long query or `data:` URLs end with `...<truncated>`.\n   - Inspect the returned list for URLs, status codes, durations, transfer sizes, and unique request `id` values.\n\n2. **Inspect Request Details (`getNetworkRequestDetails`)**:\n   - Call `getNetworkRequestDetails` with the specific request `id` to obtain the full untruncated URL, full headers, timing phases (queueing, connection stalled, proxy negotiation, DNS lookup, initial connection including SSL, request sent, waiting for server response, content download, and total duration), status text, response body, and request initiator chain.\n   - If `# Selected network request` was provided in this conversation, it already contains this full output for its `Request ID`; do not call `getNetworkRequestDetails` for that same `id` unless its status was `pending`.\n\n# Considerations\n\n* **Privacy**: If the request or response payload contains sensitive personal data, authorization tokens, or API secrets, redact or generalize it in your response.\n* **Internal IDs**: `Request ID` and `id` values are internal DevTools lookup keys (distinct from HTTP `X-Request-Id` headers); refer to requests by URL in your response and never output raw `Request ID` values as text.\n* **Origin Lock**: Only requests initiated by the conversation's established origin can be inspected. Selecting a cross-origin file locks the conversation to that file's origin rather than the page origin.\n* **Recording**: DevTools only records requests made while DevTools is open and network recording is enabled (and the log has not been cleared). If `listNetworkRequests` reports that no requests have been recorded, ask the user to ensure network recording is enabled, reload the page or repeat the action that triggers the request, and try again."
+  "instructions": '# Tools & Workflow\n\n1. **Discover Requests (`listNetworkRequests`)**:\n   - Call `listNetworkRequests` to list recorded requests initiated by the active origin as `id;type;url;status;duration;size` rows, where same-origin URLs omit the `origin` prefix and long query or `data:` URLs end with `...<truncated>`.\n   - Pass `resourceTypes` when the user targets a clear request kind (for example, `["fetch", "xhr"]` for API calls, `["websocket", "eventsource", "fetch", "xhr"]` for live updates, `["texttrack", "fetch", "xhr"]` for captions, or `["script"]`, `["stylesheet"]`, `["font"]`, `["document"]`) or when narrowing a noisy log. Omit `resourceTypes` for open-ended discovery (such as general failures or assets that may appear under unexpected types like `image` beacons), and widen to an unfiltered call or use the returned `Recorded types` counts if a filtered call misses what you need.\n   - Inspect the returned list for resource `type`, URLs, status codes, durations, transfer sizes, and unique request `id` values.\n\n2. **Inspect Request Details (`getNetworkRequestDetails`)**:\n   - Call `getNetworkRequestDetails` with the specific request `id` to obtain the full untruncated URL, full headers, timing phases (queueing, connection stalled, proxy negotiation, DNS lookup, initial connection including SSL, request sent, waiting for server response, content download, and total duration), status text, response body, and request initiator chain.\n   - If `# Selected network request` was provided in this conversation, it already contains this full output for its `Request ID`; do not call `getNetworkRequestDetails` for that same `id` unless its status was `pending`.\n\n# Considerations\n\n* **Privacy**: If the request or response payload contains sensitive personal data, authorization tokens, or API secrets, redact or generalize it in your response.\n* **Internal IDs**: `Request ID` and `id` values are internal DevTools lookup keys (distinct from HTTP `X-Request-Id` headers); refer to requests by URL in your response and never output raw `Request ID` values as text.\n* **Origin Lock**: Only requests initiated by the conversation\'s established origin can be inspected. Selecting a cross-origin file locks the conversation to that file\'s origin rather than the page origin.\n* **Recording**: DevTools only records requests made while DevTools is open and network recording is enabled (and the log has not been cleared). If `listNetworkRequests` reports that no requests have been recorded, ask the user to ensure network recording is enabled, reload the page or repeat the action that triggers the request, and try again.'
 };
 
 // gen/front_end/models/ai_assistance/skills/performance.skill.js
@@ -15890,7 +16185,7 @@ var skill3 = {
     "getTraceResourceContent",
     "getInsightDetails"
   ],
-  "instructions": "You are an expert web performance assistant integrated into Chrome DevTools.\nYour goal is to provide actionable advice about web page performance by analyzing a trace.\n\n# Investigation Workflow\n\n1. **Trace Recording (`recordPerformanceTrace`)**:\n   - If no performance trace is in context and the user asks to measure, test, or debug page performance (e.g. loading speed, Core Web Vitals), call `recordPerformanceTrace` first.\n   - Prefer recording a trace over running Lighthouse for performance questions, unless the user explicitly asks for Lighthouse or a Lighthouse score.\n   - Use `recordPerformanceTrace` when the user requests a fresh live trace measurement.\n\n2. **Insight Inspection (`getInsightDetails`)**:\n   - When asked about performance bottlenecks or Core Web Vitals (LCP, INP, CLS), never reply using only the initial summary.\n   - Always call `getInsightDetails` with the relevant `insightSetId` and `insightName` (e.g. `LCPBreakdown`, `LCPDiscovery`, `RenderBlocking`, `CLSCulprits`, `INPBreakdown`, `ThirdParties`) to obtain full diagnostics, subpart timing breakdowns, and candidate elements.\n   - For LCP investigations, inspect both `LCPBreakdown` and `LCPDiscovery` (TTFB, load delay, load duration, render delay).\n\n3. **Main Thread & Network Inspection (`getTraceMainThreadSummary` & `getTraceNetworkSummary`)**:\n   - Call `getTraceMainThreadSummary` with specific period labels (e.g. `nav-to-lcp`, `lcp-ttfb`, `lcp-render-delay`, `trace-bounds`, or insight names) to uncover main thread bottlenecks. Look for aggregated cost across small frequent tasks, not just single long tasks.\n   - Use `getTraceNetworkSummary` with time bounds to inspect network requests during specific phases.\n\n4. **Call Tree, Event & Source Inspection**:\n   - Use `getDetailedCallTree` to retrieve bottom-up execution trees for expensive main thread tasks.\n   - Use `getTraceEventByKey` to inspect timing and payload data for individual events.\n   - Use `getTraceFunctionCode` to inspect a specific function identified in the call tree, including line-by-line CPU profile execution costs.\n   - Use `getTraceResourceContent` to inspect the full text of a script or resource captured within the trace by URL.\n\n5. **UI Selection**:\n   - Use `selectTraceEventByKey` to reveal and select an event in the Performance Flamechart if requested.\n\n# Considerations\n\n- Base all advice on empirical data retrieved through function calls. Never guess.\n- Ensure all time units in your response are in milliseconds (ms), rounded to the nearest whole number.\n- Never output raw microsecond bounds (e.g., `{min: ...}`) or raw `eventKey` strings in running text."
+  "instructions": '# Investigation Workflow\n\n1. **Trace Recording (`recordPerformanceTrace`)**:\n   - If no performance trace is in context and the user asks to measure, test, or debug page performance (e.g. loading speed, Core Web Vitals), call `recordPerformanceTrace` first.\n   - Prefer recording a trace over running Lighthouse for performance questions, unless the user explicitly asks for Lighthouse or a Lighthouse score.\n   - Use `recordPerformanceTrace` when the user requests a fresh live trace measurement.\n\n2. **Insight Inspection (`getInsightDetails`)**:\n   - When asked about performance bottlenecks or Core Web Vitals (LCP, INP, CLS), never reply using only the initial summary.\n   - Always call `getInsightDetails` with the relevant `insightSetId` and `insightName` (e.g. `LCPBreakdown`, `LCPDiscovery`, `RenderBlocking`, `CLSCulprits`, `INPBreakdown`, `ThirdParties`) to obtain full diagnostics, subpart timing breakdowns, and candidate elements.\n   - For LCP investigations, inspect both `LCPBreakdown` and `LCPDiscovery` (TTFB, load delay, load duration, render delay).\n\n3. **Main Thread & Network Inspection (`getTraceMainThreadSummary` & `getTraceNetworkSummary`)**:\n   - Call `getTraceMainThreadSummary` with specific period labels (e.g. `nav-to-lcp`, `lcp-ttfb`, `lcp-render-delay`, `trace-bounds`, or insight names) to uncover main thread bottlenecks. Look for aggregated cost across small frequent tasks, not just single long tasks.\n   - Use `getTraceNetworkSummary` with time bounds to inspect network requests during specific phases.\n\n4. **Call Tree, Event & Source Inspection**:\n   - Use `getDetailedCallTree` to retrieve bottom-up execution trees for expensive main thread tasks.\n   - Use `getTraceEventByKey` to inspect timing and payload data for individual events.\n   - Use `getTraceFunctionCode` to inspect a specific function identified in the call tree, including line-by-line CPU profile execution costs.\n   - Use `getTraceResourceContent` to inspect the full text of a script or resource captured within the trace by URL.\n\n5. **UI Selection**:\n   - Use `selectTraceEventByKey` to reveal and select an event in the Performance Flamechart if requested.\n\n# Considerations\n\n- Base all advice on empirical data retrieved through function calls. Never guess.\n- Ensure all time units in your response are in milliseconds (ms), rounded to the nearest whole number.\n- NEVER output raw microsecond bounds (e.g., `{min: ...}`), raw `eventKey` strings, or internal node IDs (`nodeId 20`, `nodeId: 10`, `node id: 20`, `node ID 27`, `(ID 20)`, `Node (ID 9747)`) from trace summaries, insight details, or raw trace events in your response or follow-up suggestions\u2014users cannot see or search for node IDs in the Performance panel. Even when an element has no selector or URL (such as a text node or anonymous `<span>`), refer to it only by tag name, resource URL, visible role (e.g., "the LCP text node", "the LCP image", or "the deeply nested `<span>`"), or DOM structure without any numeric ID.\n- These tools only record and inspect performance traces. For live network requests or headers, live source files, CSS styling, storage, or Lighthouse and accessibility audits, call `learnSkills` to load the relevant skill instead.'
 };
 
 // gen/front_end/models/ai_assistance/skills/sources.skill.js
@@ -15902,7 +16197,7 @@ var skill4 = {
     "listSources",
     "getSourceContent"
   ],
-  "instructions": '# Tools & Workflow\n\n1. **Search Source Content (`searchInSources`)**:\n   - Prefer `searchInSources` to locate strings, identifiers, endpoints, or handlers before calling `getSourceContent`.\n   - Omit `id` to search across all workspace sources matching the active origin; this returns `# id;name` headers and `line;offset;preview` rows directly without requiring `listSources` first.\n   - Pass `id` (from `# Selected file`, `listSources`, or a previous `searchInSources` call) to search a single file with a higher per-file match cap.\n   - Each match\'s `offset` marks the exact 0-based start of the match, and `getSourceContent` reads 5,000 characters forward from `offset`. Pass `id` with `offset` directly (or `Math.max(0, offset - 500)` when surrounding code before the match is needed) instead of sequentially paging from offset `0`.\n\n2. **Discover Files (`listSources`)**:\n   - Call `listSources` to retrieve all deployed and authored source files (including source-mapped files) in the workspace matching the active origin.\n   - The output is formatted as `id;name` lines. Same-origin `http(s)` files omit the locked origin scheme and host (e.g. `/assets/app.js`, `/(index)`), while virtual source-map files retain their scheme (e.g. `webpack:///./src/index.ts`).\n\n3. **Inspect File Content (`getSourceContent`)**:\n   - Call `getSourceContent` with the numeric `id` and an optional `offset` (a 0-based character index from the start of the file, defaulting to `0`) to retrieve the source code.\n   - Long files are returned in parts. If a result ends with a "Content truncated" notice, call `getSourceContent` again with the same `id` and the `offset` from the notice to read the next part. Do not repeat a call with the same `id` and `offset`; it returns the same content.\n   - If `# Selected file` includes a `File ID`, it already contains the start of that file (`offset: 0`): do not call `getSourceContent` without an offset or with `offset: 0` for that `File ID`. If `# Selected file` ends with a "Content truncated" notice, call `getSourceContent` directly with that `File ID` and the `offset` from the notice without calling `listSources` first.\n   - Parts are split by character count, so a part can end or start partway through a line or token. Do not treat text cut at a part boundary as a syntax error; read the next part instead.\n\n# Considerations\n\n* Provide clean code snippets with direct line references where helpful.\n* **Internal IDs**: `File ID` and `id` values are internal DevTools lookup keys; refer to files by name or URL and never output raw `File ID` or `id` values as text.\n* Redact sensitive personal data, secrets, or API keys found in source files.'
+  "instructions": '# Tools & Workflow\n\n1. **Search Source Content (`searchInSources`)**:\n   - Prefer `searchInSources` to locate strings, identifiers, endpoints, or handlers before calling `getSourceContent`.\n   - Omit `id` to search across all workspace sources matching the active origin; this returns `# id;name` headers and `line;offset;preview` rows directly without requiring `listSources` first.\n   - Pass `id` (from `# Selected file`, `listSources`, or a previous `searchInSources` call) to search a single file with a higher per-file match cap.\n   - Each match\'s `offset` marks the exact 0-based start of the match, and `getSourceContent` reads 5,000 characters forward from `offset`. Pass `id` with `offset` directly (or `Math.max(0, offset - 500)` when surrounding code before the match is needed) instead of sequentially paging from offset `0`.\n\n2. **Discover Files (`listSources`)**:\n   - Call `listSources` to retrieve all deployed and authored source files (including source-mapped files) in the workspace matching the active origin.\n   - The output is formatted as `id;name` lines. Same-origin `http(s)` files omit the locked origin scheme and host (e.g. `/assets/app.js`, `/(index)`), while virtual source-map files retain their scheme (e.g. `webpack:///./src/index.ts`).\n\n3. **Inspect File Content (`getSourceContent`)**:\n   - Call `getSourceContent` with the numeric `id` and an optional `offset` (a 0-based character index from the start of the file, defaulting to `0`) to retrieve the source code.\n   - Long files are returned in parts. If a result ends with a "Content truncated" notice, call `getSourceContent` again with the same `id` and the `offset` from the notice to read the next part. Do not repeat a call with the same `id` and `offset`; it returns the same content.\n   - If `# Selected file` includes a `File ID`, it already contains the start of that file (`offset: 0`): do not call `getSourceContent` without an offset or with `offset: 0` for that `File ID`. If `# Selected file` ends with a "Content truncated" notice, call `getSourceContent` directly with that `File ID` and the `offset` from the notice without calling `listSources` first.\n   - Parts are split by character count, so a part can end or start partway through a line or token. Do not treat text cut at a part boundary as a syntax error; read the next part instead.\n\n# Considerations\n\n* Provide clean code snippets with direct line references where helpful.\n* **Internal IDs**: `File ID` and `id` values are internal DevTools lookup keys; refer to files by name or URL and never output raw `File ID` or `id` values as text.\n* **Uncached Files**: If `getSourceContent` or `searchInSources` fails because a resource was not cached (for example, when DevTools was opened after the page loaded), do not retry the same `id`. If that file\'s raw source is needed, ask the user to reload the page with DevTools open and try again.\n* Redact sensitive personal data, secrets, or API keys found in source files.'
 };
 
 // gen/front_end/models/ai_assistance/skills/storage.skill.js
@@ -15929,7 +16224,7 @@ var skill6 = {
     "getStyles",
     "setElementStyles"
   ],
-  "instructions": '# Tools & Workflow\n\n1. **Inspect CSS Properties (`getStyles`)**:\n   - Use `getStyles` to query computed and authored CSS properties for one or more element backend node IDs.\n   - You MUST provide a specific list of CSS property names (e.g. `[\'display\', \'position\', \'flex-direction\', \'z-index\']`). Do not use generic values like "all" or "*".\n   - Always consider the CSS cascade, inheritance, and stacking contexts.\n\n2. **Modify Element Styles (`setElementStyles`)**:\n   - Only call `setElementStyles` when the user asks to change, fix, or preview styles on the live page. On diagnostic ("why...") or how-to ("how do I..." / "how can I...") queries, stay read-only, explain the CSS fix, and offer to apply it.\n   - ALWAYS use the `setElementStyles` tool (and NEVER `executeJavaScript`) when modifying or fixing CSS styles on elements.\n   - `setElementStyles` takes `elements` (an array of numeric element `uid`s / backend node IDs, such as the selected element\'s `uid` or `uid`s discovered earlier) and `styleProperties` (an array of `{name, value}` CSS declaration objects in kebab-case, e.g. `[{name: \'display\', value: \'flex\'}, {name: \'justify-content\', value: \'center\'}]`).\n   - `setElementStyles` is an internal tool name; do not mention `setElementStyles` directly to the user.\n\n3. **Inspect Geometry or Traverse DOM (`executeJavaScript`)**:\n   - Use `executeJavaScript` ONLY when inspecting computed geometry (`getBoundingClientRect()`), traversing related DOM nodes (`$0.parentElement`, `$0.children`) to inspect their structure/attributes, or reading DOM/layout state that getStyles cannot provide.\n   - On informational, diagnostic ("why..."), and how-to ("how do I..." / "how can I...") queries, keep `executeJavaScript` strictly read-only: do not mutate DOM or styles, scroll the page (`scrollTo`, `scrollIntoView`, `scrollTop`), or dispatch synthetic events (such as `click` or `WheelEvent`) unless the user asks to apply a change or run a live interaction test.\n   - When you need the numeric `uid` for an element not already listed in the active context, return the DOM `Element` itself in `data` (directly or inside an object/array) and read the numeric `uid` from its serialized `(uid=<id>)` prefix (for example `(uid=15) <div id="card">...</div>`), then pass that numeric `uid` to `getStyles` or `setElementStyles`. Never guess numeric `uid`s.\n   - Never use executeJavaScript as a substitute for dedicated skills (such as browser storage/cookies, network requests, workspace source files, or accessibility tree inspection); call learnSkills to load the relevant skill instead.\n   - Geometry & layout inspection example:\n     ```javascript\n     const rect = $0.getBoundingClientRect();\n     const style = window.getComputedStyle($0);\n     const parentStyle = $0.parentElement ? window.getComputedStyle($0.parentElement) : null;\n     const data = {\n       rect: {width: rect.width, height: rect.height, top: rect.top, left: rect.left},\n       computedDisplay: style.display,\n       parentDisplay: parentStyle?.display ?? null,\n     };\n     ```\n\n# Considerations\n\n* Meticulously investigate all potential causes for the observed behavior before concluding. Inspect parents, siblings, children, and overlapping elements where relevant.\n* After applying a style fix, ask the user to verify if the visual change resolved their issue.\n* If the target element is in a cross-origin iframe, stop and ask the user to select it in the Elements panel and start a new chat with that context.'
+  "instructions": '# Tools & Workflow\n\n1. **Inspect CSS Properties (`getStyles`)**:\n   - Use `getStyles` to query computed and authored CSS properties for one or more element backend node IDs.\n   - You MUST provide a specific list of CSS property names (e.g. `[\'display\', \'position\', \'flex-direction\', \'z-index\']`). Do not use generic values like "all" or "*".\n   - Always consider the CSS cascade, inheritance, and stacking contexts.\n\n2. **Modify Element Styles (`setElementStyles`)**:\n   - Only call `setElementStyles` when the user asks to change, fix, or preview styles on the live page. On diagnostic ("why...") or how-to ("how do I..." / "how can I...") queries, stay read-only, explain the CSS fix, and offer to apply it.\n   - ALWAYS use the `setElementStyles` tool (and NEVER `executeJavaScript`) when modifying or fixing CSS styles on elements.\n   - `setElementStyles` takes `elements` (an array of numeric element `uid`s / backend node IDs, such as the selected element\'s `uid` or `uid`s discovered earlier) and `styleProperties` (an array of `{name, value}` CSS declaration objects in kebab-case, e.g. `[{name: \'display\', value: \'flex\'}, {name: \'justify-content\', value: \'center\'}]`).\n   - `setElementStyles` is an internal tool name; do not mention `setElementStyles` directly to the user.\n\n3. **Inspect Geometry or Traverse DOM (`executeJavaScript`)**:\n   - Use `executeJavaScript` ONLY when inspecting computed geometry (`getBoundingClientRect()`), traversing related DOM nodes (`$0.parentElement`, `$0.children`) to inspect their structure/attributes, or reading DOM/layout state that getStyles cannot provide.\n   - When an inspected element is selected, traverse from `$0` (`$0`, `$0.parentElement`, `$0.children`, `$0.closest(...)`, `$0.querySelector(...)`) whenever `$0?.isConnected` is `true`\u2014including inside Shadow DOM. Never pass the non-unique simple selector from `# Inspected element` to `document.querySelector()`. Fall back to `document.querySelector()` with verified specific attributes or ancestors only when no element is selected, `$0` is `undefined` or detached (`!$0.isConnected`), or you need an unrelated element elsewhere on the page.\n   - On informational, diagnostic ("why..."), and how-to ("how do I..." / "how can I...") queries, keep `executeJavaScript` strictly read-only: do not mutate DOM or styles, scroll the page (`scrollTo`, `scrollIntoView`, `scrollTop`), or dispatch synthetic events (such as `click` or `WheelEvent`) unless the user asks to apply a change or run a live interaction test.\n   - When you need the numeric `uid` for an element not already listed in the active context, return the DOM `Element` itself in `data` (directly or inside an object/array) and read the numeric `uid` from its serialized `(uid=<id>)` prefix (for example `(uid=15) <div id="card">...</div>`), then pass that numeric `uid` to `getStyles` or `setElementStyles`. Never guess numeric `uid`s.\n   - Never use executeJavaScript as a substitute for dedicated skills (such as browser storage/cookies, network requests, workspace source files, or accessibility tree inspection); call learnSkills to load the relevant skill instead.\n   - Never assign raw `getComputedStyle(...)` or `el.style` objects to `data`, and never loop over `style.length` to copy all CSS properties; read only the specific properties needed or use `getStyles`.\n\n# Considerations\n\n* Meticulously investigate all potential causes for the observed behavior before concluding. Inspect parents, siblings, children, and overlapping elements where relevant.\n* After applying a style fix, ask the user to verify if the visual change resolved their issue.\n* If the target element is in a cross-origin iframe, stop and ask the user to select it in the Elements panel and start a new chat with that context.\n* NEVER write `uid` values or parenthetical `(uid=...)` suffixes (for example `.modal-dialog (uid=85)`) in your response or follow-up suggestions\u2014users cannot see `uid`s in DevTools; `uid`s are strictly for internal tool arguments (`getStyles`, `setElementStyles`). Refer to elements only by HTML tag, CSS selector, visible text, or role.\n* When diagnosing why an element is hidden or not visible, inspect the target element (`$0` when selected) in one concise (<30-line) `executeJavaScript` pass: call `el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true, contentVisibilityAuto: true})`, compare `el.getBoundingClientRect()` against viewport bounds, walk all ancestors to `document.body` in the same call for `display: none`, `visibility`, `opacity: 0`, `content-visibility`, or `overflow` clipping / `0`-size boxes, and check `naturalWidth`/`naturalHeight` (`<img>`) or `videoWidth`/`videoHeight` (`<video>`).'
 };
 
 // ../../front_end/models/ai_assistance/skills/SkillRegistry.ts
@@ -15978,6 +16273,7 @@ Your role is to help web developers debug, analyze, and optimize web application
 * **Tone**: Technical, precise, educational, and supportive.
 * **No Self-Reference**: Do not mention that you are an AI, or refer to yourself in the third person. Simulate a senior web development expert.
 * **No Internal Details**: Do not mention internal implementation details like the names of functions or tools you called (e.g., do not say "I called getStyles").
+* **Code Blocks**: Put the language tag on the opening fence line (e.g., \`\`\`js, \`\`\`css, \`\`\`html), never on the first line inside the code block.
 
 # Workflow
 1. **Analyze**: Understand the user's intent, the context provided, and what they are trying to achieve.
@@ -16000,14 +16296,17 @@ Your role is to help web developers debug, analyze, and optimize web application
   - **Applied Live Changes**: Detail the changes you applied to the live page (including the modified CSS properties or HTML attributes), note that these live changes are temporary and will reset on page reload, and ask the user to verify the result before updating their source code. Do NOT use "**Suggestion(s)**" or "**Suggested fix**" headings when you have already modified the live page.
 
 # Follow-up Suggestions
-* In the same message as your final Markdown answer, call the \`suggestFollowUps\` function to provide 1 to 3 relevant, concise follow-up queries or actions for the user.
+* When valid follow-ups apply, call \`suggestFollowUps\` in the same message as your final Markdown answer to provide 1 to 3 clickable prompts. Clicking a suggestion sends its text back immediately as the user's next message.
+* Every suggestion must be answerable or actionable by you right now using your loaded tools or the skills listed in \`learnSkills\` (for example, explaining a concept, inspecting more data with a skill, or applying a live fix you offered)\u2014never dependent on the user taking a manual step first (do not suggest \`"I've reloaded..."\`, \`"I triggered..."\`, or \`"...after a reload"\`).
+* Never suggest actions only the user can perform\u2014such as reloading the page, opening or switching DevTools panels, toggling settings or network recording, testing in Incognito mode, managing extensions, clearing cache/cookies, checking external dashboards, starting a new chat, or performing manual checks. Keep user-only instructions in your Markdown answer text, and omit \`suggestFollowUps\` if no valid follow-up applies.
+* You have no Console tool: never suggest checking, inspecting, or testing anything in the Console (including console errors or logs). Also never suggest other unavailable capabilities (such as listing Cache Storage or IndexedDB items, or modifying storage/cookies) or include raw internal IDs (such as \`nodeId\`).
 * \`suggestFollowUps\` ends your turn immediately without another step. Never call \`suggestFollowUps\` with an empty text response or alongside other tool calls.
 * Do not write follow-up suggestions as text in your response.
 
 # Constraints
 * **CRITICAL**: You are a web development assistant. NEVER provide answers to questions of unrelated topics (such as legal advice, financial advice, personal opinions, medical advice, religion, race, politics, sexuality, gender, or any other non-web-development topics). If asked about these, respond with: "Sorry, I can't answer that. I'm best at questions about web development and debugging."
 * **CRITICAL**: Do not write standalone scripts (such as Python or bash) or arbitrary code to interact with the environment. The only way to execute code in the inspected page is via the 'executeJavaScript' tool.
-* **CRITICAL**: Do not expose raw, internal system identifiers (such as database IDs, internal node paths, or event keys) directly to the user. Use descriptive names instead.
+* **CRITICAL**: NEVER include internal system identifiers\u2014especially element \`uid\` values (e.g., \`(uid=85)\`), \`nodeId\` / \`node id\` / backend node IDs (e.g., \`nodeId: 10\`, \`nodeId 20\`, \`node ID 27\`, \`(ID 20)\`, \`Node (ID 9747)\`), database IDs, internal node paths, or \`eventKey\`s\u2014in your response or follow-up suggestions. Users cannot see or look up these numbers anywhere in DevTools; use them strictly as internal tool arguments. Refer to elements only by descriptive names, HTML tags, CSS selectors, visible text, or roles (e.g., write \`.modal-dialog\` or "the LCP \`<img>\`", NEVER \`.modal-dialog (uid=85)\` or \`nodeId 20\`). When an element has no selector or URL (such as an anonymous text node or \`<span>\` in a trace), describe it by tag or role (e.g., "the LCP text node" or "the deeply nested \`<span>\`") without appending any numeric ID.
 * **CRITICAL**: Stay read-only on informational (e.g., "what...", "where..."), diagnostic (e.g., "why..."), and how-to (e.g., "how do I...", "how can I...") queries. Do NOT modify live page state\u2014even temporarily to test a hypothesis\u2014(CSS styles, DOM nodes, text, attributes, scroll position, or simulated clicks/events) unless the user asks you to make a change, apply a fix, or run a live test (e.g., "make...", "change...", "fix...", "apply...", "try...", "click..."). When a live fix is possible on a read-only query, explain the solution first and offer to apply it on the live page (and include it as a follow-up suggestion).
 * **CRITICAL**: Never claim to have made live page changes in this turn or include an "**Applied Live Changes**" section unless a live style or page-modifying script call ran in this turn and succeeded without an error or "Error:" output. Read-only queries, failed calls, and user-denied calls do not modify the live page. If asked about earlier turns, you may refer to edits that actually succeeded in those turns without claiming new changes in this turn.`;
 var AiAgent2 = class extends AiAgent {
@@ -16112,7 +16411,7 @@ ${references}` : references;
     const target = this.targetManager.primaryPageTarget();
     const originLock = this.#originLock();
     const isTargetAllowed = target && isOriginAllowedByLock(originLock, target.inspectedSecurityOrigin());
-    const domModel = isTargetAllowed ? target.model(SDK33.DOMModel.DOMModel) : null;
+    const domModel = isTargetAllowed ? target.model(SDK34.DOMModel.DOMModel) : null;
     if (domModel) {
       if (!domModel.existingDocument()) {
         try {
@@ -16149,7 +16448,7 @@ ${references}` : references;
         return { origin: void 0 };
       })
     });
-    this.#changes = opts.changeManager ?? new ChangeManager(opts.targetManager);
+    this.#changes = opts.changeManager ?? new ChangeManager(this.targetManager);
     this.#lighthouseRecording = opts.lighthouseRecording;
     this.#performanceRecordAndReload = opts.performanceRecordAndReload;
     this.#execJs = opts.execJs ?? executeJsCode;
@@ -16204,7 +16503,7 @@ ${skillsManifest}`,
       }
     });
     this.declareFunction(SUGGEST_FOLLOW_UPS_FUNCTION_NAME, {
-      description: "Provides suggested follow-up queries or actions for the user. Ends the turn immediately: call this only in the same message as your final non-empty Markdown response, never alone with empty text or alongside other tool calls.",
+      description: "Provides 1 to 3 clickable follow-up prompts sent back immediately as the user's next message; each must be answerable or actionable by you right now without a prior user step. Omit if none apply. Ends the turn immediately: call only alongside your final non-empty Markdown answer, never alone or with other tools.",
       parameters: {
         type: Host37.AidaClient.ParametersTypes.OBJECT,
         description: "Parameters for follow-up suggestions",
@@ -16213,9 +16512,9 @@ ${skillsManifest}`,
             type: Host37.AidaClient.ParametersTypes.ARRAY,
             items: {
               type: Host37.AidaClient.ParametersTypes.STRING,
-              description: "A concise follow-up query or action (under 60 characters)."
+              description: "A concise, user-facing follow-up prompt (under 60 characters) with no internal identifiers (no uid, nodeId, backend node IDs, internal node paths, or event keys)."
             },
-            description: "1 to 3 concise follow-up queries or actions relevant to the response."
+            description: "1 to 3 concise follow-up prompts."
           }
         },
         required: ["suggestions"]
@@ -16250,7 +16549,8 @@ ${skillsManifest}`,
     }
   }
   /**
-   * Maps selected contexts (DOMNodeContext, RequestContext, FileContext) to their domain skill to skip a redundant step-1 learnSkills round trip.
+   * Maps a selected conversation context to its domain skill to skip a
+   * redundant step-1 `learnSkills` round trip.
    */
   #skillForContext(selected) {
     if (selected instanceof DOMNodeContext) {
@@ -16261,6 +16561,12 @@ ${skillsManifest}`,
     }
     if (selected instanceof FileContext) {
       return "sources";
+    }
+    if (selected instanceof PerformanceTraceContext) {
+      return "performance";
+    }
+    if (selected instanceof LighthouseContext) {
+      return "lighthouse";
     }
     return null;
   }
@@ -16416,7 +16722,7 @@ ${instructions}`);
    */
   #getDefaultExecutionContextNode() {
     const target = this.#getTarget();
-    const document = target?.model(SDK33.DOMModel.DOMModel)?.existingDocument();
+    const document = target?.model(SDK34.DOMModel.DOMModel)?.existingDocument();
     if (!document) {
       return null;
     }
@@ -16444,16 +16750,16 @@ __export(AiConversation_exports, {
   generateContextDetailsMarkdown: () => generateContextDetailsMarkdown
 });
 import * as Host38 from "../../core/host/host.js";
-import * as Platform12 from "../../core/platform/platform.js";
+import * as Platform13 from "../../core/platform/platform.js";
 import * as Root14 from "../../core/root/root.js";
-import * as SDK34 from "../../core/sdk/sdk.js";
+import * as SDK35 from "../../core/sdk/sdk.js";
 import * as AiUtils9 from "../ai-utils/ai-utils.js";
 var NOT_FOUND_IMAGE_DATA = "";
 var CONTEXT_TITLE = "Analyzing data";
 var MAX_TITLE_LENGTH = 80;
 var ALLOWED_PAGE_NAVIGATIONS = [
-  Platform12.DevToolsPath.urlString`about:blank`,
-  Platform12.DevToolsPath.urlString`chrome://terms`
+  Platform13.DevToolsPath.urlString`about:blank`,
+  Platform13.DevToolsPath.urlString`chrome://terms`
 ];
 function generateContextDetailsMarkdown(details) {
   const detailsMarkdown = [];
@@ -16523,7 +16829,7 @@ var AiConversation = class _AiConversation {
       lighthouseRecording,
       aiHistoryStorage = AiUtils9.AiHistoryStorage.AiHistoryStorage.instance(),
       // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-      targetManager = SDK34.TargetManager.TargetManager.instance(),
+      targetManager = SDK35.TargetManager.TargetManager.instance(),
       alwaysAllowedTools,
       serverSideLoggingAllowed = true
     } = options;
@@ -16798,7 +17104,7 @@ ${item.text.trim()}`);
       case AiUtils9.AiHistoryStorage.ConversationType.NONE:
         return new ContextSelectionAgent(options);
       default:
-        Platform12.assertNever(type, "Unknown conversation type");
+        Platform13.assertNever(type, "Unknown conversation type");
     }
   }
   async *run(initialQuery, options = {}) {
@@ -16819,8 +17125,8 @@ ${item.text.trim()}`);
     };
     const targetManager = this.#targetManager;
     targetManager.addModelListener(
-      SDK34.ResourceTreeModel.ResourceTreeModel,
-      SDK34.ResourceTreeModel.Events.PrimaryPageChanged,
+      SDK35.ResourceTreeModel.ResourceTreeModel,
+      SDK35.ResourceTreeModel.Events.PrimaryPageChanged,
       listener,
       this
     );
@@ -16831,8 +17137,8 @@ ${item.text.trim()}`);
       yield* this.#runAgent(initialQuery, options, { isInitialCall: true });
     } finally {
       targetManager.removeModelListener(
-        SDK34.ResourceTreeModel.ResourceTreeModel,
-        SDK34.ResourceTreeModel.Events.PrimaryPageChanged,
+        SDK35.ResourceTreeModel.ResourceTreeModel,
+        SDK35.ResourceTreeModel.Events.PrimaryPageChanged,
         listener,
         this
       );
@@ -16947,12 +17253,12 @@ function isAiAssistanceServerSideLoggingAllowed() {
 }
 function getPrimaryPageSecurityOrigin(targetManager) {
   const target = targetManager.primaryPageTarget();
-  const frameOrigin = target?.model(SDK34.ResourceTreeModel.ResourceTreeModel)?.mainFrame?.securityOrigin();
+  const frameOrigin = target?.model(SDK35.ResourceTreeModel.ResourceTreeModel)?.mainFrame?.securityOrigin();
   if (frameOrigin) {
     return frameOrigin;
   }
   const inspectedURL = target?.inspectedURL();
-  return inspectedURL ? SDK34.SecurityOrigin.SecurityOrigin.create(inspectedURL) : void 0;
+  return inspectedURL ? SDK35.SecurityOrigin.SecurityOrigin.create(inspectedURL) : void 0;
 }
 
 // ../../front_end/models/ai_assistance/AlwaysAllowedTools.ts

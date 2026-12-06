@@ -3454,7 +3454,7 @@ function mergeUint8Arrays(items) {
 }
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/util/version.js
-var packageVersion = "25.19.0";
+var packageVersion = "26.0.0";
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/common/PDFOptions.js
 var paperFormats = {
@@ -3712,16 +3712,17 @@ function parsePDFOptions(options = {}, lengthUnit = "in") {
     bottom: convertPrintParameterToInches(options.margin?.bottom, lengthUnit) || 0,
     right: convertPrintParameterToInches(options.margin?.right, lengthUnit) || 0
   };
-  if (options.outline) {
-    options.tagged = true;
-  }
-  return {
+  const parsed = {
     ...defaults,
     ...options,
     width,
     height,
     margin
   };
+  if (options.outline) {
+    parsed.tagged = true;
+  }
+  return parsed;
 }
 var unitToPixels = {
   px: 1,
@@ -4022,10 +4023,21 @@ var Browser = class extends EventEmitter {
    *
    * ```ts
    * await page.evaluate(() => window.open('https://www.example.com/'));
-   * const newWindowTarget = await browser.waitForTarget(
-   *   target => target.url() === 'https://www.example.com/',
-   * );
+   * const newWindowTarget = await browser.waitForTarget(target => {
+   *   return (
+   *     target.type() === 'page' &&
+   *     !target.subtype() &&
+   *     target.url() === 'https://www.example.com/'
+   *   );
+   * });
    * ```
+   *
+   * @remarks
+   *
+   * With CDP, a tab has a `"tab"` target and a `"page"` target with the same
+   * URL, and a prerendered page has a `"page"` target with the `"prerender"`
+   * {@link Target.subtype | subtype}. Check the type and the subtype in the
+   * predicate, as the example shows.
    */
   async waitForTarget(predicate, options = {}) {
     const { timeout: ms = 3e4, signal } = options;
@@ -4203,10 +4215,21 @@ var BrowserContext = class extends EventEmitter {
    *
    * ```ts
    * await page.evaluate(() => window.open('https://www.example.com/'));
-   * const newWindowTarget = await browserContext.waitForTarget(
-   *   target => target.url() === 'https://www.example.com/',
-   * );
+   * const newWindowTarget = await browserContext.waitForTarget(target => {
+   *   return (
+   *     target.type() === 'page' &&
+   *     !target.subtype() &&
+   *     target.url() === 'https://www.example.com/'
+   *   );
+   * });
    * ```
+   *
+   * @remarks
+   *
+   * With CDP, a tab has a `"tab"` target and a `"page"` target with the same
+   * URL, and a prerendered page has a `"page"` target with the `"prerender"`
+   * {@link Target.subtype | subtype}. Check the type and the subtype in the
+   * predicate, as the example shows.
    */
   async waitForTarget(predicate, options = {}) {
     const { timeout: ms = 3e4, signal } = options;
@@ -4297,6 +4320,102 @@ var BrowserContext = class extends EventEmitter {
   async [asyncDisposeSymbol]() {
     await this.close();
     await super[asyncDisposeSymbol]();
+  }
+};
+
+// ../../front_end/third_party/puppeteer/package/lib/puppeteer/api/Target.js
+var TargetType;
+(function(TargetType2) {
+  TargetType2["PAGE"] = "page";
+  TargetType2["BACKGROUND_PAGE"] = "background_page";
+  TargetType2["SERVICE_WORKER"] = "service_worker";
+  TargetType2["SHARED_WORKER"] = "shared_worker";
+  TargetType2["BROWSER"] = "browser";
+  TargetType2["WEBVIEW"] = "webview";
+  TargetType2["OTHER"] = "other";
+  TargetType2["TAB"] = "tab";
+})(TargetType || (TargetType = {}));
+var Target = class {
+  logger;
+  /**
+   * @internal
+   */
+  constructor(logger) {
+    this.logger = logger;
+  }
+  /**
+   * If the target is not of type `"service_worker"` or `"shared_worker"`, returns `null`.
+   */
+  async worker() {
+    return null;
+  }
+  /**
+   * Returns the {@link Page} of the target, or `null` if the target has no
+   * page.
+   *
+   * @remarks
+   *
+   * - A `"tab"` target and its primary `"page"` target return the same
+   *   {@link Page}.
+   * - A target with the `"prerender"` {@link Target.subtype | subtype} returns
+   *   `null`. After Chrome activates the prerendered page, the target returns
+   *   the {@link Page} of the tab.
+   * - Targets that are not of type `"page"`, `"tab"`, `"webview"` or
+   *   `"background_page"` return `null`.
+   */
+  async page() {
+    return null;
+  }
+  /**
+   * Returns the subtype of the target, as CDP reports it. For example,
+   * a prerendered page has the subtype `"prerender"`. Returns `undefined` if
+   * the target has no subtype.
+   *
+   * @remarks
+   *
+   * Only supported for Chrome and the CDP protocol. With WebDriver BiDi,
+   * returns `undefined`.
+   */
+  subtype() {
+    return void 0;
+  }
+  /**
+   * Returns `true` if the target is a `"tab"` target and the tab has no
+   * loaded document, for example after a discard, after session restore
+   * without a load, or after a renderer crash.
+   *
+   * @remarks
+   *
+   * An unloaded tab without a page target (for example, a discarded tab or a
+   * tab that session restore did not load yet) returns `null` from
+   * {@link Target.page}, throws from {@link Target.asPage}, and is not
+   * included in {@link Browser.pages}. A crashed tab keeps its page target,
+   * so {@link Target.page} still returns its {@link Page}.
+   *
+   * A {@link Page} that is open when its tab is discarded closes. When the
+   * tab loads again, it gets a new page target and a new {@link Page}.
+   *
+   * Puppeteer emits `targetchanged` for the tab target when its unloaded
+   * state changes.
+   *
+   * Only supported for Chrome and the CDP protocol. With WebDriver BiDi,
+   * returns `false`.
+   */
+  isUnloaded() {
+    return false;
+  }
+  /**
+   * Returns the target that Puppeteer attached this target through. For
+   * example, the parent of a `"page"` target is the `"tab"` target of its tab.
+   * Returns `undefined` for top-level targets, such as `"tab"` targets.
+   *
+   * @remarks
+   *
+   * Only supported for Chrome and the CDP protocol. With WebDriver BiDi,
+   * returns `undefined`.
+   */
+  parent() {
+    return void 0;
   }
 };
 
@@ -11091,7 +11210,8 @@ var Accessibility = class {
     }
     const defaultRoot = AXNode.createTree(this.#realm, nodes);
     const populateIframes = async (node) => {
-      if (node.payload.role?.value === "Iframe") {
+      const role = node.payload.role?.value;
+      if (role === "Iframe" || role === "IframePresentational") {
         if (!node.payload.backendDOMNodeId) {
           return;
         }
@@ -12410,19 +12530,26 @@ var ElementHandle = (() => {
      * Returns the middle point within an element unless a specific offset is provided.
      */
     async clickablePoint(offset) {
-      const box = await this.#clickableBox();
+      const { x: x2, y } = await this.#clickablePoint(offset, false);
+      return { x: x2, y };
+    }
+    async #clickablePoint(offset, checkCovered) {
+      const box = await this.#clickableBox(offset, checkCovered);
       if (!box) {
         throw new Error("Node is either not clickable or not an Element");
       }
+      const { coveredBy } = box;
       if (offset !== void 0) {
         return {
           x: box.x + offset.x,
-          y: box.y + offset.y
+          y: box.y + offset.y,
+          coveredBy
         };
       }
       return {
         x: box.x + box.width / 2,
-        y: box.y + box.height / 2
+        y: box.y + box.height / 2,
+        coveredBy
       };
     }
     /**
@@ -12439,10 +12566,29 @@ var ElementHandle = (() => {
      * This method scrolls element into view if needed, and then
      * uses {@link Page.mouse} to click in the center of the element.
      * If the element is detached from DOM, the method throws an error.
+     * If another element covers the click point, the element is scrolled to the
+     * center of the viewport, and the method throws an error if the click point
+     * is still covered. The covered check does not run for elements in child
+     * frames and can be turned off with
+     * {@link ClickOptions.checkCoverage | `options.checkCoverage`}.
      */
     async click(options = {}) {
+      const checkCovered = options.checkCoverage !== false;
       await this.scrollIntoViewIfNeeded();
-      const { x: x2, y } = await this.clickablePoint(options.offset);
+      let { x: x2, y, coveredBy } = await this.#clickablePoint(options.offset, checkCovered);
+      if (coveredBy) {
+        await this.evaluate((element) => {
+          element.scrollIntoView({
+            block: "center",
+            inline: "center",
+            behavior: "instant"
+          });
+        });
+        ({ x: x2, y, coveredBy } = await this.#clickablePoint(options.offset, checkCovered));
+        if (coveredBy) {
+          throw new Error(`Node is covered by ${coveredBy} at the click point`);
+        }
+      }
       try {
         await this.frame.page().mouse.click(x2, y, options);
       } finally {
@@ -12713,19 +12859,72 @@ var ElementHandle = (() => {
       await this.focus();
       await this.frame.page().keyboard.press(key, options);
     }
-    async #clickableBox() {
-      const boxes = await this.evaluate((element) => {
+    async #clickableBox(offset, checkCovered) {
+      const shouldCheckCovered = checkCovered && !this.frame.parentFrame();
+      const boxes = await this.evaluate((element, offset2, checkCovered2) => {
         if (!(element instanceof Element)) {
           return null;
         }
-        return [...element.getClientRects()].map((rect) => {
-          return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-        });
-      });
+        const root = element.getRootNode();
+        const viewportWidth = document.documentElement.clientWidth;
+        const viewportHeight = document.documentElement.clientHeight;
+        const isFlatTreeAncestor = (ancestor, node) => {
+          let current = node;
+          while (current) {
+            if (current === ancestor) {
+              return true;
+            }
+            current = current instanceof ShadowRoot ? current.host : (current instanceof Element ? current.assignedSlot : null) ?? current.parentNode;
+          }
+          if (ancestor instanceof Element) {
+            for (const slot of ancestor.querySelectorAll("slot")) {
+              if (slot.assignedNodes({ flatten: true }).includes(node)) {
+                return true;
+              }
+            }
+          }
+          return false;
+        };
+        const boxes2 = [];
+        for (const rect of element.getClientRects()) {
+          const x2 = Math.max(rect.x, 0);
+          const y = Math.max(rect.y, 0);
+          const width = Math.max(Math.min(rect.x + rect.width, viewportWidth) - x2, 0);
+          const height = Math.max(Math.min(rect.y + rect.height, viewportHeight) - y, 0);
+          const box2 = {
+            x: x2,
+            y,
+            width,
+            height,
+            coveredBy: null
+          };
+          boxes2.push(box2);
+          if (!checkCovered2 || width < 1 || height < 1) {
+            continue;
+          }
+          const topElement = root instanceof Document || root instanceof ShadowRoot ? root.elementFromPoint(offset2 ? x2 + offset2.x : x2 + width / 2, offset2 ? y + offset2.y : y + height / 2) : null;
+          if (!topElement || isFlatTreeAncestor(element, topElement) || isFlatTreeAncestor(topElement, element)) {
+            continue;
+          }
+          if (element instanceof HTMLLabelElement && element.control === topElement) {
+            continue;
+          }
+          if (element.closest("label")?.control === topElement) {
+            continue;
+          }
+          if (element instanceof HTMLElement && "labels" in element && element.labels instanceof NodeList && [...element.labels].some((label) => {
+            return label.contains(topElement);
+          })) {
+            continue;
+          }
+          const id = topElement.id ? `#${topElement.id}` : "";
+          box2.coveredBy = `<${topElement.localName}${id}>`;
+        }
+        return boxes2;
+      }, offset, shouldCheckCovered);
       if (!boxes?.length) {
         return null;
       }
-      await this.#intersectBoundingBoxesWithFrame(boxes);
       let frame = this.frame;
       let parentFrame;
       while (parentFrame = frame?.parentFrame()) {
@@ -12772,7 +12971,8 @@ var ElementHandle = (() => {
         x: box.x,
         y: box.y,
         height: box.height,
-        width: box.width
+        width: box.width,
+        coveredBy: box.coveredBy
       };
     }
     async #intersectBoundingBoxesWithFrame(boxes) {
@@ -13414,45 +13614,6 @@ var CdpElementHandle = (() => {
   };
 })();
 
-// ../../front_end/third_party/puppeteer/package/lib/puppeteer/cdp/IsolatedWorlds.js
-var MAIN_WORLD = /* @__PURE__ */ Symbol("mainWorld");
-var PUPPETEER_WORLD = /* @__PURE__ */ Symbol("puppeteerWorld");
-
-// ../../front_end/third_party/puppeteer/package/lib/puppeteer/api/Target.js
-var TargetType;
-(function(TargetType2) {
-  TargetType2["PAGE"] = "page";
-  TargetType2["BACKGROUND_PAGE"] = "background_page";
-  TargetType2["SERVICE_WORKER"] = "service_worker";
-  TargetType2["SHARED_WORKER"] = "shared_worker";
-  TargetType2["BROWSER"] = "browser";
-  TargetType2["WEBVIEW"] = "webview";
-  TargetType2["OTHER"] = "other";
-  TargetType2["TAB"] = "tab";
-})(TargetType || (TargetType = {}));
-var Target = class {
-  logger;
-  /**
-   * @internal
-   */
-  constructor(logger) {
-    this.logger = logger;
-  }
-  /**
-   * If the target is not of type `"service_worker"` or `"shared_worker"`, returns `null`.
-   */
-  async worker() {
-    return null;
-  }
-  /**
-   * If the target is not of type `"page"`, `"webview"` or `"background_page"`,
-   * returns `null`.
-   */
-  async page() {
-    return null;
-  }
-};
-
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/cdp/ExecutionContext.js
 var __addDisposableResource11 = function(env, value, async2) {
   if (value !== null && value !== void 0) {
@@ -13905,6 +14066,10 @@ var rewriteError2 = (error) => {
   throw error;
 };
 
+// ../../front_end/third_party/puppeteer/package/lib/puppeteer/cdp/IsolatedWorlds.js
+var MAIN_WORLD = /* @__PURE__ */ Symbol("mainWorld");
+var PUPPETEER_WORLD = /* @__PURE__ */ Symbol("puppeteerWorld");
+
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/api/HTTPRequest.js
 function normalizeHeadersInput(headers) {
   if (headers instanceof Headers) {
@@ -14057,7 +14222,9 @@ var HTTPRequest = class {
    *
    * @remarks
    *
-   * Headers are copied to the new Request instance. The request URL and
+   * Headers are copied to the new Request instance, except HTTP/2
+   * pseudo-headers such as `:authority`, which the Fetch API does not
+   * accept. The request URL and
    * method are preserved. The body is built from
    * {@link HTTPRequest.content} when the request has post data,
    * otherwise the Request is created without a body. For `GET` and
@@ -14068,7 +14235,12 @@ var HTTPRequest = class {
    */
   async asFetchRequest() {
     const method = this.method();
-    const headers = new Headers(this.headers());
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(this.headers())) {
+      if (!name.startsWith(":")) {
+        headers.append(name, value);
+      }
+    }
     let body = null;
     if (method !== "GET" && method !== "HEAD" && this.hasPostData()) {
       body = await this.content() ?? null;
@@ -16169,18 +16341,15 @@ var IsolatedWorld = class extends Realm {
   setWorldId(worldId) {
     this.#worldId = worldId;
   }
-  async extension() {
+  extension() {
     if (this.#frameOrWorker instanceof CdpWebWorker) {
       throw new Error("Unable to get extension from Realm");
     }
-    if (this.#worldId === MAIN_WORLD) {
+    if (typeof this.#worldId !== "string") {
       return null;
     }
-    if (typeof this.#worldId === "string") {
-      const extensions = await this.#frameOrWorker._frameManager.page().browser().extensions();
-      return extensions.get(this.#worldId) ?? null;
-    }
-    return null;
+    const browser = this.#frameOrWorker._frameManager.page().browser();
+    return browser._extension(this.#worldId) ?? null;
   }
 };
 
@@ -17544,6 +17713,13 @@ var FrameManager = class extends EventEmitter {
     const slashIndex = pathPart.indexOf("/");
     return slashIndex === -1 ? pathPart : pathPart.substring(0, slashIndex);
   }
+  /**
+   * Populates the browser's extension cache so that `Realm.extension()` can
+   * resolve synchronously for extensions not installed via Puppeteer.
+   */
+  #ensureExtensionCached(extId) {
+    this.#page.browser()._prefetchExtension(extId);
+  }
   #onExecutionContextCreated(contextPayload, session) {
     const auxData = contextPayload.auxData;
     const origin = contextPayload.origin;
@@ -17572,6 +17748,7 @@ var FrameManager = class extends EventEmitter {
           frame.registerWorldListeners(world);
           world.origin = origin;
           world.setWorldId(extId);
+          this.#ensureExtensionCached(extId);
         }
       }
     }
@@ -18181,6 +18358,8 @@ var CdpKeyboard = class extends Keyboard {
     }
     if (shift && definition.shiftKey) {
       description.key = definition.shiftKey;
+    } else if (shift && description.key.length === 1) {
+      description.key = description.key.toUpperCase();
     }
     if (definition.keyCode) {
       description.keyCode = definition.keyCode;
@@ -19265,6 +19444,7 @@ var CdpPage = class _CdpPage extends Page {
         if (isErrorLike(err) && isTargetClosedError(err)) {
           page.logger?.(DEBUG_PREFIXES.error)?.(err);
         } else {
+          page.#tabTarget._removeTabPage(page);
           throw err;
         }
       }
@@ -19302,6 +19482,7 @@ var CdpPage = class _CdpPage extends Page {
     this.#tabTarget = this.#tabTargetClient.target();
     assert(this.#tabTarget, "Tab target is not defined.");
     this._tabId = this.#tabTarget._getTargetInfo().targetId;
+    this.#tabTarget._addTabPage(this);
     this.#primaryTarget = target;
     this.#targetManager = target._targetManager();
     this.#keyboard = new CdpKeyboard(client);
@@ -19365,16 +19546,44 @@ var CdpPage = class _CdpPage extends Page {
     this.#tabTargetClient.on(CDPSessionEvent.Swapped, this.#onActivation.bind(this));
     this.#tabTargetClient.on(CDPSessionEvent.Ready, this.#onSecondaryTarget.bind(this));
     this.#targetManager.on("targetGone", this.#onDetachedFromTarget);
+    this.#targetManager.on("targetChanged", this.#onTargetChanged);
     void this.#tabTarget._isClosedDeferred.valueOrThrow().then(() => {
-      this.#targetManager.off("targetGone", this.#onDetachedFromTarget);
-      this.emit("close", void 0);
-      this.#closed = true;
+      this.#markClosed();
     }).catch((error) => {
       this.logger?.(DEBUG_PREFIXES.error)?.(error);
     });
     this.#setupPrimaryTargetListeners();
     this.#attachExistingTargets();
+    this.#closeIfTabUnloadedWithoutPage();
   }
+  #markClosed() {
+    if (this.#closed) {
+      return;
+    }
+    this.#targetManager.off("targetGone", this.#onDetachedFromTarget);
+    this.#targetManager.off("targetChanged", this.#onTargetChanged);
+    this.#tabTarget._removeTabPage(this);
+    this.#closed = true;
+    this.emit("close", void 0);
+  }
+  /**
+   * Closes the page when its tab is unloaded and its primary page target is
+   * gone, as happens on an in-place discard. A detached primary target alone
+   * does not close the page, because the primary target can change (for
+   * example, on prerender activation). An unloaded tab alone does not close
+   * the page either, because a crashed tab is unloaded but keeps its page
+   * target so that callers can reload it.
+   */
+  #closeIfTabUnloadedWithoutPage() {
+    if (this.#tabTarget.isUnloaded() && !this.#tabTarget._childTargets().has(this.#primaryTarget)) {
+      this.#markClosed();
+    }
+  }
+  #onTargetChanged = ({ target }) => {
+    if (target === this.#tabTarget) {
+      this.#closeIfTabUnloadedWithoutPage();
+    }
+  };
   #attachExistingTargets() {
     const queue = [];
     for (const childTarget of this.#targetManager.getChildTargets(this.#primaryTarget)) {
@@ -19445,6 +19654,10 @@ var CdpPage = class _CdpPage extends Page {
   }
   #onDetachedFromTarget = (target) => {
     this.#frameManager.onDetachedFromTarget(target);
+    if (target === this.#primaryTarget) {
+      this.#closeIfTabUnloadedWithoutPage();
+      return;
+    }
     const sessionId = target._session()?.id();
     const worker = this.#workers.get(sessionId);
     if (!worker) {
@@ -19500,6 +19713,7 @@ var CdpPage = class _CdpPage extends Page {
       if (isErrorLike(err) && isTargetClosedError(err)) {
         this.logger?.(DEBUG_PREFIXES.error)?.(err);
       } else {
+        this.#tabTarget._removeTabPage(this);
         throw err;
       }
     }
@@ -19846,35 +20060,41 @@ var CdpPage = class _CdpPage extends Page {
     return this.#buildMetricsObject(response.metrics);
   }
   async captureHeapSnapshot(options) {
-    const env_2 = { stack: [], error: void 0, hasError: false };
+    const stream = environment.value.createWriteStream(options.path);
+    const streamFinished = Deferred.create();
+    stream.on("error", (error) => {
+      streamFinished.reject(error);
+    });
+    stream.on("finish", () => {
+      streamFinished.resolve();
+    });
+    const client = this.#primaryTargetClient;
     try {
-      const stream = environment.value.createWriteStream(options.path);
-      const streamPromise = new Promise((resolve, reject) => {
-        stream.on("error", reject);
-        stream.on("finish", resolve);
-      });
-      const client = this.#primaryTargetClient;
-      await client.send("HeapProfiler.enable");
-      await client.send("HeapProfiler.collectGarbage");
-      const clientEmitter = __addDisposableResource15(env_2, new EventEmitter(client), false);
-      clientEmitter.on("HeapProfiler.addHeapSnapshotChunk", (event) => {
-        stream.write(event.chunk);
-      });
+      const env_2 = { stack: [], error: void 0, hasError: false };
       try {
-        await client.send("HeapProfiler.takeHeapSnapshot", {
-          reportProgress: false
+        await client.send("HeapProfiler.enable");
+        await client.send("HeapProfiler.collectGarbage");
+        const clientEmitter = __addDisposableResource15(env_2, new EventEmitter(client), false);
+        clientEmitter.on("HeapProfiler.addHeapSnapshotChunk", (event) => {
+          stream.write(event.chunk);
         });
+        try {
+          await client.send("HeapProfiler.takeHeapSnapshot", {
+            reportProgress: false
+          });
+        } finally {
+          await client.send("HeapProfiler.disable");
+        }
+      } catch (e_2) {
+        env_2.error = e_2;
+        env_2.hasError = true;
       } finally {
-        await client.send("HeapProfiler.disable");
+        __disposeResources15(env_2);
       }
-      stream.end();
-      await streamPromise;
-    } catch (e_2) {
-      env_2.error = e_2;
-      env_2.hasError = true;
     } finally {
-      __disposeResources15(env_2);
+      stream.end();
     }
+    await streamFinished.valueOrThrow();
   }
   #emitMetrics(event) {
     this.emit("metrics", {
@@ -20155,41 +20375,54 @@ var CdpPage = class _CdpPage extends Page {
     }
   }
   async createPDFStream(options = {}) {
-    const { timeout: ms = this._timeoutSettings.timeout() } = options;
-    const { landscape, displayHeaderFooter, headerTemplate, footerTemplate, printBackground, scale, width: paperWidth, height: paperHeight, margin, pageRanges, preferCSSPageSize, omitBackground, tagged: generateTaggedPDF, outline: generateDocumentOutline, waitForFonts } = parsePDFOptions(options);
-    if (omitBackground) {
-      await this.#emulationManager.setTransparentBackgroundColor();
+    const env_5 = { stack: [], error: void 0, hasError: false };
+    try {
+      const { timeout: ms = this._timeoutSettings.timeout() } = options;
+      const { landscape, displayHeaderFooter, headerTemplate, footerTemplate, printBackground, scale, width: paperWidth, height: paperHeight, margin, pageRanges, preferCSSPageSize, omitBackground, tagged: generateTaggedPDF, outline: generateDocumentOutline, waitForFonts } = parsePDFOptions(options);
+      const stack = __addDisposableResource15(env_5, new AsyncDisposableStack(), true);
+      if (omitBackground) {
+        await this.#emulationManager.setTransparentBackgroundColor();
+        stack.defer(async () => {
+          await this.#emulationManager.resetDefaultBackgroundColor().catch((error) => {
+            this.logger?.(DEBUG_PREFIXES.error)?.(error);
+          });
+        });
+      }
+      if (waitForFonts) {
+        await firstValueFrom(from(this.mainFrame().isolatedRealm().evaluate(() => {
+          return document.fonts.ready;
+        })).pipe(raceWith(timeout(ms))));
+      }
+      const printCommandPromise = this.#primaryTargetClient.send("Page.printToPDF", {
+        transferMode: "ReturnAsStream",
+        landscape,
+        displayHeaderFooter,
+        headerTemplate,
+        footerTemplate,
+        printBackground,
+        scale,
+        paperWidth,
+        paperHeight,
+        marginTop: margin.top,
+        marginBottom: margin.bottom,
+        marginLeft: margin.left,
+        marginRight: margin.right,
+        pageRanges,
+        preferCSSPageSize,
+        generateTaggedPDF,
+        generateDocumentOutline
+      });
+      const result = await firstValueFrom(from(printCommandPromise).pipe(raceWith(timeout(ms))));
+      assert(result.stream, "`stream` is missing from `Page.printToPDF");
+      return await getReadableFromProtocolStream(this.#primaryTargetClient, result.stream);
+    } catch (e_5) {
+      env_5.error = e_5;
+      env_5.hasError = true;
+    } finally {
+      const result_2 = __disposeResources15(env_5);
+      if (result_2)
+        await result_2;
     }
-    if (waitForFonts) {
-      await firstValueFrom(from(this.mainFrame().isolatedRealm().evaluate(() => {
-        return document.fonts.ready;
-      })).pipe(raceWith(timeout(ms))));
-    }
-    const printCommandPromise = this.#primaryTargetClient.send("Page.printToPDF", {
-      transferMode: "ReturnAsStream",
-      landscape,
-      displayHeaderFooter,
-      headerTemplate,
-      footerTemplate,
-      printBackground,
-      scale,
-      paperWidth,
-      paperHeight,
-      marginTop: margin.top,
-      marginBottom: margin.bottom,
-      marginLeft: margin.left,
-      marginRight: margin.right,
-      pageRanges,
-      preferCSSPageSize,
-      generateTaggedPDF,
-      generateDocumentOutline
-    });
-    const result = await firstValueFrom(from(printCommandPromise).pipe(raceWith(timeout(ms))));
-    if (omitBackground) {
-      await this.#emulationManager.resetDefaultBackgroundColor();
-    }
-    assert(result.stream, "`stream` is missing from `Page.printToPDF");
-    return await getReadableFromProtocolStream(this.#primaryTargetClient, result.stream);
   }
   async pdf(options = {}) {
     const { path = void 0 } = options;
@@ -20199,9 +20432,9 @@ var CdpPage = class _CdpPage extends Page {
     return typedArray;
   }
   async close(options = { runBeforeUnload: void 0 }) {
-    const env_5 = { stack: [], error: void 0, hasError: false };
+    const env_6 = { stack: [], error: void 0, hasError: false };
     try {
-      const _guard = __addDisposableResource15(env_5, await this.browserContext().waitForScreenshotOperations(), false);
+      const _guard = __addDisposableResource15(env_6, await this.browserContext().waitForScreenshotOperations(), false);
       const connection = this.#primaryTargetClient.connection();
       assert(connection, "Connection closed. Most likely the page has been closed.");
       const runBeforeUnload = !!options.runBeforeUnload;
@@ -20213,11 +20446,11 @@ var CdpPage = class _CdpPage extends Page {
         });
         await this.#tabTarget._isClosedDeferred.valueOrThrow();
       }
-    } catch (e_5) {
-      env_5.error = e_5;
-      env_5.hasError = true;
+    } catch (e_6) {
+      env_6.error = e_6;
+      env_6.hasError = true;
     } finally {
-      __disposeResources15(env_5);
+      __disposeResources15(env_6);
     }
   }
   isClosed() {
@@ -20370,7 +20603,14 @@ var CdpBrowserContext = class extends BrowserContext {
   }
   async pages(includeAll = false) {
     const pages = await Promise.all(this.targets().filter((target) => {
-      return target.type() === "page" || (target.type() === "other" || includeAll) && this.#browser._getIsPageTargetCallback()?.(target);
+      if (target.parent()?.type() === TargetType.TAB) {
+        return false;
+      }
+      const contentTarget = target.type() === TargetType.TAB ? target._primaryChildTarget() : target;
+      if (!contentTarget) {
+        return false;
+      }
+      return contentTarget.type() === "page" || (contentTarget.type() === "other" || includeAll) && this.#browser._getIsPageTargetCallback()?.(contentTarget);
     }).map((target) => {
       return target.page();
     }));
@@ -20479,8 +20719,8 @@ var Extension = class {
    * @internal
    */
   constructor(id, version, name, path, enabled) {
-    if (!id || !version) {
-      throw new Error("Extension ID and version are required");
+    if (!id) {
+      throw new Error("Extension ID is required");
     }
     this.#id = id;
     this.#version = version;
@@ -20568,7 +20808,8 @@ var CdpExtension = class extends Extension {
     const targets = this.#browser.targets();
     const extensionPages = targets.filter((target) => {
       const targetUrl = target.url();
-      return (target.type() === "page" || target.type() === "background_page") && targetUrl.startsWith("chrome-extension://" + this.id);
+      return (target.type() === "page" || target.type() === "background_page") && // Prerendered pages are not visible and have no page.
+      !target.subtype() && targetUrl.startsWith("chrome-extension://" + this.id);
     });
     const pages = await Promise.all(extensionPages.map(async (target) => {
       try {
@@ -20609,8 +20850,15 @@ var CdpTarget = class extends Target {
   #targetManager;
   #sessionFactory;
   #logger;
+  #parentTarget;
   #childTargets = /* @__PURE__ */ new Set();
   #closePromise;
+  /**
+   * Pages for which this target is the tab target. A page keeps its tab target
+   * for its whole life, but its primary target can change, for example when a
+   * prerendered page activates.
+   */
+  #tabPages = /* @__PURE__ */ new Set();
   _initializedDeferred = Deferred.create();
   _isClosedDeferred = Deferred.create();
   _targetId;
@@ -20622,7 +20870,7 @@ var CdpTarget = class extends Target {
    *
    * @internal
    */
-  constructor(targetInfo, session, browserContext, targetManager, sessionFactory, logger) {
+  constructor(targetInfo, session, browserContext, targetManager, sessionFactory, logger, parentTarget) {
     super(logger);
     this.#session = session;
     this.#targetManager = targetManager;
@@ -20631,11 +20879,29 @@ var CdpTarget = class extends Target {
     this._targetId = targetInfo.targetId;
     this.#sessionFactory = sessionFactory;
     this.#logger = logger;
+    this.#parentTarget = parentTarget;
     if (this.#session) {
       this.#session.setTarget(this);
     }
   }
+  async page() {
+    if (this.type() === TargetType.TAB) {
+      return await this._primaryChildTarget()?.page() ?? null;
+    }
+    return null;
+  }
   async asPage() {
+    if (this.type() === TargetType.TAB) {
+      const child = this._primaryChildTarget();
+      if (!child) {
+        throw new Error("The tab target has no page.");
+      }
+      return await child.asPage();
+    }
+    if (this._subtype() === "prerender") {
+      throw new Error("Cannot create a page for a prerender target.");
+    }
+    this._adoptExistingPage();
     if (this.pagePromise) {
       const page = await this.pagePromise;
       if (page) {
@@ -20656,6 +20922,15 @@ var CdpTarget = class extends Target {
   _subtype() {
     return this.#targetInfo.subtype;
   }
+  subtype() {
+    return this.#targetInfo.subtype;
+  }
+  isUnloaded() {
+    return this.type() === TargetType.TAB && this._subtype() === "unloaded";
+  }
+  parent() {
+    return this.#parentTarget;
+  }
   _session() {
     return this.#session;
   }
@@ -20664,10 +20939,48 @@ var CdpTarget = class extends Target {
     this.#session.setTarget(this);
   }
   _addChildTarget(target) {
+    target.#parentTarget ??= this;
     this.#childTargets.add(target);
   }
   _removeChildTarget(target) {
     this.#childTargets.delete(target);
+  }
+  _addTabPage(page) {
+    this.#tabPages.add(page);
+  }
+  _removeTabPage(page) {
+    this.#tabPages.delete(page);
+  }
+  /**
+   * For a tab target, returns the child target that shows the content of the
+   * tab: the child without a subtype. Prerendered children have the
+   * `"prerender"` subtype.
+   */
+  _primaryChildTarget() {
+    for (const child of this.#childTargets) {
+      if (!child._subtype()) {
+        return child;
+      }
+    }
+    return void 0;
+  }
+  /**
+   * If an open page already uses this target as its primary target, sets
+   * `pagePromise` to that page. This happens when a prerendered target
+   * activates: the page stays the same, but its primary target changes to this
+   * target. Chrome detaches the old primary target before it activates the
+   * prerendered target, so the old target cannot give its page to this target.
+   */
+  _adoptExistingPage() {
+    if (this.pagePromise || !this.#parentTarget) {
+      return;
+    }
+    for (const page of this.#parentTarget.#tabPages) {
+      if (!page.isClosed() && page.target() === this) {
+        this.pagePromise = Promise.resolve(page);
+        return;
+      }
+    }
   }
   _childTargets() {
     return this.#childTargets;
@@ -20795,9 +21108,6 @@ var CdpTarget = class extends Target {
   _initialize() {
     this._initializedDeferred.resolve(InitializationStatus.SUCCESS);
   }
-  _isTargetExposed() {
-    return this.type() !== TargetType.TAB && !this._subtype();
-  }
   _checkIfInitialized() {
     if (!this._initializedDeferred.resolved()) {
       this._initializedDeferred.resolve(InitializationStatus.SUCCESS);
@@ -20806,8 +21116,8 @@ var CdpTarget = class extends Target {
 };
 var PageTarget = class _PageTarget extends CdpTarget {
   #defaultViewport;
-  constructor(targetInfo, session, browserContext, targetManager, sessionFactory, defaultViewport, logger) {
-    super(targetInfo, session, browserContext, targetManager, sessionFactory, logger);
+  constructor(targetInfo, session, browserContext, targetManager, sessionFactory, defaultViewport, logger, parentTarget) {
+    super(targetInfo, session, browserContext, targetManager, sessionFactory, logger, parentTarget);
     this.#defaultViewport = defaultViewport ?? void 0;
   }
   _initialize() {
@@ -20819,6 +21129,7 @@ var PageTarget = class _PageTarget extends CdpTarget {
       if (!(opener instanceof _PageTarget)) {
         return;
       }
+      opener._adoptExistingPage();
       if (!opener || !opener.pagePromise || this.type() !== "page") {
         return true;
       }
@@ -20830,7 +21141,9 @@ var PageTarget = class _PageTarget extends CdpTarget {
         return true;
       }
       const popupPage = await this.page();
-      openerPage.emit("popup", popupPage);
+      if (popupPage) {
+        openerPage.emit("popup", popupPage);
+      }
       return true;
     }).catch((error) => {
       this.logger?.(DEBUG_PREFIXES.error)?.(error);
@@ -20838,6 +21151,10 @@ var PageTarget = class _PageTarget extends CdpTarget {
     this._checkIfInitialized();
   }
   async page() {
+    if (this._subtype() === "prerender") {
+      return null;
+    }
+    this._adoptExistingPage();
     if (!this.pagePromise) {
       const session = this._session();
       this.pagePromise = (session ? Promise.resolve(session) : this._sessionFactory()(
@@ -21132,6 +21449,7 @@ var TargetManager = class extends EventEmitter {
       return;
     }
     const previousURL = target.url();
+    const previousSubtype = target._subtype();
     const wasInitialized = target._initializedDeferred.value() === InitializationStatus.SUCCESS;
     if (isPageTargetBecomingPrimary(target, event.targetInfo)) {
       const session = target._session();
@@ -21139,7 +21457,7 @@ var TargetManager = class extends EventEmitter {
       session.parentSession()?.emit(CDPSessionEvent.Swapped, session);
     }
     target._targetInfoChanged(event.targetInfo);
-    if (wasInitialized && previousURL !== target.url()) {
+    if (wasInitialized && (previousURL !== target.url() || previousSubtype !== target._subtype())) {
       this.emit("targetChanged", {
         target,
         wasInitialized,
@@ -21227,6 +21545,10 @@ var TargetManager = class extends EventEmitter {
         flatten: true,
         autoAttach: true,
         filter: this.#discoveryFilter
+      }).finally(() => {
+        if (targetInfo.type === "tab") {
+          this.#finishInitializationIfReady(targetInfo.targetId);
+        }
       }),
       this.#maybeSetupNetworkConditions(session, targetInfo),
       session.send("Runtime.runIfWaitingForDebugger")
@@ -21461,6 +21783,11 @@ var CdpBrowser = class _CdpBrowser extends Browser {
   #targetManager;
   #handleDevToolsAsPage = false;
   #extensions = /* @__PURE__ */ new Map();
+  // Bumped on install/uninstall to discard stale `Extensions.getExtensions`
+  // responses.
+  #extensionsGeneration = 0;
+  #pendingExtensionsFetch;
+  #prefetchedExtensionIds = /* @__PURE__ */ new Set();
   #version;
   #hasNetworkRestrictions = false;
   #subscriptions = new DisposableStack();
@@ -21560,7 +21887,7 @@ var CdpBrowser = class _CdpBrowser extends Browser {
       throw new Error("The target does not support closing");
     }
   }
-  #createTarget = (targetInfo, session) => {
+  #createTarget = (targetInfo, session, parentSession) => {
     const { browserContextId } = targetInfo;
     const context2 = browserContextId && this.#contexts.has(browserContextId) ? this.#contexts.get(browserContextId) : this.#defaultContext;
     if (!context2) {
@@ -21569,20 +21896,24 @@ var CdpBrowser = class _CdpBrowser extends Browser {
     const createSession = (isAutoAttachEmulated) => {
       return this.#connection._createSession(targetInfo, isAutoAttachEmulated);
     };
-    const otherTarget = new OtherTarget(targetInfo, session, context2, this.#targetManager, createSession, this.logger);
+    const parentTarget = parentSession?.target();
+    const otherTarget = new OtherTarget(targetInfo, session, context2, this.#targetManager, createSession, this.logger, parentTarget);
+    if (targetInfo.type === "tab") {
+      return otherTarget;
+    }
     if (targetInfo.url && isDevToolsPageTarget(targetInfo.url)) {
-      return new DevToolsTarget(targetInfo, session, context2, this.#targetManager, createSession, this.#defaultViewport ?? null, this.logger);
+      return new DevToolsTarget(targetInfo, session, context2, this.#targetManager, createSession, this.#defaultViewport ?? null, this.logger, parentTarget);
     }
     if (this.#isPageTargetCallback(otherTarget)) {
-      return new PageTarget(targetInfo, session, context2, this.#targetManager, createSession, this.#defaultViewport ?? null, this.logger);
+      return new PageTarget(targetInfo, session, context2, this.#targetManager, createSession, this.#defaultViewport ?? null, this.logger, parentTarget);
     }
     if (targetInfo.type === "service_worker" || targetInfo.type === "shared_worker") {
-      return new WorkerTarget(targetInfo, session, context2, this.#targetManager, createSession, this.logger);
+      return new WorkerTarget(targetInfo, session, context2, this.#targetManager, createSession, this.logger, parentTarget);
     }
     return otherTarget;
   };
   #onAttachedToTarget = async (target) => {
-    if (target._isTargetExposed() && await target._initializedDeferred.valueOrThrow() === InitializationStatus.SUCCESS) {
+    if (await target._initializedDeferred.valueOrThrow() === InitializationStatus.SUCCESS) {
       this.emit("targetcreated", target);
       target.browserContext().emit("targetcreated", target);
     }
@@ -21590,7 +21921,7 @@ var CdpBrowser = class _CdpBrowser extends Browser {
   #onDetachedFromTarget = async (target) => {
     target._initializedDeferred.resolve(InitializationStatus.ABORTED);
     target._isClosedDeferred.resolve();
-    if (target._isTargetExposed() && await target._initializedDeferred.valueOrThrow() === InitializationStatus.SUCCESS) {
+    if (await target._initializedDeferred.valueOrThrow() === InitializationStatus.SUCCESS) {
       this.emit("targetdestroyed", target);
       target.browserContext().emit("targetdestroyed", target);
     }
@@ -21676,14 +22007,47 @@ var CdpBrowser = class _CdpBrowser extends Browser {
       path,
       enableInIncognito: options?.enabledInIncognito ?? false
     });
+    this.#extensionsGeneration++;
+    this.#extensions.delete(id);
     await this.#destroyExtensionServiceWorkerTargets(id, existingTargetIds);
-    this.#extensions.delete(id);
-    return id;
+    const extension = (await this.#refreshExtensions()).get(id);
+    if (!extension) {
+      throw new Error(`Extension ${id} not found after installation`);
+    }
+    return extension;
   }
-  async uninstallExtension(id) {
+  async uninstallExtension(extensionOrId) {
+    const id = typeof extensionOrId === "string" ? extensionOrId : extensionOrId.id;
     await this.#connection.send("Extensions.uninstall", { id });
-    await this.#destroyExtensionServiceWorkerTargets(id);
+    this.#extensionsGeneration++;
     this.#extensions.delete(id);
+    this.#prefetchedExtensionIds.delete(id);
+    await this.#destroyExtensionServiceWorkerTargets(id);
+  }
+  /**
+   * Returns the cached {@link Extension} for the given ID, if known.
+   *
+   * @internal
+   */
+  _extension(id) {
+    return this.#extensions.get(id);
+  }
+  /**
+   * Refreshes the extension cache in the background if the given extension
+   * is not cached yet. Each ID is attempted at most once, so extensions that
+   * `Extensions.getExtensions` does not list (or environments where it fails)
+   * do not trigger a request for every new frame.
+   *
+   * @internal
+   */
+  _prefetchExtension(id) {
+    if (this.#extensions.has(id) || this.#prefetchedExtensionIds.has(id)) {
+      return;
+    }
+    this.#prefetchedExtensionIds.add(id);
+    this.#refreshExtensions().catch((error) => {
+      this.logger?.(DEBUG_PREFIXES.error)?.(error);
+    });
   }
   async #destroyExtensionServiceWorkerTargets(id, existingTargetIds) {
     const targetDestroyedPromises = [];
@@ -21784,7 +22148,7 @@ var CdpBrowser = class _CdpBrowser extends Browser {
   }
   targets() {
     return Array.from(this.#targetManager.getAvailableTargets().values()).filter((target) => {
-      return target._isTargetExposed() && target._initializedDeferred.value() === InitializationStatus.SUCCESS;
+      return target._initializedDeferred.value() === InitializationStatus.SUCCESS;
     });
   }
   target() {
@@ -21848,7 +22212,32 @@ var CdpBrowser = class _CdpBrowser extends Browser {
     return this.#networkEnabled;
   }
   async extensions() {
+    return new Map(await this.#refreshExtensions());
+  }
+  /**
+   * Fetches the installed extensions and updates the cache. Concurrent calls
+   * share one in-flight request unless an install/uninstall happened since
+   * it started.
+   */
+  #refreshExtensions() {
+    const pending = this.#pendingExtensionsFetch;
+    if (pending && pending.generation === this.#extensionsGeneration) {
+      return pending.promise;
+    }
+    const generation = this.#extensionsGeneration;
+    const promise = this.#fetchExtensions(generation).finally(() => {
+      if (this.#pendingExtensionsFetch?.promise === promise) {
+        this.#pendingExtensionsFetch = void 0;
+      }
+    });
+    this.#pendingExtensionsFetch = { generation, promise };
+    return promise;
+  }
+  async #fetchExtensions(generation) {
     const response = await this.#connection.send("Extensions.getExtensions");
+    if (generation !== this.#extensionsGeneration) {
+      return await this.#refreshExtensions();
+    }
     const extensionsMap = /* @__PURE__ */ new Map();
     for (const currExtension of response.extensions) {
       if (this.#extensions.has(currExtension.id)) {

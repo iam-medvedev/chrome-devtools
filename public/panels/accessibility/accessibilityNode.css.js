@@ -9,7 +9,8 @@ export default `/*
  * found in the LICENSE file.
  */
 
-.widget.ax-subpane {
+@scope to (devtools-widget > *) {
+:scope.widget.ax-subpane {
   overflow-x: hidden;
   user-select: text;
 }
@@ -18,7 +19,7 @@ export default `/*
   padding: var(--sys-size-4);
 }
 
-.ax-ignored-node-pane {
+:scope.ax-ignored-node-pane {
   flex: none;
 }
 
@@ -95,6 +96,7 @@ span.ax-value-undefined {
   .tree-outline-disclosure:hover li.parent::before {
     background-color: ButtonText;
   }
+}
 }
 
 /*# sourceURL=${import.meta.resolve('./accessibilityNode.css')} */`;

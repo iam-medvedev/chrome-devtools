@@ -1,9 +1,6 @@
 // Copyright 2015 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-/* eslint-disable @devtools/no-imperative-dom-api */
-/* The following disable is needed until all the partial view functions are part of one view function */
-/* eslint-disable @devtools/no-lit-render-outside-of-view */
 import '../../ui/legacy/legacy.js';
 import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
@@ -339,19 +336,63 @@ const renderNodeRow = (row) => html `
     </div>
   </div>`;
 // clang-format on
-const DEFAULT_TOOLBAR_VIEW = (input, output, target) => {
-    render(renderToolbar(input, output), target, { host: target });
+// clang-format off
+export const DEFAULT_VIEW = (input, output, target) => {
+    render(html `
+    <style>${animationTimelineStyles}</style>
+    <div class="timeline-controls-resizer"
+         @pointerdown=${(event) => UI.UIUtils.elementDragStart(event.currentTarget, (dragEvent) => input.onTimelineControlsResizeStart(dragEvent.clientX), (dragEvent) => input.onTimelineControlsResize(dragEvent.clientX), () => input.onTimelineControlsResizeEnd(), 'ew-resize', event)}>
+    </div>
+    <div class="grid-overflow-wrapper">
+      ${renderGridAndScrubber(input.gridLines, input.gridLabels, input.scrubberEnabled, input.scrubberOffset, output)}
+    </div>
+    <div class="toolbar-view-container">
+      ${renderToolbar(input, output)}
+    </div>
+    <div class="animation-timeline-buffer" role="listbox" aria-label=${i18nString(UIStrings.animationPreviews)}
+         jslog=${VisualLogging.section('film-strip')}>
+      ${renderPreviewBuffer(input.previews, output)}
+    </div>
+    <div class="animation-timeline-header">
+      ${renderTimelineHeader(input.currentTimeText, input.controlState, input.controlButtonEnabled, input.scrubberEnabled, input.onControlButtonClick, input.onScrubberDragStart, input.onScrubberDrag, input.onScrubberDragEnd)}
+    </div>
+    <div class="animation-timeline-rows" jslog=${VisualLogging.section('animations')}>
+      ${repeat(input.nodeRows, row => row.key, renderNodeRow)}
+    </div>
+    <div class="animation-timeline-paused" ?hidden=${!input.suspended} role="status">
+      ${widget(UI.EmptyWidget.EmptyWidget, { header: i18nString(UIStrings.animationInspectionPaused) })}
+    </div>
+    <div class="animation-timeline-buffer-hint">
+      ${widget(UI.EmptyWidget.EmptyWidget, {
+        header: i18nString(UIStrings.waitingForAnimations),
+        text: i18nString(UIStrings.animationDescription),
+        link: ANIMATION_EXPLANATION_URL,
+    })}
+    </div>
+    <div class="animation-timeline-rows-hint">
+      ${widget(UI.EmptyWidget.EmptyWidget, {
+        header: i18nString(UIStrings.noEffectSelected),
+        text: i18nString(UIStrings.selectAnEffectAboveToInspectAnd),
+    })}
+    </div>
+  `, target, {
+        container: {
+            classes: input.suspended ? ['animations-timeline', 'suspended'] : ['animations-timeline'],
+            attributes: {
+                jslog: `${VisualLogging.panel('animations').track({ resize: true })}`,
+                style: `--timeline-controls-width: ${input.timelineControlsWidth}px`,
+            },
+        },
+    });
 };
+// clang-format on
 const DEFAULT_DURATION = 100;
 let animationTimelineInstance;
 export class AnimationTimeline extends UI.Widget.VBox {
-    #gridWrapper;
+    #view;
+    #viewOutput = {};
     #playbackRate;
     #allPaused;
-    #animationsContainer;
-    #previewContainer;
-    #headerContainer;
-    #pausedStatus;
     #selectedGroup = null;
     #renderQueue;
     #duration;
@@ -360,7 +401,6 @@ export class AnimationTimeline extends UI.Widget.VBox {
     #uiAnimations;
     #groupBuffer;
     #previews = new Map();
-    #viewOutput = {};
     #animationsMap;
     #controlState = "replay-outline" /* ControlState.REPLAY */;
     #controlButtonEnabled = false;
@@ -375,48 +415,16 @@ export class AnimationTimeline extends UI.Widget.VBox {
     #originalScrubberTime;
     #animationGroupPausedBeforeScrub;
     #originalMousePosition;
-    #timelineControlsResizer;
     #scrollListenerId;
     #collectedGroups;
     #createPreviewForCollectedGroupsThrottler = new Common.Throttler.Throttler(10);
     #animationGroupUpdatedThrottler = new Common.Throttler.Throttler(10);
-    /** Container & state for rendering `toolbarView` */
-    #toolbarViewContainer;
-    #toolbarView;
-    #toolbarViewOutput = {};
-    constructor(toolbarView = DEFAULT_TOOLBAR_VIEW) {
-        super({
-            jslog: `${VisualLogging.panel('animations').track({ resize: true })}`,
-            useShadowDom: true,
-        });
-        this.registerRequiredCSS(animationTimelineStyles);
-        this.#toolbarView = toolbarView;
-        this.element.classList.add('animations-timeline');
-        this.#timelineControlsResizer = this.contentElement.createChild('div', 'timeline-controls-resizer');
-        this.#gridWrapper = this.contentElement.createChild('div', 'grid-overflow-wrapper');
+    constructor(element, view = DEFAULT_VIEW) {
+        super(element, { useShadowDom: 'pure' });
+        this.#view = view;
         this.#playbackRate = 1;
         this.#allPaused = false;
         this.#animationGroupPausedBeforeScrub = false;
-        this.#toolbarViewContainer = this.contentElement.createChild('div', 'toolbar-view-container');
-        this.#previewContainer = this.contentElement.createChild('div', 'animation-timeline-buffer');
-        this.#previewContainer.setAttribute('jslog', `${VisualLogging.section('film-strip')}`);
-        UI.ARIAUtils.markAsListBox(this.#previewContainer);
-        UI.ARIAUtils.setLabel(this.#previewContainer, i18nString(UIStrings.animationPreviews));
-        this.#headerContainer = this.contentElement.createChild('div', 'animation-timeline-header');
-        this.#animationsContainer = this.contentElement.createChild('div', 'animation-timeline-rows');
-        this.#animationsContainer.setAttribute('jslog', `${VisualLogging.section('animations')}`);
-        this.#pausedStatus = this.contentElement.createChild('div', 'animation-timeline-paused');
-        this.#pausedStatus.hidden = true;
-        this.#pausedStatus.setAttribute('role', 'status');
-        const pausedPlaceholder = new UI.EmptyWidget.EmptyWidget(i18nString(UIStrings.animationInspectionPaused));
-        pausedPlaceholder.show(this.#pausedStatus);
-        const emptyBufferHint = this.contentElement.createChild('div', 'animation-timeline-buffer-hint');
-        const noAnimationsPlaceholder = new UI.EmptyWidget.EmptyWidget(i18nString(UIStrings.waitingForAnimations), i18nString(UIStrings.animationDescription));
-        noAnimationsPlaceholder.link = ANIMATION_EXPLANATION_URL;
-        noAnimationsPlaceholder.show(emptyBufferHint);
-        const timelineHint = this.contentElement.createChild('div', 'animation-timeline-rows-hint');
-        const noEffectSelectedPlaceholder = new UI.EmptyWidget.EmptyWidget(i18nString(UIStrings.noEffectSelected), i18nString(UIStrings.selectAnEffectAboveToInspectAnd));
-        noEffectSelectedPlaceholder.show(timelineHint);
         this.#duration = DEFAULT_DURATION;
         this.#nodesMap = new Map();
         this.#uiAnimations = [];
@@ -424,12 +432,9 @@ export class AnimationTimeline extends UI.Widget.VBox {
         this.#collectedGroups = [];
         this.#animationsMap = new Map();
         this.#timelineControlsWidth = DEFAULT_TIMELINE_CONTROLS_WIDTH;
-        this.element.style.setProperty('--timeline-controls-width', `${this.#timelineControlsWidth}px`);
         SDK.TargetManager.TargetManager.instance().addModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.NodeRemoved, ev => this.markNodeAsRemoved(ev.data.node), this, { scoped: true });
         SDK.TargetManager.TargetManager.instance().observeModels(SDK.AnimationModel.AnimationModel, this, { scoped: true });
         UI.Context.Context.instance().addFlavorChangeListener(SDK.DOMModel.DOMNode, this.nodeChanged, this);
-        this.#setupTimelineControlsResizer();
-        this.performToolbarViewUpdate();
     }
     static instance(opts) {
         if (!animationTimelineInstance || opts?.forceNew) {
@@ -449,14 +454,11 @@ export class AnimationTimeline extends UI.Widget.VBox {
         this.#timelineControlsWidth =
             Math.min(Math.max(newWidth, MIN_TIMELINE_CONTROLS_WIDTH), MAX_TIMELINE_CONTROLS_WIDTH);
         this.#resizeOriginX = clientX;
-        this.element.style.setProperty('--timeline-controls-width', this.#timelineControlsWidth + 'px');
+        this.requestUpdate();
         this.onResize();
     }
     #onTimelineControlsResizeEnd() {
         this.#resizeOriginX = undefined;
-    }
-    #setupTimelineControlsResizer() {
-        UI.UIUtils.installDragHandle(this.#timelineControlsResizer, (ev) => this.#onTimelineControlsResizeStart(ev.clientX), (ev) => this.#onTimelineControlsResize(ev.clientX), () => this.#onTimelineControlsResizeEnd(), 'ew-resize');
     }
     get uiAnimations() {
         return this.#uiAnimations;
@@ -472,7 +474,6 @@ export class AnimationTimeline extends UI.Widget.VBox {
             this.#addExistingAnimationGroups(animationModel);
             this.addEventListeners(animationModel);
         }
-        this.requestUpdate();
     }
     willHide() {
         super.willHide();
@@ -482,7 +483,7 @@ export class AnimationTimeline extends UI.Widget.VBox {
         }
     }
     #updateSuspendedState() {
-        this.performToolbarViewUpdate();
+        // The suspended state is read from the target manager when rendering.
         this.requestUpdate();
     }
     #addExistingAnimationGroups(animationModel) {
@@ -535,21 +536,10 @@ export class AnimationTimeline extends UI.Widget.VBox {
         return !this.#selectedGroup?.isScrollDriven();
     }
     performUpdate() {
-        const { gridLines, gridLabels } = this.computeGrid();
-        const scrubberOffset = this.#scrubberTime === undefined ? undefined : this.#scrubberTime * this.pixelTimeRatio();
-        render(renderGridAndScrubber(gridLines, gridLabels, this.#scrubberEnabled, scrubberOffset, this.#viewOutput), this.#gridWrapper);
-        const previews = [...this.#previews].map(([animationGroup, preview]) => ({ ...preview, animationGroup, selected: animationGroup === this.#selectedGroup }));
-        render(renderPreviewBuffer(previews, this.#viewOutput), this.#previewContainer);
-        render(renderTimelineHeader(this.#currentTimeText, this.#controlState, this.#controlButtonEnabled, this.#scrubberEnabled, () => this.controlButtonToggle(), clientX => this.scrubberDragStart(clientX), clientX => this.scrubberDragMove(clientX), () => this.scrubberDragEnd()), this.#headerContainer);
-        const nodeRows = [...this.#nodesMap].map(([key, nodeUI]) => nodeUI.toViewInput(key));
-        render(html `${repeat(nodeRows, row => row.key, renderNodeRow)}`, this.#animationsContainer);
         const suspended = SDK.TargetManager.TargetManager.instance().allTargetsSuspended();
-        this.element.classList.toggle('suspended', suspended);
-        this.#pausedStatus.hidden = !suspended;
-    }
-    performToolbarViewUpdate() {
-        const controlsEnabled = !SDK.TargetManager.TargetManager.instance().allTargetsSuspended();
-        this.#toolbarView({
+        const controlsEnabled = !suspended;
+        const { gridLines, gridLabels } = this.computeGrid();
+        this.#view({
             selectedPlaybackRate: this.#playbackRate,
             controlsEnabled,
             playbackControlsEnabled: controlsEnabled && this.#isVariablePlaybackRateSupported(),
@@ -570,7 +560,25 @@ export class AnimationTimeline extends UI.Widget.VBox {
             onSetPlaybackRateClick: (playbackRate) => {
                 this.setPlaybackRate(playbackRate);
             },
-        }, this.#toolbarViewOutput, this.#toolbarViewContainer);
+            suspended,
+            timelineControlsWidth: this.#timelineControlsWidth,
+            previews: [...this.#previews].map(([animationGroup, preview]) => ({ ...preview, animationGroup, selected: animationGroup === this.#selectedGroup })),
+            currentTimeText: this.#currentTimeText,
+            controlState: this.#controlState,
+            controlButtonEnabled: this.#controlButtonEnabled,
+            scrubberEnabled: this.#scrubberEnabled,
+            scrubberOffset: this.#scrubberTime === undefined ? undefined : this.#scrubberTime * this.pixelTimeRatio(),
+            gridLines,
+            gridLabels,
+            nodeRows: [...this.#nodesMap].map(([key, nodeUI]) => nodeUI.toViewInput(key)),
+            onControlButtonClick: () => this.controlButtonToggle(),
+            onTimelineControlsResizeStart: clientX => this.#onTimelineControlsResizeStart(clientX),
+            onTimelineControlsResize: clientX => this.#onTimelineControlsResize(clientX),
+            onTimelineControlsResizeEnd: () => this.#onTimelineControlsResizeEnd(),
+            onScrubberDragStart: clientX => this.scrubberDragStart(clientX),
+            onScrubberDrag: clientX => this.scrubberDragMove(clientX),
+            onScrubberDragEnd: () => this.scrubberDragEnd(),
+        }, this.#viewOutput, this.contentElement);
     }
     setPlaybackRate(playbackRate) {
         this.#playbackRate = playbackRate;
@@ -581,7 +589,7 @@ export class AnimationTimeline extends UI.Widget.VBox {
         if (this.#scrubberPlayer) {
             this.#scrubberPlayer.playbackRate = this.effectivePlaybackRate();
         }
-        this.performToolbarViewUpdate();
+        this.requestUpdate();
     }
     controlButtonToggle() {
         if (this.#controlState === "play-outline" /* ControlState.PLAY */) {
@@ -839,7 +847,7 @@ export class AnimationTimeline extends UI.Widget.VBox {
         }
         this.requestUpdate();
         if (this.#groupBuffer.length === 0) {
-            this.#toolbarViewOutput.focusClearButton?.();
+            this.#viewOutput.focusClearButton?.();
             return;
         }
         const nextGroup = currentGroupIndex >= this.#groupBuffer.length ? this.#groupBuffer[this.#groupBuffer.length - 1] :
@@ -897,17 +905,24 @@ export class AnimationTimeline extends UI.Widget.VBox {
         else {
             this.setDuration(group.finiteDuration());
         }
-        this.performToolbarViewUpdate();
+        this.requestUpdate();
         // Wait for all animations to be added and nodes to be resolved
         // until we schedule a redraw.
         await Promise.all(group.animations().map(anim => this.addAnimation(anim)));
+        if (this.#selectedGroup !== group) {
+            return;
+        }
         this.scheduleRedraw();
         this.togglePause(false);
-        this.replay();
         if (this.hasAnimationGroupActiveNodes()) {
             this.#scrubberEnabled = true;
             this.requestUpdate();
         }
+        await this.updateComplete;
+        if (this.#selectedGroup !== group) {
+            return;
+        }
+        this.replay();
         Host.userMetrics.actionTaken(Host.UserMetrics.Action.AnimationGroupSelected);
         if (this.#selectedGroup.isScrollDriven()) {
             Host.userMetrics.actionTaken(Host.UserMetrics.Action.ScrollDrivenAnimationGroupSelected);
@@ -1035,7 +1050,7 @@ export class AnimationTimeline extends UI.Widget.VBox {
         }
     }
     onResize() {
-        this.#cachedTimelineWidth = Math.max(0, this.contentElement.offsetWidth - this.#timelineControlsWidth) || 0;
+        this.#cachedTimelineWidth = Math.max(0, this.element.offsetWidth - this.#timelineControlsWidth) || 0;
         this.scheduleRedraw();
         if (this.#scrubberPlayer) {
             this.syncScrubber();

@@ -8,7 +8,8 @@ import * as Platform from '../../../core/platform/platform.js';
 import * as SDK from '../../../core/sdk/sdk.js';
 import { renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
 import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
-import { expectCalled } from '../../../testing/ExpectStubCall.js';
+import { expectCall, expectCalled } from '../../../testing/ExpectStubCall.js';
+import { someMutations } from '../../../testing/MutationHelpers.js';
 import * as Marked from '../../../third_party/marked/marked.js';
 import * as MarkdownView from '../../../ui/components/markdown_view/markdown_view.js';
 import { html } from '../../../ui/lit/lit.js';
@@ -50,8 +51,8 @@ describeWithEnvironment('AccessibilityAgentMarkdownRenderer', () => {
             ]));
             const linkifyStub = sinon.stub(PanelsCommon.DOMLinkifier.Linkifier.instance(), 'linkify').returns(html `<span>LINKIFIED</span>`);
             const el = renderToElem('[text](#node-23)');
-            // Wait for async rendering (until directive)
-            await new Promise(resolve => setTimeout(resolve, 0));
+            // Wait for the `until` directive to render the linkified node.
+            await someMutations(el);
             sinon.assert.calledOnce(mockDomModel.pushNodesByBackendIdsToFrontend);
             sinon.assert.calledOnce(linkifyStub);
             assert.include(el.textContent, 'LINKIFIED');
@@ -69,13 +70,13 @@ describeWithEnvironment('AccessibilityAgentMarkdownRenderer', () => {
             };
             sinon.stub(targetManager, 'primaryPageTarget').returns(mockTarget);
             const mockNode = sinon.createStubInstance(SDK.DOMModel.DOMNode);
-            mockNode.securityOrigin.returns(SDK.SecurityOrigin.SecurityOrigin.create('https://cross-origin.com'));
+            const originChecked = expectCall(mockNode.securityOrigin, { fakeFn: () => SDK.SecurityOrigin.SecurityOrigin.create('https://cross-origin.com') });
             mockDomModel.pushNodesByBackendIdsToFrontend.resolves(new Map([
                 [23, mockNode],
             ]));
             const linkifyStub = sinon.stub(PanelsCommon.DOMLinkifier.Linkifier.instance(), 'linkify').returns(html `<span>LINKIFIED</span>`);
             const el = renderToElem('[text](#node-23)');
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await originChecked;
             sinon.assert.calledOnce(mockDomModel.pushNodesByBackendIdsToFrontend);
             sinon.assert.notCalled(linkifyStub);
             assert.include(el.textContent, 'text');
@@ -94,7 +95,7 @@ describeWithEnvironment('AccessibilityAgentMarkdownRenderer', () => {
             };
             sinon.stub(targetManager, 'primaryPageTarget').returns(mockTarget);
             const mockNode = sinon.createStubInstance(SDK.DOMModel.DOMNode);
-            mockNode.securityOrigin.returns(SDK.SecurityOrigin.SecurityOrigin.create('data:text/html,foo'));
+            const originChecked = expectCall(mockNode.securityOrigin, { fakeFn: () => SDK.SecurityOrigin.SecurityOrigin.create('data:text/html,foo') });
             mockDomModel.pushNodesByBackendIdsToFrontend.resolves(new Map([
                 [23, mockNode],
             ]));
@@ -105,7 +106,7 @@ describeWithEnvironment('AccessibilityAgentMarkdownRenderer', () => {
                 tokens: Marked.Marked.lexer('[text](#node-23)'),
                 renderer: new AiAssistance.AccessibilityAgentMarkdownRenderer(urlString `data:text/html,foo`),
             };
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await originChecked;
             sinon.assert.notCalled(linkifyStub);
         });
         it('does not linkify nodes if they are different data URLs', async () => {
@@ -149,9 +150,14 @@ describeWithEnvironment('AccessibilityAgentMarkdownRenderer', () => {
                 },
             };
             sinon.stub(targetManager, 'primaryPageTarget').returns(mockTarget);
-            mockDomModel.pushNodesByBackendIdsToFrontend.resolves(new Map());
+            const nodesMap = new Map();
+            // The renderer gives up synchronously once the lookup in the result map misses.
+            const nodeLookedUp = expectCall(sinon.stub(nodesMap, 'get'));
+            mockDomModel.pushNodesByBackendIdsToFrontend.resolves(nodesMap);
+            const linkifyStub = sinon.stub(PanelsCommon.DOMLinkifier.Linkifier.instance(), 'linkify').returns(html `<span>LINKIFIED</span>`);
             const el = renderToElem('[text](#node-23)');
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await nodeLookedUp;
+            sinon.assert.notCalled(linkifyStub);
             assert.include(el.textContent, 'text');
         });
         it('linkifies paths using #path-PATH', async () => {
@@ -173,7 +179,7 @@ describeWithEnvironment('AccessibilityAgentMarkdownRenderer', () => {
             const linkifyStub = sinon.stub(PanelsCommon.DOMLinkifier.Linkifier.instance(), 'linkify')
                 .returns(html `<span>LINKIFIED_PATH</span>`);
             const el = renderToElem('[text](#path-1,HTML,1,BODY)');
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await someMutations(el);
             sinon.assert.calledOnce(mockDomModel.pushNodeByPathToFrontend);
             sinon.assert.calledOnce(linkifyStub);
             assert.include(el.textContent, 'LINKIFIED_PATH');
@@ -197,7 +203,7 @@ describeWithEnvironment('AccessibilityAgentMarkdownRenderer', () => {
             const linkifyStub = sinon.stub(PanelsCommon.DOMLinkifier.Linkifier.instance(), 'linkify')
                 .returns(html `<span>LINKIFIED_PATH</span>`);
             const el = renderToElem('[text](#1,HTML,1,BODY)');
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await someMutations(el);
             sinon.assert.calledOnce(mockDomModel.pushNodeByPathToFrontend);
             sinon.assert.calledWith(mockDomModel.pushNodeByPathToFrontend, '1,HTML,1,BODY');
             sinon.assert.calledOnce(linkifyStub);
@@ -216,7 +222,7 @@ describeWithEnvironment('AccessibilityAgentMarkdownRenderer', () => {
             };
             sinon.stub(targetManager, 'primaryPageTarget').returns(mockTarget);
             const mockNode = sinon.createStubInstance(SDK.DOMModel.DOMNode);
-            mockNode.securityOrigin.returns(SDK.SecurityOrigin.SecurityOrigin.create('https://cross-origin.com'));
+            const originChecked = expectCall(mockNode.securityOrigin, { fakeFn: () => SDK.SecurityOrigin.SecurityOrigin.create('https://cross-origin.com') });
             mockDomModel.pushNodeByPathToFrontend.resolves(42);
             mockDomModel.nodeForId.returns(mockNode);
             const component = new MarkdownView.MarkdownView.MarkdownView();
@@ -225,7 +231,7 @@ describeWithEnvironment('AccessibilityAgentMarkdownRenderer', () => {
                 tokens: Marked.Marked.lexer('[text](#path-1,HTML,1,BODY)'),
                 renderer: new AiAssistance.AccessibilityAgentMarkdownRenderer(urlString `https://example.com`),
             };
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await originChecked;
             const el = component.shadowRoot?.querySelector('span');
             assert.exists(el);
             assert.include(el.textContent, 'text');
@@ -244,7 +250,6 @@ describeWithEnvironment('AccessibilityAgentMarkdownRenderer', () => {
             };
             sinon.stub(targetManager, 'primaryPageTarget').returns(mockTarget);
             const el = renderToElem('[text](#node-1.5)');
-            await new Promise(resolve => setTimeout(resolve, 0));
             sinon.assert.notCalled(mockDomModel.pushNodesByBackendIdsToFrontend);
             assert.include(el.textContent, 'text');
             assert.notInclude(el.textContent, 'LINKIFIED');

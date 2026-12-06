@@ -1,10 +1,10 @@
 import * as Common from '../../core/common/common.js';
 import * as Trace from '../../models/trace/trace.js';
 import * as DataGrid from '../../ui/legacy/components/data_grid/data_grid.js';
-import * as UI from '../../ui/legacy/legacy.js';
+import { type LitTemplate } from '../../ui/lit/lit.js';
 import type { TimelineModeViewDelegate } from './TimelinePanel.js';
 import { type TimelineSelection } from './TimelineSelection.js';
-import { TimelineTreeView } from './TimelineTreeView.js';
+import { type GridNode, TimelineTreeView } from './TimelineTreeView.js';
 export declare class EventsTimelineTreeView extends TimelineTreeView {
     #private;
     private readonly filtersControl;
@@ -15,12 +15,12 @@ export declare class EventsTimelineTreeView extends TimelineTreeView {
     set activeSelection(selection: TimelineSelection);
     buildTree(): Trace.Extras.TraceTree.Node;
     indexTreeNode(node: Trace.Extras.TraceTree.Node): void;
-    dataGridElementForEvent(event: Trace.Types.Events.Event | null): HTMLElement | null;
+    protected dataGridNodeForEvent(event: Trace.Types.Events.Event): GridNode | null;
     private onFilterChanged;
     private selectEvent;
     populateColumns(columns: DataGrid.DataGrid.ColumnDescriptor[]): void;
-    populateToolbar(toolbar: UI.Toolbar.Toolbar): void;
-    showDetailsForNode(node: Trace.Extras.TraceTree.Node): boolean;
+    protected toolbarItems(): LitTemplate;
+    detailsForNode(node: Trace.Extras.TraceTree.Node): LitTemplate | null;
     onHover(node: Trace.Extras.TraceTree.Node | null): void;
 }
 export declare class Filters extends Common.ObjectWrapper.ObjectWrapper<EventTypes> {
@@ -29,7 +29,7 @@ export declare class Filters extends Common.ObjectWrapper.ObjectWrapper<EventTyp
     private readonly durationFilter;
     constructor();
     filters(): Trace.Extras.TraceFilter.TraceFilter[];
-    populateToolbar(toolbar: UI.Toolbar.Toolbar): void;
+    toolbarItems(): LitTemplate;
     private notifyFiltersChanged;
     private static readonly durationFilterPresetsMs;
 }

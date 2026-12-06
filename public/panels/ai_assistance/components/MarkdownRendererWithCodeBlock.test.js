@@ -18,40 +18,34 @@ import * as MarkdownView from '../../../ui/components/markdown_view/markdown_vie
 import * as AiAssistance from '../ai_assistance.js';
 const { urlString } = Platform.DevToolsPath;
 describeWithEnvironment('MarkdownRendererWithCodeBlock', () => {
-    it('should transform code token for multiline code blocks with `css` language written in the first line', () => {
-        const renderer = new AiAssistance.MarkdownRendererWithCodeBlock();
-        const templateForTokenStub = sinon.stub(MarkdownView.MarkdownView.MarkdownInsightRenderer.prototype, 'templateForToken');
-        const codeBlock = `\`\`\`
+    const renderToElem = (string, options) => {
+        const component = new MarkdownView.MarkdownView.MarkdownView();
+        renderElementIntoDOM(component, { allowMultipleChildren: true });
+        component.data = {
+            tokens: Marked.Marked.lexer(string),
+            renderer: new AiAssistance.MarkdownRendererWithCodeBlock(options),
+        };
+        for (const el of component.shadowRoot?.children ?? []) {
+            if (el.nodeType === Node.ELEMENT_NODE && el.tagName !== 'STYLE') {
+                return el;
+            }
+        }
+        assert.fail('No Element node found');
+    };
+    it('inherits bare language tag normalization for multiline code blocks', () => {
+        const codeBlockInput = `\`\`\`
 css
 * {
 color: red;
 }
 \`\`\``;
-        const codeToken = Marked.Marked.lexer(codeBlock)[0];
-        assert.isEmpty(codeToken.lang);
-        renderer.renderToken(codeToken);
-        sinon.assert.calledWith(templateForTokenStub, sinon.match({
-            lang: 'css',
-            text: `* {
-color: red;
-}`,
-        }));
+        const elem = renderToElem(codeBlockInput);
+        const codeBlock = elem.querySelector('devtools-code-block');
+        assert.exists(codeBlock);
+        assert.strictEqual(codeBlock.code, '* {\ncolor: red;\n}');
+        assert.strictEqual(codeBlock.shadowRoot?.querySelector('.heading-text')?.textContent?.trim(), 'css');
     });
     describe('link', () => {
-        const renderToElem = (string, options) => {
-            const component = new MarkdownView.MarkdownView.MarkdownView();
-            renderElementIntoDOM(component, { allowMultipleChildren: true });
-            component.data = {
-                tokens: Marked.Marked.lexer(string),
-                renderer: new AiAssistance.MarkdownRendererWithCodeBlock(options),
-            };
-            for (const el of component.shadowRoot?.children ?? []) {
-                if (el.nodeType === Node.ELEMENT_NODE && el.tagName !== 'STYLE') {
-                    return el;
-                }
-            }
-            assert.fail('No Element node found');
-        };
         function setupMockUiSourceCode(url, id) {
             Workspace.IgnoreListManager.IgnoreListManager.instance({ forceNew: true });
             const workspace = Workspace.Workspace.WorkspaceImpl.instance();

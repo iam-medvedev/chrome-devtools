@@ -14,8 +14,8 @@ class FakeProvider extends Common.ObjectWrapper.ObjectWrapper {
     allStates() {
         return this.currentStates;
     }
-    async reveal(kind) {
-        this.revealCalls.push(kind);
+    async reveal(kind, item) {
+        this.revealCalls.push({ kind, item });
     }
     reset(kind) {
         this.resetCalls.push(kind);
@@ -114,8 +114,12 @@ describe('StateManager', () => {
         const second = new FakeProvider();
         const manager = new DevToolsState.StateManager.StateManager([first, second]);
         await manager.reveal("cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */);
-        assert.deepEqual(first.revealCalls, ["cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */]);
-        assert.deepEqual(second.revealCalls, ["cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */]);
+        await manager.reveal("cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */, 'devtools-overrides/index.html');
+        assert.deepEqual(first.revealCalls, [
+            { kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */, item: undefined },
+            { kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */, item: 'devtools-overrides/index.html' },
+        ]);
+        assert.deepEqual(second.revealCalls, first.revealCalls);
     });
 });
 //# sourceMappingURL=StateManager.test.js.map

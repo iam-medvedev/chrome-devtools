@@ -17,7 +17,8 @@
       "ES2024.Promise",
       "ESNext.Iterator",
       "ESNext.Collection",
-      "ESNext.Array"
+      "ESNext.Array",
+      "ESNext.Disposable"
     ],
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -95,6 +96,12 @@
     },
     {
       "path": "../../../../testing/testing-tsconfig.ref.json"
+    },
+    {
+      "path": "../../../settings/bundle-tsconfig.ref.json"
+    },
+    {
+      "path": "../../../components/render_coordinator/bundle-tsconfig.ref.json"
     },
     {
       "path": "../../../visual_logging/bundle-tsconfig.ref.json"

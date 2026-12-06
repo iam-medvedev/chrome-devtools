@@ -4,6 +4,7 @@ import * as Trace from '../../models/trace/trace.js';
 import * as DataGrid from '../../ui/legacy/components/data_grid/data_grid.js';
 import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
+import { type LitTemplate } from '../../ui/lit/lit.js';
 import { targetForEvent } from './TargetForEvent.js';
 import { TimelineRegExp } from './TimelineFilters.js';
 import { type TimelineSelection } from './TimelineSelection.js';
@@ -102,7 +103,7 @@ export declare class TimelineTreeView extends TimelineTreeViewBase implements UI
      * by default when refreshTree() gets called.
      */
     protected autoSelectFirstChildOnRefresh: boolean;
-    constructor(element?: HTMLElement, options?: UI.Widget.WidgetOptions);
+    constructor(element?: HTMLElement, jslog?: string);
     get selectedEvents(): Trace.Types.Events.Event[];
     set selectedEvents(selectedEvents: Trace.Types.Events.Event[] | null);
     set parsedTrace(parsedTrace: Trace.TraceModel.ParsedTrace | null);
@@ -117,6 +118,12 @@ export declare class TimelineTreeView extends TimelineTreeViewBase implements UI
     set maxLinkLength(maxLinkLength: number | undefined);
     get maxRows(): number | undefined;
     set maxRows(maxRows: number | undefined);
+    /**
+     * Whether the details sidebar next to the data grid is visible. This has no
+     * effect in compact mode.
+     */
+    get detailsSidebarVisible(): boolean;
+    set detailsSidebarVisible(visible: boolean);
     setSearchableView(searchableView: UI.SearchableView.SearchableView): void;
     set model(model: {
         selectedEvents: Trace.Types.Events.Event[] | null;
@@ -137,7 +144,22 @@ export declare class TimelineTreeView extends TimelineTreeViewBase implements UI
     filtersWithoutTextFilter(): Trace.Extras.TraceFilter.TraceFilter[];
     textFilter(): TimelineRegExp;
     exposePercentages(): boolean;
+    /**
+     * Returns additional toolbar items that are rendered after the text filter.
+     * Subclasses override this to add their own controls.
+     */
+    protected toolbarItems(): LitTemplate;
+    /**
+     * Whether the toolbar has the text filter and its match case, regular
+     * expression and whole word toggles.
+     */
+    protected showsFilterControls(): boolean;
+    /**
+     * Whether the toolbar has a button to show and hide the details sidebar.
+     */
+    protected showsDetailsSidebarToggle(): boolean;
     populateToolbar(toolbar: UI.Toolbar.Toolbar): void;
+    protected refreshToolbarItems(): void;
     appendContextMenuItems(_contextMenu: UI.ContextMenu.ContextMenu, _node: Trace.Extras.TraceTree.Node): void;
     selectProfileNode(treeNode: Trace.Extras.TraceTree.Node, suppressSelectedEvent: boolean): void;
     /**
@@ -155,7 +177,11 @@ export declare class TimelineTreeView extends TimelineTreeViewBase implements UI
     getSortingFunction(columnId: string): ((a: DataGrid.SortableDataGrid.SortableDataGridNode<GridNode>, b: DataGrid.SortableDataGrid.SortableDataGridNode<GridNode>) => number) | null;
     private onShowModeChanged;
     protected updateDetailsForSelection(): void;
-    showDetailsForNode(_node: Trace.Extras.TraceTree.Node): boolean;
+    /**
+     * Returns the details of `node` to render in the details sidebar, or `null`
+     * to show a placeholder instead.
+     */
+    detailsForNode(_node: Trace.Extras.TraceTree.Node): LitTemplate | null;
     private onMouseMove;
     onHover(node: Trace.Extras.TraceTree.Node | null): void;
     onClick(node: Trace.Extras.TraceTree.Node | null): void;
@@ -163,6 +189,7 @@ export declare class TimelineTreeView extends TimelineTreeViewBase implements UI
     onGridNodeOpened(): void;
     private onContextMenu;
     gridNodeForEvent(event: Trace.Types.Events.Event, parentNode?: DataGrid.DataGrid.DataGridNode<GridNode>): GridNode | null;
+    protected dataGridNodeForEvent(event: Trace.Types.Events.Event): GridNode | null;
     dataGridElementForEvent(event: Trace.Types.Events.Event | null): HTMLElement | null;
     dataGridNodeForTreeNode(treeNode: Trace.Extras.TraceTree.Node): GridNode | null;
     /** Hook for unaggregated views to index grid nodes by their event. */
@@ -197,10 +224,6 @@ export declare namespace TimelineTreeView {
  * GridNodes are 1:1 with `TraceTree.Node`s but represent them within the
  * DataGrid. It handles the representation as a row. `TreeGridNode` extends this
  * to maintain relationship to the tree, and handles populate().
- *
- * `TimelineStackView` (aka heaviest stack) uses GridNode directly (as there's
- * no hierarchy there), otherwise these TreeGridNode could probably be
- * consolidated.
  */
 export declare class GridNode extends DataGrid.SortableDataGrid.SortableDataGridNode<GridNode> {
     #private;
@@ -225,8 +248,7 @@ export declare class TreeGridNode extends GridNode {
 export declare class AggregatedTimelineTreeView extends TimelineTreeView {
     #private;
     protected readonly groupBySetting: Common.Settings.Setting<AggregatedTimelineTreeView.GroupBy>;
-    readonly stackView: TimelineStackView;
-    constructor(element?: HTMLElement);
+    constructor(element?: HTMLElement, jslog?: string);
     refreshTree(forceRefresh?: boolean): void;
     wasShown(): void;
     willHide(): void;
@@ -237,11 +259,12 @@ export declare class AggregatedTimelineTreeView extends TimelineTreeView {
         name: string;
         color: string;
     };
-    populateToolbar(toolbar: UI.Toolbar.Toolbar): void;
+    protected toolbarItems(): LitTemplate;
+    protected showsDetailsSidebarToggle(): boolean;
     private buildHeaviestStack;
     exposePercentages(): boolean;
     private onStackViewSelectionChanged;
-    showDetailsForNode(node: Trace.Extras.TraceTree.Node): boolean;
+    detailsForNode(node: Trace.Extras.TraceTree.Node): LitTemplate | null;
     protected groupingFunction(groupBy: AggregatedTimelineTreeView.GroupBy): ((arg0: Trace.Types.Events.Event) => string) | null;
     private domainByEvent;
     private static isExtensionInternalURL;
@@ -271,24 +294,9 @@ export declare class BottomUpTimelineTreeView extends AggregatedTimelineTreeView
     constructor(element?: HTMLElement);
     buildTree(): Trace.Extras.TraceTree.Node;
 }
-declare const TimelineStackViewBase: Common.ObjectWrapper.EventMixin<TimelineStackView.EventTypes, typeof UI.Widget.VBox>;
-export declare class TimelineStackView extends TimelineStackViewBase {
-    private readonly treeView;
-    private readonly dataGrid;
-    constructor(treeView: TimelineTreeView);
-    setStack(stack: Trace.Extras.TraceTree.Node[], selectedNode: Trace.Extras.TraceTree.Node): void;
-    onMouseMove(event: Event): void;
-    selectedTreeNode(): Trace.Extras.TraceTree.Node | null;
-    private onSelectionChanged;
-}
-export declare namespace TimelineStackView {
-    const enum Events {
-        SELECTION_CHANGED = "SelectionChanged",
-        TREE_ROW_HOVERED = "TreeRowHovered"
-    }
-    interface EventTypes {
-        [Events.TREE_ROW_HOVERED]: Trace.Extras.TraceTree.Node | null;
-        [Events.SELECTION_CHANGED]: void;
-    }
+/** A row of the heaviest stack, with the presentation data of its cells. */
+export interface HeaviestStackRow {
+    node: Trace.Extras.TraceTree.Node;
+    cells: readonly CellViewInput[];
 }
 export {};

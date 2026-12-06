@@ -5,14 +5,18 @@ import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../../core/common/common.js';
+import * as Host from '../../../core/host/host.js';
 import * as SDK from '../../../core/sdk/sdk.js';
 import * as CrUXManager from '../../../models/crux-manager/crux-manager.js';
 import * as EmulationModel from '../../../models/emulation/emulation.js';
 import * as LiveMetrics from '../../../models/live-metrics/live-metrics.js';
 import { doubleRaf, raf, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment, registerActions } from '../../../testing/EnvironmentHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../../testing/MockCDPConnection.js';
 import { mockResourceTree } from '../../../testing/ResourceTreeHelpers.js';
+import { setupRuntimeHooks } from '../../../testing/RuntimeHelpers.js';
+import { registerTestTeardown } from '../../../testing/TestTeardown.js';
+import { TestUniverse } from '../../../testing/TestUniverse.js';
 import * as RenderCoordinator from '../../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../../ui/legacy/legacy.js';
 import * as Components from './components.js';
@@ -123,33 +127,49 @@ function createMockFieldData() {
 function createInteractionsMap(interactions) {
     return new Map(interactions.map(interaction => [interaction.interactionId, interaction]));
 }
-describeWithEnvironment('LiveMetricsView', () => {
+describe('LiveMetricsView', () => {
+    setupLocaleHooks();
+    setupRuntimeHooks();
     const mockHandleAction = sinon.stub();
+    let universe;
     beforeEach(async () => {
         mockHandleAction.reset();
-        registerActions([
-            {
-                actionId: 'timeline.toggle-recording',
-                category: "PERFORMANCE" /* UI.ActionRegistration.ActionCategory.PERFORMANCE */,
-                loadActionDelegate: async () => ({ handleAction: mockHandleAction }),
-            },
-            {
-                actionId: 'timeline.record-reload',
-                category: "PERFORMANCE" /* UI.ActionRegistration.ActionCategory.PERFORMANCE */,
-                loadActionDelegate: async () => ({ handleAction: mockHandleAction }),
-            },
-        ]);
-        const dummyStorage = new Common.Settings.SettingsStorage({});
-        Common.Settings.Settings.instance({
-            forceNew: true,
-            syncedStorage: dummyStorage,
-            globalStorage: dummyStorage,
-            localStorage: dummyStorage,
-            console: Common.Console.Console.instance({ forceNew: true }),
+        universe = new TestUniverse();
+        sinon.stub(Common.Settings.Settings, 'instance').returns(universe.settings);
+        sinon.stub(SDK.TargetManager.TargetManager, 'instance').returns(universe.targetManager);
+        sinon.stub(EmulationModel.DeviceModeModel.DeviceModeModel, 'instance').returns(universe.deviceModeModel);
+        sinon.stub(EmulationModel.DeviceModeModel.DeviceModeModel, 'tryInstance').returns(universe.deviceModeModel);
+        sinon.stub(CrUXManager.CrUXManager, 'instance').returns(universe.cruxManager);
+        sinon.stub(LiveMetrics.LiveMetrics, 'instance').returns(universe.liveMetrics);
+        UI.ActionRegistration.maybeRemoveActionExtension('timeline.toggle-recording');
+        UI.ActionRegistration.maybeRemoveActionExtension('timeline.record-reload');
+        UI.ActionRegistration.registerActionExtension({
+            actionId: 'timeline.toggle-recording',
+            category: "PERFORMANCE" /* UI.ActionRegistration.ActionCategory.PERFORMANCE */,
+            loadActionDelegate: async () => ({ handleAction: mockHandleAction }),
         });
-        LiveMetrics.LiveMetrics.instance({ forceNew: true });
-        CrUXManager.CrUXManager.instance({ forceNew: true });
-        EmulationModel.DeviceModeModel.DeviceModeModel.instance({ forceNew: true });
+        UI.ActionRegistration.registerActionExtension({
+            actionId: 'timeline.record-reload',
+            category: "PERFORMANCE" /* UI.ActionRegistration.ActionCategory.PERFORMANCE */,
+            loadActionDelegate: async () => ({ handleAction: mockHandleAction }),
+        });
+        UI.ZoomManager.ZoomManager.instance({
+            forceNew: true,
+            win: window,
+            frontendHost: Host.InspectorFrontendHost.InspectorFrontendHostInstance,
+        });
+        const actionRegistry = UI.ActionRegistry.ActionRegistry.instance({ forceNew: true });
+        UI.ShortcutRegistry.ShortcutRegistry.instance({
+            forceNew: true,
+            actionRegistry,
+        });
+        registerTestTeardown(() => {
+            UI.ZoomManager.ZoomManager.removeInstance();
+            UI.ShortcutRegistry.ShortcutRegistry.removeInstance();
+            UI.ActionRegistry.ActionRegistry.removeInstance();
+            UI.ActionRegistration.maybeRemoveActionExtension('timeline.toggle-recording');
+            UI.ActionRegistration.maybeRemoveActionExtension('timeline.record-reload');
+        });
     });
     it('should show interactions', async () => {
         const view = renderLiveMetrics();
@@ -595,8 +615,8 @@ describeWithEnvironment('LiveMetricsView', () => {
         beforeEach(async () => {
             const connection = new MockCDPConnection([]);
             mockResourceTree(connection);
-            const tabTarget = createTarget({ type: SDK.Target.Type.TAB, connection });
-            target = createTarget({ parentTarget: tabTarget });
+            const tabTarget = universe.createTarget({ type: SDK.Target.Type.TAB, connection });
+            target = universe.createTarget({ parentTarget: tabTarget });
             mockFieldData = {
                 'origin-ALL': null,
                 'origin-DESKTOP': null,

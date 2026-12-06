@@ -76,8 +76,9 @@ describeWithEnvironment('ConsoleContextSelector', () => {
         });
     }
     it('evaluates on enter', async () => {
+        const evaluated = expectCall(evaluateOnTarget);
         dispatchKeydown('Enter');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await evaluated;
         sinon.assert.calledOnce(evaluateOnTarget);
         const args = evaluateOnTarget.firstCall.args[0];
         assert.strictEqual(args.expression, 'foo');
@@ -90,8 +91,9 @@ describeWithEnvironment('ConsoleContextSelector', () => {
     });
     it('evaluates object literal on enter', async () => {
         setCodeMirrorContent('{a: 1, b: 2}');
+        const evaluated = expectCall(evaluateOnTarget);
         dispatchKeydown('Enter');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await evaluated;
         sinon.assert.calledOnce(evaluateOnTarget);
         const args = evaluateOnTarget.firstCall.args[0];
         assert.strictEqual(args.expression, '({a: 1, b: 2})');
@@ -136,14 +138,18 @@ describeWithEnvironment('ConsoleContextSelector', () => {
     }
     it('does not evaluate incomplete expression', async () => {
         compileScript.resolves(compileScriptResponse('SyntaxError: Unexpected end of input'));
+        // An incomplete expression gets a new line instead of being evaluated.
+        const newLineInserted = consolePrompt.once("text-changed" /* Console.ConsolePrompt.Events.TEXT_CHANGED */);
         dispatchKeydown('Enter');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await newLineInserted;
+        assert.strictEqual(editor.state.doc.toString(), 'foo\n');
         sinon.assert.notCalled(evaluateOnTarget);
     });
     it('evaluate incomplete expression if forced', async () => {
         compileScript.resolves(compileScriptResponse('SyntaxError: Unexpected end of input'));
+        const evaluated = expectCall(evaluateOnTarget);
         dispatchKeydown('Ctrl-Enter');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await evaluated;
         sinon.assert.called(evaluateOnTarget);
     });
     it('does not evaluate if the current context has changed', async () => {
@@ -151,9 +157,11 @@ describeWithEnvironment('ConsoleContextSelector', () => {
         const anotherTargetContext = createExecutionContext(target);
         const evaluateOnAnotherTarget = sinon.stub(anotherTarget.runtimeAgent(), 'invoke_evaluate');
         sinon.stub(anotherTarget.runtimeAgent(), 'invoke_compileScript').resolves(compileScriptResponse());
+        // When the context changes, the prompt gets a new line instead of evaluating.
+        const newLineInserted = consolePrompt.once("text-changed" /* Console.ConsolePrompt.Events.TEXT_CHANGED */);
         dispatchKeydown('Enter');
         UI.Context.Context.instance().setFlavor(SDK.RuntimeModel.ExecutionContext, anotherTargetContext);
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await newLineInserted;
         sinon.assert.notCalled(evaluateOnAnotherTarget);
         sinon.assert.notCalled(evaluateOnTarget);
     });
@@ -161,20 +169,16 @@ describeWithEnvironment('ConsoleContextSelector', () => {
         const stub = sinon.stub(TextEditor.TextEditorHistory.TextEditorHistory.prototype, 'moveHistory');
         // Verify that ArrowUp with repeat does not move history.
         dispatchKeydown('ArrowUp', { repeat: true });
-        await new Promise(resolve => setTimeout(resolve, 0));
         sinon.assert.notCalled(stub);
         // Verify that ArrowUp does move history.
         dispatchKeydown('ArrowUp');
-        await new Promise(resolve => setTimeout(resolve, 0));
         sinon.assert.calledOnceWithExactly(stub, -1 /* TextEditor.TextEditorHistory.Direction.BACKWARD */);
         stub.resetHistory();
         // Verify that ArrowDown with repeat does not move history.
         dispatchKeydown('ArrowDown', { repeat: true });
-        await new Promise(resolve => setTimeout(resolve, 0));
         sinon.assert.notCalled(stub);
         // Verify that ArrowDown does move history.
         dispatchKeydown('ArrowDown');
-        await new Promise(resolve => setTimeout(resolve, 0));
         sinon.assert.calledOnceWithExactly(stub, 1 /* TextEditor.TextEditorHistory.Direction.FORWARD */);
     });
     it('insertText replaces content, places caret at end, and scrolls into view', () => {
@@ -200,6 +204,24 @@ describeWithEnvironment('ConsoleContextSelector', () => {
         setCodeMirrorContent('inspect(document.body)');
         consolePrompt.performUpdate();
         assert.strictEqual(consolePrompt.text(), 'inspect(document.body)');
+    });
+    it('disposes previous AiCodeCompletionProvider when aiCodeCompletionConfig changes', () => {
+        const firstProvider = sinon.createStubInstance(TextEditor.AiCodeCompletionProvider.AiCodeCompletionProvider);
+        firstProvider.extension.returns([]);
+        const secondProvider = sinon.createStubInstance(TextEditor.AiCodeCompletionProvider.AiCodeCompletionProvider);
+        secondProvider.extension.returns([]);
+        const createInstanceStub = sinon.stub(TextEditor.AiCodeCompletionProvider.AiCodeCompletionProvider, 'createInstance');
+        createInstanceStub.onFirstCall().returns(firstProvider);
+        createInstanceStub.onSecondCall().returns(secondProvider);
+        const configA = {};
+        const configB = {};
+        consolePrompt.aiCodeCompletionConfig = configA;
+        sinon.assert.notCalled(firstProvider.dispose);
+        consolePrompt.aiCodeCompletionConfig = configB;
+        sinon.assert.calledOnce(firstProvider.dispose);
+        sinon.assert.notCalled(secondProvider.dispose);
+        consolePrompt.aiCodeCompletionConfig = undefined;
+        sinon.assert.calledOnce(secondProvider.dispose);
     });
 });
 //# sourceMappingURL=ConsolePrompt.test.js.map

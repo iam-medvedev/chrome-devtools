@@ -1472,8 +1472,9 @@ describeWithEnvironment('Edit and resend as fetch', () => {
         networkLogView.handleContextMenuForRequest(contextMenu, request);
         const item = findMenuItemWithLabel(contextMenu.debugSection(), 'Edit and resend as fetch');
         assert.exists(item);
+        const insertedIntoPrompt = expectCalled(fakeWidget.insertIntoPrompt);
         contextMenu.invokeHandler(item.id());
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await insertedIntoPrompt;
         sinon.assert.calledOnce(fakeWidget.insertIntoPrompt);
         const injected = fakeWidget.insertIntoPrompt.firstCall.args[0];
         assert.isTrue(injected.includes('await fetch('), 'should include await fetch(');
@@ -1500,8 +1501,9 @@ describeWithEnvironment('Edit and resend as fetch', () => {
         networkLogView.handleContextMenuForRequest(contextMenu, request);
         const item = findMenuItemWithLabel(contextMenu.debugSection(), 'Edit and resend as fetch');
         assert.exists(item);
+        const insertedIntoPrompt = expectCalled(fakeWidget.insertIntoPrompt);
         contextMenu.invokeHandler(item.id());
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await insertedIntoPrompt;
         sinon.assert.calledOnce(addMessageSpy);
         const message = addMessageSpy.firstCall.args[0];
         assert.exists(message.getAffectedResources());
@@ -1528,8 +1530,9 @@ describeWithEnvironment('Edit and resend as fetch', () => {
         networkLogView.handleContextMenuForRequest(contextMenu, request);
         const item = findMenuItemWithLabel(contextMenu.debugSection(), 'Edit and resend as fetch');
         assert.exists(item);
+        const insertedIntoPrompt = expectCalled(fakeWidget.insertIntoPrompt);
         contextMenu.invokeHandler(item.id());
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await insertedIntoPrompt;
         sinon.assert.calledOnce(addMessageSpy);
         const message = addMessageSpy.firstCall.args[0];
         assert.isUndefined(message.url);
@@ -1703,6 +1706,7 @@ function testPlaceholderButton(networkLogView, expectedButtonText, actionId) {
     const emptyWidgetHost = networkLogView.element.querySelector('.network-status-pane');
     const button = emptyWidgetHost?.querySelector('devtools-button');
     assert.exists(button);
+    assert.strictEqual(getComputedStyle(button).marginTop, '14px');
     assert.deepEqual(button.textContent, expectedButtonText);
     const action = UI.ActionRegistry.ActionRegistry.instance().getAction(actionId);
     const spy = sinon.spy(action, 'execute');

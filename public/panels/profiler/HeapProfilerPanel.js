@@ -24,7 +24,7 @@ export class HeapProfilerPanel extends ProfilesPanel {
         return heapProfilerPanelInstance;
     }
     appendApplicableItems(_event, contextMenu, object) {
-        if (!this.isShowing()) {
+        if (this.isHidden()) {
             return;
         }
         if (!object.objectId) {

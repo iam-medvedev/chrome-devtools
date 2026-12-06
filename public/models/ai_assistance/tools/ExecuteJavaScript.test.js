@@ -33,7 +33,7 @@ describe('ExecuteJavaScriptTool', () => {
         return {
             getExecutionContextNode: () => element,
             execJs: sinon.stub().resolves(observation),
-            changeManager: new AiAssistance.ChangeManager.ChangeManager(),
+            changeManager: new AiAssistance.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager)),
             createExtensionScope: sinon.stub().returns({
                 install: sinon.stub().resolves(),
                 uninstall: sinon.stub().resolves(),
@@ -54,7 +54,7 @@ describe('ExecuteJavaScriptTool', () => {
         const context = {
             getExecutionContextNode: () => element,
             execJs: mockExecJs,
-            changeManager: new AiAssistance.ChangeManager.ChangeManager(),
+            changeManager: new AiAssistance.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager)),
             createExtensionScope: sinon.stub().returns(mockScope),
             getOriginLock: () => ({
                 status: 'ESTABLISHED_ORIGIN',
@@ -106,7 +106,7 @@ describe('ExecuteJavaScriptTool', () => {
         const context = {
             getExecutionContextNode: () => null,
             execJs: mockExecJs,
-            changeManager: new AiAssistance.ChangeManager.ChangeManager(),
+            changeManager: new AiAssistance.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager)),
             createExtensionScope: sinon.stub(),
             getOriginLock: () => ({
                 status: 'ESTABLISHED_ORIGIN',
@@ -129,7 +129,7 @@ describe('ExecuteJavaScriptTool', () => {
         const context = {
             getExecutionContextNode: () => element,
             execJs: sinon.stub(),
-            changeManager: new AiAssistance.ChangeManager.ChangeManager(),
+            changeManager: new AiAssistance.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager)),
             createExtensionScope: sinon.stub().returns({
                 install: sinon.stub().resolves(),
                 uninstall: sinon.stub().resolves(),
@@ -157,7 +157,7 @@ describe('ExecuteJavaScriptTool', () => {
         const context = {
             getExecutionContextNode: () => element,
             execJs: sinon.stub(),
-            changeManager: new AiAssistance.ChangeManager.ChangeManager(),
+            changeManager: new AiAssistance.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager)),
             createExtensionScope: sinon.stub().returns({
                 install: sinon.stub().resolves(),
                 uninstall: sinon.stub().resolves(),
@@ -190,7 +190,7 @@ describe('ExecuteJavaScriptTool', () => {
         const context = {
             getExecutionContextNode: () => element,
             execJs: mockExecJs,
-            changeManager: new AiAssistance.ChangeManager.ChangeManager(),
+            changeManager: new AiAssistance.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager)),
             createExtensionScope: sinon.stub().returns(mockScope),
             getOriginLock: () => ({
                 status: 'ESTABLISHED_ORIGIN',
@@ -215,7 +215,7 @@ describe('ExecuteJavaScriptTool', () => {
         const context = {
             getExecutionContextNode: () => element,
             execJs: mockExecJs,
-            changeManager: new AiAssistance.ChangeManager.ChangeManager(),
+            changeManager: new AiAssistance.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager)),
             createExtensionScope: sinon.stub().returns(mockScope),
             getOriginLock: () => ({
                 status: 'ESTABLISHED_ORIGIN',
@@ -245,7 +245,7 @@ describe('ExecuteJavaScriptTool', () => {
             const context = {
                 getExecutionContextNode: () => element,
                 execJs: mockExecJs,
-                changeManager: new AiAssistance.ChangeManager.ChangeManager(),
+                changeManager: new AiAssistance.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager)),
                 createExtensionScope: sinon.stub().returns(mockScope),
                 getOriginLock: () => ({
                     status: 'ESTABLISHED_ORIGIN',
@@ -270,7 +270,7 @@ describe('ExecuteJavaScriptTool', () => {
             const context = {
                 getExecutionContextNode: () => element,
                 execJs: mockExecJs,
-                changeManager: new AiAssistance.ChangeManager.ChangeManager(),
+                changeManager: new AiAssistance.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager)),
                 createExtensionScope: sinon.stub().returns(mockScope),
                 getOriginLock: () => ({
                     status: 'ESTABLISHED_ORIGIN',
@@ -299,7 +299,7 @@ describe('ExecuteJavaScriptTool', () => {
             const context = {
                 getExecutionContextNode: () => element,
                 execJs: mockExecJs,
-                changeManager: new AiAssistance.ChangeManager.ChangeManager(),
+                changeManager: new AiAssistance.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager)),
                 createExtensionScope: sinon.stub().returns(mockScope),
                 getOriginLock: () => ({
                     status: 'ESTABLISHED_ORIGIN',
@@ -382,10 +382,10 @@ const data = ads.map(el => ({tag: el.tagName, id: el.id, class: el.className}));
   }));`;
             assert.isUndefined(validateCode(code));
         });
-        it('returns an error with the line count when code exceeds 40 lines', () => {
-            const longCode = Array.from({ length: 45 }, (_, i) => `const var${i} = ${i};`).join('\n');
+        it('returns an error with the line count when code exceeds 50 lines', () => {
+            const longCode = Array.from({ length: 55 }, (_, i) => `const var${i} = ${i};`).join('\n');
             assert.strictEqual(validateCode(longCode), `${SIZE_ERROR_HEADER}\n` +
-                '- The code is 45 lines (max 40). Split the logic into smaller calls and return intermediate results in `data`.');
+                '- The code is 55 lines (max 50). Split the logic into smaller calls and return intermediate results in `data`.');
         });
         it('returns an error when multiple statements or conditions are crammed onto a single line over 160 characters', () => {
             const crammedOneLiner = 'const banner = Array.from(document.querySelectorAll(\'*\')).find(el => el.id?.toLowerCase().includes(\'banner\') || el.className?.toLowerCase().includes(\'banner\') || el.getAttribute(\'role\') === \'banner\');';
@@ -413,16 +413,16 @@ const data = ads.map(el => ({tag: el.tagName, id: el.id, class: el.className}));
         it('reports every exceeded limit in one error', () => {
             const code = [
                 `const longVar = "${'a'.repeat(160)}";`,
-                ...Array.from({ length: 40 }, (_, i) => `const var${i} = "${'x'.repeat(50)}";`),
+                ...Array.from({ length: 50 }, (_, i) => `const var${i} = "${'x'.repeat(50)}";`),
             ].join('\n');
             assert.strictEqual(validateCode(code), `${SIZE_ERROR_HEADER}\n` +
-                '- The code is 41 lines (max 40). Split the logic into smaller calls and return intermediate results in `data`.\n' +
+                '- The code is 51 lines (max 50). Split the logic into smaller calls and return intermediate results in `data`.\n' +
                 `${LONG_LINES_ADVICE}\n` +
                 `  - Line 1 is 179 characters: \`const longVar = "${'a'.repeat(42)}…\`\n` +
-                '- The code is 2889 characters (max 2500). Remove unneeded code or split the logic into smaller calls.');
+                '- The code is 3569 characters (max 2500). Remove unneeded code or split the logic into smaller calls.');
         });
-        it('accepts code that is exactly 40 lines', () => {
-            const code = Array.from({ length: 40 }, (_, i) => `const var${i} = ${i};`).join('\n');
+        it('accepts code that is exactly 50 lines', () => {
+            const code = Array.from({ length: 50 }, (_, i) => `const var${i} = ${i};`).join('\n');
             assert.isUndefined(validateCode(code));
         });
         it('accepts lines of exactly 160 characters and exactly 2500 characters in total', () => {
@@ -432,8 +432,9 @@ const data = ads.map(el => ({tag: el.tagName, id: el.id, class: el.className}));
             ].join('\n');
             assert.isUndefined(validateCode(code));
         });
-        it('keeps the 120-character soft target in the prompt description to encourage readability', () => {
+        it('keeps the 40-line and 120-character soft targets in the prompt description to encourage readability', () => {
             const tool = new AiAssistance.ExecuteJavaScript.ExecuteJavaScriptTool();
+            assert.include(tool.parameters.properties.code.description, 'max 40 lines');
             assert.include(tool.parameters.properties.code.description, 'max 120 characters per line');
         });
     });
@@ -457,7 +458,7 @@ const data = ads.map(el => ({tag: el.tagName, id: el.id, class: el.className}));
         const context = {
             getExecutionContextNode: () => element,
             execJs: sinon.stub().resolves('undefined'),
-            changeManager: new AiAssistance.ChangeManager.ChangeManager(),
+            changeManager: new AiAssistance.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager)),
             createExtensionScope: sinon.stub().returns(mockScope),
             getOriginLock: () => ({
                 status: 'ESTABLISHED_ORIGIN',
@@ -473,7 +474,7 @@ const data = ads.map(el => ({tag: el.tagName, id: el.id, class: el.className}));
     });
     it('returns error result when V2 architecture is enabled and code violates limits', async () => {
         updateHostConfig({ devToolsAiV2Architecture: { enabled: true } });
-        const longCode = Array.from({ length: 45 }, (_, i) => `const var${i} = ${i};`).join('\n');
+        const longCode = Array.from({ length: 55 }, (_, i) => `const var${i} = ${i};`).join('\n');
         const tool = new AiAssistance.ExecuteJavaScript.ExecuteJavaScriptTool();
         const mockScope = {
             install: sinon.stub().resolves(),
@@ -482,7 +483,7 @@ const data = ads.map(el => ({tag: el.tagName, id: el.id, class: el.className}));
         const context = {
             getExecutionContextNode: () => element,
             execJs: sinon.stub().resolves('undefined'),
-            changeManager: new AiAssistance.ChangeManager.ChangeManager(),
+            changeManager: new AiAssistance.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager)),
             createExtensionScope: sinon.stub().returns(mockScope),
             getOriginLock: () => ({
                 status: 'ESTABLISHED_ORIGIN',
@@ -495,7 +496,7 @@ const data = ads.map(el => ({tag: el.tagName, id: el.id, class: el.className}));
             code: longCode,
         }, context);
         assertIsError(response);
-        assert.match(response.error, /The code is 45 lines \(max 40\)/);
+        assert.match(response.error, /The code is 55 lines \(max 50\)/);
     });
     describe('blocked network requests', () => {
         const HINT_PHRASE = 'Network access (e.g., fetch, XMLHttpRequest) is blocked for JavaScript run by this tool';
@@ -599,6 +600,61 @@ const data = ads.map(el => ({tag: el.tagName, id: el.id, class: el.className}));
             const response = await tool.handler(defaultArgs, createContext(returnedString));
             assertIsResult(response);
             assert.strictEqual(response.result, returnedString);
+        });
+    });
+    it('appends stop-retry guidance when execJs fails to resolve the remote object', async () => {
+        const tool = new AiAssistance.ExecuteJavaScript.ExecuteJavaScriptTool();
+        const context = createContext('');
+        context.execJs = sinon.stub().rejects(new Error('Cannot execute JavaScript because remote object cannot be resolved'));
+        const response = await tool.handler({
+            explanation: 'Inspect page state',
+            title: 'Inspecting page state',
+            code: 'const data = document.title;',
+        }, context);
+        assertIsResult(response);
+        assert.isString(response.result);
+        assert.include(response.result, 'Error: Cannot execute JavaScript because remote object cannot be resolved\n');
+        assert.include(response.result, 'Do not retry executeJavaScript');
+    });
+    describe('CSSStyleDeclaration hint', () => {
+        const CSS_STYLE_DECLARATION_V2_HINT = 'To inspect CSS styles for an element, load the `styling` skill with `learnSkills` if it is not loaded yet, then use `getStyles` with specific property names.';
+        const defaultArgs = {
+            explanation: 'Inspect element styles',
+            title: 'Inspecting element styles',
+            code: 'const data = getComputedStyle($0);',
+        };
+        it('warns against raw CSSStyleDeclaration objects in the code parameter description without V2 tool names', () => {
+            const tool = new AiAssistance.ExecuteJavaScript.ExecuteJavaScriptTool();
+            const { description } = tool.parameters.properties.code;
+            assert.include(description, 'getComputedStyle()');
+            assert.include(description, 'el.style');
+            assert.notInclude(description, 'learnSkills');
+            assert.notInclude(description, 'getStyles');
+        });
+        it('appends the V2 styling hint when an observation contains the CSSStyleDeclaration placeholder', async () => {
+            updateHostConfig({ devToolsAiV2Architecture: { enabled: true } });
+            const tool = new AiAssistance.ExecuteJavaScript.ExecuteJavaScriptTool();
+            const observation = JSON.stringify({ styles: AiAssistance.DOMHelpers.CSS_STYLE_DECLARATION_PLACEHOLDER });
+            const response = await tool.handler(defaultArgs, createContext(observation));
+            assertIsResult(response);
+            assert.strictEqual(response.result, `${observation}\n${CSS_STYLE_DECLARATION_V2_HINT}`);
+        });
+        it('leaves an observation containing the CSSStyleDeclaration placeholder unchanged in V1', async () => {
+            const tool = new AiAssistance.ExecuteJavaScript.ExecuteJavaScriptTool();
+            const observation = JSON.stringify({ styles: AiAssistance.DOMHelpers.CSS_STYLE_DECLARATION_PLACEHOLDER });
+            const response = await tool.handler(defaultArgs, createContext(observation));
+            assertIsResult(response);
+            assert.strictEqual(response.result, observation);
+            assert.notInclude(response.result, 'learnSkills');
+            assert.notInclude(response.result, 'getStyles');
+        });
+        it('leaves a normal JSON observation unchanged in V2', async () => {
+            updateHostConfig({ devToolsAiV2Architecture: { enabled: true } });
+            const tool = new AiAssistance.ExecuteJavaScript.ExecuteJavaScriptTool();
+            const observation = '{"display":"flex"}';
+            const response = await tool.handler(defaultArgs, createContext(observation));
+            assertIsResult(response);
+            assert.strictEqual(response.result, observation);
         });
     });
     describe('missing top-level data hint', () => {
@@ -710,7 +766,7 @@ const data = ads.map(el => ({tag: el.tagName, id: el.id, class: el.className}));
                 context: {
                     getExecutionContextNode,
                     execJs: mockExecJs,
-                    changeManager: new AiAssistance.ChangeManager.ChangeManager(),
+                    changeManager: new AiAssistance.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager)),
                     createExtensionScope: sinon.stub().returns(mockScope),
                     getOriginLock: () => originLock,
                 },

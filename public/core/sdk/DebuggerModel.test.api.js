@@ -36,8 +36,7 @@ describe('DebuggerModel API Test', () => {
         assert.isNotNull(primaryTarget);
         const debuggerModel = primaryTarget.model(SDK.DebuggerModel.DebuggerModel);
         assert.isNotNull(debuggerModel);
-        // Load the page first: A `debugger` statement that runs while the page loads can race with the
-        // debugger getting enabled.
+        // Load an empty page first so navigation does not block on the debugger statement.
         await inspectedPage.goToHtml('<!DOCTYPE html><html><body></body></html>');
         const paused = debuggerModel.once(SDK.DebuggerModel.Events.DebuggerPaused);
         void inspectedPage.evaluate(() => {
@@ -92,10 +91,6 @@ describe('DebuggerModel API Test', () => {
         assert.isNotNull(primaryTarget, 'Primary page target should exist');
         const debuggerModel = primaryTarget.model(SDK.DebuggerModel.DebuggerModel);
         assert.isNotNull(debuggerModel, 'DebuggerModel should exist');
-        // Ensure Debugger.enable has completed on the universe CDP session before evaluating scripts via inspectedPage.
-        if (!debuggerModel.isReadyToPause()) {
-            await debuggerModel.once(SDK.DebuggerModel.Events.DebuggerIsReadyToPause);
-        }
         let onParsed;
         const dummyScriptParsed = new Promise(resolve => {
             onParsed = event => {

@@ -288,7 +288,7 @@ export class WebAudioView extends UI.Widget.VBox {
         this.requestUpdate();
     }
     async pollRealtimeData() {
-        if (this.#suspended || !this.isShowing()) {
+        if (this.#suspended || this.isHidden()) {
             return;
         }
         if (this.selectedContextIndex < 0) {
@@ -307,7 +307,7 @@ export class WebAudioView extends UI.Widget.VBox {
                     continue;
                 }
                 const realtimeData = await model.requestRealtimeData(context.contextId);
-                if (this.#suspended || !this.isShowing()) {
+                if (this.#suspended || this.isHidden()) {
                     return;
                 }
                 if (realtimeData) {

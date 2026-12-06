@@ -5,11 +5,13 @@ import { assert } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
+import * as Host from '../../core/host/host.js';
 import * as NetworkTimeCalculator from '../../models/network_time_calculator/network_time_calculator.js';
 import { findMenuItemWithLabel, getContextMenuForElement } from '../../testing/ContextMenuHelpers.js';
 import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
+import { registerTestTeardown } from '../../testing/TestTeardown.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Network from './network.js';
 describe('NetworkLogViewColumns', () => {
@@ -19,6 +21,10 @@ describe('NetworkLogViewColumns', () => {
     let columns;
     let previousGlassPaneContainer;
     beforeEach(() => {
+        // SplitWidget (used by the data grid) needs a ZoomManager. Don't rely on
+        // one leaked by earlier tests in the same shard.
+        UI.ZoomManager.ZoomManager.instance({ forceNew: true, win: window, frontendHost: Host.InspectorFrontendHost.InspectorFrontendHostInstance });
+        registerTestTeardown(() => UI.ZoomManager.ZoomManager.removeInstance());
         previousGlassPaneContainer = UI.GlassPane.GlassPane.container(document);
         container = new UI.Widget.VBox();
         renderElementIntoDOM(container, { includeCommonStyles: true, width: 800, height: 600 });

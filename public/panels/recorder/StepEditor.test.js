@@ -13,19 +13,12 @@ function getStepEditedPromise(editor) {
         editor.onStepEdited = resolve;
     });
 }
-const triggerMicroTaskQueue = async (n = 1) => {
-    while (n > 0) {
-        --n;
-        await new Promise(resolve => setTimeout(resolve, 0));
-    }
-};
 describe('StepEditor', () => {
     setupLocaleHooks();
     async function renderEditor(step) {
         const editor = new StepEditor.StepEditor();
         editor.step = structuredClone(step);
         renderElementIntoDOM(editor, {});
-        await triggerMicroTaskQueue();
         await editor.updateComplete;
         return editor;
     }
@@ -47,15 +40,23 @@ describe('StepEditor', () => {
     async function addOptionalField(editor, attribute) {
         const button = editor.contentElement.querySelector(`devtools-button.add-row[data-attribute="${attribute}"]`);
         assert.instanceOf(button, HTMLElement);
+        // The new field's default value is computed asynchronously before the step is edited.
+        const previousOnStepEdited = editor.onStepEdited;
+        const stepEdited = new Promise(resolve => {
+            editor.onStepEdited = step => {
+                previousOnStepEdited?.(step);
+                resolve();
+            };
+        });
         button.click();
-        await triggerMicroTaskQueue();
+        await stepEdited;
+        editor.onStepEdited = previousOnStepEdited;
         await editor.updateComplete;
     }
     async function deleteOptionalField(editor, attribute) {
         const button = editor.contentElement.querySelector(`devtools-button.delete-row[data-attribute="${attribute}"]`);
         assert.instanceOf(button, HTMLElement);
         button.click();
-        await triggerMicroTaskQueue();
         await editor.updateComplete;
     }
     async function clickFrameLevelButton(editor, className) {

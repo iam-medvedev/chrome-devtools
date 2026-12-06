@@ -188,7 +188,7 @@ describeWithEnvironment('HeapProfileView', () => {
         view.viewType.set("Tree" /* Profiler.HeapProfileView.ViewTypes.TREE */);
         view.changeView();
         let tree = view.profileDataGridTree;
-        assert.isNotNull(tree);
+        assert.exists(tree);
         let children = tree.children;
         assert.lengthOf(children, 1);
         const pageFunctionNode = children[0];
@@ -204,7 +204,7 @@ describeWithEnvironment('HeapProfileView', () => {
         view.viewType.set("Heavy" /* Profiler.HeapProfileView.ViewTypes.HEAVY */);
         view.changeView();
         tree = view.profileDataGridTree;
-        assert.isNotNull(tree);
+        assert.exists(tree);
         children = tree.children;
         const anonymousNodeHeavy = children.find(node => node.functionName === '(anonymous)');
         assert.isDefined(anonymousNodeHeavy);

@@ -1644,6 +1644,48 @@ describeWithEnvironment('PreloadingSummaryView', () => {
         await usedPreloadingComponent.updateComplete;
         assert.include(usedPreloadingComponent.contentElement.textContent, 'This page was successfully prerendered');
     });
+    it('shows success when an earlier prefetch succeeds and a later attempt fails', async () => {
+        const emulator = new NavigationEmulator();
+        await emulator.openDevTools();
+        const view = createSummaryView(emulator.primaryTarget);
+        await emulator.navigateAndDispatchEvents('');
+        const createBasePrefetchUpdate = (url = 'https://example.com/prefetched.html') => ({
+            key: {
+                loaderId: 'loaderId:1',
+                action: "Prefetch" /* Protocol.Preload.SpeculationAction.Prefetch */,
+                url,
+            },
+            initiatingFrameId: 'frameId',
+            prefetchUrl: url,
+        });
+        const firstPrefetchUpdate = {
+            ...createBasePrefetchUpdate(),
+            pipelineId: 'pipelineId:prefetch1',
+            requestId: 'requestId:1',
+        };
+        dispatchEvent(emulator.primaryTarget, 'Preload.prefetchStatusUpdated', {
+            ...firstPrefetchUpdate,
+            status: "Ready" /* Protocol.Preload.PreloadingStatus.Ready */,
+            prefetchStatus: "PrefetchSuccessfulButNotUsed" /* Protocol.Preload.PrefetchStatus.PrefetchSuccessfulButNotUsed */,
+        });
+        dispatchEvent(emulator.primaryTarget, 'Preload.prefetchStatusUpdated', {
+            ...createBasePrefetchUpdate('https://example.com/prefetched.html#retry'),
+            pipelineId: 'pipelineId:prefetch2',
+            status: "Failure" /* Protocol.Preload.PreloadingStatus.Failure */,
+            prefetchStatus: "PrefetchFailedNetError" /* Protocol.Preload.PrefetchStatus.PrefetchFailedNetError */,
+            requestId: 'requestId:2',
+        });
+        dispatchEvent(emulator.primaryTarget, 'Preload.prefetchStatusUpdated', {
+            ...firstPrefetchUpdate,
+            status: "Success" /* Protocol.Preload.PreloadingStatus.Success */,
+            prefetchStatus: "PrefetchResponseUsed" /* Protocol.Preload.PrefetchStatus.PrefetchResponseUsed */,
+        });
+        await emulator.navigateAndDispatchEvents('prefetched.html');
+        await view.updateComplete;
+        const usedPreloadingComponent = getChildWidget(view, PreloadingComponents.UsedPreloadingView.UsedPreloadingView);
+        await usedPreloadingComponent.updateComplete;
+        assert.include(usedPreloadingComponent.contentElement.textContent, 'This page was successfully prefetched');
+    });
 });
 describeWithEnvironment('applyFilterText', () => {
     const createRow = (id, action, url, status) => {

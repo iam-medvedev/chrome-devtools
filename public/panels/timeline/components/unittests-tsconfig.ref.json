@@ -51,6 +51,9 @@
       "path": "../../../core/common/bundle-tsconfig.ref.json"
     },
     {
+      "path": "../../../core/host/bundle-tsconfig.ref.json"
+    },
+    {
       "path": "../../../core/platform/bundle-tsconfig.ref.json"
     },
     {
@@ -76,6 +79,9 @@
     },
     {
       "path": "../../../testing/testing-tsconfig.ref.json"
+    },
+    {
+      "path": "../../../ui/components/dialogs/bundle-tsconfig.ref.json"
     },
     {
       "path": "../../../ui/components/render_coordinator/bundle-tsconfig.ref.json"

@@ -391,10 +391,6 @@ export default `/*
     z-index: 1;
   }
 
-  .empty-widget-container devtools-button {
-    margin-top: var(--sys-size-7);
-  }
-
   @media (forced-colors: active) {
     .initiator-column .devtools-link {
       color: linktext;
@@ -447,6 +443,35 @@ export default `/*
     .network-waterfall-header:hover .sort-order-icon-container devtools-icon {
       color: HighlightText;
     }
+  }
+
+  .ad-provenance-tooltip {
+    user-select: text;
+    white-space: normal;
+    max-width: 400px;
+    max-height: 300px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .ad-provenance-tooltip-title {
+    color: var(--sys-color-on-surface-subtle);
+    margin-top: var(--sys-size-3);
+  }
+
+  .ad-provenance-tooltip-title:first-child {
+    margin-top: 0;
+  }
+
+  .ad-provenance-tooltip-content {
+    padding-left: var(--sys-size-8);
+  }
+
+  .ad-provenance-tooltip-rule {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
   }
 }
 

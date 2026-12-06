@@ -239,6 +239,21 @@ const UIStringsNotTranslate = {
     noAllowedTools: 'No tools allowed yet',
 };
 const lockedString = i18n.i18n.lockedString;
+/**
+ * `AiSetting#disabled` only checks descriptor restrictions (geo, enterprise
+ * policy, locale), and plain `Common.Settings.Setting` entries track no
+ * disabled state, so tab-level preconditions in `disabledReasons` must also
+ * be checked.
+ */
+function isSettingDisabled(settingData, disabledReasons) {
+    if (!settingData.setting) {
+        return true;
+    }
+    if (disabledReasons.length > 0 || Boolean(settingData.disabledReasons?.length)) {
+        return true;
+    }
+    return settingData.setting instanceof AiAssistanceModel.AiSetting.AiSetting && settingData.setting.disabled;
+}
 export const AI_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
     // Disabled until https://crbug.com/1079231 is fixed.
     // clang-format off
@@ -272,7 +287,6 @@ export const AI_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
       <div class="padded">${settingItem.text}</div>
     `;
     };
-    const isDisabled = input.disabledReasons.length > 0;
     const disabledReasonsJoined = input.disabledReasons.join('\n') || undefined;
     const settings = Array.from(input.settingToParams.entries()).map(([settingName, settingData]) => {
         const isChecked = settingData.setting ? Boolean(settingData.setting.get()) : false;
@@ -281,9 +295,7 @@ export const AI_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
             open: settingData.settingExpandState.isSettingExpanded,
         };
         const tabindex = settingData.settingExpandState.isSettingExpanded ? '0' : '-1';
-        const isSettingDisabled = isDisabled ||
-            Boolean(settingData.disabledReasons?.length) ||
-            (settingData.setting instanceof AiAssistanceModel.AiSetting.AiSetting && settingData.setting.disabled);
+        const isDisabled = isSettingDisabled(settingData, input.disabledReasons);
         return html `
       <div class="accordion-header" @click=${input.expandSetting.bind(this, settingName)}>
         <div class="icon-container centered">
@@ -309,17 +321,17 @@ export const AI_SETTINGS_TAB_DEFAULT_VIEW = (input, output, target) => {
         </div>
       </div>
       <div class="divider"></div>
-      <div class="toggle-container centered"
+      <div class=${classMap({ 'toggle-container': true, centered: true, disabled: isDisabled })}
         title=${ifDefined(disabledReasonsJoined)}
-        @click=${settingData.setting ? input.toggleSetting.bind(this, settingName) : nothing}
+        @click=${isDisabled ? nothing : input.toggleSetting.bind(this, settingName)}
       >
         <devtools-switch
-          .checked=${isChecked && !isSettingDisabled}
+          .checked=${isChecked && !isDisabled}
           .jslogContext=${settingName}
-          .disabled=${isSettingDisabled || !settingData.setting}
+          .disabled=${isDisabled}
           .label=${disabledReasonsJoined || settingData.enableSettingText}
           data-testid=${settingData.enableSettingText}
-          @switchchange=${settingData.setting ? input.toggleSetting.bind(this, settingName) : nothing}
+          @switchchange=${isDisabled ? nothing : input.toggleSetting.bind(this, settingName)}
         ></devtools-switch>
       </div>
       <div class=${classMap(detailsClasses)}>
@@ -671,7 +683,11 @@ export class AISettingsTab extends UI.Widget.VBox {
             return;
         }
         const settingData = this.#settingToParams.get(settingName);
-        if (!settingData || !settingData.setting) {
+        // Guard here in addition to omitting view listeners: `AiSetting#set()` only checks
+        // descriptor restrictions, and when `AiSetting#disabled` is `true`, `get()` returns
+        // `undefined` while `set()` returns without writing, which would still run
+        // post-toggle side effects such as `AiHistoryStorage#deleteAll()`.
+        if (!settingData?.setting || isSettingDisabled(settingData, this.#getDisabledReasons())) {
             return;
         }
         const setting = settingData.setting;

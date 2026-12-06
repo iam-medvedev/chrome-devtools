@@ -268,24 +268,30 @@ describe('ChildTargetManager', () => {
         it('should NOT initialize storage for a frame target', async () => {
             const parentTarget = universe.createTarget();
             const childTargetManager = new SDK.ChildTargetManager.ChildTargetManager(parentTarget);
-            const initializeStorageSpy = sinon.spy(childTargetManager, 'initializeStorage');
+            const getStorageKeyStub = sinon.stub();
+            sinon.stub(SDK.Target.Target.prototype, 'storageAgent').returns({
+                invoke_getStorageKey: getStorageKeyStub,
+            });
             await childTargetManager.attachedToTarget({
                 sessionId: createSessionId(),
                 targetInfo: createTargetInfo(undefined, 'iframe'),
                 waitingForDebugger: false,
             });
-            sinon.assert.notCalled(initializeStorageSpy);
+            sinon.assert.notCalled(getStorageKeyStub);
         });
         it('should NOT initialize storage for a worker without STORAGE capability', async () => {
             const parentTarget = universe.createTarget();
             const childTargetManager = new SDK.ChildTargetManager.ChildTargetManager(parentTarget);
-            const initializeStorageSpy = sinon.spy(childTargetManager, 'initializeStorage');
+            const getStorageKeyStub = sinon.stub();
+            sinon.stub(SDK.Target.Target.prototype, 'storageAgent').returns({
+                invoke_getStorageKey: getStorageKeyStub,
+            });
             await childTargetManager.attachedToTarget({
                 sessionId: createSessionId(),
                 targetInfo: createTargetInfo(undefined, 'service_worker'),
                 waitingForDebugger: false,
             });
-            sinon.assert.notCalled(initializeStorageSpy);
+            sinon.assert.notCalled(getStorageKeyStub);
         });
     });
 });

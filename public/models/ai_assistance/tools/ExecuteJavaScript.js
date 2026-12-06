@@ -6,15 +6,16 @@ import * as i18n from '../../../core/i18n/i18n.js';
 import * as Platform from '../../../core/platform/platform.js';
 import * as Root from '../../../core/root/root.js';
 import { JavascriptExecutor, MAX_OBSERVATION_BYTE_LENGTH } from '../agents/ExecuteJavascript.js';
+import { CSS_STYLE_DECLARATION_PLACEHOLDER } from '../DOMHelpers.js';
 import { MAX_SERIALIZED_ELEMENT_UIDS } from '../EvaluateAction.js';
 import { isOriginAllowedByLock, resolveOriginFromLock, } from './Tool.js';
 const lockedString = i18n.i18n.lockedString;
-const MAX_LINES = 40;
-// Deliberately higher than the 120-character soft target in
-// `parameters.properties.code.description`: the prompt keeps the model aiming
-// for <= 120 characters/line for readability, while this 160-character hard stop
-// absorbs minor counting overshoots (`describeSizeLimitViolations()` reports 160
-// when exceeded).
+// Deliberately higher than the soft targets in
+// `parameters.properties.code.description` (40 lines, 120 characters/line): the
+// prompt keeps the model aiming for compact snippets for readability, while
+// these hard stops absorb minor counting overshoots
+// (`describeSizeLimitViolations()` reports 50 and 160 when exceeded).
+const MAX_LINES = 50;
 const MAX_LINE_LENGTH = 160;
 const MAX_TOTAL_CHARACTERS = 2500;
 const MAX_LONG_LINES_REPORTED = 3;
@@ -34,6 +35,11 @@ const BLOCKED_NETWORK_HINT = 'Network access (e.g., fetch, XMLHttpRequest) is bl
  */
 const NETWORK_TOOLS_HINT = 'To inspect the page\'s network requests, load the `network` skill with `learnSkills` if it is not loaded yet, then use `listNetworkRequests` and `getNetworkRequestDetails`.';
 /**
+ * Only the V2 agent can load the `styling` skill and call `getStyles`, so V1
+ * agents do not get this hint.
+ */
+const CSS_STYLE_DECLARATION_V2_HINT = 'To inspect CSS styles for an element, load the `styling` skill with `learnSkills` if it is not loaded yet, then use `getStyles` with specific property names.';
+/**
  * Matches `DataHandlerResult.result` observations for `ReferenceError`s thrown
  * when snippets read page-script globals in the `FREESTYLER_WORLD_NAME` isolated world.
  *
@@ -52,6 +58,13 @@ const ISOLATED_WORLD_HINT = 'JavaScript run by this tool executes in an isolated
  * `'undefined'` without assigning a top-level `data` variable.
  */
 const MISSING_TOP_LEVEL_DATA_HINT = 'No top-level `data` variable was assigned. Assign a top-level `data` variable directly (use top-level `await` instead of `.then()` or an IIFE; do not rely on inner `return` statements, bare expressions, or `data` declared inside a block).';
+/**
+ * Matches the observation produced when `executeJsCode()` fails to resolve
+ * `contextNode` (for example after the selected DOM node detaches or the page
+ * re-renders) and `JavascriptExecutor#generateObservation()` prefixes `Error: `.
+ */
+const UNRESOLVED_REMOTE_OBJECT_ERROR = 'Error: Cannot execute JavaScript because remote object cannot be resolved';
+const UNRESOLVED_REMOTE_OBJECT_HINT = 'The execution context element ($0) is no longer attached to the page (for example after a re-render or navigation). Do not retry executeJavaScript; ask the user to select a current element in the Elements panel or start a new chat.';
 /**
  * Matches a column-zero top-level `data` declaration or assignment after common
  * leading indentation is stripped.
@@ -253,16 +266,29 @@ export class ExecuteJavaScriptTool {
         description: '',
         nullable: false,
         properties: {
-            // The `description` below purposefully states `max 120 characters per line`
-            // as a soft target, while `MAX_LINE_LENGTH` enforces 160 as the hard stop.
+            // The `description` below purposefully states `max 40 lines` and
+            // `max 120 characters per line` as soft targets, while `MAX_LINES` (50)
+            // and `MAX_LINE_LENGTH` (160) enforce the hard stops.
+            // The `$0` traversal rule stays scoped to a selected, connected element
+            // (`$0?.isConnected`) with a `document.querySelector()` fallback because
+            // non-DOM contexts bind `$0` to `document.body` (or `documentElement`) and
+            // a selected node can detach. The description also omits V2-only tool names
+            // (such as `setElementStyles`) because V1 does not declare them.
             code: {
                 type: 1 /* Host.AidaClient.ParametersTypes.STRING */,
                 description: `JavaScript code snippet to run on the inspected page. Make sure the code is formatted for readability.
 
 # Instructions
 
-* To return data, define a top-level \`data\` variable and populate it with data you want to get. JSON-serializable objects and DOM \`Element\` objects (directly or inside objects/arrays) can be assigned to \`data\`. Serialized DOM \`Element\` objects are prefixed with \`(uid=<backendNodeId>)\` (for example \`(uid=15) <div id="card">...</div>\`, up to ${MAX_SERIALIZED_ELEMENT_UIDS} elements per call), whose numeric \`uid\` can be passed to tools accepting numeric element \`uid\`s. Serialized output must not exceed ${MAX_OBSERVATION_BYTE_LENGTH} bytes (return targeted properties or slices rather than full DOM subtrees).
-* $0 refers to the currently selected DOM node (or document body if none selected).
+* To return data, define a top-level \`data\` variable and populate it with data you want to get. JSON-serializable objects and DOM \`Element\` objects (directly or inside objects/arrays) can be assigned to \`data\`. Serialized DOM \`Element\` objects are prefixed with \`(uid=<backendNodeId>)\` (for example \`(uid=15) <div id="card">...</div>\`, up to ${MAX_SERIALIZED_ELEMENT_UIDS} elements per call), whose numeric \`uid\` can be passed to tools accepting numeric element \`uid\`s. Serialized output must not exceed ${MAX_OBSERVATION_BYTE_LENGTH} bytes (return targeted properties or slices rather than full DOM subtrees, raw \`getComputedStyle()\`/\`el.style\` objects, or loops copying all CSS properties).
+* $0 refers to the currently selected DOM node (or document body if none selected). When inspecting a selected element or its parent, siblings, or descendants, traverse from \`$0\` (\`$0\`, \`$0.parentElement\`, \`$0.children\`, \`$0.closest(...)\`, \`$0.querySelector(...)\`) whenever \`$0?.isConnected\` is \`true\` (this also works inside Shadow DOM). Fall back to \`document.querySelector()\` with verified specific attributes or ancestors only when no element is selected, \`$0\` is \`undefined\` or detached (\`!$0.isConnected\`), or you need an unrelated element elsewhere on the page.
+* **CRITICAL** NEVER call \`querySelectorAll('*')\` or \`getElementsByTagName('*')\` (on \`document\` or any container), which can time out after 5 seconds or corrupt large subtrees:
+  - For overflow or layout issues, walk top-down from \`$0\` or \`document.body.children\`, recursing only into containers where \`scrollWidth > clientWidth\`.
+  - For text lookup, use \`document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)\` and inspect \`node.parentElement\`.
+  - For styled elements (such as blur, filters, or backgrounds), inspect \`document.styleSheets\` rules or targeted selectors (\`[style*="..."]\`, \`[class*="..."]\`, landmarks/tags).
+  - For overlays, inspect \`$0.parentElement.children\` or compare \`getBoundingClientRect()\` bounds; never call \`document.elementFromPoint()\` or \`document.elementsFromPoint()\` (they trigger side-effect prompts).
+* **CRITICAL** Never remove, hide (\`display: none\`), or clear (\`innerHTML = ''\`) \`document.documentElement\` (\`<html>\`), \`document.body\`, or broad ancestor wrappers; when matching by \`textContent\`, filter to specific or leaf elements because \`textContent\` includes all descendants.
+* **CRITICAL** Do not inject temporary debug borders, outlines, backgrounds, overlays, or uncleaned \`<style>\` tags when investigating layout; inspect geometry with \`getBoundingClientRect()\` instead, and revert any earlier temporary override before trying a different edit.
 * **CRITICAL** Top-level \`await\` works directly; never wrap code in an IIFE (such as \`(async () => { ... })()\`), rely on inner \`return\` statements, end with a bare expression, or declare \`data\` only inside an \`if\` block or function.
 * **CRITICAL** Do not call \`console\` methods (e.g., \`console.log\`, \`console.warn\`, \`console.error\`) by default when returning data via \`data\`.
 * **CRITICAL** Never assume a selector for the elements unless you verified your knowledge.
@@ -337,6 +363,17 @@ const data = {
             }
             if (result.result === 'undefined' && shouldHintMissingTopLevelData(params.code, Boolean(options?.approved))) {
                 return { ...result, result: `${result.result}\n${MISSING_TOP_LEVEL_DATA_HINT}` };
+            }
+            if (result.result === UNRESOLVED_REMOTE_OBJECT_ERROR) {
+                return { ...result, result: `${result.result}\n${UNRESOLVED_REMOTE_OBJECT_HINT}` };
+            }
+            // `result.result` is a raw JSON-encoded string (for example
+            // `'{"styles":"CSSStyleDeclaration (...)"}'`). Matching with `.includes()`
+            // catches both top-level and nested placeholders without parsing JSON,
+            // and relies on `CSS_STYLE_DECLARATION_PLACEHOLDER` having no
+            // JSON-escaped characters.
+            if (isV2Architecture && result.result.includes(CSS_STYLE_DECLARATION_PLACEHOLDER)) {
+                return { ...result, result: `${result.result}\n${CSS_STYLE_DECLARATION_V2_HINT}` };
             }
         }
         return result;

@@ -3226,6 +3226,7 @@ var Emulation;
   let SetDeviceMetricsOverrideRequestScrollbarType;
   ((SetDeviceMetricsOverrideRequestScrollbarType2) => {
     SetDeviceMetricsOverrideRequestScrollbarType2["Overlay"] = "overlay";
+    SetDeviceMetricsOverrideRequestScrollbarType2["Classic"] = "classic";
     SetDeviceMetricsOverrideRequestScrollbarType2["Default"] = "default";
   })(SetDeviceMetricsOverrideRequestScrollbarType = Emulation2.SetDeviceMetricsOverrideRequestScrollbarType || (Emulation2.SetDeviceMetricsOverrideRequestScrollbarType = {}));
   let SetDeviceMetricsOverrideRequestViewportMeta;
@@ -3877,7 +3878,6 @@ var Network;
     DeviceBoundSessionFetchResult2["FailedToUnwrapKey"] = "FailedToUnwrapKey";
     DeviceBoundSessionFetchResult2["SessionDeletedDuringRefresh"] = "SessionDeletedDuringRefresh";
     DeviceBoundSessionFetchResult2["CrossOriginRegistrationSiteNotIncluded"] = "CrossOriginRegistrationSiteNotIncluded";
-    DeviceBoundSessionFetchResult2["InvalidPreProvisionedKeyInitiatorMissing"] = "InvalidPreProvisionedKeyInitiatorMissing";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyAccessNotGranted"] = "PreProvisionedKeyAccessNotGranted";
     DeviceBoundSessionFetchResult2["PreProvisionedKeyNotFound"] = "PreProvisionedKeyNotFound";
     DeviceBoundSessionFetchResult2["AttestationCertificationError"] = "AttestationCertificationError";
@@ -5591,7 +5591,11 @@ var DebuggerPausedMessage = class _DebuggerPausedMessage extends UI5.Widget.Widg
   #recurringPauseDetector;
   static descriptionWithoutStack(description) {
     const firstCallFrame = /^\s+at\s/m.exec(description);
-    return firstCallFrame ? description.substring(0, firstCallFrame.index - 1) : description.substring(0, description.lastIndexOf("\n"));
+    if (firstCallFrame) {
+      return description.substring(0, firstCallFrame.index - 1);
+    }
+    const lastNewline = description.lastIndexOf("\n");
+    return lastNewline !== -1 ? description.substring(0, lastNewline) : description;
   }
   static async createDOMBreakpointHitMessageDetails(details) {
     const domDebuggerModel = details.debuggerModel.target().model(SDK4.DOMDebuggerModel.DOMDebuggerModel);
@@ -5738,6 +5742,7 @@ __export(SourcesNavigator_exports, {
   NetworkNavigatorView: () => NetworkNavigatorView,
   OVERRIDES_NAVIGATOR_DEFAULT_VIEW: () => OVERRIDES_NAVIGATOR_DEFAULT_VIEW,
   OverridesNavigatorView: () => OverridesNavigatorView,
+  OverridesRevealer: () => OverridesRevealer,
   SNIPPETS_NAVIGATOR_DEFAULT_VIEW: () => SNIPPETS_NAVIGATOR_DEFAULT_VIEW,
   SnippetsNavigatorView: () => SnippetsNavigatorView,
   SourcesNavigatorView: () => SourcesNavigatorView
@@ -5964,9 +5969,18 @@ var navigatorView_css_default = `/*
  * found in the LICENSE file.
  */
 
-.navigator-toolbar {
+::slotted(.navigator-toolbar) {
   border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
   padding-left: var(--sys-size-5);
+}
+
+::slotted(.automatic-file-system-nudge) {
+  flex-shrink: 0;
+  font-style: italic;
+  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
+  padding: var(--sys-size-3);
+  text-align: center;
+  color: var(--sys-color-on-surface-subtle);
 }
 
 /*# sourceURL=${import.meta.resolve("./navigatorView.css")} */`;
@@ -6553,15 +6567,10 @@ function nodeAriaLabel(node) {
   }
   return `${node.mergedTitle()}, ${node.type}`;
 }
-function renderLeadingIcon(node) {
+function renderLeadingIcon(node, input) {
   if (node instanceof NavigatorUISourceCodeTreeNode) {
     const icon2 = PanelUtils.getIconForSourceFile(node.uiSourceCode());
-    const binding = Persistence3.Persistence.PersistenceImpl.instance().binding(node.uiSourceCode());
-    const networkPersistenceManager = Persistence3.NetworkPersistenceManager.NetworkPersistenceManager.instance();
-    const isHeaderOverride = networkPersistenceManager.isActiveHeaderOverrides(node.uiSourceCode());
-    const hasDotBadge = Boolean(binding || isHeaderOverride);
-    const isDotPurple = Boolean(binding ? networkPersistenceManager.project() === binding.fileSystem.project() : isHeaderOverride);
-    const badge = hasDotBadge ? isDotPurple ? "purple" : "green" : "none";
+    const badge = input.getBadge(node.uiSourceCode());
     return html6`<span class="leading-icons icons-container" data-badge=${badge}>${icon2}</span>`;
   }
   const icon = renderFolderLeadingIcon(node.type);
@@ -6711,7 +6720,7 @@ function renderNode(node, input) {
         @mousemove=${on(() => input.onHover(node, true))}
         @mouseleave=${on(() => input.onHover(node, false))}
     >
-      ${renderLeadingIcon(node)}
+      ${renderLeadingIcon(node, input)}
       ${renderTitle(node, input)}
       ${renderTrailingIcons(node, input)}
       ${isExpandable ? html6`
@@ -7074,6 +7083,13 @@ var NavigatorView = class _NavigatorView extends NavigatorViewBase {
       { jslogContext: path ? "search-in-folder" : "search-in-all-files" }
     );
   }
+  #getBadge(uiSourceCode) {
+    const binding = this.#persistence.binding(uiSourceCode);
+    const isHeaderOverride = this.#networkPersistenceManager.isActiveHeaderOverrides(uiSourceCode);
+    const hasDotBadge = Boolean(binding || isHeaderOverride);
+    const isDotPurple = Boolean(binding ? this.#networkPersistenceManager.project() === binding.fileSystem.project() : isHeaderOverride);
+    return hasDotBadge ? isDotPurple ? "purple" : "green" : "none";
+  }
   performUpdate() {
     const nodes = this.rootNode.effectiveChildren();
     this.#view(
@@ -7081,6 +7097,7 @@ var NavigatorView = class _NavigatorView extends NavigatorViewBase {
         nodes,
         expandedNodes: this.#expandedNodes,
         selectedNode: this.#selectedNode,
+        getBadge: this.#getBadge.bind(this),
         onExpand: this.#onExpand.bind(this),
         onSelect: this.#onSelect.bind(this),
         onDoubleClick: this.#onDoubleClick.bind(this),
@@ -8539,29 +8556,6 @@ var NavigatorGroupTreeNode = class extends NavigatorTreeNode {
   }
 };
 
-// gen/front_end/panels/sources/sourcesNavigator.css.js
-var sourcesNavigator_css_default = `/*
- * Copyright 2022 The Chromium Authors
- * Use of this source code is governed by a BSD-style license that can be
- * found in the LICENSE file.
- */
-
-.navigator-toolbar {
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-  padding-left: var(--sys-size-5);
-}
-
-.automatic-file-system-nudge {
-  flex-shrink: 0;
-  font-style: italic;
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-  padding: var(--sys-size-3);
-  text-align: center;
-  color: var(--sys-color-on-surface-subtle);
-}
-
-/*# sourceURL=${import.meta.resolve("./sourcesNavigator.css")} */`;
-
 // ../../front_end/panels/sources/SourcesNavigator.ts
 var { html: html7, render: render6, Directives: { ref: ref2 } } = Lit3;
 var { urlString } = Platform6.DevToolsPath;
@@ -8660,7 +8654,6 @@ var SourcesNavigatorView = class extends UI8.Widget.VBox {
 var NETWORK_NAVIGATOR_DEFAULT_VIEW = (input, output, target) => {
   render6(
     html7`
-        <style>${sourcesNavigator_css_default}</style>
         <devtools-widget
           jslog=${VisualLogging6.pane("navigator-network").track({ resize: true })}
           @ui-source-code-added=${(e) => input.onUISourceCodeAdded(e.detail)}
@@ -8756,7 +8749,6 @@ var NetworkNavigatorView = class _NetworkNavigatorView extends SourcesNavigatorV
 var FILES_NAVIGATOR_DEFAULT_VIEW = (input, output, target) => {
   render6(
     html7`
-        <style>${sourcesNavigator_css_default}</style>
         <devtools-widget
           jslog=${VisualLogging6.pane("navigator-files").track({ resize: true })}
           @contextmenu=${input.onContextMenu}
@@ -8858,7 +8850,6 @@ var FilesNavigatorView = class extends SourcesNavigatorView {
 var OVERRIDES_NAVIGATOR_DEFAULT_VIEW = (input, output, target) => {
   render6(
     html7`
-        <style>${sourcesNavigator_css_default}</style>
         <devtools-widget
           jslog=${VisualLogging6.pane("navigator-overrides").track({ resize: true })}
           @source-selected=${input.onSourceSelected}
@@ -8997,7 +8988,6 @@ var OverridesNavigatorView = class _OverridesNavigatorView extends SourcesNaviga
 var CONTENT_SCRIPTS_NAVIGATOR_DEFAULT_VIEW = (input, output, target) => {
   render6(
     html7`
-        <style>${sourcesNavigator_css_default}</style>
         <devtools-widget
           jslog=${VisualLogging6.pane("navigator-content-scripts").track({ resize: true })}
           ${widget3(NavigatorView, {
@@ -9045,7 +9035,6 @@ var ContentScriptsNavigatorView = class extends SourcesNavigatorView {
 var SNIPPETS_NAVIGATOR_DEFAULT_VIEW = (input, output, target) => {
   render6(
     html7`
-        <style>${sourcesNavigator_css_default}</style>
         <devtools-widget
           jslog=${VisualLogging6.pane("navigator-snippets").track({ resize: true })}
           @contextmenu=${input.onContextMenu}
@@ -9132,6 +9121,11 @@ var ActionDelegate2 = class {
         return true;
     }
     return false;
+  }
+};
+var OverridesRevealer = class {
+  async reveal() {
+    await UI8.ViewManager.ViewManager.instance().showView("navigator-overrides");
   }
 };
 
@@ -13025,6 +13019,27 @@ var SnippetsPlugin = class extends Plugin {
   }
 };
 
+// gen/front_end/panels/sources/uiSourceCodeFramePopover.css.js
+var uiSourceCodeFramePopover_css_default = `/*
+ * Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file.
+ */
+
+@scope to (devtools-widget > *) {
+  .text-editor-row-message {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .text-editor-row-message-repeat-count {
+    flex-shrink: 0;
+  }
+}
+
+/*# sourceURL=${import.meta.resolve("./uiSourceCodeFramePopover.css")} */`;
+
 // ../../front_end/panels/sources/UISourceCodeFrame.ts
 var { styleMap } = Directives3;
 var UIStrings14 = {
@@ -13745,16 +13760,7 @@ function renderMessage(message, count) {
 var DEFAULT_POPOVER_VIEW = (input, _output, target) => {
   const counts = countDuplicates(input.messages);
   render10(
-    html14`<style>
-        .text-editor-row-message {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-        }
-        .text-editor-row-message-repeat-count {
-          flex-shrink: 0;
-        }
-      </style><div class="text-editor-messages-description-container">${input.messages.map((message, i) => counts[i] ? renderMessage(message, counts[i]) : nothing7)}</div>`,
+    html14`<style>${uiSourceCodeFramePopover_css_default}</style><div class="text-editor-messages-description-container">${input.messages.map((message, i) => counts[i] ? renderMessage(message, counts[i]) : nothing7)}</div>`,
     target
   );
 };
@@ -16267,7 +16273,7 @@ var SourcesPanel = class _SourcesPanel extends UI17.Panel.Panel {
   }
   async showUISourceCode(uiSourceCode, location, omitFocus) {
     if (omitFocus) {
-      if (!this.isShowing() && !UI17.Context.Context.instance().flavor(QuickSourceView)) {
+      if (this.isHidden() && !UI17.Context.Context.instance().flavor(QuickSourceView)) {
         return;
       }
     } else {
@@ -16976,7 +16982,7 @@ var QuickSourceView = class _QuickSourceView extends UI17.Widget.VBox {
   wasShown() {
     UI17.Context.Context.instance().setFlavor(_QuickSourceView, this);
     super.wasShown();
-    if (!SourcesPanel.instance().isShowing()) {
+    if (SourcesPanel.instance().isHidden()) {
       this.showViewInWrapper();
     } else {
       UI17.InspectorView.InspectorView.instance().setDrawerMinimized(true);

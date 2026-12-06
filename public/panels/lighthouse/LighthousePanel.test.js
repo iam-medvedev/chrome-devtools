@@ -2,10 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { afterEach, beforeEach, it } from 'mocha';
 import sinon from 'sinon';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
+import * as LighthouseModel from '../../models/lighthouse/lighthouse.js';
 import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
@@ -46,6 +47,23 @@ describeWithEnvironment('LighthousePanel', () => {
         });
         const resourceTreeModel = target.model(SDK.ResourceTreeModel.ResourceTreeModel);
         assert.exists(resourceTreeModel);
+        const mainFrame = resourceTreeModel.frameAttached('main-frame', null);
+        assert.exists(mainFrame);
+        mainFrame.navigate({
+            id: 'main-frame',
+            loaderId: 'loader-1',
+            url: URL,
+            domainAndRegistry: 'example.com',
+            securityOrigin: URL,
+            mimeType: 'text/html',
+            secureContextType: 'InsecureScheme',
+            crossOriginIsolatedContextType: 'NotIsolated',
+            gatedAPIFeatures: [],
+        });
+        sinon.stub(target.storageAgent(), 'invoke_getStorageKey').resolves({
+            storageKey: `${URL}/`,
+            getError: () => undefined,
+        });
         resourceTreeModelNavigate = sinon.stub(resourceTreeModel, 'navigate').resolves();
         protocolService = new Lighthouse.LighthouseProtocolService.ProtocolService();
         sinon.stub(protocolService, 'attach').resolves();
@@ -53,6 +71,13 @@ describeWithEnvironment('LighthousePanel', () => {
         sinon.stub(protocolService, 'collectLighthouseResults').resolves(LH_REPORT);
         controller = new Lighthouse.LighthouseController.LighthouseController(protocolService);
         sinon.stub(controller, 'getFlags').returns({ formFactor: 'desktop', mode: 'navigation' });
+    });
+    afterEach(async () => {
+        for (const activeTarget of SDK.TargetManager.TargetManager.instance().targets()) {
+            activeTarget.dispose('afterEach');
+        }
+        await UI.Widget.Widget.allUpdatesComplete;
+        LighthouseModel.ReportOriginTracker.ReportOriginTracker.removeInstance();
     });
     it('restores the original URL when done', async () => {
         const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });

@@ -33,6 +33,9 @@ describe('ElementAccessibilityIssue', () => {
             "InteractiveContentOptionChild" /* Protocol.Audits.ElementAccessibilityIssueReason.InteractiveContentOptionChild */,
             "InteractiveContentLegendChild" /* Protocol.Audits.ElementAccessibilityIssueReason.InteractiveContentLegendChild */,
             "InteractiveContentSummaryDescendant" /* Protocol.Audits.ElementAccessibilityIssueReason.InteractiveContentSummaryDescendant */,
+            "AnchorMenuDescendant" /* Protocol.Audits.ElementAccessibilityIssueReason.AnchorMenuDescendant */,
+            "InteractiveContentMenuDescendant" /* Protocol.Audits.ElementAccessibilityIssueReason.InteractiveContentMenuDescendant */,
+            "TextMenuDescendant" /* Protocol.Audits.ElementAccessibilityIssueReason.TextMenuDescendant */,
         ];
         for (const reason of reasons) {
             const issueDetails = {
@@ -72,6 +75,28 @@ describe('ElementAccessibilityIssue', () => {
         assert.deepEqual(selectIssue.details(), issueDetails);
         assert.strictEqual(selectIssue.getKind(), "PageError" /* IssuesManager.Issue.IssueKind.PAGE_ERROR */);
         assert.isNotNull(selectIssue.getDescription());
+    });
+    it('uses the select attributes description only for select reasons', () => {
+        const cases = [
+            {
+                reason: "DisallowedSelectChild" /* Protocol.Audits.ElementAccessibilityIssueReason.DisallowedSelectChild */,
+                file: 'selectElementAccessibilityInteractiveContentAttributesSelectDescendant.md',
+            },
+            {
+                reason: "InteractiveContentMenuDescendant" /* Protocol.Audits.ElementAccessibilityIssueReason.InteractiveContentMenuDescendant */,
+                file: 'menuElementAccessibilityInteractiveContentMenuDescendant.md',
+            },
+        ];
+        for (const { reason, file } of cases) {
+            const issue = createProtocolIssueWithDetails({
+                nodeId: 1,
+                elementAccessibilityIssueReason: reason,
+                hasDisallowedAttributes: true,
+            });
+            const elementIssues = IssuesManager.ElementAccessibilityIssue.ElementAccessibilityIssue.fromInspectorIssue(mockModel, issue);
+            assert.lengthOf(elementIssues, 1);
+            assert.strictEqual(elementIssues[0].getDescription()?.file, file);
+        }
     });
 });
 //# sourceMappingURL=ElementAccessibilityIssue.test.js.map

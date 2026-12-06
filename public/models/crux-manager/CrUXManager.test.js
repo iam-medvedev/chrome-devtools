@@ -9,6 +9,7 @@ import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as EmulationModel from '../../models/emulation/emulation.js';
 import { updateHostConfig } from '../../testing/EnvironmentHelpers.js';
+import { spyCall } from '../../testing/ExpectStubCall.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
@@ -47,8 +48,13 @@ export function mockResponse(scopes = null) {
         },
     };
 }
-async function triggerMicroTaskQueue() {
-    await new Promise(resolve => setTimeout(resolve, 0));
+/**
+ * Returns a promise that resolves once the next `refresh()` call completes.
+ * Call it before the action that triggers the refresh.
+ */
+async function expectRefresh(cruxManager) {
+    const { result } = await spyCall(cruxManager, 'refresh');
+    await result;
 }
 describe('CrUXManager', () => {
     let universe;
@@ -308,8 +314,6 @@ describe('CrUXManager', () => {
             target.setInspectedURL(urlString `https://example.com/inspected`);
             resourceTreeModel =
                 target.model(SDK.ResourceTreeModel.ResourceTreeModel);
-            // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-            EmulationModel.DeviceModeModel.DeviceModeModel.instance({ forceNew: true });
             getFieldDataMock = sinon.stub(cruxManager, 'getFieldDataForPage');
             getFieldDataMock.resolves({
                 'origin-ALL': mockResponse({ pageScope: 'origin', deviceScope: 'ALL' }),
@@ -330,11 +334,13 @@ describe('CrUXManager', () => {
         it('should use main document URL if available', async () => {
             resourceTreeModel.dispatchEventToListeners(SDK.ResourceTreeModel.Events.FrameNavigated, {
                 url: 'https://example.com/main/',
+                isMainFrame: () => true,
                 isPrimaryFrame: () => true,
                 isOutermostFrame: () => true,
             });
             resourceTreeModel.dispatchEventToListeners(SDK.ResourceTreeModel.Events.FrameNavigated, {
                 url: 'https://example.com/frame/',
+                isMainFrame: () => false,
                 isPrimaryFrame: () => false,
                 isOutermostFrame: () => false,
             });
@@ -391,7 +397,6 @@ describe('CrUXManager', () => {
         it('should wait for inspected URL if main document and inspected URL are unavailable', async () => {
             target.setInspectedURL(Platform.DevToolsPath.EmptyUrlString);
             const finishPromise = cruxManager.getFieldDataForCurrentPageForTesting();
-            await triggerMicroTaskQueue();
             target.setInspectedURL(urlString `https://example.com/awaitInspected`);
             const result = await finishPromise;
             assert.deepEqual(result.warnings, []);
@@ -435,11 +440,9 @@ describe('CrUXManager', () => {
             cruxManager.getConfigSetting().set({ enabled: true });
             await cruxManager.refresh();
             assert.strictEqual(cruxManager.getSelectedDeviceScope(), 'DESKTOP');
-            // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-            for (const device of EmulationModel.EmulatedDevices.EmulatedDevicesList.instance().standard()) {
+            for (const device of universe.emulatedDevicesList.standard()) {
                 if (device.title === 'Moto G Power') {
-                    // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-                    EmulationModel.DeviceModeModel.DeviceModeModel.instance().emulate(EmulationModel.DeviceModeModel.Type.Device, device, device.modes[0], 1);
+                    universe.deviceModeModel.emulate(EmulationModel.DeviceModeModel.Type.Device, device, device.modes[0], 1);
                 }
             }
             assert.strictEqual(cruxManager.getSelectedDeviceScope(), 'PHONE');
@@ -478,14 +481,16 @@ describe('CrUXManager', () => {
         });
         it('should update when enabled setting changes', async () => {
             const setting = cruxManager.getConfigSetting();
+            let refreshed = expectRefresh(cruxManager);
             setting.set({ enabled: true });
-            await triggerMicroTaskQueue();
+            await refreshed;
             sinon.assert.callCount(getFieldDataMock, 1);
             assert.lengthOf(eventBodies, 2);
             assert.isUndefined(eventBodies[0]);
             assert.isObject(eventBodies[1]);
+            refreshed = expectRefresh(cruxManager);
             setting.set({ enabled: false });
-            await triggerMicroTaskQueue();
+            await refreshed;
             sinon.assert.callCount(getFieldDataMock, 1);
             assert.lengthOf(eventBodies, 3);
             assert.isUndefined(eventBodies[0]);
@@ -494,14 +499,17 @@ describe('CrUXManager', () => {
         });
         it('should trigger on frame navigation if enabled', async () => {
             const setting = cruxManager.getConfigSetting();
+            let refreshed = expectRefresh(cruxManager);
             setting.set({ enabled: true });
-            await triggerMicroTaskQueue();
+            await refreshed;
+            refreshed = expectRefresh(cruxManager);
             resourceTreeModel.dispatchEventToListeners(SDK.ResourceTreeModel.Events.FrameNavigated, {
                 url: 'https://example.com/main/',
+                isMainFrame: () => true,
                 isPrimaryFrame: () => true,
                 isOutermostFrame: () => true,
             });
-            await triggerMicroTaskQueue();
+            await refreshed;
             sinon.assert.callCount(getFieldDataMock, 2);
             assert.lengthOf(eventBodies, 4);
             assert.isUndefined(eventBodies[0]);
@@ -511,10 +519,12 @@ describe('CrUXManager', () => {
         });
         it('should trigger when URL override set', async () => {
             const setting = cruxManager.getConfigSetting();
+            let refreshed = expectRefresh(cruxManager);
             setting.set({ enabled: true });
-            await triggerMicroTaskQueue();
+            await refreshed;
+            refreshed = expectRefresh(cruxManager);
             setting.set({ enabled: true, override: 'https://example.com/override', overrideEnabled: true });
-            await triggerMicroTaskQueue();
+            await refreshed;
             sinon.assert.callCount(getFieldDataMock, 2);
             assert.lengthOf(eventBodies, 4);
             assert.isUndefined(eventBodies[0]);
@@ -525,12 +535,14 @@ describe('CrUXManager', () => {
         it('should not trigger on frame navigation if disabled', async () => {
             const setting = cruxManager.getConfigSetting();
             setting.set({ enabled: false });
+            const refreshed = expectRefresh(cruxManager);
             resourceTreeModel.dispatchEventToListeners(SDK.ResourceTreeModel.Events.FrameNavigated, {
                 url: 'https://example.com/main/',
+                isMainFrame: () => true,
                 isPrimaryFrame: () => true,
                 isOutermostFrame: () => true,
             });
-            await triggerMicroTaskQueue();
+            await refreshed;
             sinon.assert.callCount(getFieldDataMock, 0);
             assert.lengthOf(eventBodies, 2);
             assert.isUndefined(eventBodies[0]);

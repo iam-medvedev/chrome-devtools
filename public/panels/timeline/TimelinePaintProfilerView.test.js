@@ -96,6 +96,36 @@ describeWithEnvironment('TimelinePaintProfilerView', () => {
         widget.setSnapshot(s2);
         assert.deepEqual((await waitForInput(view, i => i.snapshot === s2)).selectionWindow, initialSelectionWindow);
     });
+    it('resets without asserting when parsedTrace changes', async () => {
+        const { view, widget } = await createShownWidget();
+        const s1 = createSnapshot();
+        widget.setSnapshot(s1);
+        await waitForInput(view, i => i.snapshot === s1);
+        const assertSpy = sinon.spy(console, 'assert');
+        try {
+            widget.parsedTrace = {};
+            const input = await waitForInput(view, i => i.snapshot === null);
+            assert.isEmpty(input.log);
+            assert.isUndefined(input.imageURL);
+            sinon.assert.calledOnce(s1.release);
+            sinon.assert.notCalled(assertSpy);
+        }
+        finally {
+            assertSpy.restore();
+        }
+    });
+    it('releases an unflushed pending snapshot when replaced or reset while hidden', () => {
+        const view = createViewFunctionStub(TimelinePaintProfilerView);
+        const widget = new TimelinePaintProfilerView(undefined, undefined, view);
+        const s1 = createSnapshot();
+        const s2 = createSnapshot();
+        widget.setSnapshot(s1);
+        widget.setSnapshot(s2);
+        sinon.assert.calledOnce(s1.release);
+        sinon.assert.notCalled(s2.release);
+        widget.reset();
+        sinon.assert.calledOnce(s2.release);
+    });
 });
 describeWithEnvironment('TimelinePaintProfilerView view', () => {
     setupActionRegistry();

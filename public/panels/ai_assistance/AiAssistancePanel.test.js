@@ -12,6 +12,7 @@ import * as SDK from '../../core/sdk/sdk.js';
 import * as AiAssistanceModel from '../../models/ai_assistance/ai_assistance.js';
 import * as Badges from '../../models/badges/badges.js';
 import * as Bindings from '../../models/bindings/bindings.js';
+import * as LighthouseModel from '../../models/lighthouse/lighthouse.js';
 import * as NetworkTimeCalculator from '../../models/network_time_calculator/network_time_calculator.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { mockAidaClient, stripId, } from '../../testing/AiAssistanceHelpers.js';
@@ -62,6 +63,7 @@ function cleanup() {
     panels = [];
     now = 0;
     performanceNowStub = null;
+    LighthouseModel.ReportOriginTracker.ReportOriginTracker.removeInstance();
 }
 function openHistoryContextMenu(lastUpdate, item) {
     const contextMenu = new UI.ContextMenu.ContextMenu(new MouseEvent('click'));
@@ -849,11 +851,12 @@ describeWithEnvironment('AI Assistance Panel', () => {
             view.input.props.onContextRemoved?.();
             const addEventListenerSpy = sinon.spy(AbortSignal.prototype, 'addEventListener');
             const removeEventListenerSpy = sinon.spy(AbortSignal.prototype, 'removeEventListener');
+            const inspectModeStarted = expectCall(sinon.stub(UI.ActionRegistry.ActionRegistry.instance().getAction('elements.toggle-element-search'), 'execute'));
             view.input.props.onTextSubmit('inspect element');
             const sideEffectDialog = await waitForSideEffectDialog(view);
             approveSideEffect(sideEffectDialog, "allow-once" /* AiAssistanceModel.Tool.PermissionDecision.ALLOW_ONCE */);
-            // Allow microtasks to run so handleInspectElement registers its listeners.
-            await new Promise(resolve => setTimeout(resolve, 10));
+            // Wait until handleInspectElement has registered its listeners and started inspect mode.
+            await inspectModeStarted;
             sinon.assert.calledWith(addEventListenerSpy, 'abort');
             const abortListener = addEventListenerSpy.getCalls().find(call => call.args[0] === 'abort')?.args[1];
             assert.isDefined(abortListener);
@@ -1233,11 +1236,12 @@ describeWithEnvironment('AI Assistance Panel', () => {
             assert(view.input.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
             view.input.props.onContextRemoved?.();
             recordFunctionCallStub.resetHistory();
+            const inspectModeStarted = expectCall(sinon.stub(UI.ActionRegistry.ActionRegistry.instance().getAction('elements.toggle-element-search'), 'execute'));
             view.input.props.onTextSubmit('inspect element');
             const sideEffectDialog = await waitForSideEffectDialog(view);
             approveSideEffect(sideEffectDialog, "allow-once" /* AiAssistanceModel.Tool.PermissionDecision.ALLOW_ONCE */);
-            // Allow microtasks to run so handleInspectElement registers its listeners.
-            await new Promise(resolve => setTimeout(resolve, 10));
+            // Wait until handleInspectElement has registered its listeners and started inspect mode.
+            await inspectModeStarted;
             const node = sinon.createStubInstance(SDK.DOMModel.DOMNode, {
                 nodeType: Node.ELEMENT_NODE,
             });
@@ -3692,26 +3696,28 @@ describeWithEnvironment('AI Assistance Panel', () => {
                 manualDescription: '',
                 auditRefs: [],
             });
+            const report = {
+                lighthouseVersion: '12.0.0',
+                userAgent: 'test',
+                fetchTime,
+                timing: { total: 100 },
+                finalDisplayedUrl: 'https://example.com',
+                artifacts: { Trace: { traceEvents: [] } },
+                audits: {},
+                categories: {
+                    accessibility: emptyCategory('accessibility', 'Accessibility'),
+                    performance: emptyCategory('performance', 'Performance'),
+                    'best-practices': emptyCategory('best-practices', 'Best Practices'),
+                    seo: emptyCategory('seo', 'SEO'),
+                    'agentic-browsing': emptyCategory('agentic-browsing', 'Agentic Browsing'),
+                },
+                categoryGroups: {},
+            };
+            LighthouseModel.ReportOriginTracker.ReportOriginTracker.instance().registerReportOrigin(report, SDK.SecurityOrigin.SecurityOrigin.create('https://example.com'));
             return {
                 name: 'LIGHTHOUSE_REPORT',
                 data: {
-                    report: {
-                        lighthouseVersion: '12.0.0',
-                        userAgent: 'test',
-                        fetchTime,
-                        timing: { total: 100 },
-                        finalDisplayedUrl: 'https://example.com',
-                        artifacts: { Trace: { traceEvents: [] } },
-                        audits: {},
-                        categories: {
-                            accessibility: emptyCategory('accessibility', 'Accessibility'),
-                            performance: emptyCategory('performance', 'Performance'),
-                            'best-practices': emptyCategory('best-practices', 'Best Practices'),
-                            seo: emptyCategory('seo', 'SEO'),
-                            'agentic-browsing': emptyCategory('agentic-browsing', 'Agentic Browsing'),
-                        },
-                        categoryGroups: {},
-                    },
+                    report,
                 },
             };
         }

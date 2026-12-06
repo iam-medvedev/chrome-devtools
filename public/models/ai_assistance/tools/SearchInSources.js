@@ -7,6 +7,7 @@ import * as Platform from '../../../core/platform/platform.js';
 import * as SDK from '../../../core/sdk/sdk.js';
 import * as TextUtils from '../../../core/text_utils/text_utils.js';
 import * as Bindings from '../../bindings/bindings.js';
+import { formatSourceLoadError } from './GetSourceContent.js';
 import { formatSourceName, ListSourcesTool } from './ListSources.js';
 import { resolveOriginFromLock, } from './Tool.js';
 const MAX_TOTAL_MATCHES = 50;
@@ -134,14 +135,14 @@ export async function searchSingleSource(options) {
         case 'interrupted':
             return fileResult.error;
         case 'load-error':
-            return { error: `Failed to load file content: ${fileResult.error}` };
+            return { error: formatSourceLoadError(fileResult.error) };
         case 'non-text':
             return { error: 'File content is not text.' };
         case 'ok':
             break;
     }
     if (fileResult.matches.length === 0) {
-        return formatSearchOutput([]);
+        return formatSearchOutput([], []);
     }
     const selectedMatches = fileResult.matches.slice(0, MAX_TOTAL_MATCHES);
     const omitted = fileResult.matches.length - selectedMatches.length;
@@ -151,7 +152,7 @@ export async function searchSingleSource(options) {
                 'refine query or read from the last offset with getSourceContent.)',
         ] :
         [];
-    return formatSearchOutput(formatFileMatchLines(options.id, file, options.establishedOrigin, fileResult.workingCopy, selectedMatches), footerLines);
+    return formatSearchOutput(formatFileMatchLines(options.id, file, options.establishedOrigin, fileResult.workingCopy, selectedMatches), [file], footerLines);
 }
 /**
  * Searches all readable text workspace sources for the locked origin in bounded concurrent
@@ -164,6 +165,7 @@ export async function searchWorkspaceSources(options) {
     }
     const { searchableFiles, skippedExternalSourceMapFiles } = partitionSearchableFiles(files);
     const matchLines = [];
+    const matchedFiles = [];
     let totalMatches = 0;
     let omittedByPerFileCap = 0;
     let omittedByTotalCap = 0;
@@ -208,6 +210,7 @@ export async function searchWorkspaceSources(options) {
             if (id === null) {
                 continue;
             }
+            matchedFiles.push(file);
             const perFileSelected = Math.min(fileResult.matches.length, MAX_MATCHES_PER_FILE);
             const limit = Math.min(perFileSelected, MAX_TOTAL_MATCHES - totalMatches);
             const selectedMatches = fileResult.matches.slice(0, limit);
@@ -241,7 +244,7 @@ export async function searchWorkspaceSources(options) {
         footerLines.push(`(Skipped ${skippedExternalSourceMapFiles} unloaded external source-map files; ` +
             'pass their id from listSources to search a specific file.)');
     }
-    return formatSearchOutput(matchLines, footerLines);
+    return formatSearchOutput(matchLines, matchedFiles, footerLines);
 }
 /**
  * Loads `file` if needed and searches its active working copy so 0-based match offsets
@@ -279,11 +282,22 @@ function checkSearchInterrupted(context, signal) {
     const originResult = resolveOriginFromLock(context.getOriginLock());
     return 'error' in originResult ? originResult : null;
 }
-function formatSearchOutput(matchLines, footerLines = []) {
+/**
+ * Formats search match lines, matched files, and optional footers into a tool result.
+ * Omits `widgets` on zero matches so empty searches do not add reveal controls or mark the
+ * walkthrough step as widget-bearing, and uses `SOURCE_FILE` for a single matched file to
+ * avoid a one-row `SOURCE_FILES_LIST` card with a duplicate header reveal button.
+ */
+function formatSearchOutput(matchLines, matchedFiles, footerLines = []) {
     if (matchLines.length === 0) {
         return { result: ['No matches found.', ...footerLines].join('\n') };
     }
-    return { result: ['line;offset;preview', ...matchLines, ...footerLines].join('\n') };
+    const widget = matchedFiles.length === 1 ? { name: 'SOURCE_FILE', data: { uiSourceCode: matchedFiles[0] } } :
+        { name: 'SOURCE_FILES_LIST', data: { uiSourceCodes: matchedFiles } };
+    return {
+        result: ['line;offset;preview', ...matchLines, ...footerLines].join('\n'),
+        widgets: [widget],
+    };
 }
 /**
  * Checks whether `file` is an unloaded, non-dirty file backed by an external source-map provider.

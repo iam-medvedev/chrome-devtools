@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
+import sinon from 'sinon';
+import * as Platform from '../platform/platform.js';
 import * as SDK from './sdk.js';
 const { SecurityOrigin } = SDK.SecurityOrigin;
 describe('SourceMapCache', () => {
@@ -115,6 +117,30 @@ describe('SourceMapCache', () => {
             await cache.set(debugId, validOrigin, opaqueOrigin, map);
             assert.isNull(await cache.get(debugId, opaqueOrigin, validOrigin));
             assert.isNull(await cache.get(debugId, validOrigin, opaqueOrigin));
+        }
+    });
+    it('does not collide in the in-memory fallback when debug ID or file:// origin contains pipe delimiters', async () => {
+        sinon.stub(Platform.HostRuntime.HOST_RUNTIME, 'getCacheStorage').returns(undefined);
+        const inMemoryCache = SDK.SourceMapCache.SourceMapCache.create();
+        try {
+            const map1 = {
+                version: 3,
+                sources: ['first.ts'],
+                mappings: '',
+            };
+            const map2 = {
+                version: 3,
+                sources: ['second.ts'],
+                mappings: '',
+            };
+            const loaderOrigin = SecurityOrigin.create('file:///z');
+            await inMemoryCache.set('a|file:///x', SecurityOrigin.create('file:///y'), loaderOrigin, map1);
+            await inMemoryCache.set('a', SecurityOrigin.create('file:///x|file:///y'), loaderOrigin, map2);
+            assert.deepEqual(await inMemoryCache.get('a|file:///x', SecurityOrigin.create('file:///y'), loaderOrigin), map1);
+            assert.deepEqual(await inMemoryCache.get('a', SecurityOrigin.create('file:///x|file:///y'), loaderOrigin), map2);
+        }
+        finally {
+            await inMemoryCache.disposeForTest();
         }
     });
 });

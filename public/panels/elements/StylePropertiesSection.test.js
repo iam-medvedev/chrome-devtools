@@ -11,8 +11,9 @@ import * as Bindings from '../../models/bindings/bindings.js';
 import * as ChangeTracker from '../../models/change_tracker/change_tracker.js';
 import * as ComputedStyle from '../../models/computed_style/computed_style.js';
 import * as Workspace from '../../models/workspace/workspace.js';
-import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { expectCall } from '../../testing/ExpectStubCall.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { getMatchedStylesWithBlankRule, getMatchedStylesWithStylesheet } from '../../testing/StyleHelpers.js';
 import * as Components from '../../ui/legacy/components/utils/utils.js';
@@ -46,6 +47,10 @@ describeWithEnvironment('StylesPropertySection', () => {
         node.domModel.returns(cssModel.domModel());
         return { changeTracker, node };
     }
+    // Stubs the hook that the section calls once a selector edit has been fully committed.
+    function stubSelectorCommitted(section) {
+        return sinon.stub(section, 'editingSelectorCommittedForTest');
+    }
     it('contains specificity information', async () => {
         const specificity = {
             a: 0,
@@ -55,7 +60,7 @@ describeWithEnvironment('StylesPropertySection', () => {
         };
         const matchedStyles = await getMatchedStylesWithBlankRule({ cssModel: new SDK.CSSModel.CSSModel(createTarget({ connection })), connection });
         const section = new Elements.StylePropertiesSection.StylePropertiesSection(new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel), matchedStyles, matchedStyles.nodeStyles()[0], 0, new Map(), new Map(), null);
-        section.renderSelectors([{ text: '.child', specificity }], [true], new WeakMap());
+        section.renderSelectors([{ text: '.child', specificity }], [true]);
         const selectorElement = section.element.querySelector('.selector');
         assert.strictEqual(selectorElement?.textContent, '.child');
         const tooltip = section.element?.querySelector('devtools-tooltip');
@@ -71,12 +76,12 @@ describeWithEnvironment('StylesPropertySection', () => {
     it('renders selectors correctly', async () => {
         const matchedStyles = await getMatchedStylesWithBlankRule({ cssModel: new SDK.CSSModel.CSSModel(createTarget({ connection })), connection });
         const section = new Elements.StylePropertiesSection.StylePropertiesSection(new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel), matchedStyles, matchedStyles.nodeStyles()[0], 0, new Map(), new Map(), null);
-        section.renderSelectors([{ text: '.child', specificity: { a: 0, b: 2, c: 0 } }, { text: '.item', specificity: { a: 0, b: 2, c: 0 } }], [true], new WeakMap());
+        section.renderSelectors([{ text: '.child', specificity: { a: 0, b: 2, c: 0 } }, { text: '.item', specificity: { a: 0, b: 2, c: 0 } }], [true]);
         const selectorElement = section.element.querySelector('.selector');
         assert.deepEqual(selectorElement?.textContent, '.child, .item');
-        section.renderSelectors([{ text: '.child', specificity: { a: 0, b: 2, c: 0 } }, { text: '& .item', specificity: { a: 0, b: 2, c: 0 } }], [true], new WeakMap());
+        section.renderSelectors([{ text: '.child', specificity: { a: 0, b: 2, c: 0 } }, { text: '& .item', specificity: { a: 0, b: 2, c: 0 } }], [true]);
         assert.deepEqual(selectorElement?.textContent, '.child, & .item');
-        section.renderSelectors([{ text: '&.child', specificity: { a: 0, b: 2, c: 0 } }, { text: '& .item', specificity: { a: 0, b: 2, c: 0 } }], [true], new WeakMap());
+        section.renderSelectors([{ text: '&.child', specificity: { a: 0, b: 2, c: 0 } }, { text: '& .item', specificity: { a: 0, b: 2, c: 0 } }], [true]);
         assert.deepEqual(selectorElement?.textContent, '&.child, & .item');
     });
     it('displays the proper sourceURL origin for constructed stylesheets', async () => {
@@ -459,15 +464,18 @@ describeWithEnvironment('StylesPropertySection', () => {
                 commitHandler = config.commitHandler;
                 return { cancel: () => { }, commit: () => { } };
             });
+            const selectorCommittedStub = stubSelectorCommitted(section);
             section.startEditingSelector();
             sinon.assert.calledOnce(startEditingStub);
+            let selectorCommitted = expectCall(selectorCommittedStub);
             commitHandler(selectorElement, 'hr, #inspected', '#inspected', undefined, 'forward');
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await selectorCommitted;
             sinon.assert.calledOnce(setSelectorSpy);
             assert.strictEqual(setSelectorSpy.firstCall.args[2], 'hr, #inspected');
             section.startEditingSelector();
+            selectorCommitted = expectCall(selectorCommittedStub, { callCount: 2 });
             commitHandler(selectorElement, '#inspectedChanged', 'hr, #inspected', undefined, 'forward');
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await selectorCommitted;
             sinon.assert.calledTwice(setSelectorSpy);
             assert.strictEqual(setSelectorSpy.secondCall.args[2], '#inspectedChanged');
         });
@@ -539,11 +547,10 @@ describeWithEnvironment('StylesPropertySection', () => {
                 commitHandler = config.commitHandler;
                 return { cancel: () => { }, commit: () => { } };
             });
-            const setSelectorSpy = sinon.spy(cssModel, 'setSelectorText');
+            const selectorCommitted = expectCall(stubSelectorCommitted(section));
             section.startEditingSelector();
             commitHandler(selectorElement, '#inspected, a, hr', 'foo, #inspected, .bar, #inspected', undefined, 'forward');
-            await setSelectorSpy.returnValues[0];
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await selectorCommitted;
             simpleSelectors = selectorElement.querySelectorAll('.simple-selector');
             assert.lengthOf(simpleSelectors, 3);
             assert.strictEqual(simpleSelectors[0].textContent, '#inspected');
@@ -1089,8 +1096,9 @@ describeWithEnvironment('StylesPropertySection', () => {
         const declRange = matchedStyles.nodeStyles()[0].range;
         const blankSection = new Elements.StylePropertiesSection.BlankStylePropertiesSection(stylesSidebarPane, matchedStyles, 'div', header, declRange, matchedStyles.nodeStyles()[0], 1);
         assert.isTrue(blankSection.isBlank);
+        const selectorCommitted = expectCall(stubSelectorCommitted(blankSection));
         blankSection.editingSelectorCommitted(blankSection.element, '.added-rule', 'div', undefined, '');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await selectorCommitted;
         assert.isFalse(blankSection.isBlank);
         assert.strictEqual(blankSection.headerText(), '.added-rule');
         sinon.assert.calledOnceWithExactly(changeTracker.trackChange, 'Added style rule ".added-rule"', sinon.match.object);
@@ -1132,8 +1140,9 @@ describeWithEnvironment('StylesPropertySection', () => {
         const container = document.createElement('div');
         container.appendChild(blankSection.element);
         const moveSpy = sinon.spy(blankSection, 'moveEditorFromSelector');
+        const selectorCommitted = expectCall(stubSelectorCommitted(blankSection));
         blankSection.editingSelectorCommitted(blankSection.element, '.colon-rule', 'div', undefined, 'forward');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await selectorCommitted;
         sinon.assert.calledOnceWithExactly(moveSpy, 'forward');
         assert.strictEqual(blankSection.propertiesTreeOutline.rootElement().childCount(), 1);
     });
@@ -1557,8 +1566,9 @@ describeWithEnvironment('StylesPropertySection', () => {
         const insertRange = new TextUtils.TextRange.TextRange(1, 0, 1, 0);
         const blankSection = new Elements.StylePropertiesSection.BlankStylePropertiesSection(stylesSidebarPane, matchedStyles, 'div', header, insertRange, matchedStyles.nodeStyles()[0], 1);
         stylesSidebarPane.sectionBlocks[0].sections.push(blankSection);
+        const selectorCommitted = expectCall(stubSelectorCommitted(blankSection));
         blankSection.editingSelectorCommitted(blankSection.element, '.undo-rule', 'div', undefined, '');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await selectorCommitted;
         assert.lengthOf(stylesSidebarPane.allSections(), 2);
         await SDK.DOMModel.DOMModelUndoStack.instance().undo();
         await stylesSidebarPane.updateComplete;
@@ -1624,8 +1634,9 @@ describeWithEnvironment('StylesPropertySection', () => {
         const header = cssModel.styleSheetHeaderForId(styleSheetId);
         const insertRange = new TextUtils.TextRange.TextRange(1, 0, 1, 0);
         const blankSection = new Elements.StylePropertiesSection.BlankStylePropertiesSection(stylesSidebarPane, matchedStyles, 'div', header, insertRange, matchedStyles.nodeStyles()[0], 1);
+        const selectorCommitted = expectCall(stubSelectorCommitted(blankSection));
         blankSection.editingSelectorCommitted(blankSection.element, '.no-crash', 'div', undefined, '');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await selectorCommitted;
         sinon.stub(stylesSidebarPane, 'node').returns(null);
         await SDK.DOMModel.DOMModelUndoStack.instance().undo();
         await stylesSidebarPane.updateComplete;
@@ -1748,6 +1759,7 @@ describeWithEnvironment('StylesPropertySection', () => {
             });
             const selectorElement = section.element.querySelector('.keyframe-key');
             assert.instanceOf(selectorElement, HTMLElement);
+            const selectorCommittedStub = stubSelectorCommitted(section);
             // Starts editing the key in the section header and commits `newText` like the in-place editor does on Enter.
             async function editKey(newText) {
                 assert.instanceOf(selectorElement, HTMLElement);
@@ -1755,13 +1767,9 @@ describeWithEnvironment('StylesPropertySection', () => {
                 assert.exists(commitHandler);
                 const oldText = selectorElement.textContent ?? '';
                 selectorElement.textContent = newText;
-                const callCount = setKeyframeKeyStub.callCount;
+                const selectorCommitted = expectCall(selectorCommittedStub, { callCount: selectorCommittedStub.callCount + 1 });
                 commitHandler(selectorElement, newText, oldText, undefined, '');
-                while (setKeyframeKeyStub.callCount === callCount) {
-                    await new Promise(resolve => setTimeout(resolve, 0));
-                }
-                // Let the commit callbacks settle.
-                await new Promise(resolve => setTimeout(resolve, 0));
+                await selectorCommitted;
             }
             return {
                 section,
@@ -2007,7 +2015,6 @@ describeWithEnvironment('StylesPropertySection', () => {
             declaration.startEditingName();
             assert.isTrue(UI.UIUtils.isBeingEdited(declaration.nameElement));
             declaration.nameElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
-            await new Promise(resolve => setTimeout(resolve, 0));
             // The header is not editable, so the editor moves on to the previous section.
             sinon.assert.notCalled(startEditingStub);
             sinon.assert.calledOnce(addBlankSpy);
@@ -2115,6 +2122,194 @@ describeWithEnvironment('StylesPropertySection', () => {
         assert.strictEqual(secondPopover, firstPopover, 'Expected CSSQuery to reconcile existing CSSVariableValueView widget instance across updates');
         assert.isTrue(firstPopover.element.isConnected);
         assert.deepEqual(queryWidget.children(), [firstPopover]);
+    });
+    describe('selector filter highlighting', () => {
+        const origin = "regular" /* Protocol.CSS.StyleSheetOrigin.Regular */;
+        const styleSheetId = '0';
+        const range = { startLine: 0, startColumn: 0, endLine: 0, endColumn: 10 };
+        async function createSectionWithFilter(filterRegex) {
+            const cssModel = createTarget({ connection }).model(SDK.CSSModel.CSSModel);
+            assert.exists(cssModel);
+            const stylesSidebarPane = new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel);
+            if (filterRegex) {
+                sinon.stub(stylesSidebarPane, 'filterRegex').returns(filterRegex);
+            }
+            const matchedStyles = await getMatchedStylesWithStylesheet({
+                cssModel,
+                origin,
+                styleSheetId,
+                ...range,
+                matchedPayload: [{
+                        rule: {
+                            selectorList: { selectors: [{ text: '.foo' }, { text: '.bar' }], text: '.foo, .bar' },
+                            origin,
+                            styleSheetId,
+                            style: { styleSheetId, cssProperties: [{ name: 'color', value: 'red', range }], shorthandEntries: [], range },
+                        },
+                        matchingSelectors: [1],
+                    }],
+                connection,
+            });
+            return new Elements.StylePropertiesSection.StylePropertiesSection(stylesSidebarPane, matchedStyles, matchedStyles.nodeStyles()[0], 0, null, null, null);
+        }
+        it('highlights only the simple selectors that match the filter', async () => {
+            const section = await createSectionWithFilter(/foo/);
+            const simpleSelectors = section.element.querySelectorAll('.selector .simple-selector');
+            assert.lengthOf(simpleSelectors, 2);
+            assert.isTrue(simpleSelectors[0].classList.contains('filter-match'));
+            assert.isFalse(simpleSelectors[1].classList.contains('filter-match'));
+            assert.isFalse(simpleSelectors[0].classList.contains('selector-matches'));
+            assert.isTrue(simpleSelectors[1].classList.contains('selector-matches'));
+        });
+        it('does not highlight simple selectors without a filter', async () => {
+            const section = await createSectionWithFilter();
+            const simpleSelectors = section.element.querySelectorAll('.selector .simple-selector');
+            assert.lengthOf(simpleSelectors, 2);
+            assert.isFalse(simpleSelectors[0].classList.contains('filter-match'));
+            assert.isFalse(simpleSelectors[1].classList.contains('filter-match'));
+        });
+    });
+    describe('FunctionRuleSection', () => {
+        describe('view', () => {
+            it('renders a condition block via FUNCTION_CONDITION_VIEW', () => {
+                const target = renderElementIntoDOM(document.createElement('div'));
+                Elements.StylePropertiesSection.FUNCTION_CONDITION_VIEW({
+                    condition: {
+                        type: 'query',
+                        data: {
+                            queryPrefix: '@media',
+                            queryText: '(width > 0px)',
+                            jslogContext: 'media-query',
+                        },
+                    },
+                    indent: '  ',
+                    nestingLevel: 1,
+                }, undefined, target);
+                const condition = target.querySelector('devtools-widget.css-function-inline-block');
+                assert.exists(condition);
+                const queryWidget = UI.Widget.Widget.get(condition);
+                assert.instanceOf(queryWidget, ElementsComponents.CSSQuery.CSSQuery);
+                assert.strictEqual(queryWidget.contentElement.querySelector('.query')?.textContent, '@media (width > 0px) {');
+                assert.strictEqual(condition.querySelector('[slot="indent"]')?.textContent, '  ');
+            });
+            it('renders a closing brace via FUNCTION_CONDITION_VIEW', () => {
+                const closingBraceTarget = renderElementIntoDOM(document.createElement('div'));
+                Elements.StylePropertiesSection.FUNCTION_CONDITION_VIEW({ condition: null, indent: '  ', nestingLevel: 1 }, undefined, closingBraceTarget);
+                const closingBrace = closingBraceTarget.querySelector('.css-function-inline-block.sidebar-pane-closing-brace');
+                assert.exists(closingBrace);
+                assert.strictEqual(closingBrace.querySelector('[slot="indent"]')?.textContent, '  ');
+                assert.strictEqual(closingBrace.textContent, '  }');
+            });
+        });
+        it('passes the condition blocks of a @function rule to the condition view', async () => {
+            Common.Settings.Settings.instance().resolve(SDK.SDKSettings.textEditorIndentSettingDescriptor).set('  ');
+            const cssModel = createTarget({ connection }).model(SDK.CSSModel.CSSModel);
+            assert.exists(cssModel);
+            const origin = "regular" /* Protocol.CSS.StyleSheetOrigin.Regular */;
+            const styleSheetId = '0';
+            const range = { startLine: 0, startColumn: 0, endLine: 0, endColumn: 10 };
+            const stylesSidebarPane = new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel);
+            const functionRules = [{
+                    name: { text: '--my-func', range },
+                    origin,
+                    styleSheetId,
+                    parameters: [],
+                    children: [{
+                            condition: {
+                                media: { text: '(width > 0px)', source: "mediaRule" /* Protocol.CSS.CSSMediaSource.MediaRule */, styleSheetId },
+                                conditionText: '(width > 0px)',
+                                children: [{
+                                        style: { styleSheetId, range, cssProperties: [{ name: 'result', value: '1px', range }], shorthandEntries: [] },
+                                    }],
+                            },
+                        }],
+                }];
+            const matchedStyles = await getMatchedStylesWithStylesheet({ cssModel, origin, styleSheetId, functionRules, connection });
+            const functionRule = matchedStyles.functionRules()[0];
+            assert.exists(functionRule);
+            const conditionView = sinon.stub();
+            new Elements.StylePropertiesSection.FunctionRuleSection(stylesSidebarPane, matchedStyles, functionRule.style, functionRule.children(), 0, functionRule.nameWithParameters(), true, conditionView);
+            sinon.assert.calledTwice(conditionView);
+            assert.strictEqual(conditionView.firstCall.args[0].condition?.data.queryPrefix, '@media');
+            assert.strictEqual(conditionView.firstCall.args[0].condition?.data.queryText, '(width > 0px)');
+            assert.strictEqual(conditionView.firstCall.args[0].indent, '  ');
+            assert.strictEqual(conditionView.firstCall.args[0].nestingLevel, 1);
+            assert.isNull(conditionView.secondCall.args[0].condition);
+            assert.strictEqual(conditionView.secondCall.args[0].indent, '  ');
+            assert.strictEqual(conditionView.secondCall.args[0].nestingLevel, 1);
+        });
+        async function renderFunctionRuleSection(children) {
+            Common.Settings.Settings.instance().resolve(SDK.SDKSettings.textEditorIndentSettingDescriptor).set('  ');
+            const cssModel = createTarget({ connection }).model(SDK.CSSModel.CSSModel);
+            assert.exists(cssModel);
+            const origin = "regular" /* Protocol.CSS.StyleSheetOrigin.Regular */;
+            const styleSheetId = '0';
+            const range = { startLine: 0, startColumn: 0, endLine: 0, endColumn: 10 };
+            const stylesSidebarPane = new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel);
+            const functionRules = [{
+                    name: { text: '--my-func', range },
+                    origin,
+                    styleSheetId,
+                    parameters: [],
+                    children,
+                }];
+            const matchedStyles = await getMatchedStylesWithStylesheet({ cssModel, origin, styleSheetId, functionRules, connection });
+            const functionRule = matchedStyles.functionRules()[0];
+            assert.exists(functionRule);
+            return new Elements.StylePropertiesSection.FunctionRuleSection(stylesSidebarPane, matchedStyles, functionRule.style, functionRule.children(), 0, functionRule.nameWithParameters(), true);
+        }
+        it('screenshots a @function rule with a condition block', async () => {
+            const styleSheetId = '0';
+            const range = { startLine: 0, startColumn: 0, endLine: 0, endColumn: 10 };
+            const section = await renderFunctionRuleSection([{
+                    condition: {
+                        media: { text: '(width > 0px)', source: "mediaRule" /* Protocol.CSS.CSSMediaSource.MediaRule */, styleSheetId },
+                        conditionText: '(width > 0px)',
+                        children: [{
+                                style: { styleSheetId, range, cssProperties: [{ name: 'result', value: '1px', range }], shorthandEntries: [] },
+                            }],
+                    },
+                }]);
+            const container = new UI.Widget.VBox({ useShadowDom: true });
+            renderElementIntoDOM(container, { width: 320, height: 120 });
+            Elements.StandaloneStylesContainer.DEFAULT_VIEW({ sections: [section] }, undefined, container.contentElement);
+            await UI.Widget.Widget.allUpdatesComplete;
+            await assertScreenshot('elements/function_rule_section.png');
+        });
+        it('screenshots a @function rule with nested condition blocks', async () => {
+            const styleSheetId = '0';
+            const range = { startLine: 0, startColumn: 0, endLine: 0, endColumn: 10 };
+            const section = await renderFunctionRuleSection([
+                {
+                    style: { styleSheetId, range, cssProperties: [{ name: 'result', value: '0px', range }], shorthandEntries: [] },
+                },
+                {
+                    condition: {
+                        media: { text: '(width > 0px)', source: "mediaRule" /* Protocol.CSS.CSSMediaSource.MediaRule */, styleSheetId },
+                        conditionText: '(width > 0px)',
+                        children: [{
+                                condition: {
+                                    supports: { text: '(display: grid)', active: true, styleSheetId },
+                                    conditionText: '(display: grid)',
+                                    children: [{
+                                            style: {
+                                                styleSheetId,
+                                                range,
+                                                cssProperties: [{ name: 'result', value: '2px', range }],
+                                                shorthandEntries: [],
+                                            },
+                                        }],
+                                },
+                            }],
+                    },
+                },
+            ]);
+            const container = new UI.Widget.VBox({ useShadowDom: true });
+            renderElementIntoDOM(container, { width: 320, height: 160 });
+            Elements.StandaloneStylesContainer.DEFAULT_VIEW({ sections: [section] }, undefined, container.contentElement);
+            await UI.Widget.Widget.allUpdatesComplete;
+            await assertScreenshot('elements/function_rule_section_nested.png');
+        });
     });
 });
 //# sourceMappingURL=StylePropertiesSection.test.js.map

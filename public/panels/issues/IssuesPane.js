@@ -146,13 +146,6 @@ function applyRootTreeElements(root) {
             root.insertChild(child, targetIndex);
         }
     }
-    const treeOutline = root.treeOutline;
-    if (treeOutline && !treeOutline.selectedTreeElement) {
-        const firstChild = treeOutline.firstChild();
-        if (firstChild && !firstChild.hidden) {
-            firstChild.select(/* omitFocus= */ true);
-        }
-    }
 }
 function syncCategoryChildren(listItem, issues) {
     if (!listItem) {
@@ -331,6 +324,9 @@ export class IssuesPane extends UI.Widget.VBox {
         return issuesTree ? [issuesTree] : [];
     }
     async performUpdate() {
+        const previousSelected = this.#hiddenIssuesRow.treeOutline?.selectedTreeElement ?? null;
+        const wasHiddenRowSelected = this.#showTree && Boolean(previousSelected?.hasAncestorOrSelf(this.#hiddenIssuesRow));
+        const hadFocus = previousSelected?.listItemElement.hasFocus() ?? false;
         // Snapshot and clear so new arrivals during `await` schedule a fresh update
         const issuesToUpdate = [...this.#dirtyIssues];
         this.#dirtyIssues.clear();
@@ -353,6 +349,16 @@ export class IssuesPane extends UI.Widget.VBox {
             // `<devtools-tree>` attaches newly rendered rows from a mutation observer callback, which runs before this
             // `await` resumes.
             await Promise.resolve();
+            const treeOutline = this.#hiddenIssuesRow.treeOutline;
+            if (treeOutline) {
+                const selected = treeOutline.selectedTreeElement;
+                if (!selected || selected.hidden || (selected === this.#hiddenIssuesRow && !wasHiddenRowSelected)) {
+                    const firstChild = treeOutline.firstChild();
+                    if (firstChild && !firstChild.hidden && firstChild !== selected) {
+                        firstChild.select(/* omitFocus= */ !hadFocus);
+                    }
+                }
+            }
         }
     }
     /** Don't call directly. Use `requestUpdate` instead. */
@@ -548,6 +554,8 @@ export class IssuesPane extends UI.Widget.VBox {
             this.#showTree = true;
         }
         else {
+            this.#hiddenIssuesRow.hidden = true;
+            this.#hiddenIssuesRow.update(0);
             this.#showTree = false;
             // We alreay know that issesCount is zero here.
             const hasOnlyThirdPartyIssues = this.#issuesManager.numberOfAllStoredIssues() - this.#issuesManager.numberOfThirdPartyCookiePhaseoutIssues() >

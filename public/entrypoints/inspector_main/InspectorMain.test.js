@@ -61,18 +61,13 @@ describeWithEnvironment('InspectorMainImpl', () => {
         Root.Runtime.Runtime.setQueryParamForTesting('targetType', 'tab');
         const inspectorMain = new InspectorMain.InspectorMain.InspectorMainImpl();
         let finished = false;
-        inspectorMain.run()
-            .then(() => {
+        const runPromise = inspectorMain.run().then(() => {
             finished = true;
-        })
-            .catch(e => {
-            throw e;
         });
-        await new Promise(resolve => setTimeout(resolve, 0));
         assert.isFalse(finished);
         const rootTarget = SDK.TargetManager.TargetManager.instance().rootTarget();
         SDK.TargetManager.TargetManager.instance().createTarget('someTargetID', 'someName', SDK.Target.Type.FRAME, rootTarget, 'session ID');
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await runPromise;
         assert.isTrue(finished);
     });
     it('sets main target type to Node if v8only query param present', async () => {

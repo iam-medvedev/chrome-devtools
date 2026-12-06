@@ -22,8 +22,30 @@ describe('GetSourceContentTool', () => {
     setupLocaleHooks();
     setupSettingsHooks();
     setupRuntimeHooks();
+    const exampleOrigin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
+    const exampleContext = {
+        getOriginLock: () => ({ status: 'ESTABLISHED_ORIGIN', origin: exampleOrigin }),
+    };
     let tool;
     let universe;
+    function createSource(content) {
+        const { uiSourceCodes } = createContentProviderUISourceCodes({
+            items: [
+                {
+                    url: urlString `https://example.com/script.js`,
+                    mimeType: 'application/javascript',
+                    resourceType: Common.ResourceType.resourceTypes.Script,
+                    content,
+                },
+            ],
+            projectType: Workspace.Workspace.projectTypes.Network,
+            universe,
+        });
+        AiAssistance.ListSources.ListSourcesTool.getUISourceCodes({ status: 'ESTABLISHED_ORIGIN', origin: exampleOrigin }, universe.workspace);
+        const sourceId = AiAssistance.ListSources.ListSourcesTool.uiSourceCodeId.get(uiSourceCodes[0]);
+        assert.isDefined(sourceId);
+        return { sourceId, uiSourceCode: uiSourceCodes[0] };
+    }
     beforeEach(() => {
         tool = new AiAssistance.GetSourceContent.GetSourceContentTool();
         AiAssistance.ListSources.ListSourcesTool.reset();
@@ -63,6 +85,15 @@ describe('GetSourceContentTool', () => {
         const response = await tool.handler({ id: sourceId }, context);
         assertIsResult(response);
         assert.include(response.result.content, 'console.log("hello");');
+    });
+    it('emits SOURCE_FILE widget with the resolved UISourceCode', async () => {
+        const { sourceId, uiSourceCode } = createSource('console.log("hello");');
+        const response = await tool.handler({ id: sourceId }, exampleContext);
+        assertIsResult(response);
+        assert.exists(response.widgets);
+        const widget = response.widgets.find(w => w.name === 'SOURCE_FILE');
+        assert.exists(widget, 'Expected a SOURCE_FILE widget');
+        assert.strictEqual(widget.data.uiSourceCode, uiSourceCode);
     });
     it('returns error when file is not found', async () => {
         const context = {
@@ -153,6 +184,35 @@ describe('GetSourceContentTool', () => {
         const response = await tool.handler({ id: sourceId }, context);
         assertIsError(response, 'Failed to load file content: Failed to load');
     });
+    it('appends a reload recovery hint when the resource was not cached', async () => {
+        const { uiSourceCodes } = createContentProviderUISourceCodes({
+            items: [
+                {
+                    url: urlString `https://example.com/index.html`,
+                    mimeType: 'text/html',
+                    resourceType: Common.ResourceType.resourceTypes.Document,
+                    content: '<html></html>',
+                },
+            ],
+            projectType: Workspace.Workspace.projectTypes.Network,
+            universe,
+        });
+        sinon.stub(uiSourceCodes[0], 'requestContentData').resolves({
+            error: 'Content unavailable. Resource was not cached',
+        });
+        AiAssistance.ListSources.ListSourcesTool.getUISourceCodes({ status: 'ESTABLISHED_ORIGIN', origin: SDK.SecurityOrigin.SecurityOrigin.create('https://example.com') }, universe.workspace);
+        const sourceId = AiAssistance.ListSources.ListSourcesTool.uiSourceCodeId.get(uiSourceCodes[0]);
+        assert.isDefined(sourceId);
+        const context = {
+            getOriginLock: () => ({
+                status: 'ESTABLISHED_ORIGIN',
+                origin: SDK.SecurityOrigin.SecurityOrigin.create('https://example.com'),
+            }),
+        };
+        const response = await tool.handler({ id: sourceId }, context);
+        assertIsError(response, 'Failed to load file content: Content unavailable. Resource was not cached\n' +
+            'Do not retry this file ID; DevTools did not capture its content (for example, because DevTools was opened after the page loaded). If its raw source is needed, ask the user to reload the page with DevTools open and try again.');
+    });
     it('returns error for opaque origins', async () => {
         const context = {
             getOriginLock: () => ({ status: 'ESTABLISHED_ORIGIN', origin: SDK.SecurityOrigin.SecurityOrigin.create('about:blank') }),
@@ -175,31 +235,9 @@ describe('GetSourceContentTool', () => {
         assertIsError(response, 'Cross-origin access blocked due to navigation.');
     });
     describe('long files', () => {
-        const exampleOrigin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
-        const context = {
-            getOriginLock: () => ({ status: 'ESTABLISHED_ORIGIN', origin: exampleOrigin }),
-        };
-        function createSource(content) {
-            const { uiSourceCodes } = createContentProviderUISourceCodes({
-                items: [
-                    {
-                        url: urlString `https://example.com/script.js`,
-                        mimeType: 'application/javascript',
-                        resourceType: Common.ResourceType.resourceTypes.Script,
-                        content,
-                    },
-                ],
-                projectType: Workspace.Workspace.projectTypes.Network,
-                universe,
-            });
-            AiAssistance.ListSources.ListSourcesTool.getUISourceCodes({ status: 'ESTABLISHED_ORIGIN', origin: exampleOrigin }, universe.workspace);
-            const sourceId = AiAssistance.ListSources.ListSourcesTool.uiSourceCodeId.get(uiSourceCodes[0]);
-            assert.isDefined(sourceId);
-            return sourceId;
-        }
         it('reads the part of a long file that starts at the given offset', async () => {
-            const sourceId = createSource('a'.repeat(5_000) + 'b'.repeat(20));
-            const response = await tool.handler({ id: sourceId, offset: 5_000 }, context);
+            const { sourceId } = createSource('a'.repeat(5_000) + 'b'.repeat(20));
+            const response = await tool.handler({ id: sourceId, offset: 5_000 }, exampleContext);
             assertIsResult(response);
             assert.include(response.result.content, '```\n' +
                 'b'.repeat(20) + '\n```');
@@ -207,19 +245,19 @@ describe('GetSourceContentTool', () => {
             assert.notInclude(response.result.content, 'Content truncated');
         });
         it('returns a truncation notice with the next offset for the first part of a long file', async () => {
-            const sourceId = createSource('a'.repeat(5_000) + 'b'.repeat(20));
-            const response = await tool.handler({ id: sourceId }, context);
+            const { sourceId } = createSource('a'.repeat(5_000) + 'b'.repeat(20));
+            const response = await tool.handler({ id: sourceId }, exampleContext);
             assertIsResult(response);
             assert.include(response.result.content, 'Content truncated: showing characters 0-5000 of 5020. The next part starts at offset 5000.');
         });
         it('returns error for an offset at or past the end of the file', async () => {
-            const sourceId = createSource('console.log("hello");');
-            const response = await tool.handler({ id: sourceId, offset: 21 }, context);
+            const { sourceId } = createSource('console.log("hello");');
+            const response = await tool.handler({ id: sourceId, offset: 21 }, exampleContext);
             assertIsError(response, 'Invalid offset 21. The file content has 21 characters.');
         });
         it('returns error for a negative offset', async () => {
-            const sourceId = createSource('console.log("hello");');
-            const response = await tool.handler({ id: sourceId, offset: -1 }, context);
+            const { sourceId } = createSource('console.log("hello");');
+            const response = await tool.handler({ id: sourceId, offset: -1 }, exampleContext);
             assertIsError(response, 'Invalid offset -1. The file content has 21 characters.');
         });
         describe('displayInfoFromArgs', () => {
@@ -228,15 +266,15 @@ describe('GetSourceContentTool', () => {
                 assert.strictEqual(tool.displayInfoFromArgs({ id: 1, offset: 10_000 }).action, 'getSourceContent(1, 10000)');
             });
             it('names a listed file in the title', () => {
-                const sourceId = createSource('console.log("hello");');
+                const { sourceId } = createSource('console.log("hello");');
                 assert.strictEqual(tool.displayInfoFromArgs({ id: sourceId }).title, 'Reading script.js');
             });
             it('names a listed file and the offset in the title when an offset is set', () => {
-                const sourceId = createSource('console.log("hello");');
+                const { sourceId } = createSource('console.log("hello");');
                 assert.strictEqual(tool.displayInfoFromArgs({ id: sourceId, offset: 30_000 }).title, 'Reading script.js (offset 30,000)');
             });
             it('omits the offset from the title when the offset is 0', () => {
-                const sourceId = createSource('console.log("hello");');
+                const { sourceId } = createSource('console.log("hello");');
                 assert.strictEqual(tool.displayInfoFromArgs({ id: sourceId, offset: 0 }).title, 'Reading script.js');
             });
             it('uses a generic title for an id that listSources has not returned', () => {
@@ -264,7 +302,7 @@ describe('GetSourceContentTool', () => {
             }
             assert.include(promptDetails, '# Selected file\nFile ID: 1\n');
             assert.include(promptDetails, 'The next part starts at offset 5000.');
-            const response = await tool.handler({ id: 1, offset: 5_000 }, context);
+            const response = await tool.handler({ id: 1, offset: 5_000 }, exampleContext);
             assertIsResult(response);
             assert.include(response.result.content, '```\n' +
                 'b'.repeat(20) + '\n```');

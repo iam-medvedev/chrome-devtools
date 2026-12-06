@@ -586,7 +586,6 @@ describe('NamesResolver API Test', () => {
             if (debuggerModel.isPaused()) {
                 await debuggerModel.resume();
             }
-            Formatter.FormatterWorkerPool.FormatterWorkerPool.removeInstance();
         }
     });
     it('resolves scope variables on pages with CSP blocking unsafe-eval and isolates runtime and syntax errors', async ({ inspectedPage, universe }) => {
@@ -860,7 +859,6 @@ describe('NamesResolver API Test', () => {
             if (debuggerModel.isPaused()) {
                 await debuggerModel.resume();
             }
-            Formatter.FormatterWorkerPool.FormatterWorkerPool.removeInstance();
         }
     });
 });

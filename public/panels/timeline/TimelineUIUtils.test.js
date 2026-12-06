@@ -1526,7 +1526,7 @@ describeWithEnvironment('TimelineUIUtils - mapping to authored function name whe
             Renderer: makeMockRendererHandlerData([profileCall]),
         });
         Tracing.FreshRecording.Tracker.instance().registerFreshRecording(parsedTrace);
-        const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace);
+        const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace, undefined, Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance(), SDK.TargetManager.TargetManager.instance());
         await resolver.install();
         const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, profileCall, new Components.Linkifier.Linkifier(), false, null);
         const stackTraceData = await getStackTraceForDetailsElement(details);
@@ -1569,7 +1569,7 @@ describeWithEnvironment('TimelineUIUtils - mapping to authored function name whe
             Renderer: makeMockRendererHandlerData([functionCall]),
         });
         Tracing.FreshRecording.Tracker.instance().registerFreshRecording(parsedTrace);
-        const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace);
+        const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace, undefined, Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance(), SDK.TargetManager.TargetManager.instance());
         await resolver.install();
         const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, functionCall, new Components.Linkifier.Linkifier(), false, null);
         const detailsData = (await getRowDataForDetailsElement(details)).find(row => row.title?.startsWith('Function'));
@@ -1598,7 +1598,7 @@ describeWithEnvironment('TimelineUIUtils - mapping to authored function name whe
             Renderer: makeMockRendererHandlerData([profileCall]),
         });
         // Important: we do not register this trace as a fresh recording.
-        const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace);
+        const resolver = new SourceMapsResolver.SourceMapsResolver(parsedTrace, undefined, Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance(), SDK.TargetManager.TargetManager.instance());
         await resolver.install();
         const details = await Timeline.TimelineUIUtils.TimelineUIUtils.buildTraceEventDetails(parsedTrace, profileCall, new Components.Linkifier.Linkifier(), false, null);
         const stackTraceData = await getStackTraceForDetailsElement(details);
