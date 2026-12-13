@@ -2,15 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Host from '../../../core/host/host.js';
 import { querySelectorErrorOnMissing, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as Snackbars from '../../../ui/components/snackbars/snackbars.js';
 import * as UI from '../../../ui/legacy/legacy.js';
 import * as AiAssistance from '../ai_assistance.js';
-describeWithEnvironment('ExportForAgentsDialog', () => {
+describe('ExportForAgentsDialog', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const noop = () => { };
     let dialog;
     let inspectorFrontendHostStub;

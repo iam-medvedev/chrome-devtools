@@ -106,6 +106,7 @@ const i18nLazyString = i18n.i18n.getLazilyComputedLocalizedString.bind(undefined
 const requestToManagerMap = new WeakMap();
 const requestToExecutionContextMap = new WeakMap();
 const requestToExtraHTTPHeaderNamesMap = new WeakMap();
+const fetchOrXHRRequests = new WeakSet();
 /** Resource types eligible for resend with full fidelity. */
 const FULL_FIDELITY_RESEND_TYPES = new Set([
     Common.ResourceType.resourceTypes.XHR,
@@ -126,6 +127,20 @@ const PARTIAL_FIDELITY_RESEND_TYPES = new Set([
     Common.ResourceType.resourceTypes.Document,
     Common.ResourceType.resourceTypes.Prefetch,
     Common.ResourceType.resourceTypes.Ping,
+]);
+/**
+ * Headers excluded when resending via fetch(): headers set automatically by
+ * the browser and browser-injected credential/variations headers.
+ */
+const RESEND_EXCLUDED_HEADERS = new Set([
+    'host',
+    'connection',
+    'content-length',
+    'cookie',
+    'origin',
+    'referer',
+    'proxy-authorization',
+    'x-client-data',
 ]);
 const CONNECTION_TYPES = new Map([
     ['2g', "cellular2g" /* Protocol.Network.ConnectionType.Cellular2g */],
@@ -157,7 +172,7 @@ export class NetworkManager extends SDKModel {
     activeNetworkThrottlingKey;
     constructor(target) {
         super(target);
-        this.dispatcher = new NetworkDispatcher(this);
+        this.dispatcher = this.registerDisposable(new NetworkDispatcher(this));
         this.fetchDispatcher = new FetchDispatcher(target.fetchAgent(), this);
         this.#networkAgent = target.networkAgent();
         target.registerNetworkDispatcher(this.dispatcher);
@@ -175,15 +190,15 @@ export class NetworkManager extends SDKModel {
         if (Root.Runtime.hostConfig.devToolsEnableDurableMessages?.enabled) {
             const preserveLogSetting = settings.resolve(preserveNetworkLogSettingDescriptor);
             this.#updateDurableMessages(preserveLogSetting.get());
-            preserveLogSetting.addChangeListener(this.preserveLogChanged, this);
+            this.registerDisposable(preserveLogSetting.addChangeListener(this.preserveLogChanged, this));
         }
         void this.#networkAgent.invoke_setAttachDebugStack({ enabled: true });
         this.#bypassServiceWorkerSetting = settings.createSetting('bypass-service-worker', false);
         if (this.#bypassServiceWorkerSetting.get()) {
             this.bypassServiceWorkerChanged();
         }
-        this.#bypassServiceWorkerSetting.addChangeListener(this.bypassServiceWorkerChanged, this);
-        settings.resolve(cacheDisabledSettingDescriptor).addChangeListener(this.cacheDisabledSettingChanged, this);
+        this.registerDisposable(this.#bypassServiceWorkerSetting.addChangeListener(this.bypassServiceWorkerChanged, this));
+        this.registerDisposable(settings.resolve(cacheDisabledSettingDescriptor).addChangeListener(this.cacheDisabledSettingChanged, this));
     }
     static forRequest(request) {
         return requestToManagerMap.get(request) || null;
@@ -261,15 +276,21 @@ export class NetworkManager extends SDKModel {
         for (const name of Object.keys(target.targetManager().getNetworkManager().extraHTTPHeaders())) {
             extraHeaderNames.add(name.toLowerCase());
         }
+        const canHavePageAuth = fetchOrXHRRequests.has(request);
         for (const { name, value } of request.provisionalRequestHeaders()) {
             // Skip HTTP/2+ pseudo-headers (e.g. :authority, :method, :path, :scheme).
             if (name.startsWith(':')) {
                 continue;
             }
-            // Skip headers the browser sets automatically for fetch.
             const lower = name.toLowerCase();
-            if (lower === 'host' || lower === 'connection' || lower === 'content-length' || lower === 'cookie' ||
-                lower === 'origin' || lower === 'referer' || extraHeaderNames.has(lower)) {
+            // Skip browser-managed headers, DevTools extra headers, and
+            // browser-injected credential/variations headers. Pages can only attach
+            // Authorization via fetch() or XHR (which may fall through here when
+            // response MIME overrides resourceType), so drop it on all other
+            // requests as defense in depth against browser-originated
+            // requestWillBeSent events.
+            if (RESEND_EXCLUDED_HEADERS.has(lower) || (lower === 'authorization' && !canHavePageAuth) ||
+                extraHeaderNames.has(lower)) {
                 continue;
             }
             headers.push([name, value]);
@@ -515,12 +536,6 @@ export class NetworkManager extends SDKModel {
             void this.#networkAgent.invoke_configureDurableMessages({});
         }
     }
-    dispose() {
-        const settings = this.target().targetManager().settings;
-        settings.resolve(cacheDisabledSettingDescriptor).removeChangeListener(this.cacheDisabledSettingChanged, this);
-        settings.resolve(preserveNetworkLogSettingDescriptor).removeChangeListener(this.preserveLogChanged, this);
-        this.#bypassServiceWorkerSetting.removeChangeListener(this.bypassServiceWorkerChanged, this);
-    }
     bypassServiceWorkerChanged() {
         void this.#networkAgent.invoke_setBypassServiceWorker({ bypass: this.#bypassServiceWorkerSetting.get() });
     }
@@ -664,6 +679,7 @@ function multicastMembership(event) {
 export class NetworkDispatcher {
     #manager;
     #multitargetNetworkManager;
+    #disposables = new DisposableStack();
     #requestsById = new Map();
     #requestsByURL = new Map();
     #requestsByLoaderId = new Map();
@@ -680,7 +696,10 @@ export class NetworkDispatcher {
     constructor(manager) {
         this.#manager = manager;
         this.#multitargetNetworkManager = this.#manager.target().targetManager().getNetworkManager();
-        this.#multitargetNetworkManager.addEventListener("RequestIntercepted" /* MultitargetNetworkManager.Events.REQUEST_INTERCEPTED */, this.#markAsIntercepted.bind(this));
+        this.#disposables.use(this.#multitargetNetworkManager.addEventListener("RequestIntercepted" /* MultitargetNetworkManager.Events.REQUEST_INTERCEPTED */, this.#markAsIntercepted, this));
+    }
+    [Symbol.dispose]() {
+        this.#disposables.dispose();
     }
     #markAsIntercepted(event) {
         const request = this.requestForId(event.data);
@@ -893,6 +912,9 @@ export class NetworkDispatcher {
         this.updateNetworkRequestWithRequest(networkRequest, request);
         networkRequest.setIssueTime(timestamp, wallTime);
         networkRequest.setResourceType(type ? Common.ResourceType.resourceTypes[type] : Common.ResourceType.resourceTypes.Other);
+        if (type === "Fetch" /* Protocol.Network.ResourceType.Fetch */ || type === "XHR" /* Protocol.Network.ResourceType.XHR */) {
+            fetchOrXHRRequests.add(networkRequest);
+        }
         if (request.trustTokenParams) {
             networkRequest.setTrustTokenParams(request.trustTokenParams);
         }
@@ -1726,6 +1748,8 @@ export class RequestConditions extends Common.ObjectWrapper.ObjectWrapper {
     #setting;
     #conditionsEnabledSetting;
     #conditions = [];
+    #conditionListeners = new Map();
+    #disposables = new DisposableStack();
     #requestConditionsById = new Map();
     #conditionsAppliedForTestPromise = Promise.resolve();
     constructor(settings) {
@@ -1741,9 +1765,16 @@ export class RequestConditions extends Common.ObjectWrapper.ObjectWrapper {
             }
         }
         for (const condition of this.#conditions) {
-            condition.addEventListener("request-condition-changed" /* RequestCondition.Events.REQUEST_CONDITION_CHANGED */, this.#conditionsChanged, this);
+            this.#conditionListeners.set(condition, condition.addEventListener("request-condition-changed" /* RequestCondition.Events.REQUEST_CONDITION_CHANGED */, this.#conditionsChanged, this));
         }
-        this.#conditionsEnabledSetting.addChangeListener(() => this.dispatchEventToListeners("request-conditions-changed" /* RequestConditions.Events.REQUEST_CONDITIONS_CHANGED */));
+        this.#disposables.use(this.#conditionsEnabledSetting.addChangeListener(() => this.dispatchEventToListeners("request-conditions-changed" /* RequestConditions.Events.REQUEST_CONDITIONS_CHANGED */)));
+    }
+    [Symbol.dispose]() {
+        for (const listener of this.#conditionListeners.values()) {
+            listener[Symbol.dispose]();
+        }
+        this.#conditionListeners.clear();
+        this.#disposables.dispose();
     }
     get count() {
         return this.#conditions.length;
@@ -1766,7 +1797,7 @@ export class RequestConditions extends Common.ObjectWrapper.ObjectWrapper {
     add(...conditions) {
         this.#conditions.push(...conditions);
         for (const condition of conditions) {
-            condition.addEventListener("request-condition-changed" /* RequestCondition.Events.REQUEST_CONDITION_CHANGED */, this.#conditionsChanged, this);
+            this.#conditionListeners.set(condition, condition.addEventListener("request-condition-changed" /* RequestCondition.Events.REQUEST_CONDITION_CHANGED */, this.#conditionsChanged, this));
         }
         this.#conditionsChanged();
     }
@@ -1791,16 +1822,18 @@ export class RequestConditions extends Common.ObjectWrapper.ObjectWrapper {
         if (index < 0) {
             return;
         }
-        condition.removeEventListener("request-condition-changed" /* RequestCondition.Events.REQUEST_CONDITION_CHANGED */, this.#conditionsChanged, this);
+        this.#conditionListeners.get(condition)?.[Symbol.dispose]();
+        this.#conditionListeners.delete(condition);
         this.#conditions.splice(index, 1);
         this.#conditionsChanged();
     }
     clear() {
+        for (const listener of this.#conditionListeners.values()) {
+            listener[Symbol.dispose]();
+        }
+        this.#conditionListeners.clear();
         this.#conditions.splice(0);
         this.#conditionsChanged();
-        for (const condition of this.#conditions) {
-            condition.removeEventListener("request-condition-changed" /* RequestCondition.Events.REQUEST_CONDITION_CHANGED */, this.#conditionsChanged, this);
-        }
     }
     #conditionsChanged() {
         this.#setting.set(this.#conditions.map(condition => condition.toSetting()));
@@ -1907,6 +1940,7 @@ export class AppliedNetworkConditions {
 }
 export class MultitargetNetworkManager extends Common.ObjectWrapper.ObjectWrapper {
     #targetManager;
+    #disposables = new DisposableStack();
     #userAgentOverride = '';
     #userAgentMetadataOverride = null;
     #networkAgents = new Set();
@@ -1923,15 +1957,22 @@ export class MultitargetNetworkManager extends Common.ObjectWrapper.ObjectWrappe
         super();
         this.#targetManager = targetManager;
         const settings = targetManager.settings;
-        this.#requestConditions = new RequestConditions(settings);
+        this.#requestConditions = this.#disposables.use(new RequestConditions(settings));
         // TODO(allada) Remove these and merge it with request interception.
         const blockedPatternChanged = () => {
             this.updateBlockedPatterns();
             this.dispatchEventToListeners("BlockedPatternsChanged" /* MultitargetNetworkManager.Events.BLOCKED_PATTERNS_CHANGED */);
         };
-        this.#requestConditions.addEventListener("request-conditions-changed" /* RequestConditions.Events.REQUEST_CONDITIONS_CHANGED */, blockedPatternChanged);
+        this.#disposables.use(this.#requestConditions.addEventListener("request-conditions-changed" /* RequestConditions.Events.REQUEST_CONDITIONS_CHANGED */, blockedPatternChanged));
         this.updateBlockedPatterns();
-        this.#targetManager.observeModels(NetworkManager, this);
+        this.#disposables.use(this.#targetManager.observeModels(NetworkManager, this));
+    }
+    [Symbol.dispose]() {
+        this.#disposables.dispose();
+        this.#networkAgents.clear();
+        this.#fetchAgents.clear();
+        this.inflightMainResourceRequests.clear();
+        this.#urlsForRequestInterceptor.clear();
     }
     static instance(opts = { forceNew: null }) {
         const { forceNew, targetManager } = opts;
@@ -2133,11 +2174,14 @@ export class MultitargetNetworkManager extends Common.ObjectWrapper.ObjectWrappe
         return this.#updatingInterceptionPatternsPromise;
     }
     async updateInterceptionPatterns() {
+        this.#updatingInterceptionPatternsPromise = null;
+        if (this.#disposables.disposed) {
+            return;
+        }
         const settings = this.#targetManager.settings;
-        if (!settings.resolve(cacheDisabledSettingDescriptor).get()) {
+        if (this.isIntercepting() && !settings.resolve(cacheDisabledSettingDescriptor).get()) {
             settings.resolve(cacheDisabledSettingDescriptor).set(true);
         }
-        this.#updatingInterceptionPatternsPromise = null;
         const promises = [];
         for (const agent of this.#fetchAgents) {
             promises.push(agent.invoke_enable({ patterns: this.#urlsForRequestInterceptor.valuesArray() }));

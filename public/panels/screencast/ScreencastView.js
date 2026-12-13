@@ -301,32 +301,32 @@ export class ScreencastView extends UI.Widget.Widget {
     #view;
     #viewOutput;
     #screenCaptureModel;
-    domModel = null;
-    overlayModel = null;
-    resourceTreeModel = null;
-    networkManager = null;
-    inputModel = null;
-    shortcuts;
-    scrollOffsetX;
-    scrollOffsetY;
-    screenZoom;
-    screenOffsetTop;
-    pageScaleFactor;
-    imageElement;
-    imageZoom;
-    model;
-    highlightConfig;
-    targetInactive;
-    deferredCasting;
-    highlightNode;
-    config;
-    node;
-    inspectModeConfig;
-    navigationProgressBar;
-    historyIndex;
-    historyEntries;
-    isCasting = false;
-    screencastOperationId;
+    #domModel = null;
+    #overlayModel = null;
+    #resourceTreeModel = null;
+    #networkManager = null;
+    #inputModel = null;
+    #shortcuts;
+    #scrollOffsetX;
+    #scrollOffsetY;
+    #screenZoom;
+    #screenOffsetTop;
+    #pageScaleFactor;
+    #imageElement;
+    #imageZoom;
+    #model;
+    #highlightConfig;
+    #targetInactive;
+    #deferredCasting;
+    #highlightNode;
+    #config;
+    #node;
+    #inspectModeConfig;
+    #navigationProgressBar;
+    #historyIndex;
+    #historyEntries;
+    #isCasting = false;
+    #screencastOperationId;
     #navigationUrlText = '';
     #canGoBack = false;
     #canGoForward = false;
@@ -343,16 +343,16 @@ export class ScreencastView extends UI.Widget.Widget {
         this.#view = view;
         this.#viewOutput = {};
         this.setMinimumSize(150, 150);
-        this.imageElement = new Image();
-        this.shortcuts = {};
-        this.shortcuts[UI.KeyboardShortcut.KeyboardShortcut.makeKey('l', UI.KeyboardShortcut.Modifiers.Ctrl.value)] =
-            this.focusNavigationBar.bind(this);
-        this.scrollOffsetX = 0;
-        this.scrollOffsetY = 0;
-        this.screenZoom = 1;
-        this.screenOffsetTop = 0;
-        this.pageScaleFactor = 1;
-        this.imageZoom = 1;
+        this.#imageElement = new Image();
+        this.#shortcuts = {};
+        this.#shortcuts[UI.KeyboardShortcut.KeyboardShortcut.makeKey('l', UI.KeyboardShortcut.Modifiers.Ctrl.value)] =
+            this.#focusNavigationBar.bind(this);
+        this.#scrollOffsetX = 0;
+        this.#scrollOffsetY = 0;
+        this.#screenZoom = 1;
+        this.#screenOffsetTop = 0;
+        this.#pageScaleFactor = 1;
+        this.#imageZoom = 1;
     }
     get screenCaptureModel() {
         return this.#screenCaptureModel;
@@ -361,49 +361,49 @@ export class ScreencastView extends UI.Widget.Widget {
         if (this.#screenCaptureModel === screenCaptureModel) {
             return;
         }
-        this.stopCasting();
+        this.#stopCasting();
         this.#cleanup();
         this.#screenCaptureModel = screenCaptureModel;
         if (screenCaptureModel) {
-            this.domModel = screenCaptureModel.target().model(SDK.DOMModel.DOMModel);
-            this.overlayModel = screenCaptureModel.target().model(SDK.OverlayModel.OverlayModel);
-            this.resourceTreeModel = screenCaptureModel.target().model(SDK.ResourceTreeModel.ResourceTreeModel);
-            this.networkManager = screenCaptureModel.target().model(SDK.NetworkManager.NetworkManager);
-            this.inputModel = screenCaptureModel.target().model(InputModel);
+            this.#domModel = screenCaptureModel.target().model(SDK.DOMModel.DOMModel);
+            this.#overlayModel = screenCaptureModel.target().model(SDK.OverlayModel.OverlayModel);
+            this.#resourceTreeModel = screenCaptureModel.target().model(SDK.ResourceTreeModel.ResourceTreeModel);
+            this.#networkManager = screenCaptureModel.target().model(SDK.NetworkManager.NetworkManager);
+            this.#inputModel = screenCaptureModel.target().model(InputModel);
             if (this.isShowing()) {
-                this.createNavigationBar();
+                this.#createNavigationBar();
                 this.#scheduleCasting();
             }
         }
         else {
-            this.domModel = null;
-            this.overlayModel = null;
-            this.resourceTreeModel = null;
-            this.networkManager = null;
-            this.inputModel = null;
+            this.#domModel = null;
+            this.#overlayModel = null;
+            this.#resourceTreeModel = null;
+            this.#networkManager = null;
+            this.#inputModel = null;
         }
     }
     #scheduleCasting() {
-        if (this.deferredCasting) {
-            clearTimeout(this.deferredCasting);
-            delete this.deferredCasting;
+        if (this.#deferredCasting) {
+            clearTimeout(this.#deferredCasting);
+            this.#deferredCasting = undefined;
         }
-        this.deferredCasting = window.setTimeout(this.startCasting.bind(this), 100);
+        this.#deferredCasting = window.setTimeout(this.#startCasting.bind(this), 100);
     }
     #cleanup() {
-        this.navigationProgressBar?.dispose();
-        this.navigationProgressBar = undefined;
-        if (this.resourceTreeModel) {
-            this.resourceTreeModel.removeEventListener(SDK.ResourceTreeModel.Events.PrimaryPageChanged, this.requestNavigationHistoryEvent, this);
-            this.resourceTreeModel.removeEventListener(SDK.ResourceTreeModel.Events.CachedResourcesLoaded, this.requestNavigationHistoryEvent, this);
-            this.resourceTreeModel.removeEventListener(SDK.ResourceTreeModel.Events.FrameNavigatedWithinDocument, this.onFrameNavigated, this);
+        this.#navigationProgressBar?.dispose();
+        this.#navigationProgressBar = undefined;
+        if (this.#resourceTreeModel) {
+            this.#resourceTreeModel.removeEventListener(SDK.ResourceTreeModel.Events.PrimaryPageChanged, this.#requestNavigationHistoryEvent, this);
+            this.#resourceTreeModel.removeEventListener(SDK.ResourceTreeModel.Events.CachedResourcesLoaded, this.#requestNavigationHistoryEvent, this);
+            this.#resourceTreeModel.removeEventListener(SDK.ResourceTreeModel.Events.FrameNavigatedWithinDocument, this.#onFrameNavigated, this);
         }
     }
     wasShown() {
         super.wasShown();
-        SDK.TargetManager.TargetManager.instance().addEventListener("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */, this.onSuspendStateChange, this);
-        this.createNavigationBar();
-        this.updateGlasspane();
+        SDK.TargetManager.TargetManager.instance().addEventListener("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */, this.#onSuspendStateChange, this);
+        this.#createNavigationBar();
+        this.#updateGlasspane();
         this.#scheduleCasting();
         this.requestUpdate();
     }
@@ -420,125 +420,125 @@ export class ScreencastView extends UI.Widget.Widget {
             viewportHeight: this.#viewportHeight,
             progressPercent: this.#progressPercent,
             elementTitleData: this.#elementTitleData,
-            screencastImage: this.imageElement,
-            screenOffsetTop: this.screenOffsetTop,
-            screenZoom: this.screenZoom,
-            imageZoom: this.imageZoom,
-            highlightModel: this.model,
-            highlightConfig: this.config,
-            onBackClick: () => this.navigateToHistoryEntry(-1),
-            onForwardClick: () => this.navigateToHistoryEntry(1),
-            onReloadClick: () => this.navigateReload(),
-            onUrlInputKeyUp: (e) => this.navigationUrlKeyUp(e),
+            screencastImage: this.#imageElement,
+            screenOffsetTop: this.#screenOffsetTop,
+            screenZoom: this.#screenZoom,
+            imageZoom: this.#imageZoom,
+            highlightModel: this.#model,
+            highlightConfig: this.#config,
+            onBackClick: () => this.#navigateToHistoryEntry(-1),
+            onForwardClick: () => this.#navigateToHistoryEntry(1),
+            onReloadClick: () => this.#navigateReload(),
+            onUrlInputKeyUp: (e) => this.#navigationUrlKeyUp(e),
             onToggleTouch: (emulateTouch) => this.#toggleTouchEmulation(emulateTouch),
-            onCanvasMouseEvent: (e) => void this.handleMouseEvent(e),
-            onCanvasWheel: (e) => void this.handleWheelEvent(e),
-            onCanvasKeyEvent: (e) => this.handleKeyEvent(e),
-            onCanvasContextMenu: (e) => this.handleContextMenuEvent(e),
-            onCanvasBlur: () => this.handleBlurEvent(),
+            onCanvasMouseEvent: (e) => void this.#handleMouseEvent(e),
+            onCanvasWheel: (e) => void this.#handleWheelEvent(e),
+            onCanvasKeyEvent: (e) => this.#handleKeyEvent(e),
+            onCanvasContextMenu: (e) => this.#handleContextMenuEvent(e),
+            onCanvasBlur: () => this.#handleBlurEvent(),
         };
         this.#view(input, this.#viewOutput, this.contentElement);
     }
     willHide() {
         super.willHide();
-        if (this.deferredCasting) {
-            clearTimeout(this.deferredCasting);
-            delete this.deferredCasting;
+        if (this.#deferredCasting) {
+            clearTimeout(this.#deferredCasting);
+            this.#deferredCasting = undefined;
         }
-        this.stopCasting();
+        this.#stopCasting();
         this.#cleanup();
-        SDK.TargetManager.TargetManager.instance().removeEventListener("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */, this.onSuspendStateChange, this);
+        SDK.TargetManager.TargetManager.instance().removeEventListener("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */, this.#onSuspendStateChange, this);
     }
-    async startCasting() {
+    async #startCasting() {
         if (!this.#screenCaptureModel) {
             return;
         }
         if (SDK.TargetManager.TargetManager.instance().allTargetsSuspended()) {
             return;
         }
-        if (this.isCasting) {
+        if (this.#isCasting) {
             return;
         }
-        this.isCasting = true;
+        this.#isCasting = true;
         const maxImageDimension = 2048;
-        const dimensions = this.viewportDimensions();
+        const dimensions = this.#viewportDimensions();
         if (dimensions.width < 0 || dimensions.height < 0) {
-            this.isCasting = false;
+            this.#isCasting = false;
             return;
         }
         dimensions.width *= window.devicePixelRatio;
         dimensions.height *= window.devicePixelRatio;
         // Note: startScreencast width and height are expected to be integers so must be floored.
-        this.screencastOperationId = await this.#screenCaptureModel.startScreencast("jpeg" /* Protocol.Page.StartScreencastRequestFormat.Jpeg */, 80, Math.floor(Math.min(maxImageDimension, dimensions.width)), Math.floor(Math.min(maxImageDimension, dimensions.height)), undefined, this.screencastFrame.bind(this), this.screencastVisibilityChanged.bind(this));
-        if (this.overlayModel) {
-            this.overlayModel.setHighlighter(this);
+        this.#screencastOperationId = await this.#screenCaptureModel.startScreencast("jpeg" /* Protocol.Page.StartScreencastRequestFormat.Jpeg */, 80, Math.floor(Math.min(maxImageDimension, dimensions.width)), Math.floor(Math.min(maxImageDimension, dimensions.height)), undefined, this.#screencastFrame.bind(this), this.#screencastVisibilityChanged.bind(this));
+        if (this.#overlayModel) {
+            this.#overlayModel.setHighlighter(this);
         }
     }
-    stopCasting() {
-        if (!this.screencastOperationId || !this.#screenCaptureModel) {
+    #stopCasting() {
+        if (!this.#screencastOperationId || !this.#screenCaptureModel) {
             return;
         }
-        this.#screenCaptureModel.stopScreencast(this.screencastOperationId);
-        this.screencastOperationId = undefined;
-        this.isCasting = false;
+        this.#screenCaptureModel.stopScreencast(this.#screencastOperationId);
+        this.#screencastOperationId = undefined;
+        this.#isCasting = false;
         for (const emulationModel of SDK.TargetManager.TargetManager.instance().models(SDK.EmulationModel.EmulationModel)) {
             void emulationModel.overrideEmulateTouch(false);
         }
         this.#isTouchEmulated = false;
-        if (this.overlayModel) {
-            this.overlayModel.setHighlighter(null);
+        if (this.#overlayModel) {
+            this.#overlayModel.setHighlighter(null);
         }
     }
-    screencastFrame(base64Data, metadata) {
-        this.imageElement.onload = () => {
-            this.pageScaleFactor = metadata.pageScaleFactor;
-            this.screenOffsetTop = metadata.offsetTop;
-            this.scrollOffsetX = metadata.scrollOffsetX;
-            this.scrollOffsetY = metadata.scrollOffsetY;
+    #screencastFrame(base64Data, metadata) {
+        this.#imageElement.onload = () => {
+            this.#pageScaleFactor = metadata.pageScaleFactor;
+            this.#screenOffsetTop = metadata.offsetTop;
+            this.#scrollOffsetX = metadata.scrollOffsetX;
+            this.#scrollOffsetY = metadata.scrollOffsetY;
             const deviceSizeRatio = metadata.deviceHeight / metadata.deviceWidth;
-            const dimensionsCSS = this.viewportDimensions();
+            const dimensionsCSS = this.#viewportDimensions();
             if (dimensionsCSS.width <= 0 || dimensionsCSS.height <= 0) {
                 return;
             }
-            this.imageZoom = Math.min(dimensionsCSS.width / this.imageElement.naturalWidth, dimensionsCSS.height / (this.imageElement.naturalWidth * deviceSizeRatio));
+            this.#imageZoom = Math.min(dimensionsCSS.width / this.#imageElement.naturalWidth, dimensionsCSS.height / (this.#imageElement.naturalWidth * deviceSizeRatio));
             const bordersSize = BORDERS_SIZE;
-            if (this.imageZoom < 1.01 / window.devicePixelRatio) {
-                this.imageZoom = 1 / window.devicePixelRatio;
+            if (this.#imageZoom < 1.01 / window.devicePixelRatio) {
+                this.#imageZoom = 1 / window.devicePixelRatio;
             }
-            this.screenZoom = this.imageElement.naturalWidth * this.imageZoom / metadata.deviceWidth;
-            const newWidth = metadata.deviceWidth * this.screenZoom + bordersSize + 'px';
-            const newHeight = metadata.deviceHeight * this.screenZoom + bordersSize + 'px';
+            this.#screenZoom = this.#imageElement.naturalWidth * this.#imageZoom / metadata.deviceWidth;
+            const newWidth = metadata.deviceWidth * this.#screenZoom + bordersSize + 'px';
+            const newHeight = metadata.deviceHeight * this.#screenZoom + bordersSize + 'px';
             if (this.#viewportWidth !== newWidth || this.#viewportHeight !== newHeight || this.#isViewportHidden) {
                 this.#viewportWidth = newWidth;
                 this.#viewportHeight = newHeight;
                 this.#isViewportHidden = false;
                 this.requestUpdate();
             }
-            const data = this.highlightNode ? { node: this.highlightNode } : { clear: true };
-            void this.updateHighlightInOverlayAndRepaint(data, this.highlightConfig);
+            const data = this.#highlightNode ? { node: this.#highlightNode } : { clear: true };
+            void this.#updateHighlightInOverlayAndRepaint(data, this.#highlightConfig);
         };
-        this.imageElement.src = 'data:image/jpg;base64,' + base64Data;
+        this.#imageElement.src = 'data:image/jpg;base64,' + base64Data;
     }
-    isGlassPaneActive() {
+    #isGlassPaneActive() {
         return !this.#glassPaneHidden;
     }
-    screencastVisibilityChanged(visible) {
-        this.targetInactive = !visible;
-        this.updateGlasspane();
+    #screencastVisibilityChanged(visible) {
+        this.#targetInactive = !visible;
+        this.#updateGlasspane();
     }
-    onSuspendStateChange() {
+    #onSuspendStateChange() {
         if (SDK.TargetManager.TargetManager.instance().allTargetsSuspended()) {
-            this.stopCasting();
+            this.#stopCasting();
         }
         else {
-            void this.startCasting();
+            void this.#startCasting();
         }
-        this.updateGlasspane();
+        this.#updateGlasspane();
     }
-    updateGlasspane() {
+    #updateGlasspane() {
         let newText = '';
         let newHidden = true;
-        if (this.targetInactive) {
+        if (this.#targetInactive) {
             newText = i18nString(UIStrings.theTabIsInactive);
             newHidden = false;
         }
@@ -552,17 +552,17 @@ export class ScreencastView extends UI.Widget.Widget {
             this.requestUpdate();
         }
     }
-    async handleMouseEvent(event) {
-        if (this.isGlassPaneActive()) {
+    async #handleMouseEvent(event) {
+        if (this.#isGlassPaneActive()) {
             event.consume();
             return;
         }
-        if (!this.pageScaleFactor || !this.domModel) {
+        if (!this.#pageScaleFactor || !this.#domModel) {
             return;
         }
-        if (!this.inspectModeConfig) {
-            if (this.inputModel) {
-                this.inputModel.emitMouseEvent(event, this.screenOffsetTop, this.screenZoom);
+        if (!this.#inspectModeConfig) {
+            if (this.#inputModel) {
+                this.#inputModel.emitMouseEvent(event, this.#screenOffsetTop, this.#screenZoom);
             }
             event.preventDefault();
             if (event.type === 'mousedown') {
@@ -570,73 +570,73 @@ export class ScreencastView extends UI.Widget.Widget {
             }
             return;
         }
-        const position = this.convertIntoScreenSpace(event);
+        const position = this.#convertIntoScreenSpace(event);
         const showUAShadowDOM = Common.Settings.Settings.instance().resolve(SettingsUI.ElementsSettings.showUAShadowDOMSettingDescriptor).get();
-        const node = await this.domModel.nodeForLocation(Math.floor(position.x / this.pageScaleFactor + this.scrollOffsetX), Math.floor(position.y / this.pageScaleFactor + this.scrollOffsetY), showUAShadowDOM);
+        const node = await this.#domModel.nodeForLocation(Math.floor(position.x / this.#pageScaleFactor + this.#scrollOffsetX), Math.floor(position.y / this.#pageScaleFactor + this.#scrollOffsetY), showUAShadowDOM);
         if (!node) {
             return;
         }
         if (event.type === 'mousemove') {
-            void this.updateHighlightInOverlayAndRepaint({ node }, this.inspectModeConfig);
-            this.domModel.overlayModel().nodeHighlightRequested({ nodeId: node.id });
+            void this.#updateHighlightInOverlayAndRepaint({ node }, this.#inspectModeConfig);
+            this.#domModel.overlayModel().nodeHighlightRequested({ nodeId: node.id });
         }
         else if (event.type === 'click') {
-            this.domModel.overlayModel().inspectNodeRequested({ backendNodeId: node.backendNodeId() });
+            this.#domModel.overlayModel().inspectNodeRequested({ backendNodeId: node.backendNodeId() });
         }
     }
-    async handleWheelEvent(event) {
-        if (this.isGlassPaneActive()) {
+    async #handleWheelEvent(event) {
+        if (this.#isGlassPaneActive()) {
             event.consume();
             return;
         }
-        if (!this.pageScaleFactor || !this.domModel) {
+        if (!this.#pageScaleFactor || !this.#domModel) {
             return;
         }
-        if (this.inputModel) {
-            this.inputModel.emitWheelEvent(event, this.screenOffsetTop, this.screenZoom);
+        if (this.#inputModel) {
+            this.#inputModel.emitWheelEvent(event, this.#screenOffsetTop, this.#screenZoom);
         }
         event.preventDefault();
     }
-    handleKeyEvent(event) {
-        if (this.isGlassPaneActive()) {
+    #handleKeyEvent(event) {
+        if (this.#isGlassPaneActive()) {
             event.consume();
             return;
         }
         const shortcutKey = UI.KeyboardShortcut.KeyboardShortcut.makeKeyFromEvent(event);
-        const handler = this.shortcuts[shortcutKey];
+        const handler = this.#shortcuts[shortcutKey];
         if (handler?.(event)) {
             event.consume();
             return;
         }
-        if (this.inputModel) {
-            this.inputModel.emitKeyEvent(event);
+        if (this.#inputModel) {
+            this.#inputModel.emitKeyEvent(event);
         }
         event.consume();
         this.#viewOutput.focusCanvas?.();
     }
-    handleBlurEvent() {
-        if (this.inputModel && !this.#isTouchEmulated) {
+    #handleBlurEvent() {
+        if (this.#inputModel && !this.#isTouchEmulated) {
             const event = new MouseEvent('mouseup');
-            this.inputModel.emitMouseEvent(event, this.screenOffsetTop, this.screenZoom);
+            this.#inputModel.emitMouseEvent(event, this.#screenOffsetTop, this.#screenZoom);
         }
     }
-    handleContextMenuEvent(event) {
+    #handleContextMenuEvent(event) {
         event.consume(true);
     }
-    convertIntoScreenSpace(event) {
+    #convertIntoScreenSpace(event) {
         return {
-            x: Math.round(event.offsetX / this.screenZoom),
-            y: Math.round(event.offsetY / this.screenZoom - this.screenOffsetTop),
+            x: Math.round(event.offsetX / this.#screenZoom),
+            y: Math.round(event.offsetY / this.#screenZoom - this.#screenOffsetTop),
         };
     }
     onResize() {
-        this.stopCasting();
+        this.#stopCasting();
         this.#scheduleCasting();
     }
     highlightInOverlay(data, config) {
-        void this.updateHighlightInOverlayAndRepaint(data, config);
+        void this.#updateHighlightInOverlayAndRepaint(data, config);
     }
-    async updateHighlightInOverlayAndRepaint(data, config) {
+    async #updateHighlightInOverlayAndRepaint(data, config) {
         let node = null;
         if ('node' in data) {
             node = data.node;
@@ -650,57 +650,57 @@ export class ScreencastView extends UI.Widget.Widget {
                 node = await domModel.pushObjectAsNodeToFrontend(data.object);
             }
         }
-        this.highlightNode = node;
-        this.highlightConfig = config;
+        this.#highlightNode = node;
+        this.#highlightConfig = config;
         if (!node) {
-            this.model = null;
-            this.config = null;
-            this.node = null;
+            this.#model = null;
+            this.#config = null;
+            this.#node = null;
             if (this.#elementTitleData.visible) {
                 this.#elementTitleData = { visible: false };
             }
-            this.drawElementTitle();
+            this.#drawElementTitle();
             this.requestUpdate();
             return;
         }
-        this.node = node;
+        this.#node = node;
         void node.boxModel().then(model => {
-            if (!model || !this.pageScaleFactor) {
-                this.drawElementTitle();
+            if (!model || !this.#pageScaleFactor) {
+                this.#drawElementTitle();
                 this.requestUpdate();
                 return;
             }
-            this.model = this.scaleModel(model);
-            this.config = config;
-            this.drawElementTitle();
+            this.#model = this.#scaleModel(model);
+            this.#config = config;
+            this.#drawElementTitle();
             this.requestUpdate();
         });
     }
-    scaleModel(model) {
-        function scaleQuad(quad) {
+    #scaleModel(model) {
+        const scaleQuad = (quad) => {
             for (let i = 0; i < quad.length; i += 2) {
-                quad[i] = quad[i] * this.pageScaleFactor * this.screenZoom;
-                quad[i + 1] = (quad[i + 1] * this.pageScaleFactor + this.screenOffsetTop) * this.screenZoom;
+                quad[i] = quad[i] * this.#pageScaleFactor * this.#screenZoom;
+                quad[i + 1] = (quad[i + 1] * this.#pageScaleFactor + this.#screenOffsetTop) * this.#screenZoom;
             }
-        }
-        scaleQuad.call(this, model.content);
-        scaleQuad.call(this, model.padding);
-        scaleQuad.call(this, model.border);
-        scaleQuad.call(this, model.margin);
+        };
+        scaleQuad(model.content);
+        scaleQuad(model.padding);
+        scaleQuad(model.border);
+        scaleQuad(model.margin);
         return model;
     }
-    drawElementTitle() {
-        if (!this.node) {
+    #drawElementTitle() {
+        if (!this.#node) {
             if (this.#elementTitleData.visible) {
                 this.#elementTitleData = { visible: false };
                 this.requestUpdate();
             }
             return;
         }
-        const lowerCaseName = this.node.localName() || this.node.nodeName().toLowerCase();
-        const attribute = getAttributesForElementTitle(this.node);
-        const width = String(this.model ? this.model.width : 0);
-        const height = String(this.model ? this.model.height : 0);
+        const lowerCaseName = this.#node.localName() || this.#node.nodeName().toLowerCase();
+        const attribute = getAttributesForElementTitle(this.#node);
+        const width = String(this.#model ? this.#model.width : 0);
+        const height = String(this.#model ? this.#model.height : 0);
         if (!this.#elementTitleData.visible || this.#elementTitleData.tagName !== lowerCaseName ||
             this.#elementTitleData.attribute !== attribute || this.#elementTitleData.width !== width ||
             this.#elementTitleData.height !== height) {
@@ -714,7 +714,7 @@ export class ScreencastView extends UI.Widget.Widget {
             this.requestUpdate();
         }
     }
-    viewportDimensions() {
+    #viewportDimensions() {
         const gutterSize = 30;
         const bordersSize = BORDERS_SIZE;
         const width = this.element.offsetWidth - bordersSize - gutterSize;
@@ -722,44 +722,44 @@ export class ScreencastView extends UI.Widget.Widget {
         return { width, height };
     }
     setInspectMode(mode, config) {
-        this.inspectModeConfig = mode !== "none" /* Protocol.Overlay.InspectMode.None */ ? config : null;
+        this.#inspectModeConfig = mode !== "none" /* Protocol.Overlay.InspectMode.None */ ? config : null;
         return Promise.resolve();
     }
     highlightFrame(_frameId) {
     }
-    createNavigationBar() {
-        this.navigationProgressBar =
-            new ProgressTracker(this.resourceTreeModel, this.networkManager, (progress) => {
+    #createNavigationBar() {
+        this.#navigationProgressBar =
+            new ProgressTracker(this.#resourceTreeModel, this.#networkManager, (progress) => {
                 if (this.#progressPercent !== progress) {
                     this.#progressPercent = progress;
                     this.requestUpdate();
                 }
             });
-        if (this.resourceTreeModel) {
-            void this.requestNavigationHistory();
-            this.resourceTreeModel.addEventListener(SDK.ResourceTreeModel.Events.PrimaryPageChanged, this.requestNavigationHistoryEvent, this);
-            this.resourceTreeModel.addEventListener(SDK.ResourceTreeModel.Events.CachedResourcesLoaded, this.requestNavigationHistoryEvent, this);
-            this.resourceTreeModel.addEventListener(SDK.ResourceTreeModel.Events.FrameNavigatedWithinDocument, this.onFrameNavigated, this);
+        if (this.#resourceTreeModel) {
+            void this.#requestNavigationHistory();
+            this.#resourceTreeModel.addEventListener(SDK.ResourceTreeModel.Events.PrimaryPageChanged, this.#requestNavigationHistoryEvent, this);
+            this.#resourceTreeModel.addEventListener(SDK.ResourceTreeModel.Events.CachedResourcesLoaded, this.#requestNavigationHistoryEvent, this);
+            this.#resourceTreeModel.addEventListener(SDK.ResourceTreeModel.Events.FrameNavigatedWithinDocument, this.#onFrameNavigated, this);
         }
     }
-    navigateToHistoryEntry(offset) {
-        if (!this.resourceTreeModel) {
+    #navigateToHistoryEntry(offset) {
+        if (!this.#resourceTreeModel) {
             return;
         }
-        const newIndex = (this.historyIndex || 0) + offset;
-        if (!this.historyEntries || newIndex < 0 || newIndex >= this.historyEntries.length) {
+        const newIndex = (this.#historyIndex || 0) + offset;
+        if (!this.#historyEntries || newIndex < 0 || newIndex >= this.#historyEntries.length) {
             return;
         }
-        this.resourceTreeModel.navigateToHistoryEntry(this.historyEntries[newIndex]);
-        void this.requestNavigationHistory();
+        this.#resourceTreeModel.navigateToHistoryEntry(this.#historyEntries[newIndex]);
+        void this.#requestNavigationHistory();
     }
-    navigateReload() {
-        if (!this.resourceTreeModel) {
+    #navigateReload() {
+        if (!this.#resourceTreeModel) {
             return;
         }
-        this.resourceTreeModel.reloadPage(undefined, undefined, /* checkForRepost */ true);
+        this.#resourceTreeModel.reloadPage(undefined, undefined, /* checkForRepost */ true);
     }
-    navigationUrlKeyUp(event) {
+    #navigationUrlKeyUp(event) {
         if (event.key !== 'Enter') {
             return;
         }
@@ -771,13 +771,13 @@ export class ScreencastView extends UI.Widget.Widget {
         if (!url.match(SCHEME_REGEX)) {
             url = 'http://' + url;
         }
-        if (this.resourceTreeModel) {
-            void this.resourceTreeModel.navigate(url);
+        if (this.#resourceTreeModel) {
+            void this.#resourceTreeModel.navigate(url);
         }
         this.#viewOutput.focusCanvas?.();
     }
     #toggleTouchEmulation(value) {
-        if (!this.isCasting) {
+        if (!this.#isCasting) {
             return;
         }
         const models = SDK.TargetManager.TargetManager.instance().models(SDK.EmulationModel.EmulationModel);
@@ -787,25 +787,25 @@ export class ScreencastView extends UI.Widget.Widget {
         this.#isTouchEmulated = value;
         this.requestUpdate();
     }
-    requestNavigationHistoryEvent() {
-        void this.requestNavigationHistory();
+    #requestNavigationHistoryEvent() {
+        void this.#requestNavigationHistory();
     }
-    onFrameNavigated(event) {
+    #onFrameNavigated(event) {
         const frame = event.data;
         if (frame.isOutermostFrame()) {
-            this.requestNavigationHistoryEvent();
+            this.#requestNavigationHistoryEvent();
         }
     }
-    async requestNavigationHistory() {
-        const history = this.resourceTreeModel ? await this.resourceTreeModel.navigationHistory() : null;
+    async #requestNavigationHistory() {
+        const history = this.#resourceTreeModel ? await this.#resourceTreeModel.navigationHistory() : null;
         if (!history) {
             return;
         }
-        this.historyIndex = history.currentIndex;
-        this.historyEntries = history.entries;
-        this.#canGoBack = this.historyIndex > 0;
-        this.#canGoForward = this.historyIndex < (this.historyEntries.length - 1);
-        let url = this.historyEntries[this.historyIndex].url;
+        this.#historyIndex = history.currentIndex;
+        this.#historyEntries = history.entries;
+        this.#canGoBack = this.#historyIndex > 0;
+        this.#canGoForward = this.#historyIndex < (this.#historyEntries.length - 1);
+        let url = this.#historyEntries[this.#historyIndex].url;
         const match = url.match(HTTP_REGEX);
         if (match) {
             url = match[1];
@@ -814,7 +814,7 @@ export class ScreencastView extends UI.Widget.Widget {
         this.#navigationUrlText = decodeURI(url);
         this.requestUpdate();
     }
-    focusNavigationBar() {
+    #focusNavigationBar() {
         this.#viewOutput.focusUrlInput?.();
         return true;
     }
@@ -824,61 +824,61 @@ export const NAVBAR_HEIGHT = 29;
 export const HTTP_REGEX = /^http:\/\/(.+)/;
 export const SCHEME_REGEX = /^(https?|about|chrome):/;
 export class ProgressTracker {
-    resourceTreeModel;
-    networkManager;
-    requestIds;
-    startedRequests;
-    finishedRequests;
-    maxDisplayedProgress;
-    onProgressUpdate;
+    #resourceTreeModel;
+    #networkManager;
+    #requestIds;
+    #startedRequests;
+    #finishedRequests;
+    #maxDisplayedProgress;
+    #onProgressUpdate;
     constructor(resourceTreeModel, networkManager, onProgressUpdate) {
-        this.resourceTreeModel = resourceTreeModel;
-        this.networkManager = networkManager;
-        this.onProgressUpdate = onProgressUpdate;
-        if (this.resourceTreeModel) {
-            this.resourceTreeModel.addEventListener(SDK.ResourceTreeModel.Events.PrimaryPageChanged, this.onPrimaryPageChanged, this);
-            this.resourceTreeModel.addEventListener(SDK.ResourceTreeModel.Events.Load, this.onLoad, this);
+        this.#resourceTreeModel = resourceTreeModel;
+        this.#networkManager = networkManager;
+        this.#onProgressUpdate = onProgressUpdate;
+        if (this.#resourceTreeModel) {
+            this.#resourceTreeModel.addEventListener(SDK.ResourceTreeModel.Events.PrimaryPageChanged, this.#onPrimaryPageChanged, this);
+            this.#resourceTreeModel.addEventListener(SDK.ResourceTreeModel.Events.Load, this.#onLoad, this);
         }
-        if (this.networkManager) {
-            this.networkManager.addEventListener(SDK.NetworkManager.Events.RequestStarted, this.onRequestStarted, this);
-            this.networkManager.addEventListener(SDK.NetworkManager.Events.RequestFinished, this.onRequestFinished, this);
+        if (this.#networkManager) {
+            this.#networkManager.addEventListener(SDK.NetworkManager.Events.RequestStarted, this.#onRequestStarted, this);
+            this.#networkManager.addEventListener(SDK.NetworkManager.Events.RequestFinished, this.#onRequestFinished, this);
         }
-        this.requestIds = null;
-        this.startedRequests = 0;
-        this.finishedRequests = 0;
-        this.maxDisplayedProgress = 0;
+        this.#requestIds = null;
+        this.#startedRequests = 0;
+        this.#finishedRequests = 0;
+        this.#maxDisplayedProgress = 0;
     }
     dispose() {
-        if (this.resourceTreeModel) {
-            this.resourceTreeModel.removeEventListener(SDK.ResourceTreeModel.Events.PrimaryPageChanged, this.onPrimaryPageChanged, this);
-            this.resourceTreeModel.removeEventListener(SDK.ResourceTreeModel.Events.Load, this.onLoad, this);
+        if (this.#resourceTreeModel) {
+            this.#resourceTreeModel.removeEventListener(SDK.ResourceTreeModel.Events.PrimaryPageChanged, this.#onPrimaryPageChanged, this);
+            this.#resourceTreeModel.removeEventListener(SDK.ResourceTreeModel.Events.Load, this.#onLoad, this);
         }
-        if (this.networkManager) {
-            this.networkManager.removeEventListener(SDK.NetworkManager.Events.RequestStarted, this.onRequestStarted, this);
-            this.networkManager.removeEventListener(SDK.NetworkManager.Events.RequestFinished, this.onRequestFinished, this);
+        if (this.#networkManager) {
+            this.#networkManager.removeEventListener(SDK.NetworkManager.Events.RequestStarted, this.#onRequestStarted, this);
+            this.#networkManager.removeEventListener(SDK.NetworkManager.Events.RequestFinished, this.#onRequestFinished, this);
         }
     }
-    onPrimaryPageChanged() {
-        this.requestIds = new Map();
-        this.startedRequests = 0;
-        this.finishedRequests = 0;
-        this.maxDisplayedProgress = 0;
-        this.updateProgress(0.1); // Display first 10% on navigation start.
+    #onPrimaryPageChanged() {
+        this.#requestIds = new Map();
+        this.#startedRequests = 0;
+        this.#finishedRequests = 0;
+        this.#maxDisplayedProgress = 0;
+        this.#updateProgress(0.1); // Display first 10% on navigation start.
     }
-    onLoad() {
-        this.requestIds = null;
-        this.updateProgress(1); // Display 100% progress on load, hide it in 0.5s.
+    #onLoad() {
+        this.#requestIds = null;
+        this.#updateProgress(1); // Display 100% progress on load, hide it in 0.5s.
         window.setTimeout(() => {
-            if (!this.navigationProgressVisible()) {
-                this.displayProgress(0);
+            if (!this.#navigationProgressVisible()) {
+                this.#displayProgress(0);
             }
         }, 500);
     }
-    navigationProgressVisible() {
-        return this.requestIds !== null;
+    #navigationProgressVisible() {
+        return this.#requestIds !== null;
     }
-    onRequestStarted(event) {
-        if (!this.navigationProgressVisible()) {
+    #onRequestStarted(event) {
+        if (!this.#navigationProgressVisible()) {
             return;
         }
         const request = event.data.request;
@@ -886,36 +886,37 @@ export class ProgressTracker {
         if (request.resourceType() === Common.ResourceType.resourceTypes.WebSocket) {
             return;
         }
-        if (this.requestIds) {
-            this.requestIds.set(request.requestId(), request);
+        if (this.#requestIds) {
+            this.#requestIds.set(request.requestId(), request);
         }
-        ++this.startedRequests;
+        ++this.#startedRequests;
     }
-    onRequestFinished(event) {
-        if (!this.navigationProgressVisible()) {
+    #onRequestFinished(event) {
+        if (!this.#navigationProgressVisible()) {
             return;
         }
         const request = event.data;
-        if (this.requestIds && !this.requestIds.has(request.requestId())) {
+        if (this.#requestIds && !this.#requestIds.has(request.requestId())) {
             return;
         }
-        ++this.finishedRequests;
+        ++this.#finishedRequests;
         window.setTimeout(() => {
-            this.updateProgress(this.finishedRequests / this.startedRequests * 0.9); // Finished requests drive the progress up to 90%.
+            this.#updateProgress(this.#finishedRequests / this.#startedRequests *
+                0.9); // Finished requests drive the progress up to 90%.
         }, 500); // Delay to give the new requests time to start. This makes the progress smoother.
     }
-    updateProgress(progress) {
-        if (!this.navigationProgressVisible()) {
+    #updateProgress(progress) {
+        if (!this.#navigationProgressVisible()) {
             return;
         }
-        if (this.maxDisplayedProgress >= progress) {
+        if (this.#maxDisplayedProgress >= progress) {
             return;
         }
-        this.maxDisplayedProgress = progress;
-        this.displayProgress(progress);
+        this.#maxDisplayedProgress = progress;
+        this.#displayProgress(progress);
     }
-    displayProgress(progress) {
-        this.onProgressUpdate?.(progress);
+    #displayProgress(progress) {
+        this.#onProgressUpdate?.(progress);
     }
 }
 function getAttributesForElementTitle(node) {

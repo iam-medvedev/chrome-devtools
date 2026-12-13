@@ -2,12 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../../core/common/common.js';
-import { describeWithEnvironment, } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as Models from './models.js';
-describeWithEnvironment('RecorderSettings', () => {
+describe('RecorderSettings', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let recorderSettings;
     beforeEach(() => {
         recorderSettings = new Models.RecorderSettings.RecorderSettings();

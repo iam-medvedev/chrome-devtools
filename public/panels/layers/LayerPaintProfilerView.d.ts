@@ -14,9 +14,8 @@ export interface ViewInput {
         right: number;
     } | null) => void;
 }
-export type ViewOutput = undefined;
-export type View = (input: ViewInput, output: ViewOutput, target: HTMLElement) => void;
-export declare const DEFAULT_VIEW: (input: ViewInput, _output: ViewOutput, target: HTMLElement) => void;
+export type View = (input: ViewInput, output: undefined, target: HTMLElement) => void;
+export declare const DEFAULT_VIEW: (input: ViewInput, _output: undefined, target: HTMLElement) => void;
 export declare class LayerPaintProfilerView extends UI.Widget.VBox {
     #private;
     constructor(showImageCallback: (arg0?: string | undefined) => void, view?: View);
@@ -25,5 +24,4 @@ export declare class LayerPaintProfilerView extends UI.Widget.VBox {
     reset(): void;
     profile(snapshot: SDK.PaintProfiler.PaintProfilerSnapshot): void;
     setScale(scale: number): void;
-    private onWindowChanged;
 }

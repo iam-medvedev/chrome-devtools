@@ -2,23 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { after, before, describe, it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Platform from '../../../../core/platform/platform.js';
 import * as SDK from '../../../../core/sdk/sdk.js';
 import * as Bindings from '../../../../models/bindings/bindings.js';
 import * as Workspace from '../../../../models/workspace/workspace.js';
-import { createTarget, deinitializeGlobalVars, describeWithEnvironment, initializeGlobalVars, } from '../../../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
 import { setupMockedUISourceCode } from '../../../../testing/UISourceCodeHelpers.js';
 import * as PerfUI from './perf_ui.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('LineLevelProfile', () => {
-    before(async () => {
-        await initializeGlobalVars();
-    });
-    after(async () => {
-        await deinitializeGlobalVars();
-    });
+describe('LineLevelProfile', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     describe('Helper', () => {
         it('should collect and apply performance decorations', async () => {
             const helper = new PerfUI.LineLevelProfile.Helper("performance" /* Workspace.UISourceCode.DecoratorType.PERFORMANCE */);

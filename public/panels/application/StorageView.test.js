@@ -8,19 +8,21 @@ import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { getAxeViolations } from '../../testing/AxeHelpers.js';
 import { dispatchFocusOutEvent, renderElementIntoDOM, setTestUniverseForWidgets } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { SECURITY_ORIGIN } from '../../testing/ResourceTreeHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
-import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
 import { beforeEachWithTeardown } from '../../testing/TestTeardown.js';
 import { TestUniverse } from '../../testing/TestUniverse.js';
 import * as Buttons from '../../ui/components/buttons/buttons.js';
 import * as PerfUI from '../../ui/legacy/components/perf_ui/perf_ui.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Resources from './application.js';
-describeWithEnvironment('StorageView', () => {
+describe('StorageView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const testKey = 'test-storage-key';
     let target;
     let domStorageModel;
@@ -470,7 +472,6 @@ describeWithEnvironment('StorageView', () => {
 });
 describe('StorageView accessibility', () => {
     setupLocaleHooks();
-    setupSettingsHooks();
     setupRuntimeHooks();
     let universe;
     let target;

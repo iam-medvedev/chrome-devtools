@@ -52,12 +52,12 @@ describe('LocalOverridesStateProvider', () => {
     it('lists override files matching the current domain', async () => {
         const provider = createProvider();
         assert.deepEqual(provider.allStates(), [
-            { kind: "local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */, value: [], isDefault: true },
+            { kind: DevToolsState.State.StateKind.LOCAL_OVERRIDES, value: [], isDefault: true },
         ]);
         const { project } = await enableOverridesWithFile();
         project.addUISourceCode(project.createUISourceCode(urlString `file:///path/to/devtools-overrides/other.example.com/app.js`, Common.ResourceType.resourceTypes.Script));
         assert.deepEqual(provider.allStates(), [{
-                kind: "local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */,
+                kind: DevToolsState.State.StateKind.LOCAL_OVERRIDES,
                 value: ['devtools-overrides/www.google.com/index.html'],
                 isDefault: false,
             }]);
@@ -66,7 +66,7 @@ describe('LocalOverridesStateProvider', () => {
         const provider = createProvider();
         await enableOverridesWithFile('other.example.com/index.html', urlString `https://www.google.com/`);
         assert.deepEqual(provider.allStates(), [
-            { kind: "local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */, value: [], isDefault: true },
+            { kind: DevToolsState.State.StateKind.LOCAL_OVERRIDES, value: [], isDefault: true },
         ]);
     });
     it('updates state when the inspected URL navigates to another domain', async () => {
@@ -78,7 +78,7 @@ describe('LocalOverridesStateProvider', () => {
         target.setInspectedURL(urlString `https://www.google.com/search`);
         sinon.assert.calledOnce(listener);
         assert.deepEqual(listener.firstCall.args[0].data, {
-            kind: "local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */,
+            kind: DevToolsState.State.StateKind.LOCAL_OVERRIDES,
             value: ['devtools-overrides/www.google.com/index.html'],
             isDefault: false,
         });
@@ -92,7 +92,7 @@ describe('LocalOverridesStateProvider', () => {
         project.addUISourceCode(headersFile);
         sinon.assert.calledOnce(listener);
         assert.deepEqual(provider.allStates(), [{
-                kind: "local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */,
+                kind: DevToolsState.State.StateKind.LOCAL_OVERRIDES,
                 value: [
                     'devtools-overrides/www.google.com/index.html',
                     'devtools-overrides/www.google.com/.headers',
@@ -104,11 +104,11 @@ describe('LocalOverridesStateProvider', () => {
         const provider = createProvider();
         const { enabledSetting } = await enableOverridesWithFile();
         const disabled = universe.networkPersistenceManager.once("LocalOverridesProjectUpdated" /* Persistence.NetworkPersistenceManager.Events.LOCAL_OVERRIDES_PROJECT_UPDATED */);
-        provider.reset("local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */);
+        provider.reset(DevToolsState.State.StateKind.LOCAL_OVERRIDES);
         await disabled;
         assert.isFalse(enabledSetting.get());
         assert.deepEqual(provider.allStates(), [
-            { kind: "local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */, value: [], isDefault: true },
+            { kind: DevToolsState.State.StateKind.LOCAL_OVERRIDES, value: [], isDefault: true },
         ]);
     });
     it('stops reporting override changes after dispose', async () => {
@@ -132,8 +132,8 @@ describe('LocalOverridesStateProvider', () => {
                 return { reveal: revealManager };
             },
         });
-        await provider.reveal("local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */);
-        await provider.reveal("cpu-throttling" /* DevToolsState.State.StateKind.CPU_THROTTLING */);
+        await provider.reveal(DevToolsState.State.StateKind.LOCAL_OVERRIDES);
+        await provider.reveal(DevToolsState.State.StateKind.CPU_THROTTLING);
         sinon.assert.calledOnceWithExactly(revealManager, manager, false);
     });
     it('reveals a matching override UISourceCode when item is specified', async () => {
@@ -148,7 +148,7 @@ describe('LocalOverridesStateProvider', () => {
                 return { reveal: revealFile };
             },
         });
-        await provider.reveal("local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */, 'devtools-overrides/www.google.com/index.html');
+        await provider.reveal(DevToolsState.State.StateKind.LOCAL_OVERRIDES, 'devtools-overrides/www.google.com/index.html');
         sinon.assert.calledOnceWithExactly(revealFile, uiSourceCode, false);
     });
 });

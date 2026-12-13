@@ -39,6 +39,16 @@ var chartViewport_css_default = `/*
 }
 /* force non overlay scrollbars for Mac */
 
+.chart-cursor-element {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 100;
+  width: var(--sys-size-2);
+  background-color: var(--ref-palette-pink50);
+  pointer-events: none;
+}
+
 :host-context(.platform-mac) .chart-viewport-v-scroll {
   right: var(--sys-size-2);
   top: var(--sys-size-2);
@@ -187,16 +197,6 @@ var flameChart_css_default = `/*
   background-color: var(--sys-color-state-ripple-primary);
 }
 
-.chart-cursor-element {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  z-index: 100;
-  width: var(--sys-size-2);
-  background-color: var(--ref-palette-pink50);
-  pointer-events: none;
-}
-
 .flame-chart-entry-info:not(:empty) {
   z-index: 2000;
   position: absolute;
@@ -225,12 +225,8 @@ var flameChart_css_default = `/*
 .flame-chart-edit-confirm {
   position: fixed;
   bottom: var(--sys-size-6);
-  right: var(--sys-size-6);
-}
-
-:has(+ .chart-viewport-v-scroll:not([hidden])) > .flame-chart-edit-confirm {
-  /* 12px margin (--sys-size-6) + 16px scrollbar gutter (--sys-size-8) = 28px (--sys-size-12). */
-  right: var(--sys-size-12);
+  /* 12px margin, plus the 16px scrollbar gutter that the ChartViewport sets while its scrollbar is visible. */
+  right: calc(var(--sys-size-6) + var(--chart-viewport-scrollbar-gutter, 0px));
 }
 
 /*# sourceURL=${import.meta.resolve("./flameChart.css")} */`;
@@ -721,7 +717,7 @@ var FlameChart = class extends FlameChartBase {
     });
     this.chartViewport.show(this.contentElement);
     this.#dataProvider = dataProvider;
-    this.viewportElement = this.chartViewport.viewportElement;
+    this.viewportElement = this.chartViewport.element;
     this.canvas = this.viewportElement.createChild("canvas", "fill");
     if (optionalConfig.canvasVELogContext) {
       const context = VisualLogging.canvas(optionalConfig.canvasVELogContext).track({
@@ -1024,6 +1020,9 @@ var FlameChart = class extends FlameChartBase {
       this.canvas.style.height = `${styleHeight}px`;
       this.#lastCanvasDimensions.styleHeight = styleHeight;
     }
+  }
+  viewportDragStarted() {
+    this.viewportElement.style.cursor = "";
   }
   windowChanged(startTime, endTime, animate) {
     this.flameChartDelegate.windowChanged(startTime, endTime, animate);
@@ -2987,12 +2986,13 @@ var FlameChart = class extends FlameChartBase {
     }
     const groupStack = [{ nestingLevel: -1, visible: true }];
     for (let i = 0; i < groups.length; ++i) {
-      let traverse = function(root) {
+      let traverse2 = function(root) {
         sortedGroupIndexes.push(root.index);
         for (const child of root.children) {
-          traverse(child);
+          traverse2(child);
         }
       };
+      var traverse = traverse2;
       const groupTop = groupOffsets[i];
       const group = groups[i];
       let firstGroup = true;
@@ -3010,7 +3010,7 @@ var FlameChart = class extends FlameChartBase {
         return;
       }
       const sortedGroupIndexes = [];
-      traverse(this.#groupTreeRoot);
+      traverse2(this.#groupTreeRoot);
       sortedGroupIndexes.shift();
       if (sortedGroupIndexes.length !== groups.length) {
         console.warn("The data from the group tree doesn't match the data from DataProvider.");
@@ -4049,7 +4049,7 @@ function calculatePopoverOffset(options) {
 
 // ../../front_end/ui/legacy/components/perf_ui/ChartViewport.ts
 var { classMap, ref, styleMap } = Directives;
-var DEFAULT_VIEW = (input, output, target) => {
+var DEFAULT_VIEW = (input, _output, target) => {
   const onMouseMove = (event) => {
     input.onMouseMove({ offsetX: event.offsetX, shiftKey: event.shiftKey, metaKey: event.metaKey });
   };
@@ -4080,6 +4080,54 @@ var DEFAULT_VIEW = (input, output, target) => {
       input.onScroll(event.currentTarget.scrollTop);
     }
   };
+  const onPointerDown = (event) => {
+    const viewport = event.currentTarget;
+    if (!(viewport instanceof HTMLElement)) {
+      return;
+    }
+    if (event.shiftKey) {
+      let selectionOffsetShiftX = 0;
+      let selectionStartX = 0;
+      UI3.UIUtils.elementDragStart(
+        viewport,
+        (startEvent) => {
+          if (!input.onRangeSelectionStart()) {
+            return false;
+          }
+          selectionOffsetShiftX = startEvent.offsetX - startEvent.pageX;
+          selectionStartX = startEvent.offsetX;
+          return true;
+        },
+        (dragEvent) => {
+          input.onRangeSelectionChange(selectionStartX, dragEvent.pageX + selectionOffsetShiftX);
+        },
+        () => input.onRangeSelectionEnd(),
+        "text",
+        event
+      );
+      return;
+    }
+    let dragStartPointX = 0;
+    let dragStartPointY = 0;
+    UI3.UIUtils.elementDragStart(
+      viewport,
+      (startEvent) => {
+        dragStartPointX = startEvent.pageX;
+        dragStartPointY = startEvent.pageY;
+        input.onPanStart();
+        return true;
+      },
+      (dragEvent) => {
+        const deltaX = dragStartPointX - dragEvent.pageX;
+        dragStartPointX = dragEvent.pageX;
+        const totalDeltaY = dragStartPointY - dragEvent.pageY;
+        input.onPan(deltaX, totalDeltaY);
+      },
+      () => input.onPanEnd(),
+      "-webkit-grabbing",
+      event
+    );
+  };
   render2(html2`
     <style>${chartViewport_css_default}</style>
     <div
@@ -4089,9 +4137,13 @@ var DEFAULT_VIEW = (input, output, target) => {
       @wheel=${onWheel}
       @keydown=${onKeyDown}
       @keyup=${onKeyUp}
-      ${ref((element) => {
-    output.viewportElement = element instanceof HTMLElement ? element : void 0;
-  })}></div>
+      @pointerdown=${onPointerDown}
+      style=${styleMap({
+    // Lets slotted content (e.g. the FlameChart edit button) keep clear of the scrollbar.
+    "--chart-viewport-scrollbar-gutter": input.verticalScrollVisible ? "var(--sys-size-8)" : "0px"
+  })}>
+      <slot></slot>
+    </div>
     <div
       class=${classMap({
     "chart-viewport-v-scroll": true,
@@ -4099,16 +4151,19 @@ var DEFAULT_VIEW = (input, output, target) => {
   })}
       ?hidden=${!input.verticalScrollVisible}
       @scroll=${onScroll}
-      ${ref((element) => {
-    const scrollElement = element instanceof HTMLElement ? element : void 0;
-    output.getScrollTop = scrollElement && (() => scrollElement.scrollTop);
-    output.setScrollTop = scrollElement && ((scrollTop) => {
-      scrollElement.scrollTop = scrollTop;
-    });
-    output.verticalScrollLeft = scrollElement && (() => scrollElement.offsetLeft);
-    output.scrollPositionElements = scrollElement && (() => [scrollElement]);
-  })}>
-      <div style=${styleMap({ height: `${input.contentHeight}px` })}></div>
+      @pointerdown=${(event) => event.stopPropagation()}>
+      <div
+        style=${styleMap({ height: `${input.contentHeight}px` })}
+        ${ref((content) => {
+    const scrollElement = content?.parentElement;
+    if (!scrollElement?.isConnected || !input.verticalScrollVisible) {
+      return;
+    }
+    if (scrollElement.scrollTop !== input.scrollTop) {
+      scrollElement.scrollTop = input.scrollTop;
+    }
+    input.onScrollbarLayout({ scrollTop: scrollElement.scrollTop, left: scrollElement.offsetLeft });
+  })}></div>
     </div>
     <div
       class="chart-cursor-element"
@@ -4126,19 +4181,15 @@ var ChartViewport = class extends UI3.Widget.VBox {
   #isDragging;
   totalHeight = 0;
   offsetHeight;
-  scrollTop;
+  scrollTop = 0;
   rangeSelectionStart;
   rangeSelectionEnd;
-  dragStartPointX;
-  dragStartPointY;
   dragStartScrollTop;
   visibleLeftTime;
   visibleRightTime;
   offsetWidth;
   targetLeftTime;
   targetRightTime;
-  selectionOffsetShiftX;
-  selectionStartX;
   lastMouseOffsetX;
   minimumBoundary;
   totalTime;
@@ -4151,10 +4202,11 @@ var ChartViewport = class extends UI3.Widget.VBox {
   #animState = null;
   #config;
   #view;
-  #output = {};
+  #requestedScrollTop = 0;
+  #scrollbarLeft = 0;
   constructor(elementOrDelegate, delegateOrConfig, configOrView, view = DEFAULT_VIEW) {
     const isElement = elementOrDelegate instanceof HTMLElement || elementOrDelegate === void 0;
-    super(isElement ? elementOrDelegate : void 0);
+    super(isElement ? elementOrDelegate : void 0, { useShadowDom: "pure" });
     const delegate = isElement ? delegateOrConfig : elementOrDelegate;
     const config = isElement ? configOrView : delegateOrConfig;
     this.#config = config;
@@ -4163,39 +4215,9 @@ var ChartViewport = class extends UI3.Widget.VBox {
     this.#alwaysShowVerticalScroll = false;
     this.rangeSelectionEnabled = true;
     this.#renderNow();
-    const viewportElement = this.#output.viewportElement;
-    if (viewportElement) {
-      UI3.UIUtils.installDragHandle(
-        viewportElement,
-        this.startDragging.bind(this),
-        this.dragging.bind(this),
-        this.endDragging.bind(this),
-        "-webkit-grabbing",
-        null
-      );
-      UI3.UIUtils.installDragHandle(
-        viewportElement,
-        this.startRangeSelection.bind(this),
-        this.rangeSelectionDragging.bind(this),
-        this.endRangeSelection.bind(this),
-        "text",
-        null
-      );
-    }
     this.reset();
     this.rangeSelectionStart = null;
     this.rangeSelectionEnd = null;
-  }
-  /**
-   * The canvas host of the chart. Callers add their own content (such as the
-   * FlameChart canvas) to it.
-   */
-  get viewportElement() {
-    const viewportElement = this.#output.viewportElement;
-    if (!viewportElement) {
-      throw new Error("The ChartViewport view did not provide a viewport element");
-    }
-    return viewportElement;
   }
   performUpdate() {
     const input = {
@@ -4209,23 +4231,41 @@ var ChartViewport = class extends UI3.Widget.VBox {
       onWheel: this.#onMouseWheel.bind(this),
       onKeyDown: this.#onChartKeyDown.bind(this),
       onKeyUp: this.#onChartKeyUp.bind(this),
-      onScroll: this.#onScroll.bind(this)
+      onScroll: this.#onScroll.bind(this),
+      onPanStart: this.#onPanStart.bind(this),
+      onPan: this.#onPan.bind(this),
+      onPanEnd: this.#onPanEnd.bind(this),
+      onRangeSelectionStart: this.#onRangeSelectionStart.bind(this),
+      onRangeSelectionChange: this.#onRangeSelectionChange.bind(this),
+      onRangeSelectionEnd: this.#onRangeSelectionEnd.bind(this),
+      scrollTop: this.#requestedScrollTop,
+      onScrollbarLayout: this.#onScrollbarLayout.bind(this)
     };
-    this.#view(input, this.#output, this.contentElement);
+    this.#view(input, void 0, this.contentElement);
+  }
+  #onScrollbarLayout({ scrollTop, left }) {
+    this.scrollTop = scrollTop;
+    this.#requestedScrollTop = scrollTop;
+    this.#scrollbarLeft = left;
   }
   /**
    * Renders synchronously. This is used instead of `requestUpdate()` when the
-   * caller reads the layout right after the change: the scrollbar position in
-   * `updateContentElementSize()`, or the scroll range when it sets `scrollTop`.
+   * caller reads the layout right after the change, such as the scrollbar
+   * position in `updateContentElementSize()`.
    */
   #renderNow() {
     this.performUpdate();
   }
   #getScrollTop() {
-    return this.#output.getScrollTop?.() ?? 0;
+    return this.#requestedScrollTop;
   }
   #setScrollTop(scrollTop) {
-    this.#output.setScrollTop?.(scrollTop);
+    const nextScrollTop = Math.max(0, scrollTop);
+    if (nextScrollTop === this.#requestedScrollTop) {
+      return;
+    }
+    this.#requestedScrollTop = nextScrollTop;
+    this.requestUpdate();
   }
   alwaysShowVerticalScroll() {
     if (this.#alwaysShowVerticalScroll) {
@@ -4243,8 +4283,9 @@ var ChartViewport = class extends UI3.Widget.VBox {
   isDragging() {
     return this.#isDragging;
   }
-  elementsToRestoreScrollPositionsFor() {
-    return this.#output.scrollPositionElements?.() ?? [];
+  wasShown() {
+    super.wasShown();
+    this.requestUpdate();
   }
   verticalScrollBarVisible() {
     return this.#verticalScrollVisible;
@@ -4255,10 +4296,14 @@ var ChartViewport = class extends UI3.Widget.VBox {
       return;
     }
     this.#verticalScrollVisible = showScroll;
+    if (!showScroll) {
+      this.#scrollbarLeft = 0;
+    }
     this.#renderNow();
     this.updateContentElementSize();
   }
   onResize() {
+    this.#renderNow();
     this.updateScrollBar();
     this.updateContentElementSize();
     this.scheduleUpdate();
@@ -4269,8 +4314,6 @@ var ChartViewport = class extends UI3.Widget.VBox {
     this.rangeSelectionStart = null;
     this.rangeSelectionEnd = null;
     this.#isDragging = false;
-    this.dragStartPointX = 0;
-    this.dragStartPointY = 0;
     this.dragStartScrollTop = 0;
     this.visibleLeftTime = 0;
     this.visibleRightTime = 0;
@@ -4280,15 +4323,17 @@ var ChartViewport = class extends UI3.Widget.VBox {
     this.targetLeftTime = 0;
     this.targetRightTime = 0;
     this.isUpdateScheduled = false;
+    this.#scrollbarLeft = 0;
     this.updateContentElementSize();
   }
   updateContentElementSize() {
-    let offsetWidth = this.#output.verticalScrollLeft?.() ?? 0;
+    const elementWidth = this.element.offsetWidth;
+    let offsetWidth = elementWidth ? this.#scrollbarLeft : 0;
     if (!offsetWidth) {
-      offsetWidth = this.contentElement.offsetWidth;
+      offsetWidth = elementWidth;
     }
     this.offsetWidth = offsetWidth;
-    this.offsetHeight = this.contentElement.offsetHeight;
+    this.offsetHeight = this.element.offsetHeight;
     this.delegate.setSize(this.offsetWidth, this.offsetHeight);
   }
   setContentHeight(totalHeight) {
@@ -4380,39 +4425,27 @@ var ChartViewport = class extends UI3.Widget.VBox {
       }
     }
   }
-  startDragging(event) {
-    if (event.shiftKey) {
-      return false;
-    }
+  #onPanStart() {
     this.#isDragging = true;
-    this.dragStartPointX = event.pageX;
-    this.dragStartPointY = event.pageY;
     this.dragStartScrollTop = this.#getScrollTop();
-    this.viewportElement.style.cursor = "";
-    return true;
+    this.delegate.viewportDragStarted?.();
   }
-  dragging(event) {
-    const pixelShift = this.dragStartPointX - event.pageX;
-    this.dragStartPointX = event.pageX;
-    this.handleHorizontalPanGesture(pixelShift);
-    const pixelScroll = this.dragStartPointY - event.pageY;
-    this.#setScrollTop(this.dragStartScrollTop + pixelScroll);
+  #onPan(deltaX, totalDeltaY) {
+    this.handleHorizontalPanGesture(deltaX);
+    this.#setScrollTop(this.dragStartScrollTop + totalDeltaY);
   }
-  endDragging() {
+  #onPanEnd() {
     this.#isDragging = false;
   }
-  startRangeSelection(event) {
-    if (!event.shiftKey || !this.rangeSelectionEnabled) {
+  #onRangeSelectionStart() {
+    if (!this.rangeSelectionEnabled) {
       return false;
     }
     this.#isDragging = true;
-    this.selectionOffsetShiftX = event.offsetX - event.pageX;
-    this.selectionStartX = event.offsetX;
     return true;
   }
-  endRangeSelection() {
+  #onRangeSelectionEnd() {
     this.#isDragging = false;
-    this.selectionStartX = null;
   }
   hideRangeSelection() {
     this.rangeSelectionStart = null;
@@ -4439,14 +4472,13 @@ var ChartViewport = class extends UI3.Widget.VBox {
     }
     this.hideRangeSelection();
   }
-  rangeSelectionDragging(event) {
-    const x = Platform3.NumberUtilities.clamp(event.pageX + this.selectionOffsetShiftX, 0, this.offsetWidth);
-    const start = this.pixelToTime(this.selectionStartX || 0);
-    const end = this.pixelToTime(x);
-    this.setRangeSelection(start, end);
+  #onRangeSelectionChange(startX, endX) {
+    const clampedEndX = Platform3.NumberUtilities.clamp(endX, 0, this.offsetWidth);
+    this.setRangeSelection(this.pixelToTime(startX), this.pixelToTime(clampedEndX));
   }
   #onScroll(scrollTop) {
     this.scrollTop = scrollTop;
+    this.#requestedScrollTop = scrollTop;
     this.scheduleUpdate();
   }
   #onMouseOut() {
@@ -4614,6 +4646,7 @@ var ChartViewport = class extends UI3.Widget.VBox {
   }
   willHide() {
     super.willHide();
+    this.#scrollbarLeft = 0;
     if (this.#animState !== null) {
       this.#cancelWindowTimesAnimation();
       this.setWindowTimes(this.targetLeftTime, this.targetRightTime, false);
@@ -4850,12 +4883,29 @@ var FilmStripView = class _FilmStripView extends FilmStripViewBase {
   statusLabel;
   zeroTime = Trace2.Types.Timing.Milli(0);
   #filmStrip = null;
-  constructor() {
-    super({ useShadowDom: true });
+  constructor(element) {
+    super(element, { useShadowDom: true });
     this.registerRequiredCSS(filmStripView_css_default);
     this.contentElement.classList.add("film-strip-view");
     this.statusLabel = this.contentElement.createChild("div", "gray-info-message");
     this.reset();
+  }
+  set model(filmStrip) {
+    if (this.#filmStrip === filmStrip) {
+      return;
+    }
+    if (filmStrip) {
+      this.setModel(filmStrip);
+    } else {
+      this.#filmStrip = null;
+      this.reset();
+    }
+  }
+  set statusText(text) {
+    if (this.statusLabel.textContent === text) {
+      return;
+    }
+    this.setStatusText(text);
   }
   static setImageData(imageElement, dataUri) {
     if (dataUri) {
@@ -5812,7 +5862,19 @@ var Audits;
     WebInstallIssueReason2["ManifestMissingNameOrShortName"] = "ManifestMissingNameOrShortName";
     WebInstallIssueReason2["ManifestMissingId"] = "ManifestMissingId";
     WebInstallIssueReason2["NoManifest"] = "NoManifest";
+    WebInstallIssueReason2["ManifestNetworkError"] = "ManifestNetworkError";
+    WebInstallIssueReason2["ManifestParsingError"] = "ManifestParsingError";
+    WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
+    WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let WebMCPToolRejectionReason;
+  ((WebMCPToolRejectionReason2) => {
+    WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
+    WebMCPToolRejectionReason2["Security"] = "Security";
+    WebMCPToolRejectionReason2["Throttling"] = "Throttling";
+    WebMCPToolRejectionReason2["Quality"] = "Quality";
+    WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
+  })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -5847,6 +5909,7 @@ var Audits;
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
+    InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -5875,38 +5938,6 @@ var BackgroundService;
     ServiceName2["PeriodicBackgroundSync"] = "periodicBackgroundSync";
   })(ServiceName = BackgroundService2.ServiceName || (BackgroundService2.ServiceName = {}));
 })(BackgroundService || (BackgroundService = {}));
-var BluetoothEmulation;
-((BluetoothEmulation2) => {
-  let CentralState;
-  ((CentralState2) => {
-    CentralState2["Absent"] = "absent";
-    CentralState2["PoweredOff"] = "powered-off";
-    CentralState2["PoweredOn"] = "powered-on";
-  })(CentralState = BluetoothEmulation2.CentralState || (BluetoothEmulation2.CentralState = {}));
-  let GATTOperationType;
-  ((GATTOperationType2) => {
-    GATTOperationType2["Connection"] = "connection";
-    GATTOperationType2["Discovery"] = "discovery";
-  })(GATTOperationType = BluetoothEmulation2.GATTOperationType || (BluetoothEmulation2.GATTOperationType = {}));
-  let CharacteristicWriteType;
-  ((CharacteristicWriteType2) => {
-    CharacteristicWriteType2["WriteDefaultDeprecated"] = "write-default-deprecated";
-    CharacteristicWriteType2["WriteWithResponse"] = "write-with-response";
-    CharacteristicWriteType2["WriteWithoutResponse"] = "write-without-response";
-  })(CharacteristicWriteType = BluetoothEmulation2.CharacteristicWriteType || (BluetoothEmulation2.CharacteristicWriteType = {}));
-  let CharacteristicOperationType;
-  ((CharacteristicOperationType2) => {
-    CharacteristicOperationType2["Read"] = "read";
-    CharacteristicOperationType2["Write"] = "write";
-    CharacteristicOperationType2["SubscribeToNotifications"] = "subscribe-to-notifications";
-    CharacteristicOperationType2["UnsubscribeFromNotifications"] = "unsubscribe-from-notifications";
-  })(CharacteristicOperationType = BluetoothEmulation2.CharacteristicOperationType || (BluetoothEmulation2.CharacteristicOperationType = {}));
-  let DescriptorOperationType;
-  ((DescriptorOperationType2) => {
-    DescriptorOperationType2["Read"] = "read";
-    DescriptorOperationType2["Write"] = "write";
-  })(DescriptorOperationType = BluetoothEmulation2.DescriptorOperationType || (BluetoothEmulation2.DescriptorOperationType = {}));
-})(BluetoothEmulation || (BluetoothEmulation = {}));
 var Browser;
 ((Browser2) => {
   let WindowState;
@@ -6147,16 +6178,6 @@ var DOMDebugger;
     CSPViolationType2["TrustedtypePolicyViolation"] = "trustedtype-policy-violation";
   })(CSPViolationType = DOMDebugger2.CSPViolationType || (DOMDebugger2.CSPViolationType = {}));
 })(DOMDebugger || (DOMDebugger = {}));
-var DigitalCredentials;
-((DigitalCredentials2) => {
-  let VirtualWalletAction;
-  ((VirtualWalletAction2) => {
-    VirtualWalletAction2["Respond"] = "respond";
-    VirtualWalletAction2["Decline"] = "decline";
-    VirtualWalletAction2["Wait"] = "wait";
-    VirtualWalletAction2["Clear"] = "clear";
-  })(VirtualWalletAction = DigitalCredentials2.VirtualWalletAction || (DigitalCredentials2.VirtualWalletAction = {}));
-})(DigitalCredentials || (DigitalCredentials = {}));
 var Emulation;
 ((Emulation2) => {
   let ScreenOrientationType;
@@ -6260,32 +6281,6 @@ var Extensions;
     StorageArea2["Managed"] = "managed";
   })(StorageArea = Extensions2.StorageArea || (Extensions2.StorageArea = {}));
 })(Extensions || (Extensions = {}));
-var FedCm;
-((FedCm2) => {
-  let LoginState;
-  ((LoginState2) => {
-    LoginState2["SignIn"] = "SignIn";
-    LoginState2["SignUp"] = "SignUp";
-  })(LoginState = FedCm2.LoginState || (FedCm2.LoginState = {}));
-  let DialogType;
-  ((DialogType2) => {
-    DialogType2["AccountChooser"] = "AccountChooser";
-    DialogType2["AutoReauthn"] = "AutoReauthn";
-    DialogType2["ConfirmIdpLogin"] = "ConfirmIdpLogin";
-    DialogType2["Error"] = "Error";
-  })(DialogType = FedCm2.DialogType || (FedCm2.DialogType = {}));
-  let DialogButton;
-  ((DialogButton2) => {
-    DialogButton2["ConfirmIdpLoginContinue"] = "ConfirmIdpLoginContinue";
-    DialogButton2["ErrorGotIt"] = "ErrorGotIt";
-    DialogButton2["ErrorMoreDetails"] = "ErrorMoreDetails";
-  })(DialogButton = FedCm2.DialogButton || (FedCm2.DialogButton = {}));
-  let AccountUrlType;
-  ((AccountUrlType2) => {
-    AccountUrlType2["TermsOfService"] = "TermsOfService";
-    AccountUrlType2["PrivacyPolicy"] = "PrivacyPolicy";
-  })(AccountUrlType = FedCm2.AccountUrlType || (FedCm2.AccountUrlType = {}));
-})(FedCm || (FedCm = {}));
 var Fetch;
 ((Fetch2) => {
   let RequestStage;
@@ -6305,15 +6300,6 @@ var Fetch;
     AuthChallengeResponseResponse2["ProvideCredentials"] = "ProvideCredentials";
   })(AuthChallengeResponseResponse = Fetch2.AuthChallengeResponseResponse || (Fetch2.AuthChallengeResponseResponse = {}));
 })(Fetch || (Fetch = {}));
-var HeadlessExperimental;
-((HeadlessExperimental2) => {
-  let ScreenshotParamsFormat;
-  ((ScreenshotParamsFormat2) => {
-    ScreenshotParamsFormat2["Jpeg"] = "jpeg";
-    ScreenshotParamsFormat2["Png"] = "png";
-    ScreenshotParamsFormat2["Webp"] = "webp";
-  })(ScreenshotParamsFormat = HeadlessExperimental2.ScreenshotParamsFormat || (HeadlessExperimental2.ScreenshotParamsFormat = {}));
-})(HeadlessExperimental || (HeadlessExperimental = {}));
 var IndexedDB;
 ((IndexedDB2) => {
   let KeyType;
@@ -6957,14 +6943,6 @@ var Overlay;
     InspectMode2["None"] = "none";
   })(InspectMode = Overlay2.InspectMode || (Overlay2.InspectMode = {}));
 })(Overlay || (Overlay = {}));
-var PWA;
-((PWA2) => {
-  let DisplayMode;
-  ((DisplayMode2) => {
-    DisplayMode2["Standalone"] = "standalone";
-    DisplayMode2["Browser"] = "browser";
-  })(DisplayMode = PWA2.DisplayMode || (PWA2.DisplayMode = {}));
-})(PWA || (PWA = {}));
 var Page;
 ((Page2) => {
   let AdFrameType;
@@ -7039,6 +7017,7 @@ var Page;
     PermissionsPolicyFeature2["ComputePressure"] = "compute-pressure";
     PermissionsPolicyFeature2["ControlledFrame"] = "controlled-frame";
     PermissionsPolicyFeature2["CrossOriginIsolated"] = "cross-origin-isolated";
+    PermissionsPolicyFeature2["CrossOriginStorage"] = "cross-origin-storage";
     PermissionsPolicyFeature2["DeferredFetch"] = "deferred-fetch";
     PermissionsPolicyFeature2["DeferredFetchMinimal"] = "deferred-fetch-minimal";
     PermissionsPolicyFeature2["DeviceAttributes"] = "device-attributes";
@@ -7413,11 +7392,27 @@ var Page;
     SetRPHRegistrationModeRequestMode2["AutoAccept"] = "autoAccept";
     SetRPHRegistrationModeRequestMode2["AutoReject"] = "autoReject";
   })(SetRPHRegistrationModeRequestMode = Page2.SetRPHRegistrationModeRequestMode || (Page2.SetRPHRegistrationModeRequestMode = {}));
+  let SetInterceptFileChooserDialogRequestMode;
+  ((SetInterceptFileChooserDialogRequestMode2) => {
+    SetInterceptFileChooserDialogRequestMode2["Handle"] = "handle";
+    SetInterceptFileChooserDialogRequestMode2["Cancel"] = "cancel";
+  })(SetInterceptFileChooserDialogRequestMode = Page2.SetInterceptFileChooserDialogRequestMode || (Page2.SetInterceptFileChooserDialogRequestMode = {}));
+  let HandleFileChooserRequestAction;
+  ((HandleFileChooserRequestAction2) => {
+    HandleFileChooserRequestAction2["Accept"] = "accept";
+    HandleFileChooserRequestAction2["Cancel"] = "cancel";
+  })(HandleFileChooserRequestAction = Page2.HandleFileChooserRequestAction || (Page2.HandleFileChooserRequestAction = {}));
   let FileChooserOpenedEventMode;
   ((FileChooserOpenedEventMode2) => {
     FileChooserOpenedEventMode2["SelectSingle"] = "selectSingle";
     FileChooserOpenedEventMode2["SelectMultiple"] = "selectMultiple";
   })(FileChooserOpenedEventMode = Page2.FileChooserOpenedEventMode || (Page2.FileChooserOpenedEventMode = {}));
+  let FileChooserOpenedEventType;
+  ((FileChooserOpenedEventType2) => {
+    FileChooserOpenedEventType2["OpenFile"] = "openFile";
+    FileChooserOpenedEventType2["SaveFile"] = "saveFile";
+    FileChooserOpenedEventType2["Directory"] = "directory";
+  })(FileChooserOpenedEventType = Page2.FileChooserOpenedEventType || (Page2.FileChooserOpenedEventType = {}));
   let FrameDetachedEventReason;
   ((FrameDetachedEventReason2) => {
     FrameDetachedEventReason2["Remove"] = "remove";
@@ -7667,72 +7662,6 @@ var ServiceWorker;
     ServiceWorkerRouterSourceType2["SourceDict"] = "sourceDict";
   })(ServiceWorkerRouterSourceType = ServiceWorker2.ServiceWorkerRouterSourceType || (ServiceWorker2.ServiceWorkerRouterSourceType = {}));
 })(ServiceWorker || (ServiceWorker = {}));
-var SmartCardEmulation;
-((SmartCardEmulation2) => {
-  let ResultCode;
-  ((ResultCode2) => {
-    ResultCode2["Success"] = "success";
-    ResultCode2["RemovedCard"] = "removed-card";
-    ResultCode2["ResetCard"] = "reset-card";
-    ResultCode2["UnpoweredCard"] = "unpowered-card";
-    ResultCode2["UnresponsiveCard"] = "unresponsive-card";
-    ResultCode2["UnsupportedCard"] = "unsupported-card";
-    ResultCode2["ReaderUnavailable"] = "reader-unavailable";
-    ResultCode2["SharingViolation"] = "sharing-violation";
-    ResultCode2["NotTransacted"] = "not-transacted";
-    ResultCode2["NoSmartcard"] = "no-smartcard";
-    ResultCode2["ProtoMismatch"] = "proto-mismatch";
-    ResultCode2["SystemCancelled"] = "system-cancelled";
-    ResultCode2["NotReady"] = "not-ready";
-    ResultCode2["Cancelled"] = "cancelled";
-    ResultCode2["InsufficientBuffer"] = "insufficient-buffer";
-    ResultCode2["InvalidHandle"] = "invalid-handle";
-    ResultCode2["InvalidParameter"] = "invalid-parameter";
-    ResultCode2["InvalidValue"] = "invalid-value";
-    ResultCode2["NoMemory"] = "no-memory";
-    ResultCode2["Timeout"] = "timeout";
-    ResultCode2["UnknownReader"] = "unknown-reader";
-    ResultCode2["UnsupportedFeature"] = "unsupported-feature";
-    ResultCode2["NoReadersAvailable"] = "no-readers-available";
-    ResultCode2["ServiceStopped"] = "service-stopped";
-    ResultCode2["NoService"] = "no-service";
-    ResultCode2["CommError"] = "comm-error";
-    ResultCode2["InternalError"] = "internal-error";
-    ResultCode2["ServerTooBusy"] = "server-too-busy";
-    ResultCode2["Unexpected"] = "unexpected";
-    ResultCode2["Shutdown"] = "shutdown";
-    ResultCode2["UnknownCard"] = "unknown-card";
-    ResultCode2["Unknown"] = "unknown";
-  })(ResultCode = SmartCardEmulation2.ResultCode || (SmartCardEmulation2.ResultCode = {}));
-  let ShareMode;
-  ((ShareMode2) => {
-    ShareMode2["Shared"] = "shared";
-    ShareMode2["Exclusive"] = "exclusive";
-    ShareMode2["Direct"] = "direct";
-  })(ShareMode = SmartCardEmulation2.ShareMode || (SmartCardEmulation2.ShareMode = {}));
-  let Disposition;
-  ((Disposition2) => {
-    Disposition2["LeaveCard"] = "leave-card";
-    Disposition2["ResetCard"] = "reset-card";
-    Disposition2["UnpowerCard"] = "unpower-card";
-    Disposition2["EjectCard"] = "eject-card";
-  })(Disposition = SmartCardEmulation2.Disposition || (SmartCardEmulation2.Disposition = {}));
-  let ConnectionState;
-  ((ConnectionState2) => {
-    ConnectionState2["Absent"] = "absent";
-    ConnectionState2["Present"] = "present";
-    ConnectionState2["Swallowed"] = "swallowed";
-    ConnectionState2["Powered"] = "powered";
-    ConnectionState2["Negotiable"] = "negotiable";
-    ConnectionState2["Specific"] = "specific";
-  })(ConnectionState = SmartCardEmulation2.ConnectionState || (SmartCardEmulation2.ConnectionState = {}));
-  let Protocol;
-  ((Protocol2) => {
-    Protocol2["T0"] = "t0";
-    Protocol2["T1"] = "t1";
-    Protocol2["Raw"] = "raw";
-  })(Protocol = SmartCardEmulation2.Protocol || (SmartCardEmulation2.Protocol = {}));
-})(SmartCardEmulation || (SmartCardEmulation = {}));
 var Storage;
 ((Storage2) => {
   let StorageType;
@@ -9159,7 +9088,7 @@ var PieChart = class extends HTMLElement {
           <div class="pie-chart-foreground">
             <div class="pie-chart-total ${this.totalSelected ? "selected" : ""}" @click=${this.selectTotal}
                 jslog=${VisualLogging4.pieChartTotal("select-total").track({ click: true })}
-                tabIndex=${this.totalSelected && !this.showLegend ? "1" : "-1"}>
+                tabIndex=${this.totalSelected && !this.showLegend ? "0" : "-1"}>
               ${this.total ? this.formatter(this.total) : ""}
             </div>
           </div>
@@ -9396,6 +9325,31 @@ var timelineOverviewInfo_css_default = `/*
 
 /*# sourceURL=${import.meta.resolve("./timelineOverviewInfo.css")} */`;
 
+// gen/front_end/ui/legacy/components/perf_ui/timelineOverviewPane.css.js
+var timelineOverviewPane_css_default = `/*
+ * Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file.
+ */
+
+@scope to (devtools-widget > *) {
+  #timeline-overview-container {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .timeline-minimap-dim-highlight-svg {
+    width: 100%;
+    position: absolute;
+    height: 100%;
+  }
+}
+
+/*# sourceURL=${import.meta.resolve("./timelineOverviewPane.css")} */`;
+
 // ../../front_end/ui/legacy/components/perf_ui/TimelineOverviewPane.ts
 var { ref: ref2, styleMap: styleMap2 } = Directives2;
 var BRACKET_TRIANGLE_SIZE = 5;
@@ -9473,6 +9427,7 @@ var DEFAULT_VIEW2 = (input, output, target) => {
       <polygon ?hidden=${!highlight?.withBracket} fill=${input.highlightBracketColor}
           points=${highlight?.withBracket ? bracketPoints(highlight) : nothing2}></polygon>
     </svg>
+    <style>${timelineOverviewPane_css_default}</style>
   `, target, {
     container: {
       attributes: { id: `${input.prefix}-overview-pane` }
@@ -9513,9 +9468,9 @@ var TimelineOverviewPane = class extends TimelineOverviewPaneBase {
   #onPointerUpBound = this.#onPointerUp.bind(this);
   #onCursorMoveBound = this.#onCursorMove.bind(this);
   #onCursorLeaveBound = this.hideCursor.bind(this);
-  constructor(prefixOrElement = "timeline", view = DEFAULT_VIEW2) {
+  constructor(prefixOrElement = "timeline", view = DEFAULT_VIEW2, explicitPrefix = "timeline") {
     super(prefixOrElement instanceof HTMLElement ? prefixOrElement : void 0);
-    this.#prefix = typeof prefixOrElement === "string" ? prefixOrElement : "timeline";
+    this.#prefix = typeof prefixOrElement === "string" ? prefixOrElement : explicitPrefix;
     this.#view = view;
     this.overviewCalculator = new TimelineOverviewCalculator();
     this.overviewGrid = new OverviewGrid(this.#prefix, this.overviewCalculator);

@@ -434,16 +434,16 @@ var VisibleEventsFilter = class _VisibleEventsFilter extends TraceFilter {
   // Real traces contain ~15 distinct category strings; memoizing the substring
   // checks avoids scanning event.cat on every event in hot tree-build loops.
   static #categoryToEventName = /* @__PURE__ */ new Map();
-  visibleTypes;
+  #visibleTypes;
   constructor(visibleTypes) {
     super();
-    this.visibleTypes = new Set(visibleTypes);
+    this.#visibleTypes = new Set(visibleTypes);
   }
   accept(event) {
     if (Types3.Extensions.isSyntheticExtensionEntry(event)) {
       return true;
     }
-    return this.visibleTypes.has(_VisibleEventsFilter.eventType(event));
+    return this.#visibleTypes.has(_VisibleEventsFilter.eventType(event));
   }
   static eventType(event) {
     let type = _VisibleEventsFilter.#categoryToEventName.get(event.cat);
@@ -581,26 +581,26 @@ var Node = class {
 };
 var TopDownNode = class _TopDownNode extends Node {
   root;
-  hasChildrenInternal;
+  #hasChildrenInternal;
   childrenInternal;
   parent;
   constructor(id, event, parent) {
     super(id, event);
     this.root = parent?.root ?? null;
-    this.hasChildrenInternal = false;
+    this.#hasChildrenInternal = false;
     this.childrenInternal = null;
     this.parent = parent;
   }
   hasChildren() {
-    return this.hasChildrenInternal;
+    return this.#hasChildrenInternal;
   }
   setHasChildren(value) {
-    this.hasChildrenInternal = value;
+    this.#hasChildrenInternal = value;
   }
   children() {
-    return this.childrenInternal || this.buildChildren();
+    return this.childrenInternal || this.#buildChildren();
   }
-  buildChildren() {
+  #buildChildren() {
     const path = [];
     for (let node = this; node.parent && !node.isGroupNode(); node = node.parent) {
       path.push(node);
@@ -756,9 +756,9 @@ var TopDownRootNode = class extends TopDownNode {
     this.selfTime = this.totalTime;
   }
   children() {
-    return this.childrenInternal || this.grouppedTopNodes();
+    return this.childrenInternal || this.#grouppedTopNodes();
   }
-  grouppedTopNodes() {
+  #grouppedTopNodes() {
     const flatNodes = super.children();
     for (const node of flatNodes.values()) {
       this.selfTime = Types4.Timing.Micro(this.selfTime - node.totalTime);
@@ -805,14 +805,14 @@ function getCacheHitRequestIds(events) {
   return cacheHitRequestIds;
 }
 var BottomUpRootNode = class extends Node {
-  childrenInternal;
-  textFilter;
+  #childrenInternal;
+  #textFilter;
   filter;
   startTime;
   endTime;
   eventGroupIdCallback;
-  calculateTransferSize;
-  forceGroupIdCallback;
+  #calculateTransferSize;
+  #forceGroupIdCallback;
   eventId = createEventIdCache();
   constructor(events, {
     textFilter,
@@ -824,38 +824,38 @@ var BottomUpRootNode = class extends Node {
     forceGroupIdCallback
   }) {
     super("", events[0]);
-    this.childrenInternal = null;
+    this.#childrenInternal = null;
     this.events = events;
-    this.textFilter = textFilter;
+    this.#textFilter = textFilter;
     this.filter = buildEventFilter(filters);
     this.startTime = startTime;
     this.endTime = endTime;
     this.eventGroupIdCallback = eventGroupIdCallback;
     this.totalTime = Types4.Timing.Micro(endTime - startTime);
-    this.calculateTransferSize = calculateTransferSize;
-    this.forceGroupIdCallback = forceGroupIdCallback;
+    this.#calculateTransferSize = calculateTransferSize;
+    this.#forceGroupIdCallback = forceGroupIdCallback;
   }
   hasChildren() {
     return true;
   }
   filterChildren(children) {
     for (const [id, child] of children) {
-      if (child.event && child.depth <= 1 && !this.textFilter.accept(child.event)) {
+      if (child.event && child.depth <= 1 && !this.#textFilter.accept(child.event)) {
         children.delete(id);
       }
     }
     return children;
   }
   children() {
-    if (!this.childrenInternal) {
-      this.childrenInternal = this.filterChildren(this.grouppedTopNodes());
+    if (!this.#childrenInternal) {
+      this.#childrenInternal = this.filterChildren(this.#grouppedTopNodes());
     }
-    return this.childrenInternal;
+    return this.#childrenInternal;
   }
   // If no grouping is applied, the nodes returned here are what's initially shown in the bottom-up view.
   // "No grouping" == no grouping in UI dropdown == no groupingFunction…
   // … HOWEVER, nodes are still aggregated via `generateEventID`, which is ~= the event name.
-  ungroupedTopNodes() {
+  #ungroupedTopNodes() {
     const root = this;
     const startTime = this.startTime;
     const endTime = this.endTime;
@@ -864,7 +864,7 @@ var BottomUpRootNode = class extends Node {
     const selfTimeStack = [Types4.Timing.Micro(endTime - startTime)];
     const firstNodeStack = [];
     const eventGroupIdCallback = this.eventGroupIdCallback;
-    const forceGroupIdCallback = this.forceGroupIdCallback;
+    const forceGroupIdCallback = this.#forceGroupIdCallback;
     const eventId = this.eventId;
     const stateById = /* @__PURE__ */ new Map();
     const groupedStatesByEventId = /* @__PURE__ */ new Map();
@@ -925,7 +925,7 @@ var BottomUpRootNode = class extends Node {
       {
         onStartEvent,
         onEndEvent,
-        onInstantEvent: this.calculateTransferSize ? sumTransferSizeOfInstantEvent : void 0,
+        onInstantEvent: this.#calculateTransferSize ? sumTransferSizeOfInstantEvent : void 0,
         startTime: this.startTime,
         endTime: this.endTime,
         eventFilter: this.filter,
@@ -972,14 +972,14 @@ var BottomUpRootNode = class extends Node {
     }
     this.selfTime = Types4.Timing.Micro(selfTimeStack.pop() || 0);
     for (const pair of nodeById) {
-      if (pair[1].selfTime <= 0 && (!this.calculateTransferSize || pair[1].transferSize <= 0)) {
+      if (pair[1].selfTime <= 0 && (!this.#calculateTransferSize || pair[1].transferSize <= 0)) {
         nodeById.delete(pair[0]);
       }
     }
     return nodeById;
   }
-  grouppedTopNodes() {
-    const flatNodes = this.ungroupedTopNodes();
+  #grouppedTopNodes() {
+    const flatNodes = this.#ungroupedTopNodes();
     if (!this.eventGroupIdCallback) {
       return flatNodes;
     }
@@ -1001,18 +1001,18 @@ var BottomUpRootNode = class extends Node {
   }
 };
 var GroupNode = class extends Node {
-  childrenInternal;
+  #childrenInternal;
   isGroupNodeInternal;
   events;
   constructor(id, parent, events) {
     super(id, events[0]);
     this.events = events;
-    this.childrenInternal = /* @__PURE__ */ new Map();
+    this.#childrenInternal = /* @__PURE__ */ new Map();
     this.parent = parent;
     this.isGroupNodeInternal = true;
   }
   addChild(child, selfTime, totalTime, transferSize) {
-    this.childrenInternal.set(child.id, child);
+    this.#childrenInternal.set(child.id, child);
     this.selfTime = Types4.Timing.Micro(this.selfTime + selfTime);
     this.totalTime = Types4.Timing.Micro(this.totalTime + totalTime);
     this.transferSize += transferSize;
@@ -1022,50 +1022,50 @@ var GroupNode = class extends Node {
     return true;
   }
   children() {
-    return this.childrenInternal;
+    return this.#childrenInternal;
   }
 };
 var BottomUpNode = class _BottomUpNode extends Node {
   parent;
-  root;
+  #root;
   depth;
-  cachedChildren;
-  hasChildrenInternal;
+  #cachedChildren;
+  #hasChildrenInternal;
   constructor(root, id, event, hasChildren, parent) {
     super(id, event);
     this.parent = parent;
-    this.root = root;
+    this.#root = root;
     this.depth = (parent.depth || 0) + 1;
-    this.cachedChildren = null;
-    this.hasChildrenInternal = hasChildren;
+    this.#cachedChildren = null;
+    this.#hasChildrenInternal = hasChildren;
   }
   hasChildren() {
-    return this.hasChildrenInternal;
+    return this.#hasChildrenInternal;
   }
   setHasChildren(value) {
-    this.hasChildrenInternal = value;
+    this.#hasChildrenInternal = value;
   }
   children() {
-    if (this.cachedChildren) {
-      return this.cachedChildren;
+    if (this.#cachedChildren) {
+      return this.#cachedChildren;
     }
     const selfTimeStack = [Types4.Timing.Micro(0)];
     const eventIdStack = [];
     const eventStack = [];
     const nodeById = /* @__PURE__ */ new Map();
-    const startTime = this.root.startTime;
-    const endTime = this.root.endTime;
-    const eventId = this.root.eventId;
+    const startTime = this.#root.startTime;
+    const endTime = this.#root.endTime;
+    const eventId = this.#root.eventId;
     let lastTimeMarker = startTime;
     const self = this;
     Helpers3.Trace.forEachEvent(
-      this.root.events,
+      this.#root.events,
       {
         onStartEvent,
         onEndEvent,
         startTime,
         endTime,
-        eventFilter: this.root.filter,
+        eventFilter: this.#root.filter,
         ignoreAsyncEvents: false
       }
     );
@@ -1101,7 +1101,7 @@ var BottomUpNode = class _BottomUpNode extends Node {
       if (!node) {
         const event = eventStack[eventStack.length - self.depth];
         const hasChildren = eventStack.length > self.depth;
-        node = new _BottomUpNode(self.root, childId, event, hasChildren, self);
+        node = new _BottomUpNode(self.#root, childId, event, hasChildren, self);
         nodeById.set(childId, node);
       } else {
         node.events.push(e);
@@ -1114,8 +1114,8 @@ var BottomUpNode = class _BottomUpNode extends Node {
       node.totalTime = Types4.Timing.Micro(node.totalTime + totalTime);
       lastTimeMarker = actualEndTime;
     }
-    this.cachedChildren = this.root.filterChildren(nodeById);
-    return this.cachedChildren;
+    this.#cachedChildren = this.#root.filterChildren(nodeById);
+    return this.#cachedChildren;
   }
   searchTree(matchFunction, results) {
     results = results || [];
@@ -1242,6 +1242,184 @@ function getBottomUpTree(mainThreadEvents, tracebounds, groupingFunction) {
     forceGroupIdCallback: true
   });
 }
+
+// ../../front_end/models/trace/extras/Treemap.ts
+var Treemap_exports = {};
+__export(Treemap_exports, {
+  createTreemapData: () => createTreemapData,
+  makeScriptNode: () => makeScriptNode
+});
+import * as Handlers3 from "../handlers/handlers.js";
+function makeScriptNode(src, sourceRoot, sourcesData) {
+  function newNode(name) {
+    return {
+      name,
+      resourceBytes: 0
+    };
+  }
+  const sourceRootNode = newNode(sourceRoot);
+  function addAllNodesInSourcePath(source, data) {
+    let node = sourceRootNode;
+    sourceRootNode.resourceBytes += data.resourceBytes;
+    if (data.unusedBytes !== void 0) {
+      sourceRootNode.unusedBytes = (sourceRootNode.unusedBytes ?? 0) + data.unusedBytes;
+    }
+    const sourcePathSegments = source.replace(sourceRoot, "").split(/\/+/);
+    sourcePathSegments.forEach((sourcePathSegment, i) => {
+      if (sourcePathSegment.length === 0) {
+        return;
+      }
+      const isLeaf = i === sourcePathSegments.length - 1;
+      let child = node.children?.find((child2) => child2.name === sourcePathSegment);
+      if (!child) {
+        child = newNode(sourcePathSegment);
+        node.children = node.children || [];
+        node.children.push(child);
+      }
+      node = child;
+      node.resourceBytes += data.resourceBytes;
+      if (data.unusedBytes !== void 0) {
+        node.unusedBytes = (node.unusedBytes ?? 0) + data.unusedBytes;
+      }
+      if (isLeaf && data.duplicatedNormalizedModuleName !== void 0) {
+        node.duplicatedNormalizedModuleName = data.duplicatedNormalizedModuleName;
+      }
+    });
+  }
+  for (const [source, data] of Object.entries(sourcesData)) {
+    addAllNodesInSourcePath(source, data);
+  }
+  function collapseAll(node) {
+    while (node.children?.length === 1) {
+      const child = node.children[0];
+      node.name += "/" + child.name;
+      if (child.duplicatedNormalizedModuleName) {
+        node.duplicatedNormalizedModuleName = child.duplicatedNormalizedModuleName;
+      }
+      node.children = child.children;
+    }
+    if (node.children) {
+      for (const child of node.children) {
+        collapseAll(child);
+      }
+    }
+  }
+  collapseAll(sourceRootNode);
+  if (!sourceRootNode.name) {
+    return {
+      ...sourceRootNode,
+      name: src,
+      children: sourceRootNode.children
+    };
+  }
+  const scriptNode = { ...sourceRootNode };
+  scriptNode.name = src;
+  scriptNode.children = [sourceRootNode];
+  return scriptNode;
+}
+function getNetworkRequestSizes(request) {
+  const resourceSize = request.args.data.decodedBodyLength;
+  const transferSize = request.args.data.encodedDataLength;
+  const headersTransferSize = request.args.data.responseHeadersTransferSize ?? 0;
+  return { resourceSize, transferSize, headersTransferSize };
+}
+function createTreemapData(scripts, duplication, options) {
+  const nodes = [];
+  const htmlNodesByFrameId = /* @__PURE__ */ new Map();
+  const seenRequests = /* @__PURE__ */ new Set();
+  for (const script of scripts.scripts) {
+    if (!script.url) {
+      continue;
+    }
+    if (!script.inline && script.request) {
+      if (seenRequests.has(script.request)) {
+        continue;
+      }
+      seenRequests.add(script.request);
+    }
+    const name = script.url;
+    const sizes = Handlers3.ModelHandlers.Scripts.getScriptGeneratedSizes(script);
+    const unusedData = options?.unusedDataByScript?.get(script);
+    let node;
+    if (script.sourceMap && sizes && !("errorMessage" in sizes)) {
+      const sourcesData = {};
+      for (const [source, resourceBytes] of Object.entries(sizes.files)) {
+        const sourceData = {
+          resourceBytes
+        };
+        if (unusedData?.sourcesUnusedBytes?.[source] !== void 0) {
+          sourceData.unusedBytes = unusedData.sourcesUnusedBytes[source];
+        }
+        const key = normalizeSource(source);
+        if (duplication.has(key)) {
+          sourceData.duplicatedNormalizedModuleName = key;
+        }
+        sourcesData[source] = sourceData;
+      }
+      if (sizes.unmappedBytes) {
+        const sourceData = {
+          resourceBytes: sizes.unmappedBytes
+        };
+        if (unusedData?.sourcesUnusedBytes?.["(unmapped)"] !== void 0) {
+          sourceData.unusedBytes = unusedData.sourcesUnusedBytes["(unmapped)"];
+        }
+        sourcesData["(unmapped)"] = sourceData;
+      }
+      node = makeScriptNode(script.url, script.sourceMap.sourceRoot?.() ?? "", sourcesData);
+    } else {
+      node = {
+        name,
+        resourceBytes: unusedData?.totalBytes ?? script.content?.length ?? 0
+      };
+      if (unusedData?.unusedBytes !== void 0) {
+        node.unusedBytes = unusedData.unusedBytes;
+      }
+    }
+    if (script.inline) {
+      let htmlNode = htmlNodesByFrameId.get(script.frame);
+      if (!htmlNode) {
+        htmlNode = {
+          name,
+          resourceBytes: 0,
+          children: []
+        };
+        htmlNodesByFrameId.set(script.frame, htmlNode);
+        nodes.push(htmlNode);
+      }
+      htmlNode.resourceBytes += node.resourceBytes;
+      if (node.unusedBytes !== void 0) {
+        htmlNode.unusedBytes = (htmlNode.unusedBytes ?? 0) + node.unusedBytes;
+      }
+      node.name = script.content ? "(inline) " + script.content.trimStart().substring(0, 15) + "\u2026" : "(inline)";
+      htmlNode.children?.push(node);
+    } else {
+      nodes.push(node);
+      if (script.request) {
+        const { transferSize, headersTransferSize } = getNetworkRequestSizes(script.request);
+        const bodyTransferSize = Math.max(0, transferSize - headersTransferSize);
+        node.encodedBytes = bodyTransferSize;
+      } else {
+        node.encodedBytes = node.resourceBytes;
+      }
+    }
+  }
+  for (const [frameId, node] of htmlNodesByFrameId) {
+    const documentRequest = options?.networkRequests?.find((r) => r.args.data.resourceType === "Document" && r.args.data.frame === frameId) ?? scripts.scripts.find((s) => s.request?.args.data.resourceType === "Document" && s.request?.args.data.frame === frameId)?.request;
+    if (documentRequest) {
+      const { resourceSize, transferSize, headersTransferSize } = getNetworkRequestSizes(documentRequest);
+      if (resourceSize > 0) {
+        const inlineScriptsPct = node.resourceBytes / resourceSize;
+        const bodyTransferSize = Math.max(0, transferSize - headersTransferSize);
+        node.encodedBytes = Math.floor(bodyTransferSize * inlineScriptsPct);
+      } else {
+        node.encodedBytes = node.resourceBytes;
+      }
+    } else {
+      node.encodedBytes = node.resourceBytes;
+    }
+  }
+  return nodes;
+}
 export {
   FilmStrip_exports as FilmStrip,
   Initiators_exports as Initiators,
@@ -1250,6 +1428,7 @@ export {
   StackTraceForEvent_exports as StackTraceForEvent,
   ThirdParties_exports as ThirdParties,
   TraceFilter_exports as TraceFilter,
-  TraceTree_exports as TraceTree
+  TraceTree_exports as TraceTree,
+  Treemap_exports as Treemap
 };
 //# sourceMappingURL=extras.js.map

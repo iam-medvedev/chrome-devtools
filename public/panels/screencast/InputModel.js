@@ -15,12 +15,12 @@ const MOUSE_EVENT_TYPES = {
     mousemove: "mouseMoved" /* Protocol.Input.DispatchMouseEventRequestType.MouseMoved */,
 };
 export class InputModel extends SDK.SDKModel.SDKModel {
-    inputAgent;
-    activeMouseOffsetTop;
+    #inputAgent;
+    #activeMouseOffsetTop;
     constructor(target) {
         super(target);
-        this.inputAgent = target.inputAgent();
-        this.activeMouseOffsetTop = null;
+        this.#inputAgent = target.inputAgent();
+        this.#activeMouseOffsetTop = null;
     }
     emitKeyEvent(event) {
         let type;
@@ -38,9 +38,9 @@ export class InputModel extends SDK.SDKModel.SDKModel {
                 return;
         }
         const text = event.type === 'keypress' ? String.fromCharCode(event.charCode) : undefined;
-        void this.inputAgent.invoke_dispatchKeyEvent({
+        void this.#inputAgent.invoke_dispatchKeyEvent({
             type,
-            modifiers: this.modifiersForEvent(event),
+            modifiers: this.#modifiersForEvent(event),
             text,
             unmodifiedText: text ? text.toLowerCase() : undefined,
             keyIdentifier: event.keyIdentifier,
@@ -58,37 +58,37 @@ export class InputModel extends SDK.SDKModel.SDKModel {
         if (!(event.type in MOUSE_EVENT_TYPES)) {
             return;
         }
-        if (event.type === 'mousedown' || this.activeMouseOffsetTop === null) {
-            this.activeMouseOffsetTop = offsetTop;
+        if (event.type === 'mousedown' || this.#activeMouseOffsetTop === null) {
+            this.#activeMouseOffsetTop = offsetTop;
         }
-        void this.inputAgent.invoke_dispatchMouseEvent({
+        void this.#inputAgent.invoke_dispatchMouseEvent({
             type: MOUSE_EVENT_TYPES[event.type],
             x: Math.round(event.offsetX / zoom),
-            y: Math.round(event.offsetY / zoom - this.activeMouseOffsetTop),
-            modifiers: this.modifiersForEvent(event),
+            y: Math.round(event.offsetY / zoom - this.#activeMouseOffsetTop),
+            modifiers: this.#modifiersForEvent(event),
             button: BUTTONS[event.button],
             clickCount: event.detail,
         });
         if (event.type === 'mouseup') {
-            this.activeMouseOffsetTop = null;
+            this.#activeMouseOffsetTop = null;
         }
     }
     emitWheelEvent(event, offsetTop, zoom) {
-        if (this.activeMouseOffsetTop === null) {
-            this.activeMouseOffsetTop = offsetTop;
+        if (this.#activeMouseOffsetTop === null) {
+            this.#activeMouseOffsetTop = offsetTop;
         }
-        void this.inputAgent.invoke_dispatchMouseEvent({
+        void this.#inputAgent.invoke_dispatchMouseEvent({
             type: "mouseWheel" /* Protocol.Input.DispatchMouseEventRequestType.MouseWheel */,
             x: Math.round(event.offsetX / zoom),
-            y: Math.round(event.offsetY / zoom - this.activeMouseOffsetTop),
-            modifiers: this.modifiersForEvent(event),
+            y: Math.round(event.offsetY / zoom - this.#activeMouseOffsetTop),
+            modifiers: this.#modifiersForEvent(event),
             button: BUTTONS[event.button],
             clickCount: event.detail,
             deltaX: event.deltaX / zoom,
             deltaY: event.deltaY / zoom,
         });
     }
-    modifiersForEvent(event) {
+    #modifiersForEvent(event) {
         return Number(event.getModifierState('Alt')) | (Number(event.getModifierState('Control')) << 1) |
             (Number(event.getModifierState('Meta')) << 2) | (Number(event.getModifierState('Shift')) << 3);
     }

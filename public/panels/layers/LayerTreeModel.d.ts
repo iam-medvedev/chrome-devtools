@@ -5,18 +5,12 @@ export declare class LayerTreeModel extends SDK.SDKModel.SDKModel<EventTypes> {
     #private;
     readonly layerTreeAgent: ProtocolProxyApi.LayerTreeApi;
     readonly paintProfilerModel: SDK.PaintProfiler.PaintProfilerModel;
-    private readonly throttler;
-    private enabled?;
-    private lastPaintRectByLayerId?;
     constructor(target: SDK.Target.Target);
     disable(): Promise<void>;
     enable(): void;
-    private forceEnable;
     layerTree(): SDK.LayerTreeBase.LayerTreeBase | null;
     layerTreeChanged(layers: Protocol.LayerTree.Layer[] | null): Promise<void>;
-    private innerSetLayers;
     layerPainted(layerId: string, clipRect: Protocol.DOM.Rect): void;
-    private onPrimaryPageChanged;
 }
 export declare enum Events {
     LayerTreeChanged = "LayerTreeChanged",
@@ -28,15 +22,11 @@ export interface EventTypes {
 }
 export declare class AgentLayerTree extends SDK.LayerTreeBase.LayerTreeBase {
     #private;
-    private layerTreeModel;
     constructor(layerTreeModel: LayerTreeModel);
     setLayers(payload: Protocol.LayerTree.Layer[] | null): Promise<void>;
 }
 export declare class AgentLayer implements SDK.LayerTreeBase.Layer {
     #private;
-    private scrollRectsInternal;
-    private layerPayload;
-    private layerTreeModel;
     constructor(layerTreeModel: LayerTreeModel, layerPayload: Protocol.LayerTree.Layer);
     id(): Protocol.LayerTree.LayerId;
     parentId(): Protocol.LayerTree.LayerId | null;
@@ -67,8 +57,5 @@ export declare class AgentLayer implements SDK.LayerTreeBase.Layer {
     snapshots(): Array<Promise<SDK.PaintProfiler.SnapshotWithRect | null>>;
     didPaint(rect: Protocol.DOM.Rect): void;
     reset(layerPayload: Protocol.LayerTree.Layer): void;
-    private matrixFromArray;
-    private calculateTransformToViewport;
-    private createVertexArrayForRect;
     calculateQuad(parentTransform: DOMMatrix): void;
 }

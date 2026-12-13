@@ -12,44 +12,44 @@ __export(WebAudioModel_exports, {
 });
 import * as SDK from "../../core/sdk/sdk.js";
 var WebAudioModel = class extends SDK.SDKModel.SDKModel {
-  enabled;
+  #enabled;
   #suspended;
-  agent;
+  #agent;
   constructor(target) {
     super(target);
-    this.enabled = false;
+    this.#enabled = false;
     this.#suspended = target.suspended();
-    this.agent = target.webAudioAgent();
+    this.#agent = target.webAudioAgent();
     target.registerWebAudioDispatcher(this);
     SDK.TargetManager.TargetManager.instance().addModelListener(
       SDK.ResourceTreeModel.ResourceTreeModel,
       SDK.ResourceTreeModel.Events.FrameNavigated,
-      this.flushContexts,
+      this.#flushContexts,
       this
     );
   }
-  flushContexts() {
+  #flushContexts() {
     this.dispatchEventToListeners("ModelReset" /* MODEL_RESET */);
   }
   async suspendModel() {
     this.#suspended = true;
     this.dispatchEventToListeners("ModelSuspend" /* MODEL_SUSPEND */);
-    await this.agent.invoke_disable();
-    this.flushContexts();
+    await this.#agent.invoke_disable();
+    this.#flushContexts();
   }
   async resumeModel() {
-    if (this.enabled) {
-      await this.agent.invoke_enable();
+    if (this.#enabled) {
+      await this.#agent.invoke_enable();
     }
     this.#suspended = false;
   }
   ensureEnabled() {
-    if (this.enabled) {
+    if (this.#enabled) {
       return;
     }
-    this.enabled = true;
+    this.#enabled = true;
     if (!this.#suspended) {
-      void this.agent.invoke_enable();
+      void this.#agent.invoke_enable();
     }
   }
   contextCreated({ context }) {
@@ -104,7 +104,7 @@ var WebAudioModel = class extends SDK.SDKModel.SDKModel {
     if (this.#suspended) {
       return null;
     }
-    const realtimeResponse = await this.agent.invoke_getRealtimeData({ contextId });
+    const realtimeResponse = await this.#agent.invoke_getRealtimeData({ contextId });
     return this.#suspended ? null : realtimeResponse.realtimeData;
   }
 };
@@ -402,20 +402,20 @@ var DEFAULT_VIEW = (input, _output, target) => {
     </div>`, target, { container: { attributes: { jslog: `${VisualLogging.panel("web-audio").track({ resize: true })}` } } });
 };
 var WebAudioView = class extends UI.Widget.VBox {
-  knownContexts = /* @__PURE__ */ new Set();
-  contextSelectorItems;
-  contextRealtimeData = null;
-  view;
-  selectedContextIndex = -1;
-  pollRealtimeDataThrottler;
+  #knownContexts = /* @__PURE__ */ new Set();
+  #contextSelectorItems;
+  #contextRealtimeData = null;
+  #view;
+  #selectedContextIndex = -1;
+  #pollRealtimeDataThrottler;
   #suspended = false;
   constructor(element, view = DEFAULT_VIEW) {
     super({ useShadowDom: "pure" });
-    this.view = view;
-    this.contextSelectorItems = new UI.ListModel.ListModel();
-    this.contextSelectorItems.addEventListener(UI.ListModel.Events.ITEMS_REPLACED, this.requestUpdate, this);
+    this.#view = view;
+    this.#contextSelectorItems = new UI.ListModel.ListModel();
+    this.#contextSelectorItems.addEventListener(UI.ListModel.Events.ITEMS_REPLACED, this.requestUpdate, this);
     SDK2.TargetManager.TargetManager.instance().observeModels(WebAudioModel, this);
-    this.pollRealtimeDataThrottler = new Common.Throttler.Throttler(1e3);
+    this.#pollRealtimeDataThrottler = new Common.Throttler.Throttler(1e3);
     this.performUpdate();
   }
   wasShown() {
@@ -426,7 +426,7 @@ var WebAudioView = class extends UI.Widget.VBox {
       this
     );
     for (const model of SDK2.TargetManager.TargetManager.instance().models(WebAudioModel)) {
-      this.addEventListeners(model);
+      this.#addEventListeners(model);
     }
     this.#updateSuspendedState();
   }
@@ -438,119 +438,119 @@ var WebAudioView = class extends UI.Widget.VBox {
       this
     );
     for (const model of SDK2.TargetManager.TargetManager.instance().models(WebAudioModel)) {
-      this.removeEventListeners(model);
+      this.#removeEventListeners(model);
     }
   }
   modelAdded(webAudioModel) {
     if (this.isShowing()) {
-      this.addEventListeners(webAudioModel);
+      this.#addEventListeners(webAudioModel);
     }
   }
   modelRemoved(webAudioModel) {
-    this.removeEventListeners(webAudioModel);
+    this.#removeEventListeners(webAudioModel);
   }
   performUpdate() {
     const input = {
       suspended: this.#suspended,
-      contexts: [...this.contextSelectorItems],
-      selectedContextIndex: this.selectedContextIndex,
-      onContextSelectorSelectionChanged: this.onContextSelectorSelectionChanged.bind(this),
-      contextRealtimeData: this.contextRealtimeData
+      contexts: [...this.#contextSelectorItems],
+      selectedContextIndex: this.#selectedContextIndex,
+      onContextSelectorSelectionChanged: this.#onContextSelectorSelectionChanged.bind(this),
+      contextRealtimeData: this.#contextRealtimeData
     };
-    this.view(input, void 0, this.contentElement);
+    this.#view(input, void 0, this.contentElement);
   }
   #updateSuspendedState() {
     this.#suspended = SDK2.TargetManager.TargetManager.instance().allTargetsSuspended();
     if (this.#suspended) {
-      this.reset();
+      this.#reset();
     } else {
-      void this.pollRealtimeDataThrottler.schedule(this.pollRealtimeData.bind(this));
+      void this.#pollRealtimeDataThrottler.schedule(this.#pollRealtimeData.bind(this));
     }
     this.requestUpdate();
   }
-  addEventListeners(webAudioModel) {
+  #addEventListeners(webAudioModel) {
     webAudioModel.ensureEnabled();
-    webAudioModel.addEventListener("ContextCreated" /* CONTEXT_CREATED */, this.contextCreated, this);
-    webAudioModel.addEventListener("ContextDestroyed" /* CONTEXT_DESTROYED */, this.contextDestroyed, this);
-    webAudioModel.addEventListener("ContextChanged" /* CONTEXT_CHANGED */, this.contextChanged, this);
-    webAudioModel.addEventListener("ModelReset" /* MODEL_RESET */, this.reset, this);
+    webAudioModel.addEventListener("ContextCreated" /* CONTEXT_CREATED */, this.#contextCreated, this);
+    webAudioModel.addEventListener("ContextDestroyed" /* CONTEXT_DESTROYED */, this.#contextDestroyed, this);
+    webAudioModel.addEventListener("ContextChanged" /* CONTEXT_CHANGED */, this.#contextChanged, this);
+    webAudioModel.addEventListener("ModelReset" /* MODEL_RESET */, this.#reset, this);
   }
-  removeEventListeners(webAudioModel) {
-    webAudioModel.removeEventListener("ContextCreated" /* CONTEXT_CREATED */, this.contextCreated, this);
-    webAudioModel.removeEventListener("ContextDestroyed" /* CONTEXT_DESTROYED */, this.contextDestroyed, this);
-    webAudioModel.removeEventListener("ContextChanged" /* CONTEXT_CHANGED */, this.contextChanged, this);
-    webAudioModel.removeEventListener("ModelReset" /* MODEL_RESET */, this.reset, this);
+  #removeEventListeners(webAudioModel) {
+    webAudioModel.removeEventListener("ContextCreated" /* CONTEXT_CREATED */, this.#contextCreated, this);
+    webAudioModel.removeEventListener("ContextDestroyed" /* CONTEXT_DESTROYED */, this.#contextDestroyed, this);
+    webAudioModel.removeEventListener("ContextChanged" /* CONTEXT_CHANGED */, this.#contextChanged, this);
+    webAudioModel.removeEventListener("ModelReset" /* MODEL_RESET */, this.#reset, this);
   }
-  onContextSelectorSelectionChanged(contextId) {
-    this.selectedContextIndex = this.contextSelectorItems.findIndex((context) => context.contextId === contextId);
-    void this.pollRealtimeDataThrottler.schedule(this.pollRealtimeData.bind(this));
+  #onContextSelectorSelectionChanged(contextId) {
+    this.#selectedContextIndex = this.#contextSelectorItems.findIndex((context) => context.contextId === contextId);
+    void this.#pollRealtimeDataThrottler.schedule(this.#pollRealtimeData.bind(this));
     this.requestUpdate();
   }
-  contextCreated(event) {
+  #contextCreated(event) {
     const context = event.data;
-    this.knownContexts.add(context.contextId);
-    this.contextSelectorItems.insert(this.contextSelectorItems.length, context);
-    if (this.selectedContextIndex === -1) {
-      this.selectedContextIndex = this.contextSelectorItems.length - 1;
-      void this.pollRealtimeDataThrottler.schedule(this.pollRealtimeData.bind(this));
+    this.#knownContexts.add(context.contextId);
+    this.#contextSelectorItems.insert(this.#contextSelectorItems.length, context);
+    if (this.#selectedContextIndex === -1) {
+      this.#selectedContextIndex = this.#contextSelectorItems.length - 1;
+      void this.#pollRealtimeDataThrottler.schedule(this.#pollRealtimeData.bind(this));
     }
     this.requestUpdate();
   }
-  contextDestroyed(event) {
+  #contextDestroyed(event) {
     const contextId = event.data;
-    this.knownContexts.delete(contextId);
-    const index = this.contextSelectorItems.findIndex((context) => context.contextId === contextId);
+    this.#knownContexts.delete(contextId);
+    const index = this.#contextSelectorItems.findIndex((context) => context.contextId === contextId);
     if (index > -1) {
-      const selectedContext = this.selectedContextIndex > -1 ? this.contextSelectorItems.at(this.selectedContextIndex) : null;
-      this.contextSelectorItems.remove(index);
-      const newSelectedIndex = selectedContext ? this.contextSelectorItems.indexOf(selectedContext) : -1;
+      const selectedContext = this.#selectedContextIndex > -1 ? this.#contextSelectorItems.at(this.#selectedContextIndex) : null;
+      this.#contextSelectorItems.remove(index);
+      const newSelectedIndex = selectedContext ? this.#contextSelectorItems.indexOf(selectedContext) : -1;
       if (newSelectedIndex > -1) {
-        this.selectedContextIndex = newSelectedIndex;
+        this.#selectedContextIndex = newSelectedIndex;
       } else {
-        this.selectedContextIndex = Math.min(index, this.contextSelectorItems.length - 1);
+        this.#selectedContextIndex = Math.min(index, this.#contextSelectorItems.length - 1);
       }
     }
     this.requestUpdate();
   }
-  contextChanged(event) {
+  #contextChanged(event) {
     const context = event.data;
-    if (!this.knownContexts.has(context.contextId)) {
+    if (!this.#knownContexts.has(context.contextId)) {
       return;
     }
     const changedContext = event.data;
-    const index = this.contextSelectorItems.findIndex((context2) => context2.contextId === changedContext.contextId);
+    const index = this.#contextSelectorItems.findIndex((context2) => context2.contextId === changedContext.contextId);
     if (index > -1) {
-      this.contextSelectorItems.replace(index, changedContext);
+      this.#contextSelectorItems.replace(index, changedContext);
     }
     this.requestUpdate();
   }
-  reset() {
-    this.contextSelectorItems.replaceAll([]);
-    this.selectedContextIndex = -1;
-    this.contextRealtimeData = null;
-    this.knownContexts.clear();
+  #reset() {
+    this.#contextSelectorItems.replaceAll([]);
+    this.#selectedContextIndex = -1;
+    this.#contextRealtimeData = null;
+    this.#knownContexts.clear();
     this.requestUpdate();
   }
-  setContextRealtimeData(contextRealtimeData) {
-    this.contextRealtimeData = contextRealtimeData;
+  #setContextRealtimeData(contextRealtimeData) {
+    this.#contextRealtimeData = contextRealtimeData;
     this.requestUpdate();
   }
-  async pollRealtimeData() {
+  async #pollRealtimeData() {
     if (this.#suspended || this.isHidden()) {
       return;
     }
-    if (this.selectedContextIndex < 0) {
-      this.setContextRealtimeData(null);
+    if (this.#selectedContextIndex < 0) {
+      this.#setContextRealtimeData(null);
       return;
     }
-    const context = this.contextSelectorItems.at(this.selectedContextIndex);
+    const context = this.#contextSelectorItems.at(this.#selectedContextIndex);
     if (!context) {
-      this.setContextRealtimeData(null);
+      this.#setContextRealtimeData(null);
       return;
     }
     for (const model of SDK2.TargetManager.TargetManager.instance().models(WebAudioModel)) {
       if (context.contextType === "realtime") {
-        if (!this.knownContexts.has(context.contextId)) {
+        if (!this.#knownContexts.has(context.contextId)) {
           continue;
         }
         const realtimeData = await model.requestRealtimeData(context.contextId);
@@ -558,11 +558,11 @@ var WebAudioView = class extends UI.Widget.VBox {
           return;
         }
         if (realtimeData) {
-          this.setContextRealtimeData(realtimeData);
+          this.#setContextRealtimeData(realtimeData);
         }
-        void this.pollRealtimeDataThrottler.schedule(this.pollRealtimeData.bind(this));
+        void this.#pollRealtimeDataThrottler.schedule(this.#pollRealtimeData.bind(this));
       } else {
-        this.setContextRealtimeData(null);
+        this.#setContextRealtimeData(null);
       }
     }
   }

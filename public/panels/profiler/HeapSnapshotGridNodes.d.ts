@@ -1,3 +1,4 @@
+import '../../ui/kit/kit.js';
 import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as HeapSnapshotModel from '../../models/heap_snapshot/heap_snapshot.js';
@@ -29,7 +30,39 @@ export interface TextCellViewInput {
     /** The number of objects shown after the constructor name, or `null` if it is not shown. */
     objectsCount: string | null;
 }
-export type CellViewInput = ValueCellViewInput | TextCellViewInput;
+/**
+ * The edge name and separator shown before the object name in containment and retainer trees.
+ */
+export interface ObjectCellPrefix {
+    name: string;
+    nameClass: string;
+    separator: string;
+}
+/**
+ * The object cell of the heap snapshot object nodes.
+ */
+export interface ObjectCellViewInput {
+    type: 'object';
+    value: string;
+    valueStyle: string;
+    snapshotNodeId: number | undefined;
+    prefix: ObjectCellPrefix | null;
+    isCycledWithAncestor: boolean;
+    isUnreachable: boolean;
+    reachableFromWindow: boolean;
+    detachedFromDOMTree: boolean;
+    /**
+     * Resolves to the source location link that the existing `DataDisplayDelegate.linkifyObject()`
+     * API creates, or to `null` if the object has no source location.
+     */
+    sourceLink: Promise<Element | null>;
+    indent: number;
+}
+/**
+ * The part of the object cell input that differs between the object node subclasses.
+ */
+export type ObjectCellPrefixViewInput = Pick<ObjectCellViewInput, 'prefix' | 'isCycledWithAncestor' | 'isUnreachable'>;
+export type CellViewInput = ValueCellViewInput | ObjectCellViewInput | TextCellViewInput;
 export interface ViewInput {
     cells: readonly CellViewInput[];
 }
@@ -99,6 +132,7 @@ export declare namespace HeapSnapshotGridNode {
     }
 }
 export declare abstract class HeapSnapshotGenericObjectNode extends HeapSnapshotGridNode {
+    #private;
     referenceName?: string | null;
     readonly nameInternal: string | undefined;
     readonly type: string | undefined;
@@ -116,11 +150,10 @@ export declare abstract class HeapSnapshotGenericObjectNode extends HeapSnapshot
         snapshotNodeIndex: number;
         snapshotNodeId: number | undefined;
     } | null;
-    createCell(columnId: string): HTMLElement;
-    createObjectCell(): HTMLElement;
-    createObjectCellWithValue(valueStyle: string, value: string): HTMLElement;
-    prefixObjectCell(_div: Element): void;
-    appendSourceLocation(div: Element): Promise<void>;
+    createCells(element: Element): void;
+    cellViewInput(columnId: string): CellViewInput;
+    prefixObjectCell(): ObjectCellPrefixViewInput;
+    linkifySourceLocation(): Promise<Element | null>;
     queryObjectContent(heapProfilerModel: SDK.HeapProfilerModel.HeapProfilerModel, objectGroupName: string): Promise<SDK.RemoteObject.RemoteObject | {
         description: string;
         link: string;
@@ -152,7 +185,7 @@ export declare class HeapSnapshotObjectNode extends HeapSnapshotGenericObjectNod
     createChildNode(item: HeapSnapshotModel.HeapSnapshotModel.Node | HeapSnapshotModel.HeapSnapshotModel.Edge): HeapSnapshotObjectNode;
     getHash(): number;
     comparator(): HeapSnapshotModel.HeapSnapshotModel.ComparatorConfig;
-    prefixObjectCell(div: Element): void;
+    prefixObjectCell(): ObjectCellPrefixViewInput;
     edgeNodeSeparator(): string;
 }
 export declare class HeapSnapshotRetainingObjectNode extends HeapSnapshotObjectNode {
@@ -164,7 +197,7 @@ export declare class HeapSnapshotRetainingObjectNode extends HeapSnapshotObjectN
     expand(): void;
     populateContextMenu(contextMenu: UI.ContextMenu.ContextMenu, dataDisplayDelegate: DataDisplayDelegate, heapProfilerModel: SDK.HeapProfilerModel.HeapProfilerModel | null): void;
     isReachable(): boolean;
-    prefixObjectCell(div: Element): void;
+    prefixObjectCell(): ObjectCellPrefixViewInput;
     expandRetainersChain(maxExpandLevels: number): void;
     comparator(): HeapSnapshotModel.HeapSnapshotModel.ComparatorConfig;
 }

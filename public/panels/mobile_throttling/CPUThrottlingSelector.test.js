@@ -6,7 +6,8 @@ import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
 import { assertScreenshot, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as PanelsCommon from '../common/common.js';
 import * as MobileThrottling from './mobile_throttling.js';
@@ -35,7 +36,9 @@ const DEFAULT_INPUT = {
     onSelect: () => { },
     onCalibrateClick: () => { },
 };
-describeWithEnvironment('CPUThrottlingSelector view', () => {
+describe('CPUThrottlingSelector view', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders all CPU throttling options', async () => {
         const element = document.createElement('select');
         renderElementIntoDOM(element);
@@ -153,7 +156,9 @@ describeWithEnvironment('CPUThrottlingSelector view', () => {
         await assertScreenshot('timeline/cpu_throttling_selector_recommendation.png');
     });
 });
-describeWithEnvironment('CPUThrottlingSelector', () => {
+describe('CPUThrottlingSelector', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let cpuThrottlingManager;
     async function createWidget(recommendedOption = null) {
         const view = createViewFunctionStub(MobileThrottling.CPUThrottlingSelector.CPUThrottlingSelector);
@@ -165,7 +170,7 @@ describeWithEnvironment('CPUThrottlingSelector', () => {
         return { view, widget };
     }
     beforeEach(() => {
-        cpuThrottlingManager = SDK.CPUThrottlingManager.CPUThrottlingManager.instance({ forceNew: true });
+        cpuThrottlingManager = SDK.CPUThrottlingManager.CPUThrottlingManager.instance();
         MobileThrottling.ThrottlingManager.ThrottlingManager.instance({
             forceNew: true,
         });

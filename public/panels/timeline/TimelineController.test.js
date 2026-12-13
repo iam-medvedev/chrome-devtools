@@ -2,17 +2,23 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as LiveMetrics from '../../models/live-metrics/live-metrics.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { dispatchEvent } from '../../testing/MockConnection.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { defaultTraceEvent } from '../../testing/TraceHelpers.js';
 import * as Timeline from './timeline.js';
-describeWithEnvironment('TimelineController', () => {
+describe('TimelineController', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     it('calls the callback methods on the client in the expected order', async function () {
         // The test needs at least 0.5s to have progress events be sent. Set a higher timeout to avoid flakiness.
         if (this.timeout() !== 0) {
@@ -44,7 +50,7 @@ describeWithEnvironment('TimelineController', () => {
             },
             loadingCompleteForTest() { },
         };
-        LiveMetrics.LiveMetrics.instance({ forceNew: true });
+        LiveMetrics.LiveMetrics.instance();
         const connection = new MockCDPConnection();
         const primaryPage = createTarget({ connection });
         if (!primaryPage) {
@@ -91,7 +97,7 @@ describeWithEnvironment('TimelineController', () => {
         primaryPage?.dispose('test');
     });
     it('cleans up its FrameNavigated listener if navigating to about:blank fails', async () => {
-        LiveMetrics.LiveMetrics.instance({ forceNew: true });
+        LiveMetrics.LiveMetrics.instance();
         const primaryPage = createTarget({ connection: new MockCDPConnection() });
         const rootTarget = SDK.TargetManager.TargetManager.instance().rootTarget();
         assert.exists(rootTarget);

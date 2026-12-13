@@ -160,13 +160,13 @@ var DEFAULT_VIEW = (input, output, target) => {
   `, target);
 };
 var BinaryResourceView = class extends UI.Widget.VBox {
-  activePositionPercentage = 0;
-  binaryResourceViewFactory;
-  streamingContent;
-  contentUrl;
-  resourceType;
-  binaryViewObjects;
-  binaryViewTypeSetting;
+  #activePositionPercentage = 0;
+  #binaryResourceViewFactory;
+  #streamingContent;
+  #contentUrl;
+  #resourceType;
+  #binaryViewObjects;
+  #binaryViewTypeSetting;
   #memory = new Uint8Array();
   #address = 0;
   #copiedText = "";
@@ -177,36 +177,36 @@ var BinaryResourceView = class extends UI.Widget.VBox {
   constructor(content, contentUrl, resourceType, element, view = DEFAULT_VIEW) {
     super(element);
     this.#view = view;
-    this.streamingContent = content;
-    this.contentUrl = contentUrl;
-    this.resourceType = resourceType;
-    this.binaryResourceViewFactory = new SourceFrame.BinaryResourceViewFactory.BinaryResourceViewFactory(content, contentUrl, resourceType);
-    this.binaryViewObjects = [
+    this.#streamingContent = content;
+    this.#contentUrl = contentUrl;
+    this.#resourceType = resourceType;
+    this.#binaryResourceViewFactory = new SourceFrame.BinaryResourceViewFactory.BinaryResourceViewFactory(content, contentUrl, resourceType);
+    this.#binaryViewObjects = [
       new BinaryViewObject(
         "base64",
         i18n.i18n.lockedString("Base64"),
         i18nString(UIStrings.copiedAsBase),
-        this.binaryResourceViewFactory.base64.bind(this.binaryResourceViewFactory)
+        this.#binaryResourceViewFactory.base64.bind(this.#binaryResourceViewFactory)
       ),
       new BinaryViewObject(
         "hex",
         i18nString(UIStrings.hexViewer),
         i18nString(UIStrings.copiedAsHex),
-        this.binaryResourceViewFactory.hex.bind(this.binaryResourceViewFactory)
+        this.#binaryResourceViewFactory.hex.bind(this.#binaryResourceViewFactory)
       ),
       new BinaryViewObject(
         "utf8",
         i18n.i18n.lockedString("UTF-8"),
         i18nString(UIStrings.copiedAsUtf),
-        this.binaryResourceViewFactory.utf8.bind(this.binaryResourceViewFactory)
+        this.#binaryResourceViewFactory.utf8.bind(this.#binaryResourceViewFactory)
       )
     ];
-    this.binaryViewTypeSetting = Common.Settings.Settings.instance().createSetting("binary-view-type", "hex");
+    this.#binaryViewTypeSetting = Common.Settings.Settings.instance().createSetting("binary-view-type", "hex");
   }
   wasShown() {
     super.wasShown();
     this.#updateMemoryFromContentData();
-    this.streamingContent.addEventListener(
+    this.#streamingContent.addEventListener(
       TextUtils.StreamingContentData.Events.CHUNK_ADDED,
       this.#updateMemoryFromContentData,
       this
@@ -214,14 +214,14 @@ var BinaryResourceView = class extends UI.Widget.VBox {
   }
   willHide() {
     super.willHide();
-    this.streamingContent.removeEventListener(
+    this.#streamingContent.removeEventListener(
       TextUtils.StreamingContentData.Events.CHUNK_ADDED,
       this.#updateMemoryFromContentData,
       this
     );
   }
   #updateMemoryFromContentData() {
-    this.#memory = Common.Base64.decode(this.streamingContent.content().base64);
+    this.#memory = Common.Base64.decode(this.#streamingContent.content().base64);
     this.#address = Math.min(this.#address, Math.max(0, this.#memory.length - 1));
     this.requestUpdate();
   }
@@ -230,20 +230,20 @@ var BinaryResourceView = class extends UI.Widget.VBox {
       return;
     }
     this.#address = address;
-    this.activePositionPercentage = this.#memory.length === 0 ? 0 : this.#address / this.#memory.length;
+    this.#activePositionPercentage = this.#memory.length === 0 ? 0 : this.#address / this.#memory.length;
     this.requestUpdate();
   }
-  getCurrentViewObject() {
-    const filter = (obj) => obj.type === this.binaryViewTypeSetting.get();
-    const binaryViewObject = this.binaryViewObjects.find(filter);
+  #getCurrentViewObject() {
+    const filter = (obj) => obj.type === this.#binaryViewTypeSetting.get();
+    const binaryViewObject = this.#binaryViewObjects.find(filter);
     console.assert(
       Boolean(binaryViewObject),
-      `No binary view found for binary view type found in setting 'binary-view-type': ${this.binaryViewTypeSetting.get()}`
+      `No binary view found for binary view type found in setting 'binary-view-type': ${this.#binaryViewTypeSetting.get()}`
     );
     return binaryViewObject || null;
   }
   copySelectedViewToClipboard() {
-    const viewObject = this.getCurrentViewObject();
+    const viewObject = this.#getCurrentViewObject();
     if (!viewObject) {
       return;
     }
@@ -261,18 +261,18 @@ var BinaryResourceView = class extends UI.Widget.VBox {
     this.requestUpdate();
   }
   performUpdate() {
-    if (this.binaryViewTypeSetting.get() === "hex") {
+    if (this.#binaryViewTypeSetting.get() === "hex") {
       this.#viewOutput.activeView = void 0;
     }
     const viewInput = {
-      activePositionPercentage: this.activePositionPercentage,
-      content: this.streamingContent,
-      contentUrl: this.contentUrl,
-      resourceType: this.resourceType,
+      activePositionPercentage: this.#activePositionPercentage,
+      content: this.#streamingContent,
+      contentUrl: this.#contentUrl,
+      resourceType: this.#resourceType,
       memory: this.#memory,
       address: this.#address,
-      binaryViewObjects: this.binaryViewObjects,
-      binaryViewType: this.binaryViewTypeSetting.get(),
+      binaryViewObjects: this.#binaryViewObjects,
+      binaryViewType: this.#binaryViewTypeSetting.get(),
       copiedText: this.#copiedText,
       copiedTextFadeout: this.#copiedTextFadeout,
       onAddressChanged: this.#onAddressChanged.bind(this),
@@ -283,36 +283,36 @@ var BinaryResourceView = class extends UI.Widget.VBox {
   }
   binaryViewTypeChanged(event) {
     const newViewType = event.target.value;
-    if (this.binaryViewTypeSetting.get() === newViewType) {
+    if (this.#binaryViewTypeSetting.get() === newViewType) {
       return;
     }
-    if (this.binaryViewTypeSetting.get() === "hex") {
-      this.activePositionPercentage = this.#memory.length === 0 ? 0 : this.#address / this.#memory.length;
+    if (this.#binaryViewTypeSetting.get() === "hex") {
+      this.#activePositionPercentage = this.#memory.length === 0 ? 0 : this.#address / this.#memory.length;
     } else if (this.#viewOutput.activeView) {
-      this.activePositionPercentage = this.#viewOutput.activeView.getPositionPercentage();
+      this.#activePositionPercentage = this.#viewOutput.activeView.getPositionPercentage();
     }
     if (newViewType === "hex") {
       this.#address = Math.min(
-        Math.floor(this.#memory.length * this.activePositionPercentage),
+        Math.floor(this.#memory.length * this.#activePositionPercentage),
         Math.max(0, this.#memory.length - 1)
       );
     }
-    this.binaryViewTypeSetting.set(newViewType);
+    this.#binaryViewTypeSetting.set(newViewType);
     this.requestUpdate();
   }
   addCopyToContextMenu(contextMenu, submenuItemText) {
     const copyMenu = contextMenu.clipboardSection().appendSubMenuItem(submenuItemText, false, "copy");
     const footerSection = copyMenu.footerSection();
     footerSection.appendItem(i18nString(UIStrings.copyAsBase), async () => {
-      const content = this.binaryResourceViewFactory.base64();
+      const content = this.#binaryResourceViewFactory.base64();
       Host.InspectorFrontendHost.InspectorFrontendHostInstance.copyText(content);
     }, { jslogContext: "copy-as-base" });
     footerSection.appendItem(i18nString(UIStrings.copyAsHex), async () => {
-      const content = await this.binaryResourceViewFactory.hex();
+      const content = await this.#binaryResourceViewFactory.hex();
       Host.InspectorFrontendHost.InspectorFrontendHostInstance.copyText(content);
     }, { jslogContext: "copy-as-hex" });
     footerSection.appendItem(i18nString(UIStrings.copyAsUtf), async () => {
-      const content = await this.binaryResourceViewFactory.utf8();
+      const content = await this.#binaryResourceViewFactory.utf8();
       Host.InspectorFrontendHost.InspectorFrontendHostInstance.copyText(content);
     }, { jslogContext: "copy-as-utf" });
   }
@@ -610,7 +610,7 @@ function renderItem({
   lookUpRequestCount
 }) {
   const { enabled, originalOrUpgradedURLPattern, constructorStringOrWildcardURL, wildcardURL } = condition;
-  const toggle4 = (e) => {
+  const toggle5 = (e) => {
     e.consume(true);
     onToggle(condition);
   };
@@ -641,7 +641,7 @@ function renderItem({
   };
   return html2`
     <devtools-checkbox class=blocked-url-checkbox
-      @change=${toggle4}
+      @change=${toggle5}
       title=${i18nString2(UIStrings2.enableThrottlingToggleLabel, { PH1: constructorStringOrWildcardURL })}
       .checked=${live(enabled)}
       ?disabled=${!editable || !originalOrUpgradedURLPattern}
@@ -801,8 +801,8 @@ function learnMore() {
       </devtools-link>`;
 }
 var RequestConditionsDrawer = class _RequestConditionsDrawer extends UI2.Widget.VBox {
-  manager;
-  blockedCountForUrl;
+  #manager;
+  #blockedCountForUrl;
   #throttledCount = /* @__PURE__ */ new Map();
   #view;
   #viewOutput = { itemRefs: /* @__PURE__ */ new Map() };
@@ -812,33 +812,33 @@ var RequestConditionsDrawer = class _RequestConditionsDrawer extends UI2.Widget.
       useShadowDom: true
     });
     this.#view = view;
-    this.manager = SDK.NetworkManager.MultitargetNetworkManager.instance();
-    this.manager.addEventListener(
+    this.#manager = SDK.NetworkManager.MultitargetNetworkManager.instance();
+    this.#manager.addEventListener(
       SDK.NetworkManager.MultitargetNetworkManager.Events.BLOCKED_PATTERNS_CHANGED,
       this.requestUpdate,
       this
     );
-    this.blockedCountForUrl = /* @__PURE__ */ new Map();
+    this.#blockedCountForUrl = /* @__PURE__ */ new Map();
     SDK.TargetManager.TargetManager.instance().addModelListener(
       SDK.NetworkManager.NetworkManager,
       SDK.NetworkManager.Events.RequestFinished,
-      this.onRequestFinished,
+      this.#onRequestFinished,
       this,
       { scoped: true }
     );
     this.requestUpdate();
-    Logs.NetworkLog.NetworkLog.instance().addEventListener(Logs.NetworkLog.Events.Reset, this.onNetworkLogReset, this);
+    Logs.NetworkLog.NetworkLog.instance().addEventListener(Logs.NetworkLog.Events.Reset, this.#onNetworkLogReset, this);
   }
   performUpdate() {
     this.#viewOutput.itemRefs.clear();
-    const enabled = this.manager.requestConditions.conditionsEnabled;
-    const conditions = Array.from(this.manager.requestConditions.conditions);
+    const enabled = this.#manager.requestConditions.conditionsEnabled;
+    const conditions = Array.from(this.#manager.requestConditions.conditions);
     if (this.#editingCondition && !conditions.includes(this.#editingCondition)) {
       conditions.unshift(this.#editingCondition);
     }
     const input = {
       addPattern: this.addPattern.bind(this),
-      toggleEnabled: this.toggleEnabled.bind(this),
+      toggleEnabled: this.#toggleEnabled.bind(this),
       enabled,
       conditions,
       editingCondition: this.#editingCondition,
@@ -855,13 +855,13 @@ var RequestConditionsDrawer = class _RequestConditionsDrawer extends UI2.Widget.
       onIncreasePriority: (condition) => {
         if (enabled) {
           UI2.ARIAUtils.LiveAnnouncer.status(i18nString2(UIStrings2.patternMovedUp));
-          this.manager.requestConditions.increasePriority(condition);
+          this.#manager.requestConditions.increasePriority(condition);
         }
       },
       onDecreasePriority: (condition) => {
         if (enabled) {
           UI2.ARIAUtils.LiveAnnouncer.status(i18nString2(UIStrings2.patternMovedDown));
-          this.manager.requestConditions.decreasePriority(condition);
+          this.#manager.requestConditions.decreasePriority(condition);
         }
       },
       onBeginEdit: (condition) => {
@@ -872,7 +872,7 @@ var RequestConditionsDrawer = class _RequestConditionsDrawer extends UI2.Widget.
         this.requestUpdate();
       },
       onRemove: (condition) => {
-        this.manager.requestConditions.delete(condition);
+        this.#manager.requestConditions.delete(condition);
         UI2.ARIAUtils.LiveAnnouncer.alert(UIStrings2.itemDeleted);
       },
       onCommit: this.#commitEdit.bind(this),
@@ -883,7 +883,7 @@ var RequestConditionsDrawer = class _RequestConditionsDrawer extends UI2.Widget.
     this.#view(input, this.#viewOutput, this.contentElement);
   }
   addPattern() {
-    this.manager.requestConditions.conditionsEnabled = true;
+    this.#manager.requestConditions.conditionsEnabled = true;
     if (this.#editingCondition) {
       this.#cancelEdit(this.#editingCondition);
     }
@@ -895,7 +895,7 @@ var RequestConditionsDrawer = class _RequestConditionsDrawer extends UI2.Widget.
     this.requestUpdate();
   }
   removeAllPatterns() {
-    this.manager.requestConditions.clear();
+    this.#manager.requestConditions.clear();
   }
   #validator(condition, value) {
     if (!value) {
@@ -903,7 +903,7 @@ var RequestConditionsDrawer = class _RequestConditionsDrawer extends UI2.Widget.
     }
     const parsedPattern = SDK.NetworkManager.RequestURLPattern.create(value);
     const stringToCheck = parsedPattern ? parsedPattern.constructorString : value;
-    const existingCondition = this.manager.requestConditions.findCondition(stringToCheck);
+    const existingCondition = this.#manager.requestConditions.findCondition(stringToCheck);
     if (existingCondition && existingCondition !== condition) {
       return i18nString2(UIStrings2.patternAlreadyExists);
     }
@@ -916,15 +916,15 @@ var RequestConditionsDrawer = class _RequestConditionsDrawer extends UI2.Widget.
     }
     return null;
   }
-  toggleEnabled() {
-    this.manager.requestConditions.conditionsEnabled = !this.manager.requestConditions.conditionsEnabled;
+  #toggleEnabled() {
+    this.#manager.requestConditions.conditionsEnabled = !this.#manager.requestConditions.conditionsEnabled;
     this.requestUpdate();
   }
   #commitEdit(condition, value) {
     if (this.#editingCondition !== condition) {
       return;
     }
-    if (condition.constructorStringOrWildcardURL === value && Array.from(this.manager.requestConditions.conditions).includes(condition)) {
+    if (condition.constructorStringOrWildcardURL === value && Array.from(this.#manager.requestConditions.conditions).includes(condition)) {
       this.#editingCondition = void 0;
       this.requestUpdate();
       return;
@@ -935,8 +935,8 @@ var RequestConditionsDrawer = class _RequestConditionsDrawer extends UI2.Widget.
       return;
     }
     condition.pattern = pattern;
-    if (!Array.from(this.manager.requestConditions.conditions).includes(condition)) {
-      this.manager.requestConditions.add(condition);
+    if (!Array.from(this.#manager.requestConditions.conditions).includes(condition)) {
+      this.#manager.requestConditions.add(condition);
     }
     this.#editingCondition = void 0;
     this.requestUpdate();
@@ -950,9 +950,9 @@ var RequestConditionsDrawer = class _RequestConditionsDrawer extends UI2.Widget.
   #getRequestCount(condition) {
     if (condition.isBlocking) {
       let result2 = 0;
-      for (const blockedUrl of this.blockedCountForUrl.keys()) {
+      for (const blockedUrl of this.#blockedCountForUrl.keys()) {
         if (matchesUrl(condition, blockedUrl)) {
-          result2 += this.blockedCountForUrl.get(blockedUrl);
+          result2 += this.#blockedCountForUrl.get(blockedUrl);
         }
       }
       return result2;
@@ -963,19 +963,19 @@ var RequestConditionsDrawer = class _RequestConditionsDrawer extends UI2.Widget.
     }
     return result;
   }
-  onNetworkLogReset(_event) {
-    this.blockedCountForUrl.clear();
+  #onNetworkLogReset(_event) {
+    this.#blockedCountForUrl.clear();
     this.#throttledCount.clear();
   }
-  onRequestFinished(event) {
+  #onRequestFinished(event) {
     const request = event.data;
     if (request.appliedNetworkConditionsId) {
       const count = this.#throttledCount.get(request.appliedNetworkConditionsId) ?? 0;
       this.#throttledCount.set(request.appliedNetworkConditionsId, count + 1);
     }
     if (request.wasBlocked()) {
-      const count = this.blockedCountForUrl.get(request.url()) || 0;
-      this.blockedCountForUrl.set(request.url(), count + 1);
+      const count = this.#blockedCountForUrl.get(request.url()) || 0;
+      this.#blockedCountForUrl.set(request.url(), count + 1);
     }
   }
   wasShown() {
@@ -993,7 +993,7 @@ var RequestConditionsDrawer = class _RequestConditionsDrawer extends UI2.Widget.
       console.assert(!!drawer, "Drawer not initialized");
       return;
     }
-    const condition = drawer.manager.requestConditions.conditions.find(
+    const condition = drawer.#manager.requestConditions.conditions.find(
       (condition2) => condition2.ruleIds.has(appliedConditions.appliedNetworkConditionsId) && condition2.constructorString && condition2.constructorString === appliedConditions.urlPattern
     );
     if (condition) {
@@ -1573,7 +1573,19 @@ var Audits;
     WebInstallIssueReason2["ManifestMissingNameOrShortName"] = "ManifestMissingNameOrShortName";
     WebInstallIssueReason2["ManifestMissingId"] = "ManifestMissingId";
     WebInstallIssueReason2["NoManifest"] = "NoManifest";
+    WebInstallIssueReason2["ManifestNetworkError"] = "ManifestNetworkError";
+    WebInstallIssueReason2["ManifestParsingError"] = "ManifestParsingError";
+    WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
+    WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let WebMCPToolRejectionReason;
+  ((WebMCPToolRejectionReason2) => {
+    WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
+    WebMCPToolRejectionReason2["Security"] = "Security";
+    WebMCPToolRejectionReason2["Throttling"] = "Throttling";
+    WebMCPToolRejectionReason2["Quality"] = "Quality";
+    WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
+  })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -1608,6 +1620,7 @@ var Audits;
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
+    InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -1636,38 +1649,6 @@ var BackgroundService;
     ServiceName2["PeriodicBackgroundSync"] = "periodicBackgroundSync";
   })(ServiceName = BackgroundService2.ServiceName || (BackgroundService2.ServiceName = {}));
 })(BackgroundService || (BackgroundService = {}));
-var BluetoothEmulation;
-((BluetoothEmulation2) => {
-  let CentralState;
-  ((CentralState2) => {
-    CentralState2["Absent"] = "absent";
-    CentralState2["PoweredOff"] = "powered-off";
-    CentralState2["PoweredOn"] = "powered-on";
-  })(CentralState = BluetoothEmulation2.CentralState || (BluetoothEmulation2.CentralState = {}));
-  let GATTOperationType;
-  ((GATTOperationType2) => {
-    GATTOperationType2["Connection"] = "connection";
-    GATTOperationType2["Discovery"] = "discovery";
-  })(GATTOperationType = BluetoothEmulation2.GATTOperationType || (BluetoothEmulation2.GATTOperationType = {}));
-  let CharacteristicWriteType;
-  ((CharacteristicWriteType2) => {
-    CharacteristicWriteType2["WriteDefaultDeprecated"] = "write-default-deprecated";
-    CharacteristicWriteType2["WriteWithResponse"] = "write-with-response";
-    CharacteristicWriteType2["WriteWithoutResponse"] = "write-without-response";
-  })(CharacteristicWriteType = BluetoothEmulation2.CharacteristicWriteType || (BluetoothEmulation2.CharacteristicWriteType = {}));
-  let CharacteristicOperationType;
-  ((CharacteristicOperationType2) => {
-    CharacteristicOperationType2["Read"] = "read";
-    CharacteristicOperationType2["Write"] = "write";
-    CharacteristicOperationType2["SubscribeToNotifications"] = "subscribe-to-notifications";
-    CharacteristicOperationType2["UnsubscribeFromNotifications"] = "unsubscribe-from-notifications";
-  })(CharacteristicOperationType = BluetoothEmulation2.CharacteristicOperationType || (BluetoothEmulation2.CharacteristicOperationType = {}));
-  let DescriptorOperationType;
-  ((DescriptorOperationType2) => {
-    DescriptorOperationType2["Read"] = "read";
-    DescriptorOperationType2["Write"] = "write";
-  })(DescriptorOperationType = BluetoothEmulation2.DescriptorOperationType || (BluetoothEmulation2.DescriptorOperationType = {}));
-})(BluetoothEmulation || (BluetoothEmulation = {}));
 var Browser;
 ((Browser2) => {
   let WindowState;
@@ -1908,16 +1889,6 @@ var DOMDebugger;
     CSPViolationType2["TrustedtypePolicyViolation"] = "trustedtype-policy-violation";
   })(CSPViolationType = DOMDebugger2.CSPViolationType || (DOMDebugger2.CSPViolationType = {}));
 })(DOMDebugger || (DOMDebugger = {}));
-var DigitalCredentials;
-((DigitalCredentials2) => {
-  let VirtualWalletAction;
-  ((VirtualWalletAction2) => {
-    VirtualWalletAction2["Respond"] = "respond";
-    VirtualWalletAction2["Decline"] = "decline";
-    VirtualWalletAction2["Wait"] = "wait";
-    VirtualWalletAction2["Clear"] = "clear";
-  })(VirtualWalletAction = DigitalCredentials2.VirtualWalletAction || (DigitalCredentials2.VirtualWalletAction = {}));
-})(DigitalCredentials || (DigitalCredentials = {}));
 var Emulation;
 ((Emulation2) => {
   let ScreenOrientationType;
@@ -2021,32 +1992,6 @@ var Extensions;
     StorageArea2["Managed"] = "managed";
   })(StorageArea = Extensions2.StorageArea || (Extensions2.StorageArea = {}));
 })(Extensions || (Extensions = {}));
-var FedCm;
-((FedCm2) => {
-  let LoginState;
-  ((LoginState2) => {
-    LoginState2["SignIn"] = "SignIn";
-    LoginState2["SignUp"] = "SignUp";
-  })(LoginState = FedCm2.LoginState || (FedCm2.LoginState = {}));
-  let DialogType;
-  ((DialogType2) => {
-    DialogType2["AccountChooser"] = "AccountChooser";
-    DialogType2["AutoReauthn"] = "AutoReauthn";
-    DialogType2["ConfirmIdpLogin"] = "ConfirmIdpLogin";
-    DialogType2["Error"] = "Error";
-  })(DialogType = FedCm2.DialogType || (FedCm2.DialogType = {}));
-  let DialogButton;
-  ((DialogButton2) => {
-    DialogButton2["ConfirmIdpLoginContinue"] = "ConfirmIdpLoginContinue";
-    DialogButton2["ErrorGotIt"] = "ErrorGotIt";
-    DialogButton2["ErrorMoreDetails"] = "ErrorMoreDetails";
-  })(DialogButton = FedCm2.DialogButton || (FedCm2.DialogButton = {}));
-  let AccountUrlType;
-  ((AccountUrlType2) => {
-    AccountUrlType2["TermsOfService"] = "TermsOfService";
-    AccountUrlType2["PrivacyPolicy"] = "PrivacyPolicy";
-  })(AccountUrlType = FedCm2.AccountUrlType || (FedCm2.AccountUrlType = {}));
-})(FedCm || (FedCm = {}));
 var Fetch;
 ((Fetch2) => {
   let RequestStage;
@@ -2066,15 +2011,6 @@ var Fetch;
     AuthChallengeResponseResponse2["ProvideCredentials"] = "ProvideCredentials";
   })(AuthChallengeResponseResponse = Fetch2.AuthChallengeResponseResponse || (Fetch2.AuthChallengeResponseResponse = {}));
 })(Fetch || (Fetch = {}));
-var HeadlessExperimental;
-((HeadlessExperimental2) => {
-  let ScreenshotParamsFormat;
-  ((ScreenshotParamsFormat2) => {
-    ScreenshotParamsFormat2["Jpeg"] = "jpeg";
-    ScreenshotParamsFormat2["Png"] = "png";
-    ScreenshotParamsFormat2["Webp"] = "webp";
-  })(ScreenshotParamsFormat = HeadlessExperimental2.ScreenshotParamsFormat || (HeadlessExperimental2.ScreenshotParamsFormat = {}));
-})(HeadlessExperimental || (HeadlessExperimental = {}));
 var IndexedDB;
 ((IndexedDB2) => {
   let KeyType;
@@ -2718,14 +2654,6 @@ var Overlay;
     InspectMode2["None"] = "none";
   })(InspectMode = Overlay2.InspectMode || (Overlay2.InspectMode = {}));
 })(Overlay || (Overlay = {}));
-var PWA;
-((PWA2) => {
-  let DisplayMode;
-  ((DisplayMode2) => {
-    DisplayMode2["Standalone"] = "standalone";
-    DisplayMode2["Browser"] = "browser";
-  })(DisplayMode = PWA2.DisplayMode || (PWA2.DisplayMode = {}));
-})(PWA || (PWA = {}));
 var Page;
 ((Page2) => {
   let AdFrameType;
@@ -2800,6 +2728,7 @@ var Page;
     PermissionsPolicyFeature2["ComputePressure"] = "compute-pressure";
     PermissionsPolicyFeature2["ControlledFrame"] = "controlled-frame";
     PermissionsPolicyFeature2["CrossOriginIsolated"] = "cross-origin-isolated";
+    PermissionsPolicyFeature2["CrossOriginStorage"] = "cross-origin-storage";
     PermissionsPolicyFeature2["DeferredFetch"] = "deferred-fetch";
     PermissionsPolicyFeature2["DeferredFetchMinimal"] = "deferred-fetch-minimal";
     PermissionsPolicyFeature2["DeviceAttributes"] = "device-attributes";
@@ -3174,11 +3103,27 @@ var Page;
     SetRPHRegistrationModeRequestMode2["AutoAccept"] = "autoAccept";
     SetRPHRegistrationModeRequestMode2["AutoReject"] = "autoReject";
   })(SetRPHRegistrationModeRequestMode = Page2.SetRPHRegistrationModeRequestMode || (Page2.SetRPHRegistrationModeRequestMode = {}));
+  let SetInterceptFileChooserDialogRequestMode;
+  ((SetInterceptFileChooserDialogRequestMode2) => {
+    SetInterceptFileChooserDialogRequestMode2["Handle"] = "handle";
+    SetInterceptFileChooserDialogRequestMode2["Cancel"] = "cancel";
+  })(SetInterceptFileChooserDialogRequestMode = Page2.SetInterceptFileChooserDialogRequestMode || (Page2.SetInterceptFileChooserDialogRequestMode = {}));
+  let HandleFileChooserRequestAction;
+  ((HandleFileChooserRequestAction2) => {
+    HandleFileChooserRequestAction2["Accept"] = "accept";
+    HandleFileChooserRequestAction2["Cancel"] = "cancel";
+  })(HandleFileChooserRequestAction = Page2.HandleFileChooserRequestAction || (Page2.HandleFileChooserRequestAction = {}));
   let FileChooserOpenedEventMode;
   ((FileChooserOpenedEventMode2) => {
     FileChooserOpenedEventMode2["SelectSingle"] = "selectSingle";
     FileChooserOpenedEventMode2["SelectMultiple"] = "selectMultiple";
   })(FileChooserOpenedEventMode = Page2.FileChooserOpenedEventMode || (Page2.FileChooserOpenedEventMode = {}));
+  let FileChooserOpenedEventType;
+  ((FileChooserOpenedEventType2) => {
+    FileChooserOpenedEventType2["OpenFile"] = "openFile";
+    FileChooserOpenedEventType2["SaveFile"] = "saveFile";
+    FileChooserOpenedEventType2["Directory"] = "directory";
+  })(FileChooserOpenedEventType = Page2.FileChooserOpenedEventType || (Page2.FileChooserOpenedEventType = {}));
   let FrameDetachedEventReason;
   ((FrameDetachedEventReason2) => {
     FrameDetachedEventReason2["Remove"] = "remove";
@@ -3428,72 +3373,6 @@ var ServiceWorker;
     ServiceWorkerRouterSourceType2["SourceDict"] = "sourceDict";
   })(ServiceWorkerRouterSourceType = ServiceWorker2.ServiceWorkerRouterSourceType || (ServiceWorker2.ServiceWorkerRouterSourceType = {}));
 })(ServiceWorker || (ServiceWorker = {}));
-var SmartCardEmulation;
-((SmartCardEmulation2) => {
-  let ResultCode;
-  ((ResultCode2) => {
-    ResultCode2["Success"] = "success";
-    ResultCode2["RemovedCard"] = "removed-card";
-    ResultCode2["ResetCard"] = "reset-card";
-    ResultCode2["UnpoweredCard"] = "unpowered-card";
-    ResultCode2["UnresponsiveCard"] = "unresponsive-card";
-    ResultCode2["UnsupportedCard"] = "unsupported-card";
-    ResultCode2["ReaderUnavailable"] = "reader-unavailable";
-    ResultCode2["SharingViolation"] = "sharing-violation";
-    ResultCode2["NotTransacted"] = "not-transacted";
-    ResultCode2["NoSmartcard"] = "no-smartcard";
-    ResultCode2["ProtoMismatch"] = "proto-mismatch";
-    ResultCode2["SystemCancelled"] = "system-cancelled";
-    ResultCode2["NotReady"] = "not-ready";
-    ResultCode2["Cancelled"] = "cancelled";
-    ResultCode2["InsufficientBuffer"] = "insufficient-buffer";
-    ResultCode2["InvalidHandle"] = "invalid-handle";
-    ResultCode2["InvalidParameter"] = "invalid-parameter";
-    ResultCode2["InvalidValue"] = "invalid-value";
-    ResultCode2["NoMemory"] = "no-memory";
-    ResultCode2["Timeout"] = "timeout";
-    ResultCode2["UnknownReader"] = "unknown-reader";
-    ResultCode2["UnsupportedFeature"] = "unsupported-feature";
-    ResultCode2["NoReadersAvailable"] = "no-readers-available";
-    ResultCode2["ServiceStopped"] = "service-stopped";
-    ResultCode2["NoService"] = "no-service";
-    ResultCode2["CommError"] = "comm-error";
-    ResultCode2["InternalError"] = "internal-error";
-    ResultCode2["ServerTooBusy"] = "server-too-busy";
-    ResultCode2["Unexpected"] = "unexpected";
-    ResultCode2["Shutdown"] = "shutdown";
-    ResultCode2["UnknownCard"] = "unknown-card";
-    ResultCode2["Unknown"] = "unknown";
-  })(ResultCode = SmartCardEmulation2.ResultCode || (SmartCardEmulation2.ResultCode = {}));
-  let ShareMode;
-  ((ShareMode2) => {
-    ShareMode2["Shared"] = "shared";
-    ShareMode2["Exclusive"] = "exclusive";
-    ShareMode2["Direct"] = "direct";
-  })(ShareMode = SmartCardEmulation2.ShareMode || (SmartCardEmulation2.ShareMode = {}));
-  let Disposition;
-  ((Disposition2) => {
-    Disposition2["LeaveCard"] = "leave-card";
-    Disposition2["ResetCard"] = "reset-card";
-    Disposition2["UnpowerCard"] = "unpower-card";
-    Disposition2["EjectCard"] = "eject-card";
-  })(Disposition = SmartCardEmulation2.Disposition || (SmartCardEmulation2.Disposition = {}));
-  let ConnectionState;
-  ((ConnectionState2) => {
-    ConnectionState2["Absent"] = "absent";
-    ConnectionState2["Present"] = "present";
-    ConnectionState2["Swallowed"] = "swallowed";
-    ConnectionState2["Powered"] = "powered";
-    ConnectionState2["Negotiable"] = "negotiable";
-    ConnectionState2["Specific"] = "specific";
-  })(ConnectionState = SmartCardEmulation2.ConnectionState || (SmartCardEmulation2.ConnectionState = {}));
-  let Protocol;
-  ((Protocol2) => {
-    Protocol2["T0"] = "t0";
-    Protocol2["T1"] = "t1";
-    Protocol2["Raw"] = "raw";
-  })(Protocol = SmartCardEmulation2.Protocol || (SmartCardEmulation2.Protocol = {}));
-})(SmartCardEmulation || (SmartCardEmulation = {}));
 var Storage;
 ((Storage2) => {
   let StorageType;
@@ -4135,7 +4014,7 @@ var UIStrings4 = {
   /**
    * @description Placeholder text for filter input in event source messages view of the Network panel.
    */
-  filterByRegex: "Filter using regex (example: https?)"
+  filterByRegex: "Filter using regex (example: `https?`)"
 };
 var str_4 = i18n7.i18n.registerUIStrings("panels/network/EventSourceMessagesView.ts", UIStrings4);
 var i18nString4 = i18n7.i18n.getLocalizedString.bind(void 0, str_4);
@@ -4189,8 +4068,8 @@ var DEFAULT_VIEW4 = (input, _output, target) => {
 };
 var EventSourceMessagesView = class extends UI4.Widget.VBox {
   #request;
-  messageFilterSetting;
-  filterRegex = null;
+  #messageFilterSetting;
+  #filterRegex = null;
   #view;
   constructor(request, view = DEFAULT_VIEW4) {
     super(request instanceof HTMLElement ? request : void 0);
@@ -4198,9 +4077,9 @@ var EventSourceMessagesView = class extends UI4.Widget.VBox {
     if (request && !(request instanceof HTMLElement)) {
       this.#request = request;
     }
-    this.messageFilterSetting = Common3.Settings.Settings.instance().createSetting("network-event-source-message-filter", "");
-    const filter = this.messageFilterSetting.get();
-    this.setFilter(filter);
+    this.#messageFilterSetting = Common3.Settings.Settings.instance().createSetting("network-event-source-message-filter", "");
+    const filter = this.#messageFilterSetting.get();
+    this.#setFilter(filter);
   }
   get request() {
     return this.#request;
@@ -4210,8 +4089,12 @@ var EventSourceMessagesView = class extends UI4.Widget.VBox {
       return;
     }
     if (this.isShowing()) {
-      this.#request?.removeEventListener(SDK3.NetworkRequest.Events.EVENT_SOURCE_MESSAGE_ADDED, this.messageAdded, this);
-      request.addEventListener(SDK3.NetworkRequest.Events.EVENT_SOURCE_MESSAGE_ADDED, this.messageAdded, this);
+      this.#request?.removeEventListener(
+        SDK3.NetworkRequest.Events.EVENT_SOURCE_MESSAGE_ADDED,
+        this.#messageAdded,
+        this
+      );
+      request.addEventListener(SDK3.NetworkRequest.Events.EVENT_SOURCE_MESSAGE_ADDED, this.#messageAdded, this);
     }
     this.#request = request;
     if (this.isShowing()) {
@@ -4220,45 +4103,45 @@ var EventSourceMessagesView = class extends UI4.Widget.VBox {
   }
   wasShown() {
     super.wasShown();
-    this.#request?.addEventListener(SDK3.NetworkRequest.Events.EVENT_SOURCE_MESSAGE_ADDED, this.messageAdded, this);
+    this.#request?.addEventListener(SDK3.NetworkRequest.Events.EVENT_SOURCE_MESSAGE_ADDED, this.#messageAdded, this);
     this.requestUpdate();
   }
   willHide() {
     super.willHide();
-    this.#request?.removeEventListener(SDK3.NetworkRequest.Events.EVENT_SOURCE_MESSAGE_ADDED, this.messageAdded, this);
+    this.#request?.removeEventListener(SDK3.NetworkRequest.Events.EVENT_SOURCE_MESSAGE_ADDED, this.#messageAdded, this);
   }
-  messageAdded(event) {
+  #messageAdded(event) {
     const message = event.data;
-    if (!this.messageFilter(message)) {
+    if (!this.#messageFilter(message)) {
       return;
     }
     this.requestUpdate();
   }
-  messageFilter(message) {
-    return !this.filterRegex || this.filterRegex.test(message.eventName) || this.filterRegex.test(message.eventId) || this.filterRegex.test(message.data);
+  #messageFilter(message) {
+    return !this.#filterRegex || this.#filterRegex.test(message.eventName) || this.#filterRegex.test(message.eventId) || this.#filterRegex.test(message.data);
   }
-  clearMessages() {
+  #clearMessages() {
     clearMessageOffsets.set(this.request, this.request.eventSourceMessages().length);
     this.requestUpdate();
   }
-  onFilterChanged(event) {
+  #onFilterChanged(event) {
     const inputElement = event.target;
     const text = inputElement.value;
-    this.messageFilterSetting.set(text);
-    this.setFilter(text);
+    this.#messageFilterSetting.set(text);
+    this.#setFilter(text);
     this.requestUpdate();
   }
-  setFilter(text) {
-    this.filterRegex = null;
+  #setFilter(text) {
+    this.#filterRegex = null;
     if (text) {
       try {
-        this.filterRegex = new RegExp(text, "i");
+        this.#filterRegex = new RegExp(text, "i");
       } catch {
-        this.filterRegex = new RegExp("(?!)", "i");
+        this.#filterRegex = new RegExp("(?!)", "i");
       }
     }
   }
-  onRowContextMenu(message, event) {
+  #onRowContextMenu(message, event) {
     const contextMenu = new UI4.ContextMenu.ContextMenu(event);
     contextMenu.clipboardSection().appendItem(
       i18nString4(UIStrings4.copyMessage),
@@ -4277,13 +4160,13 @@ var EventSourceMessagesView = class extends UI4.Widget.VBox {
     let messages = this.request.eventSourceMessages();
     const offset = clearMessageOffsets.get(this.request) || 0;
     messages = messages.slice(offset);
-    messages = messages.filter(this.messageFilter.bind(this));
+    messages = messages.filter(this.#messageFilter.bind(this));
     const input = {
       messages,
-      filterSetting: this.messageFilterSetting,
-      onClear: this.clearMessages.bind(this),
-      onFilterChanged: this.onFilterChanged.bind(this),
-      onRowContextMenu: this.onRowContextMenu.bind(this)
+      filterSetting: this.#messageFilterSetting,
+      onClear: this.#clearMessages.bind(this),
+      onFilterChanged: this.#onFilterChanged.bind(this),
+      onRowContextMenu: this.#onRowContextMenu.bind(this)
     };
     this.#view(input, void 0, this.contentElement);
   }
@@ -4781,7 +4664,7 @@ __export(NetworkDataGridNode_exports, {
   NetworkNode: () => NetworkNode,
   NetworkRequestNode: () => NetworkRequestNode,
   RequestPanelBehavior: () => RequestPanelBehavior,
-  _backgroundColors: () => _backgroundColors
+  backgroundColors: () => backgroundColors
 });
 import "../../ui/components/buttons/buttons.js";
 import "../../ui/kit/kit.js";
@@ -5157,7 +5040,7 @@ var NetworkNode = class extends DataGrid.SortableDataGrid.SortableDataGridNode {
     return false;
   }
   backgroundColor() {
-    const bgColors = _backgroundColors;
+    const bgColors = backgroundColors;
     const hasFocus = document.hasFocus();
     const isSelected = this.dataGrid && this.dataGrid.element === document.activeElement;
     const isWarning = this.isWarning();
@@ -5284,7 +5167,7 @@ var NetworkNode = class extends DataGrid.SortableDataGrid.SortableDataGridNode {
     return this.#requestOrFirstKnownChildRequestInternal;
   }
 };
-var _backgroundColors = {
+var backgroundColors = {
   Default: "--color-grid-default",
   Stripe: "--color-grid-stripe",
   Navigation: "--network-grid-navigation-color",
@@ -5492,6 +5375,7 @@ var NetworkRequestNode = class _NetworkRequestNode extends NetworkNode {
     }
     return 0;
   }
+  /* eslint-disable @typescript-eslint/naming-convention */
   static NameComparator(a, b) {
     const aName = a.displayName().toLowerCase();
     const bName = b.displayName().toLowerCase();
@@ -5822,6 +5706,7 @@ var NetworkRequestNode = class _NetworkRequestNode extends NetworkNode {
     const bValue = bRequest.overrideTypes.join(", ");
     return aValue.localeCompare(bValue) || aRequest.identityCompare(bRequest);
   }
+  /* eslint-enable @typescript-eslint/naming-convention */
   static isConsoleOriginated(request) {
     const resourceType = request.resourceType();
     if (resourceType !== Common5.ResourceType.resourceTypes.Fetch && resourceType !== Common5.ResourceType.resourceTypes.XHR) {
@@ -6544,7 +6429,7 @@ var NetworkGroupNode = class extends NetworkNode {
 // ../../front_end/panels/network/NetworkItemView.ts
 var NetworkItemView_exports = {};
 __export(NetworkItemView_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW20,
+  DEFAULT_VIEW: () => DEFAULT_VIEW21,
   NetworkItemView: () => NetworkItemView
 });
 import "../../ui/kit/kit.js";
@@ -6555,7 +6440,7 @@ import * as Platform14 from "../../core/platform/platform.js";
 import * as SDK17 from "../../core/sdk/sdk.js";
 import * as NetworkForward6 from "./forward/forward.js";
 import * as UI24 from "../../ui/legacy/legacy.js";
-import { Directives as Directives16, html as html23, nothing as nothing14, render as render22 } from "../../ui/lit/lit.js";
+import { Directives as Directives16, html as html23, nothing as nothing15, render as render22 } from "../../ui/lit/lit.js";
 import * as VisualLogging19 from "../../ui/visual_logging/visual_logging.js";
 import * as NetworkComponents2 from "./components/components.js";
 
@@ -6749,19 +6634,19 @@ function getMalformedCookieTooltip(malformedCookie) {
 }
 var RequestCookiesView = class extends UI7.Widget.Widget {
   #request;
-  showFilteredOutCookiesSetting;
-  view;
+  #showFilteredOutCookiesSetting;
+  #view;
   constructor(request, view = DEFAULT_VIEW6) {
     super(request instanceof HTMLElement ? request : void 0);
     if (request && !(request instanceof HTMLElement)) {
       this.#request = request;
     }
-    this.showFilteredOutCookiesSetting = Common6.Settings.Settings.instance().createSetting(
+    this.#showFilteredOutCookiesSetting = Common6.Settings.Settings.instance().createSetting(
       "show-filtered-out-request-cookies",
       /* defaultValue */
       false
     );
-    this.view = view;
+    this.#view = view;
   }
   get request() {
     return this.#request;
@@ -6781,11 +6666,11 @@ var RequestCookiesView = class extends UI7.Widget.Widget {
       this.requestUpdate();
     }
   }
-  getRequestCookies() {
+  #getRequestCookies() {
     const requestCookieToBlockedReasons = /* @__PURE__ */ new Map();
     const requestCookieToExemptionReason = /* @__PURE__ */ new Map();
     const requestCookies = this.request.includedRequestCookies().map((includedRequestCookie) => includedRequestCookie.cookie);
-    if (this.showFilteredOutCookiesSetting.get()) {
+    if (this.#showFilteredOutCookiesSetting.get()) {
       for (const blockedCookie of this.request.blockedRequestCookies()) {
         requestCookieToBlockedReasons.set(blockedCookie.cookie, blockedCookie.blockedReasons.map((blockedReason) => {
           return {
@@ -6805,7 +6690,7 @@ var RequestCookiesView = class extends UI7.Widget.Widget {
     }
     return { requestCookies, requestCookieToBlockedReasons, requestCookieToExemptionReason };
   }
-  getResponseCookies() {
+  #getResponseCookies() {
     let responseCookies = [];
     const responseCookieToBlockedReasons = /* @__PURE__ */ new Map();
     const responseCookieToExemptionReason = /* @__PURE__ */ new Map();
@@ -6849,8 +6734,8 @@ var RequestCookiesView = class extends UI7.Widget.Widget {
     if (this.isHidden() || !this.#request) {
       return;
     }
-    const { requestCookies, requestCookieToBlockedReasons, requestCookieToExemptionReason } = this.getRequestCookies();
-    const { responseCookies, responseCookieToBlockedReasons, responseCookieToExemptionReason, malformedResponseCookies } = this.getResponseCookies();
+    const { requestCookies, requestCookieToBlockedReasons, requestCookieToExemptionReason } = this.#getRequestCookies();
+    const { responseCookies, responseCookieToBlockedReasons, responseCookieToExemptionReason, malformedResponseCookies } = this.#getResponseCookies();
     const input = {
       gotCookies: this.request.hasRequestCookies() || this.request.responseCookies.length > 0,
       requestCookies: {
@@ -6864,15 +6749,15 @@ var RequestCookiesView = class extends UI7.Widget.Widget {
         cookieToExemptionReason: responseCookieToExemptionReason
       },
       malformedResponseCookies,
-      showFilteredOutCookies: this.showFilteredOutCookiesSetting.get(),
+      showFilteredOutCookies: this.#showFilteredOutCookiesSetting.get(),
       onShowFilteredOutCookiesChange: (checked) => {
-        this.showFilteredOutCookiesSetting.set(checked);
+        this.#showFilteredOutCookiesSetting.set(checked);
         this.requestUpdate();
       },
       siteHasCookieInOtherPartition: this.request.siteHasCookieInOtherPartition(),
       hasBlockedCookies: this.request.blockedRequestCookies().length > 0
     };
-    this.view(input, void 0, this.contentElement);
+    this.#view(input, void 0, this.contentElement);
   }
   wasShown() {
     super.wasShown();
@@ -6890,7 +6775,7 @@ var RequestCookiesView = class extends UI7.Widget.Widget {
 // ../../front_end/panels/network/RequestHeadersView.ts
 var RequestHeadersView_exports = {};
 __export(RequestHeadersView_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW13,
+  DEFAULT_VIEW: () => DEFAULT_VIEW14,
   GENERAL_HEADERS_ONLY_VIEW: () => GENERAL_HEADERS_ONLY_VIEW,
   RequestHeadersView: () => RequestHeadersView,
   renderCategory: () => renderCategory,
@@ -6907,7 +6792,7 @@ import * as SDK13 from "../../core/sdk/sdk.js";
 import * as Persistence2 from "../../models/persistence/persistence.js";
 import * as Workspace3 from "../../models/workspace/workspace.js";
 import * as NetworkForward5 from "./forward/forward.js";
-import * as Buttons7 from "../../ui/components/buttons/buttons.js";
+import * as Buttons8 from "../../ui/components/buttons/buttons.js";
 import * as UI17 from "../../ui/legacy/legacy.js";
 import * as Lit3 from "../../ui/lit/lit.js";
 import * as VisualLogging13 from "../../ui/visual_logging/visual_logging.js";
@@ -7129,7 +7014,7 @@ var NetworkPanel_exports = {};
 __export(NetworkPanel_exports, {
   ActionDelegate: () => ActionDelegate2,
   BackendLinking: () => BackendLinking2,
-  DEFAULT_SETTINGS_PANE_VIEW: () => DEFAULT_SETTINGS_PANE_VIEW,
+  DEFAULT_VIEW: () => DEFAULT_VIEW12,
   FilmStripRecorder: () => FilmStripRecorder,
   NetworkLogWithFilterRevealer: () => NetworkLogWithFilterRevealer,
   NetworkPanel: () => NetworkPanel,
@@ -7152,9 +7037,10 @@ import * as Trace2 from "../../models/trace/trace.js";
 import * as Workspace2 from "../../models/workspace/workspace.js";
 import * as NetworkForward4 from "./forward/forward.js";
 import * as Tracing2 from "../../services/tracing/tracing.js";
+import * as Buttons6 from "../../ui/components/buttons/buttons.js";
 import * as PerfUI5 from "../../ui/legacy/components/perf_ui/perf_ui.js";
 import * as UI15 from "../../ui/legacy/legacy.js";
-import { Directives as Directives11, html as html13, render as render13 } from "../../ui/lit/lit.js";
+import { Directives as Directives11, html as html13, nothing as nothing9, render as render13 } from "../../ui/lit/lit.js";
 import * as Settings12 from "../../ui/settings/settings.js";
 import * as VisualLogging12 from "../../ui/visual_logging/visual_logging.js";
 import * as MobileThrottling3 from "../mobile_throttling/mobile_throttling.js";
@@ -7523,37 +7409,37 @@ import * as SDK7 from "../../core/sdk/sdk.js";
 import { createIcon } from "../../ui/kit/kit.js";
 import * as UI8 from "../../ui/legacy/legacy.js";
 var NetworkFrameGrouper = class {
-  parentView;
-  activeGroups;
+  #parentView;
+  #activeGroups;
   constructor(parentView) {
-    this.parentView = parentView;
-    this.activeGroups = /* @__PURE__ */ new Map();
+    this.#parentView = parentView;
+    this.#activeGroups = /* @__PURE__ */ new Map();
   }
   groupNodeForRequest(request) {
     const frame = SDK7.ResourceTreeModel.ResourceTreeModel.frameForRequest(request);
     if (!frame || frame.isOutermostFrame()) {
       return null;
     }
-    let groupNode = this.activeGroups.get(frame);
+    let groupNode = this.#activeGroups.get(frame);
     if (groupNode) {
       return groupNode;
     }
-    groupNode = new FrameGroupNode(this.parentView, frame);
-    this.activeGroups.set(frame, groupNode);
+    groupNode = new FrameGroupNode(this.#parentView, frame);
+    this.#activeGroups.set(frame, groupNode);
     return groupNode;
   }
   reset() {
-    this.activeGroups.clear();
+    this.#activeGroups.clear();
   }
 };
 var FrameGroupNode = class extends NetworkGroupNode {
-  frame;
+  #frame;
   constructor(parentView, frame) {
     super(parentView);
-    this.frame = frame;
+    this.#frame = frame;
   }
   displayName() {
-    return new Common8.ParsedURL.ParsedURL(this.frame.url).domain() || this.frame.name || "<iframe>";
+    return new Common8.ParsedURL.ParsedURL(this.#frame.url).domain() || this.#frame.name || "<iframe>";
   }
   renderCell(cell, columnId) {
     super.renderCell(cell, columnId);
@@ -8406,79 +8292,79 @@ import * as RenderCoordinator from "../../ui/components/render_coordinator/rende
 import * as PerfUI2 from "../../ui/legacy/components/perf_ui/perf_ui.js";
 import * as ThemeSupport from "../../ui/legacy/theme_support/theme_support.js";
 var NetworkOverview = class extends PerfUI2.TimelineOverviewPane.TimelineOverviewBase {
-  selectedFilmStripTime;
-  numBands;
-  highlightedRequest;
-  loadEvents;
-  domContentLoadedEvents;
-  nextBand;
-  bandMap;
-  requestsList;
-  requestsSet;
-  span;
-  lastBoundary;
+  #selectedFilmStripTime;
+  #numBands;
+  #highlightedRequest;
+  #loadEvents;
+  #domContentLoadedEvents;
+  #nextBand;
+  #bandMap;
+  #requestsList;
+  #requestsSet;
+  #span;
+  #lastBoundary;
   constructor(element) {
     super(element, { classes: ["network-overview"] });
-    this.selectedFilmStripTime = -1;
-    this.numBands = 1;
-    this.highlightedRequest = null;
+    this.#selectedFilmStripTime = -1;
+    this.#numBands = 1;
+    this.#highlightedRequest = null;
     SDK8.TargetManager.TargetManager.instance().addModelListener(
       SDK8.ResourceTreeModel.ResourceTreeModel,
       SDK8.ResourceTreeModel.Events.Load,
-      this.loadEventFired,
+      this.#loadEventFired,
       this,
       { scoped: true }
     );
     SDK8.TargetManager.TargetManager.instance().addModelListener(
       SDK8.ResourceTreeModel.ResourceTreeModel,
       SDK8.ResourceTreeModel.Events.DOMContentLoaded,
-      this.domContentLoadedEventFired,
+      this.#domContentLoadedEventFired,
       this,
       { scoped: true }
     );
     this.reset();
   }
   setHighlightedRequest(request) {
-    this.highlightedRequest = request;
+    this.#highlightedRequest = request;
     this.scheduleUpdate();
   }
   selectFilmStripFrame(time) {
-    this.selectedFilmStripTime = time;
+    this.#selectedFilmStripTime = time;
     this.scheduleUpdate();
   }
   clearFilmStripFrame() {
-    this.selectedFilmStripTime = -1;
+    this.#selectedFilmStripTime = -1;
     this.scheduleUpdate();
   }
-  loadEventFired(event) {
+  #loadEventFired(event) {
     const time = event.data.loadTime;
     if (time) {
-      this.loadEvents.push(time * 1e3);
+      this.#loadEvents.push(time * 1e3);
     }
     this.scheduleUpdate();
   }
-  domContentLoadedEventFired(event) {
+  #domContentLoadedEventFired(event) {
     const { data } = event;
     if (data) {
-      this.domContentLoadedEvents.push(data * 1e3);
+      this.#domContentLoadedEvents.push(data * 1e3);
     }
     this.scheduleUpdate();
   }
-  bandId(connectionId) {
+  #bandId(connectionId) {
     if (!connectionId || connectionId === "0") {
       return -1;
     }
-    if (this.bandMap.has(connectionId)) {
-      return this.bandMap.get(connectionId);
+    if (this.#bandMap.has(connectionId)) {
+      return this.#bandMap.get(connectionId);
     }
-    const result = this.nextBand++;
-    this.bandMap.set(connectionId, result);
+    const result = this.#nextBand++;
+    this.#bandMap.set(connectionId, result);
     return result;
   }
   updateRequest(request) {
-    if (!this.requestsSet.has(request)) {
-      this.requestsSet.add(request);
-      this.requestsList.push(request);
+    if (!this.#requestsSet.has(request)) {
+      this.#requestsSet.add(request);
+      this.#requestsList.push(request);
     }
     this.scheduleUpdate();
   }
@@ -8495,18 +8381,18 @@ var NetworkOverview = class extends PerfUI2.TimelineOverviewPane.TimelineOvervie
     this.calculator().setDisplayWidth(width);
     this.resetCanvas();
     const numBands = (height - PADDING - 1) / BAND_HEIGHT - 1 | 0;
-    this.numBands = numBands > 0 ? numBands : 1;
+    this.#numBands = numBands > 0 ? numBands : 1;
     this.scheduleUpdate();
   }
   reset() {
-    this.span = 1;
-    this.lastBoundary = null;
-    this.nextBand = 0;
-    this.bandMap = /* @__PURE__ */ new Map();
-    this.requestsList = [];
-    this.requestsSet = /* @__PURE__ */ new Set();
-    this.loadEvents = [];
-    this.domContentLoadedEvents = [];
+    this.#span = 1;
+    this.#lastBoundary = null;
+    this.#nextBand = 0;
+    this.#bandMap = /* @__PURE__ */ new Map();
+    this.#requestsList = [];
+    this.#requestsSet = /* @__PURE__ */ new Set();
+    this.#loadEvents = [];
+    this.#domContentLoadedEvents = [];
     this.resetCanvas();
   }
   scheduleUpdate() {
@@ -8518,16 +8404,16 @@ var NetworkOverview = class extends PerfUI2.TimelineOverviewPane.TimelineOvervie
   update() {
     const calculator = this.calculator();
     const newBoundary = new NetworkTimeCalculator.NetworkTimeBoundary(calculator.minimumBoundary(), calculator.maximumBoundary());
-    if (!this.lastBoundary || !newBoundary.equals(this.lastBoundary)) {
+    if (!this.#lastBoundary || !newBoundary.equals(this.#lastBoundary)) {
       const span = calculator.boundarySpan();
-      while (this.span < span) {
-        this.span *= 1.25;
+      while (this.#span < span) {
+        this.#span *= 1.25;
       }
       calculator.setBounds(
         calculator.minimumBoundary(),
-        Trace.Types.Timing.Milli(calculator.minimumBoundary() + this.span)
+        Trace.Types.Timing.Milli(calculator.minimumBoundary() + this.#span)
       );
-      this.lastBoundary = new NetworkTimeCalculator.NetworkTimeBoundary(calculator.minimumBoundary(), calculator.maximumBoundary());
+      this.#lastBoundary = new NetworkTimeCalculator.NetworkTimeBoundary(calculator.minimumBoundary(), calculator.maximumBoundary());
     }
     const context = this.context();
     const linesByType = /* @__PURE__ */ new Map();
@@ -8563,12 +8449,12 @@ var NetworkOverview = class extends PerfUI2.TimelineOverviewPane.TimelineOvervie
       }
       lines.push(y, start, end);
     }
-    const requests = this.requestsList;
+    const requests = this.#requestsList;
     const n = requests.length;
     for (let i = 0; i < n; ++i) {
       const request = requests[i];
-      const band = this.bandId(request.connectionId);
-      const y = band === -1 ? 0 : band % this.numBands + 1;
+      const band = this.#bandId(request.connectionId);
+      const y = band === -1 ? 0 : band % this.#numBands + 1;
       const timeRanges = NetworkTimeCalculator.calculateRequestTimeRanges(request, this.calculator().minimumBoundary());
       for (let j = 0; j < timeRanges.length; ++j) {
         const type = timeRanges[j].name;
@@ -8597,12 +8483,12 @@ var NetworkOverview = class extends PerfUI2.TimelineOverviewPane.TimelineOvervie
     drawLines(NetworkTimeCalculator.RequestTimeRangeNames.WAITING);
     drawLines(NetworkTimeCalculator.RequestTimeRangeNames.RECEIVING);
     drawLines(NetworkTimeCalculator.RequestTimeRangeNames.RECEIVING_PUSH);
-    if (this.highlightedRequest) {
+    if (this.#highlightedRequest) {
       const size = 5;
       const borderSize = 2;
-      const request = this.highlightedRequest;
-      const band = this.bandId(request.connectionId);
-      const y = (band === -1 ? 0 : band % this.numBands + 1) * BAND_HEIGHT + paddingTop;
+      const request = this.#highlightedRequest;
+      const band = this.#bandId(request.connectionId);
+      const y = (band === -1 ? 0 : band % this.#numBands + 1) * BAND_HEIGHT + paddingTop;
       const timeRanges = NetworkTimeCalculator.calculateRequestTimeRanges(request, this.calculator().minimumBoundary());
       context.fillStyle = ThemeSupport.ThemeSupport.instance().getComputedValue("--sys-color-tonal-container");
       const start = Trace.Types.Timing.Milli(timeRanges[0].start * 1e3);
@@ -8631,8 +8517,8 @@ var NetworkOverview = class extends PerfUI2.TimelineOverviewPane.TimelineOvervie
     context.lineWidth = 1;
     context.beginPath();
     context.strokeStyle = ThemeSupport.ThemeSupport.instance().getComputedValue(NetworkLogView.getDCLEventColor());
-    for (let i = this.domContentLoadedEvents.length - 1; i >= 0; --i) {
-      const position = calculator.computePosition(Trace.Types.Timing.Milli(this.domContentLoadedEvents[i]));
+    for (let i = this.#domContentLoadedEvents.length - 1; i >= 0; --i) {
+      const position = calculator.computePosition(Trace.Types.Timing.Milli(this.#domContentLoadedEvents[i]));
       const x = Math.round(position) + 0.5;
       context.moveTo(x, 0);
       context.lineTo(x, height);
@@ -8640,18 +8526,18 @@ var NetworkOverview = class extends PerfUI2.TimelineOverviewPane.TimelineOvervie
     context.stroke();
     context.beginPath();
     context.strokeStyle = ThemeSupport.ThemeSupport.instance().getComputedValue(NetworkLogView.getLoadEventColor());
-    for (let i = this.loadEvents.length - 1; i >= 0; --i) {
-      const position = calculator.computePosition(Trace.Types.Timing.Milli(this.loadEvents[i]));
+    for (let i = this.#loadEvents.length - 1; i >= 0; --i) {
+      const position = calculator.computePosition(Trace.Types.Timing.Milli(this.#loadEvents[i]));
       const x = Math.round(position) + 0.5;
       context.moveTo(x, 0);
       context.lineTo(x, height);
     }
     context.stroke();
-    if (this.selectedFilmStripTime !== -1) {
+    if (this.#selectedFilmStripTime !== -1) {
       context.lineWidth = 2;
       context.beginPath();
       context.strokeStyle = ThemeSupport.ThemeSupport.instance().getComputedValue("--network-frame-divider-color");
-      const timeInMilliseconds = Trace.Types.Timing.Milli(this.selectedFilmStripTime);
+      const timeInMilliseconds = Trace.Types.Timing.Milli(this.#selectedFilmStripTime);
       const x = Math.round(calculator.computePosition(timeInMilliseconds));
       context.moveTo(x, 0);
       context.lineTo(x, height);
@@ -9657,81 +9543,81 @@ var DEFAULT_VIEW9 = (input, output, target) => {
 var NetworkWaterfallColumn = class _NetworkWaterfallColumn extends UI11.Widget.VBox {
   #view;
   #viewOutput = {};
-  canvas;
-  canvasPosition;
-  leftPadding;
-  fontSize;
-  rightPadding;
-  scrollTop;
-  headerHeight;
-  calculator;
-  rowHeight;
-  offsetWidth;
-  offsetHeight;
-  startTime;
-  endTime;
-  popoverHelper;
-  nodes;
-  hoveredNode;
-  eventDividers;
-  styleForTimeRangeName;
-  styleForWaitingResourceType;
-  styleForDownloadingResourceType;
-  wiskerStyle;
-  hoverDetailsStyle;
-  pathForStyle;
-  textLayers;
+  #canvas;
+  #canvasPosition;
+  #leftPadding;
+  #fontSize;
+  #rightPadding;
+  #scrollTop;
+  #headerHeight;
+  #calculator;
+  #rowHeight;
+  #offsetWidth;
+  #offsetHeight;
+  #startTime;
+  #endTime;
+  #popoverHelper;
+  #nodes;
+  #hoveredNode;
+  #eventDividers;
+  #styleForTimeRangeName;
+  #styleForWaitingResourceType;
+  #styleForDownloadingResourceType;
+  #wiskerStyle;
+  #hoverDetailsStyle;
+  #pathForStyle;
+  #textLayers;
   constructor(calculator, view = DEFAULT_VIEW9) {
     super();
     this.#view = view;
-    this.leftPadding = 5;
-    this.fontSize = 10;
-    this.rightPadding = 0;
-    this.scrollTop = 0;
-    this.headerHeight = 0;
-    this.calculator = calculator;
-    this.rowHeight = 0;
-    this.offsetWidth = 0;
-    this.offsetHeight = 0;
-    this.startTime = this.calculator.minimumBoundary();
-    this.endTime = this.calculator.maximumBoundary();
-    this.popoverHelper = new UI11.PopoverHelper.PopoverHelper(this.element, this.getPopoverRequest.bind(this), "network.timing");
-    this.popoverHelper.setTimeout(300, 300);
-    this.nodes = [];
-    this.hoveredNode = null;
-    this.eventDividers = /* @__PURE__ */ new Map();
-    this.styleForTimeRangeName = _NetworkWaterfallColumn.buildRequestTimeRangeStyle();
-    const resourceStyleTuple = _NetworkWaterfallColumn.buildResourceTypeStyle();
-    this.styleForWaitingResourceType = resourceStyleTuple[0];
-    this.styleForDownloadingResourceType = resourceStyleTuple[1];
+    this.#leftPadding = 5;
+    this.#fontSize = 10;
+    this.#rightPadding = 0;
+    this.#scrollTop = 0;
+    this.#headerHeight = 0;
+    this.#calculator = calculator;
+    this.#rowHeight = 0;
+    this.#offsetWidth = 0;
+    this.#offsetHeight = 0;
+    this.#startTime = this.#calculator.minimumBoundary();
+    this.#endTime = this.#calculator.maximumBoundary();
+    this.#popoverHelper = new UI11.PopoverHelper.PopoverHelper(this.element, this.#getPopoverRequest.bind(this), "network.timing");
+    this.#popoverHelper.setTimeout(300, 300);
+    this.#nodes = [];
+    this.#hoveredNode = null;
+    this.#eventDividers = /* @__PURE__ */ new Map();
+    this.#styleForTimeRangeName = _NetworkWaterfallColumn.buildRequestTimeRangeStyle();
+    const resourceStyleTuple = _NetworkWaterfallColumn.#buildResourceTypeStyle();
+    this.#styleForWaitingResourceType = resourceStyleTuple[0];
+    this.#styleForDownloadingResourceType = resourceStyleTuple[1];
     const baseLineColor = ThemeSupport3.ThemeSupport.instance().getComputedValue("--sys-color-state-disabled");
-    this.wiskerStyle = { borderColor: baseLineColor, lineWidth: 1 };
-    this.hoverDetailsStyle = {
+    this.#wiskerStyle = { borderColor: baseLineColor, lineWidth: 1 };
+    this.#hoverDetailsStyle = {
       fillStyle: baseLineColor,
       lineWidth: 1,
       borderColor: baseLineColor
     };
-    this.pathForStyle = /* @__PURE__ */ new Map();
-    this.textLayers = [];
+    this.#pathForStyle = /* @__PURE__ */ new Map();
+    this.#textLayers = [];
     this.performUpdate();
-    this.canvasPosition = this.canvas?.getBoundingClientRect() ?? new DOMRect();
+    this.#canvasPosition = this.#canvas?.getBoundingClientRect() ?? new DOMRect();
   }
   performUpdate() {
     this.#view(
       {
-        width: this.offsetWidth,
-        height: this.offsetHeight,
+        width: this.#offsetWidth,
+        height: this.#offsetHeight,
         pixelRatio: window.devicePixelRatio,
-        onMouseMove: (offsetY, shiftKey) => this.setHoveredNode(this.getNodeFromPoint(offsetY), shiftKey),
-        onMouseLeave: () => this.setHoveredNode(null, false),
-        onClick: (offsetY) => this.setSelectedNode(this.getNodeFromPoint(offsetY))
+        onMouseMove: (offsetY, shiftKey) => this.#setHoveredNode(this.getNodeFromPoint(offsetY), shiftKey),
+        onMouseLeave: () => this.#setHoveredNode(null, false),
+        onClick: (offsetY) => this.#setSelectedNode(this.getNodeFromPoint(offsetY))
       },
       this.#viewOutput,
       this.contentElement
     );
     if (this.#viewOutput.canvas) {
-      this.canvas = this.#viewOutput.canvas;
-      this.setDefaultFocusedElement(this.canvas);
+      this.#canvas = this.#viewOutput.canvas;
+      this.setDefaultFocusedElement(this.#canvas);
     }
   }
   static buildRequestTimeRangeStyle() {
@@ -9785,7 +9671,7 @@ var NetworkWaterfallColumn = class _NetworkWaterfallColumn extends UI11.Widget.V
     });
     return styleMap2;
   }
-  static buildResourceTypeStyle() {
+  static #buildResourceTypeStyle() {
     const baseResourceTypeColors = /* @__PURE__ */ new Map([
       ["document", "hsl(215, 100%, 80%)"],
       ["font", "hsl(8, 100%, 80%)"],
@@ -9828,43 +9714,43 @@ var NetworkWaterfallColumn = class _NetworkWaterfallColumn extends UI11.Widget.V
       return new Common10.Color.HSL(parsedColor.h, parsedColor.s, l, parsedColor.alpha).asString();
     }
   }
-  resetPaths() {
-    this.pathForStyle.clear();
-    this.pathForStyle.set(this.wiskerStyle, new Path2D());
-    this.styleForTimeRangeName.forEach((style) => this.pathForStyle.set(style, new Path2D()));
-    this.styleForWaitingResourceType.forEach((style) => this.pathForStyle.set(style, new Path2D()));
-    this.styleForDownloadingResourceType.forEach((style) => this.pathForStyle.set(style, new Path2D()));
-    this.pathForStyle.set(this.hoverDetailsStyle, new Path2D());
+  #resetPaths() {
+    this.#pathForStyle.clear();
+    this.#pathForStyle.set(this.#wiskerStyle, new Path2D());
+    this.#styleForTimeRangeName.forEach((style) => this.#pathForStyle.set(style, new Path2D()));
+    this.#styleForWaitingResourceType.forEach((style) => this.#pathForStyle.set(style, new Path2D()));
+    this.#styleForDownloadingResourceType.forEach((style) => this.#pathForStyle.set(style, new Path2D()));
+    this.#pathForStyle.set(this.#hoverDetailsStyle, new Path2D());
   }
   willHide() {
-    this.popoverHelper.hidePopover();
+    this.#popoverHelper.hidePopover();
     super.willHide();
   }
   wasShown() {
     super.wasShown();
     this.update();
   }
-  getPopoverRequest(event) {
+  #getPopoverRequest(event) {
     if (event instanceof KeyboardEvent) {
       return null;
     }
-    if (!this.hoveredNode) {
+    if (!this.#hoveredNode) {
       return null;
     }
-    const request = this.hoveredNode.request();
+    const request = this.#hoveredNode.request();
     if (!request) {
       return null;
     }
-    const useTimingBars = !Common10.Settings.Settings.instance().resolve(Settings7.NetworkSettings.colorCodeResourceTypesSettingDescriptor).get() && !this.calculator.startAtZero;
+    const useTimingBars = !Common10.Settings.Settings.instance().resolve(Settings7.NetworkSettings.colorCodeResourceTypesSettingDescriptor).get() && !this.#calculator.startAtZero;
     let range;
     let start;
     let end;
     if (useTimingBars) {
       range = NetworkTimeCalculator3.calculateRequestTimeRanges(request, 0).find((data) => data.name === NetworkTimeCalculator3.RequestTimeRangeNames.TOTAL);
-      start = this.timeToPosition(range.start);
-      end = this.timeToPosition(range.end);
+      start = this.#timeToPosition(range.start);
+      end = this.#timeToPosition(range.end);
     } else {
-      range = this.getSimplifiedBarRange(request, 0);
+      range = this.#getSimplifiedBarRange(request, 0);
       start = range.start;
       end = range.end;
     }
@@ -9873,13 +9759,13 @@ var NetworkWaterfallColumn = class _NetworkWaterfallColumn extends UI11.Widget.V
       start = start + halfWidth - 25;
       end = end - halfWidth + 25;
     }
-    if (event.clientX < this.canvasPosition.left + start || event.clientX > this.canvasPosition.left + end) {
+    if (event.clientX < this.#canvasPosition.left + start || event.clientX > this.#canvasPosition.left + end) {
       return null;
     }
-    const rowIndex = this.nodes.findIndex((node) => node.hovered());
-    const barHeight = this.getBarHeight(range.name);
-    const y = this.headerHeight + (this.rowHeight * rowIndex - this.scrollTop) + (this.rowHeight - barHeight) / 2;
-    if (event.clientY < this.canvasPosition.top + y || event.clientY > this.canvasPosition.top + y + barHeight) {
+    const rowIndex = this.#nodes.findIndex((node) => node.hovered());
+    const barHeight = this.#getBarHeight(range.name);
+    const y = this.#headerHeight + (this.#rowHeight * rowIndex - this.#scrollTop) + (this.#rowHeight - barHeight) / 2;
+    if (event.clientY < this.#canvasPosition.top + y || event.clientY > this.#canvasPosition.top + y + barHeight) {
       return null;
     }
     const anchorBox = this.element.boxInWindow();
@@ -9890,23 +9776,23 @@ var NetworkWaterfallColumn = class _NetworkWaterfallColumn extends UI11.Widget.V
     return {
       box: anchorBox,
       show: async (popover) => {
-        const content = RequestTimingView.create(request, this.calculator);
+        const content = RequestTimingView.create(request, this.#calculator);
         await content.updateComplete;
         content.show(popover.contentElement);
         return true;
       }
     };
   }
-  setHoveredNode(node, highlightInitiatorChain) {
-    if (this.hoveredNode) {
-      this.hoveredNode.setHovered(false, false);
+  #setHoveredNode(node, highlightInitiatorChain) {
+    if (this.#hoveredNode) {
+      this.#hoveredNode.setHovered(false, false);
     }
-    this.hoveredNode = node;
-    if (this.hoveredNode) {
-      this.hoveredNode.setHovered(true, highlightInitiatorChain);
+    this.#hoveredNode = node;
+    if (this.#hoveredNode) {
+      this.#hoveredNode.setHovered(true, highlightInitiatorChain);
     }
   }
-  setSelectedNode(node) {
+  #setSelectedNode(node) {
     if (node?.dataGrid) {
       node.select();
       node.dataGrid.element.focus();
@@ -9915,83 +9801,83 @@ var NetworkWaterfallColumn = class _NetworkWaterfallColumn extends UI11.Widget.V
     return false;
   }
   setRowHeight(height) {
-    this.rowHeight = height;
+    this.#rowHeight = height;
   }
   setHeaderHeight(height) {
-    this.headerHeight = height;
+    this.#headerHeight = height;
   }
   setRightPadding(padding) {
-    this.rightPadding = padding;
-    this.calculateCanvasSize();
+    this.#rightPadding = padding;
+    this.#calculateCanvasSize();
   }
   setCalculator(calculator) {
-    this.calculator = calculator;
+    this.#calculator = calculator;
   }
   getNodeFromPoint(y) {
-    if (y <= this.headerHeight) {
+    if (y <= this.#headerHeight) {
       return null;
     }
-    return this.nodes[Math.floor((this.scrollTop + y - this.headerHeight) / this.rowHeight)];
+    return this.#nodes[Math.floor((this.#scrollTop + y - this.#headerHeight) / this.#rowHeight)];
   }
   scheduleDraw() {
     void RenderCoordinator2.write("NetworkWaterfallColumn.render", () => this.update());
   }
   update(scrollTop, eventDividers, nodes) {
-    if (scrollTop !== void 0 && this.scrollTop !== scrollTop) {
-      this.popoverHelper.hidePopover();
-      this.scrollTop = scrollTop;
+    if (scrollTop !== void 0 && this.#scrollTop !== scrollTop) {
+      this.#popoverHelper.hidePopover();
+      this.#scrollTop = scrollTop;
     }
     if (nodes) {
-      this.nodes = nodes;
-      this.calculateCanvasSize();
+      this.#nodes = nodes;
+      this.#calculateCanvasSize();
     }
     if (eventDividers !== void 0) {
-      this.eventDividers = eventDividers;
+      this.#eventDividers = eventDividers;
     }
-    this.startTime = this.calculator.minimumBoundary();
-    this.endTime = this.calculator.maximumBoundary();
+    this.#startTime = this.#calculator.minimumBoundary();
+    this.#endTime = this.#calculator.maximumBoundary();
     this.performUpdate();
-    this.resetPaths();
-    this.textLayers = [];
-    this.draw();
+    this.#resetPaths();
+    this.#textLayers = [];
+    this.#draw();
   }
   onResize() {
     super.onResize();
-    this.calculateCanvasSize();
+    this.#calculateCanvasSize();
     this.scheduleDraw();
   }
-  calculateCanvasSize() {
-    this.offsetWidth = this.contentElement.offsetWidth - this.rightPadding;
-    this.offsetHeight = this.contentElement.offsetHeight;
-    this.calculator.setDisplayWidth(this.offsetWidth);
-    this.canvasPosition = this.canvas?.getBoundingClientRect() ?? new DOMRect();
+  #calculateCanvasSize() {
+    this.#offsetWidth = this.contentElement.offsetWidth - this.#rightPadding;
+    this.#offsetHeight = this.contentElement.offsetHeight;
+    this.#calculator.setDisplayWidth(this.#offsetWidth);
+    this.#canvasPosition = this.#canvas?.getBoundingClientRect() ?? new DOMRect();
   }
-  timeToPosition(time) {
-    const availableWidth = this.offsetWidth - this.leftPadding;
-    const timeToPixel = availableWidth / (this.endTime - this.startTime);
-    return Math.floor(this.leftPadding + (time - this.startTime) * timeToPixel);
+  #timeToPosition(time) {
+    const availableWidth = this.#offsetWidth - this.#leftPadding;
+    const timeToPixel = availableWidth / (this.#endTime - this.#startTime);
+    return Math.floor(this.#leftPadding + (time - this.#startTime) * timeToPixel);
   }
   didDrawForTest() {
   }
-  draw() {
-    const useTimingBars = !Common10.Settings.Settings.instance().resolve(Settings7.NetworkSettings.colorCodeResourceTypesSettingDescriptor).get() && !this.calculator.startAtZero;
-    const nodes = this.nodes;
-    const context = this.canvas.getContext("2d");
+  #draw() {
+    const useTimingBars = !Common10.Settings.Settings.instance().resolve(Settings7.NetworkSettings.colorCodeResourceTypesSettingDescriptor).get() && !this.#calculator.startAtZero;
+    const nodes = this.#nodes;
+    const context = this.#canvas.getContext("2d");
     if (!context) {
       return;
     }
     context.reset();
     context.save();
     context.scale(window.devicePixelRatio, window.devicePixelRatio);
-    context.translate(0, this.headerHeight);
-    context.rect(0, 0, this.offsetWidth, this.offsetHeight);
+    context.translate(0, this.#headerHeight);
+    context.rect(0, 0, this.#offsetWidth, this.#offsetHeight);
     context.clip();
-    const firstRequestIndex = Math.floor(this.scrollTop / this.rowHeight);
-    const lastRequestIndex = Math.min(nodes.length, firstRequestIndex + Math.ceil(this.offsetHeight / this.rowHeight));
+    const firstRequestIndex = Math.floor(this.#scrollTop / this.#rowHeight);
+    const lastRequestIndex = Math.min(nodes.length, firstRequestIndex + Math.ceil(this.#offsetHeight / this.#rowHeight));
     for (let i = firstRequestIndex; i < lastRequestIndex; i++) {
-      const rowOffset = this.rowHeight * i;
+      const rowOffset = this.#rowHeight * i;
       const node = nodes[i];
-      this.decorateRow(context, node, rowOffset - this.scrollTop);
+      this.#decorateRow(context, node, rowOffset - this.#scrollTop);
       let drawNodes = [];
       if (node.hasChildren() && !node.expanded) {
         drawNodes = node.flatChildren();
@@ -9999,41 +9885,41 @@ var NetworkWaterfallColumn = class _NetworkWaterfallColumn extends UI11.Widget.V
       drawNodes.push(node);
       for (const drawNode of drawNodes) {
         if (useTimingBars) {
-          this.buildTimingBarLayers(drawNode, rowOffset - this.scrollTop);
+          this.#buildTimingBarLayers(drawNode, rowOffset - this.#scrollTop);
         } else {
-          this.buildSimplifiedBarLayers(context, drawNode, rowOffset - this.scrollTop);
+          this.#buildSimplifiedBarLayers(context, drawNode, rowOffset - this.#scrollTop);
         }
       }
     }
-    this.drawLayers(context, useTimingBars);
+    this.#drawLayers(context, useTimingBars);
     context.save();
     context.fillStyle = ThemeSupport3.ThemeSupport.instance().getComputedValue("--sys-color-state-disabled");
-    for (const textData of this.textLayers) {
+    for (const textData of this.#textLayers) {
       context.fillText(textData.text, textData.x, textData.y);
     }
     context.restore();
-    this.drawEventDividers(context);
+    this.#drawEventDividers(context);
     context.restore();
     const freeZoneAtLeft = 75;
     const freeZoneAtRight = 18;
-    const dividersData = PerfUI3.TimelineGrid.TimelineGrid.calculateGridOffsets(this.calculator);
+    const dividersData = PerfUI3.TimelineGrid.TimelineGrid.calculateGridOffsets(this.#calculator);
     PerfUI3.TimelineGrid.TimelineGrid.drawCanvasGrid(context, dividersData);
     PerfUI3.TimelineGrid.TimelineGrid.drawCanvasHeaders(
       context,
       dividersData,
-      (time) => this.calculator.formatValue(time, dividersData.precision),
-      this.fontSize,
-      this.headerHeight,
+      (time) => this.#calculator.formatValue(time, dividersData.precision),
+      this.#fontSize,
+      this.#headerHeight,
       freeZoneAtLeft
     );
     context.save();
     context.scale(window.devicePixelRatio, window.devicePixelRatio);
-    context.clearRect(this.offsetWidth - freeZoneAtRight, 0, freeZoneAtRight, this.headerHeight);
+    context.clearRect(this.#offsetWidth - freeZoneAtRight, 0, freeZoneAtRight, this.#headerHeight);
     context.restore();
     this.didDrawForTest();
   }
-  drawLayers(context, useTimingBars) {
-    for (const entry of this.pathForStyle) {
+  #drawLayers(context, useTimingBars) {
+    for (const entry of this.#pathForStyle) {
       const style = entry[0];
       const path = entry[1];
       context.save();
@@ -10052,22 +9938,22 @@ var NetworkWaterfallColumn = class _NetworkWaterfallColumn extends UI11.Widget.V
       context.restore();
     }
   }
-  drawEventDividers(context) {
+  #drawEventDividers(context) {
     context.save();
     context.lineWidth = 1;
-    for (const color of this.eventDividers.keys()) {
+    for (const color of this.#eventDividers.keys()) {
       context.strokeStyle = color;
-      for (const time of this.eventDividers.get(color) || []) {
+      for (const time of this.#eventDividers.get(color) || []) {
         context.beginPath();
-        const x = this.timeToPosition(time);
+        const x = this.#timeToPosition(time);
         context.moveTo(x, 0);
-        context.lineTo(x, this.offsetHeight);
+        context.lineTo(x, this.#offsetHeight);
       }
       context.stroke();
     }
     context.restore();
   }
-  getBarHeight(type) {
+  #getBarHeight(type) {
     switch (type) {
       case NetworkTimeCalculator3.RequestTimeRangeNames.CONNECTING:
       case NetworkTimeCalculator3.RequestTimeRangeNames.SSL:
@@ -10082,46 +9968,46 @@ var NetworkWaterfallColumn = class _NetworkWaterfallColumn extends UI11.Widget.V
     }
   }
   // Used when `network-color-code-resource-types` is true
-  getSimplifiedBarRange(request, borderOffset) {
-    const drawWidth = this.offsetWidth - this.leftPadding;
-    const percentages = this.calculator.computeBarGraphPercentages(request);
+  #getSimplifiedBarRange(request, borderOffset) {
+    const drawWidth = this.#offsetWidth - this.#leftPadding;
+    const percentages = this.#calculator.computeBarGraphPercentages(request);
     return {
-      start: this.leftPadding + Math.floor(percentages.start / 100 * drawWidth) + borderOffset,
-      mid: this.leftPadding + Math.floor(percentages.middle / 100 * drawWidth) + borderOffset,
-      end: this.leftPadding + Math.floor(percentages.end / 100 * drawWidth) + borderOffset
+      start: this.#leftPadding + Math.floor(percentages.start / 100 * drawWidth) + borderOffset,
+      mid: this.#leftPadding + Math.floor(percentages.middle / 100 * drawWidth) + borderOffset,
+      end: this.#leftPadding + Math.floor(percentages.end / 100 * drawWidth) + borderOffset
     };
   }
   // Used when `network-color-code-resource-types` is true
-  buildSimplifiedBarLayers(context, node, y) {
+  #buildSimplifiedBarLayers(context, node, y) {
     const request = node.request();
     if (!request) {
       return;
     }
     const borderWidth = 1;
     const borderOffset = borderWidth % 2 === 0 ? 0 : 0.5;
-    const ranges = this.getSimplifiedBarRange(request, borderOffset);
-    const height = this.getBarHeight();
-    y += Math.floor(this.rowHeight / 2 - height / 2 + borderWidth) - borderWidth / 2;
-    const waitingStyle = this.styleForWaitingResourceType.get(request.resourceType());
-    const waitingPath = this.pathForStyle.get(waitingStyle);
+    const ranges = this.#getSimplifiedBarRange(request, borderOffset);
+    const height = this.#getBarHeight();
+    y += Math.floor(this.#rowHeight / 2 - height / 2 + borderWidth) - borderWidth / 2;
+    const waitingStyle = this.#styleForWaitingResourceType.get(request.resourceType());
+    const waitingPath = this.#pathForStyle.get(waitingStyle);
     waitingPath.rect(ranges.start, y, ranges.mid - ranges.start, height - borderWidth);
     const barWidth = Math.max(2, ranges.end - ranges.mid);
-    const downloadingStyle = this.styleForDownloadingResourceType.get(request.resourceType());
-    const downloadingPath = this.pathForStyle.get(downloadingStyle);
+    const downloadingStyle = this.#styleForDownloadingResourceType.get(request.resourceType());
+    const downloadingPath = this.#pathForStyle.get(downloadingStyle);
     downloadingPath.rect(ranges.mid, y, barWidth, height - borderWidth);
     let labels = null;
     if (node.hovered()) {
-      labels = this.calculator.computeBarGraphLabels(request);
+      labels = this.#calculator.computeBarGraphLabels(request);
       const barDotLineLength = 10;
       const leftLabelWidth = context.measureText(labels.left).width;
       const rightLabelWidth = context.measureText(labels.right).width;
-      const hoverLinePath = this.pathForStyle.get(this.hoverDetailsStyle);
+      const hoverLinePath = this.#pathForStyle.get(this.#hoverDetailsStyle);
       if (leftLabelWidth < ranges.mid - ranges.start) {
         const midBarX = ranges.start + (ranges.mid - ranges.start - leftLabelWidth) / 2;
-        this.textLayers.push({ text: labels.left, x: midBarX, y: y + this.fontSize });
-      } else if (barDotLineLength + leftLabelWidth + this.leftPadding < ranges.start) {
-        this.textLayers.push(
-          { text: labels.left, x: ranges.start - leftLabelWidth - barDotLineLength - 1, y: y + this.fontSize }
+        this.#textLayers.push({ text: labels.left, x: midBarX, y: y + this.#fontSize });
+      } else if (barDotLineLength + leftLabelWidth + this.#leftPadding < ranges.start) {
+        this.#textLayers.push(
+          { text: labels.left, x: ranges.start - leftLabelWidth - barDotLineLength - 1, y: y + this.#fontSize }
         );
         hoverLinePath.moveTo(ranges.start - barDotLineLength, y + Math.floor(height / 2));
         hoverLinePath.arc(ranges.start, y + Math.floor(height / 2), 2, 0, 2 * Math.PI);
@@ -10131,24 +10017,24 @@ var NetworkWaterfallColumn = class _NetworkWaterfallColumn extends UI11.Widget.V
       const endX = ranges.mid + barWidth + borderOffset;
       if (rightLabelWidth < endX - ranges.mid) {
         const midBarX = ranges.mid + (endX - ranges.mid - rightLabelWidth) / 2;
-        this.textLayers.push({ text: labels.right, x: midBarX, y: y + this.fontSize });
-      } else if (endX + barDotLineLength + rightLabelWidth < this.offsetWidth - this.leftPadding) {
-        this.textLayers.push({ text: labels.right, x: endX + barDotLineLength + 1, y: y + this.fontSize });
+        this.#textLayers.push({ text: labels.right, x: midBarX, y: y + this.#fontSize });
+      } else if (endX + barDotLineLength + rightLabelWidth < this.#offsetWidth - this.#leftPadding) {
+        this.#textLayers.push({ text: labels.right, x: endX + barDotLineLength + 1, y: y + this.#fontSize });
         hoverLinePath.moveTo(endX, y + Math.floor(height / 2));
         hoverLinePath.arc(endX, y + Math.floor(height / 2), 2, 0, 2 * Math.PI);
         hoverLinePath.moveTo(endX, y + Math.floor(height / 2));
         hoverLinePath.lineTo(endX + barDotLineLength, y + Math.floor(height / 2));
       }
     }
-    if (!this.calculator.startAtZero) {
+    if (!this.#calculator.startAtZero) {
       const queueingRange = NetworkTimeCalculator3.calculateRequestTimeRanges(request, 0).find((data) => data.name === NetworkTimeCalculator3.RequestTimeRangeNames.TOTAL);
       const leftLabelWidth = labels ? context.measureText(labels.left).width : 0;
       const leftTextPlacedInBar = leftLabelWidth < ranges.mid - ranges.start;
       const wiskerTextPadding = 13;
       const textOffset = labels && !leftTextPlacedInBar ? leftLabelWidth + wiskerTextPadding : 0;
-      const queueingStart = this.timeToPosition(queueingRange.start);
+      const queueingStart = this.#timeToPosition(queueingRange.start);
       if (ranges.start - textOffset > queueingStart) {
-        const wiskerPath = this.pathForStyle.get(this.wiskerStyle);
+        const wiskerPath = this.#pathForStyle.get(this.#wiskerStyle);
         wiskerPath.moveTo(queueingStart, y + Math.floor(height / 2));
         wiskerPath.lineTo(ranges.start - textOffset, y + Math.floor(height / 2));
         const wiskerHeight = height / 2;
@@ -10157,7 +10043,7 @@ var NetworkWaterfallColumn = class _NetworkWaterfallColumn extends UI11.Widget.V
       }
     }
   }
-  buildTimingBarLayers(node, y) {
+  #buildTimingBarLayers(node, y) {
     const request = node.request();
     if (!request) {
       return;
@@ -10168,29 +10054,29 @@ var NetworkWaterfallColumn = class _NetworkWaterfallColumn extends UI11.Widget.V
       if (range.name === NetworkTimeCalculator3.RequestTimeRangeNames.TOTAL || range.name === NetworkTimeCalculator3.RequestTimeRangeNames.SENDING || range.end - range.start === 0) {
         continue;
       }
-      const style = this.styleForTimeRangeName.get(range.name);
+      const style = this.#styleForTimeRangeName.get(range.name);
       if (!style) {
         continue;
       }
-      const path = this.pathForStyle.get(style);
+      const path = this.#pathForStyle.get(style);
       if (!path) {
         continue;
       }
       const lineWidth = style.lineWidth || 0;
-      const height = this.getBarHeight(range.name);
-      const middleBarY = y + Math.floor(this.rowHeight / 2 - height / 2) + lineWidth / 2;
-      const start = this.timeToPosition(range.start);
-      const end = this.timeToPosition(range.end);
+      const height = this.#getBarHeight(range.name);
+      const middleBarY = y + Math.floor(this.#rowHeight / 2 - height / 2) + lineWidth / 2;
+      const start = this.#timeToPosition(range.start);
+      const end = this.#timeToPosition(range.end);
       path.rect(start + index * BAR_SPACING, middleBarY, end - start, height - lineWidth);
       index++;
     }
   }
-  decorateRow(context, node, y) {
+  #decorateRow(context, node, y) {
     const nodeBgColorId = node.backgroundColor();
     context.save();
     context.beginPath();
     context.fillStyle = ThemeSupport3.ThemeSupport.instance().getComputedValue(nodeBgColorId);
-    context.rect(0, y, this.offsetWidth, this.rowHeight);
+    context.rect(0, y, this.#offsetWidth, this.#rowHeight);
     context.fill();
     context.restore();
   }
@@ -10753,8 +10639,8 @@ var NetworkLogViewColumns = class _NetworkLogViewColumns {
     this.#dataGrid.setHeaderContextMenuCallback(this.#headerContextMenu.bind(this));
     this.activeWaterfallSortId = "startTime" /* StartTime */;
     this.#dataGrid.markColumnAsSortedBy(INITIAL_SORT_COLUMN, DataGrid2.DataGrid.Order.Ascending);
-    const widget10 = this.#dataGrid.asWidget();
-    widget10.setMinimumSize(150, 0);
+    const widget11 = this.#dataGrid.asWidget();
+    widget11.setMinimumSize(150, 0);
   }
   setupWaterfall() {
     this.waterfallColumn = new NetworkWaterfallColumn(this.networkLogView.calculator());
@@ -12044,20 +11930,21 @@ var UIStrings13 = {
    */
   resendableCopyOfRequest: "Resendable copy of {PH1} request to {PH2}",
   /**
-   * @description Comment added before a generated fetch command, indicating which execution
-   * context the original request was sent from.
+   * @description Text of comment added before a generated fetch command, indicating which
+   * executioncontext the original request was sent from.
    * @example {top} PH1
    */
-  originallyCalledFromContext: "// Originally called from {PH1} context",
+  originallyCalledFromContext: "Originally called from {PH1} context",
   /**
-   * @description Comment added before a generated fetch command, advising the user to select
-   * the execution context in the Console toolbar to resend from the same context.
+   * @description Text of comment added before a generated fetch command, advising the user
+   * to select the execution context in the Console toolbar to resend from the same context.
    */
-  selectExecutionContextInConsole: "// To resend from the same execution context, select it in the Console\u2019s toolbar",
+  selectExecutionContextInConsole: "To resend from the same execution context, select it in the Console\u2019s toolbar",
   /**
-   * @description Comment added after a generated fetch command, inviting the user to edit before resending.
+   * @description Text of comment added after a generated fetch command, inviting the user
+   * to edit before resending.
    */
-  editAndEnterToResend: "// Make any edits, then ENTER to resend",
+  editAndEnterToResend: "Make any edits, then ENTER to resend",
   /**
    * @description Text in Network Log View of the Network panel
    */
@@ -12238,7 +12125,7 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
   #networkOnlyThirdPartySetting;
   #networkResourceTypeFiltersSetting;
   #networkShowOptionsToGenerateHarWithSensitiveData;
-  #progressBarContainer;
+  #createProgressIndicator;
   #networkLogLargeRowsSetting;
   #rowHeight;
   #timeCalculator;
@@ -12284,11 +12171,12 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
   // Accessed in web_tests / legacy_test_runner.
   // eslint-disable-next-line @devtools/prefer-private-class-members
   dataGrid;
-  #filterBar;
+  #filterBar = null;
   #textFilterSetting;
   #networkRequestToNode;
-  constructor(filterBar, progressBarContainer, networkLogLargeRowsSetting, view = DEFAULT_VIEW11) {
-    super();
+  #compactMode;
+  constructor(filterBarOrElement, createProgressIndicator, networkLogLargeRowsSetting, view = DEFAULT_VIEW11) {
+    super(filterBarOrElement instanceof HTMLElement ? filterBarOrElement : void 0);
     this.#view = view;
     this.setMinimumSize(50, 64);
     this.#networkRequestToNode = /* @__PURE__ */ new WeakMap();
@@ -12302,8 +12190,8 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
     this.#networkShowOptionsToGenerateHarWithSensitiveData = Common12.Settings.Settings.instance().resolve(
       Settings10.NetworkSettings.showOptionsToGenerateHarWithSensitiveDataSettingDescriptor
     );
-    this.#progressBarContainer = progressBarContainer;
-    this.#networkLogLargeRowsSetting = networkLogLargeRowsSetting;
+    this.#createProgressIndicator = createProgressIndicator ?? (() => new Common12.Progress.Progress());
+    this.#networkLogLargeRowsSetting = networkLogLargeRowsSetting ?? Common12.Settings.Settings.instance().createSetting("network-log-large-rows", false);
     this.#networkLogLargeRowsSetting.addChangeListener(updateRowHeight.bind(this), this);
     function updateRowHeight() {
       this.#rowHeight = Boolean(this.#networkLogLargeRowsSetting.get()) ? 41 : 21;
@@ -12313,7 +12201,12 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
     this.#timeCalculator = new NetworkTimeCalculator4.NetworkTransferTimeCalculator();
     this.#durationCalculator = new NetworkTimeCalculator4.NetworkTransferDurationCalculator();
     this.#calculator = this.#timeCalculator;
-    this.#columns = new NetworkLogViewColumns(this, this.#timeCalculator, this.#durationCalculator, networkLogLargeRowsSetting);
+    this.#columns = new NetworkLogViewColumns(
+      this,
+      this.#timeCalculator,
+      this.#durationCalculator,
+      this.#networkLogLargeRowsSetting
+    );
     this.staleRequests = /* @__PURE__ */ new Set();
     this.#mainRequestLoadTime = -1;
     this.#mainRequestDOMContentLoadedTime = -1;
@@ -12341,7 +12234,6 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
     this.#activeGroupLookup = null;
     this.#textFilterUI = new UI14.FilterBar.TextFilterUI();
     this.#textFilterUI.addEventListener(UI14.FilterBar.FilterUIEvents.FILTER_CHANGED, this.#filterChanged, this);
-    filterBar.addFilter(this.#textFilterUI);
     this.#invertFilterUI = new UI14.FilterBar.CheckboxFilterUI(
       i18nString12(UIStrings13.invertFilter),
       true,
@@ -12354,8 +12246,6 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
       this
     );
     UI14.Tooltip.Tooltip.install(this.#invertFilterUI.element(), i18nString12(UIStrings13.invertsFilter));
-    filterBar.addFilter(this.#invertFilterUI);
-    filterBar.addDivider();
     const filterItems = Object.entries(Common12.ResourceType.resourceCategories).map(([key, category]) => ({
       name: category.name,
       label: () => category.shortTitle(),
@@ -12364,7 +12254,6 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
     }));
     this.#moreFiltersDropDownUI = new MoreFiltersDropDownUI();
     this.#moreFiltersDropDownUI.addEventListener(UI14.FilterBar.FilterUIEvents.FILTER_CHANGED, this.#filterChanged, this);
-    filterBar.addFilter(this.#moreFiltersDropDownUI);
     this.resourceCategoryFilterUI = new UI14.FilterBar.NamedBitSetFilterUI(filterItems, this.#networkResourceTypeFiltersSetting);
     UI14.ARIAUtils.setLabel(this.resourceCategoryFilterUI.element(), i18nString12(UIStrings13.requestTypesToInclude));
     this.resourceCategoryFilterUI.addEventListener(
@@ -12372,21 +12261,15 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
       this.#filterChanged.bind(this),
       this
     );
-    filterBar.addFilter(this.resourceCategoryFilterUI);
     this.#filterParser = new TextUtils2.TextUtils.FilterParser(searchKeys);
     this.#suggestionBuilder = new UI14.FilterSuggestionBuilder.FilterSuggestionBuilder(searchKeys, _NetworkLogView.#sortSearchValues);
     this.#resetSuggestionBuilder();
     this.dataGrid = this.#columns.dataGrid();
     this.#setupDataGrid();
     this.#columns.sortByCurrentColumn();
-    filterBar.filterButton().addEventListener(
-      UI14.Toolbar.ToolbarButton.Events.CLICK,
-      this.dataGrid.scheduleUpdate.bind(
-        this.dataGrid,
-        true
-        /* isFromUser */
-      )
-    );
+    if (filterBarOrElement instanceof UI14.FilterBar.FilterBar) {
+      this.filterBar = filterBarOrElement;
+    }
     new UI14.DropTarget.DropTarget(
       this.element,
       [UI14.DropTarget.Type.File],
@@ -12413,7 +12296,6 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
     Logs5.NetworkLog.NetworkLog.instance().addEventListener(Logs5.NetworkLog.Events.Reset, this.reset, this);
     this.#updateGroupByFrame();
     Common12.Settings.Settings.instance().resolve(Settings10.NetworkSettings.groupByFrameSettingDescriptor).addChangeListener(() => this.#updateGroupByFrame());
-    this.#filterBar = filterBar;
     this.#textFilterSetting = Common12.Settings.Settings.instance().createSetting("network-text-filter", "");
     if (this.#textFilterSetting.get()) {
       this.#textFilterUI.setValue(this.#textFilterSetting.get());
@@ -12453,6 +12335,43 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
       this.contentElement
     );
     this.#columns.updateWaterfallScroller();
+  }
+  set filterBar(filterBar) {
+    if (!filterBar || this.#filterBar === filterBar) {
+      return;
+    }
+    this.#filterBar = filterBar;
+    filterBar.clear();
+    filterBar.addFilter(this.#textFilterUI);
+    filterBar.addFilter(this.#invertFilterUI);
+    filterBar.addDivider();
+    if (this.#moreFiltersDropDownUI) {
+      filterBar.addFilter(this.#moreFiltersDropDownUI);
+    }
+    filterBar.addFilter(this.resourceCategoryFilterUI);
+    filterBar.filterButton().addEventListener(
+      UI14.Toolbar.ToolbarButton.Events.CLICK,
+      this.dataGrid.scheduleUpdate.bind(
+        this.dataGrid,
+        true
+        /* isFromUser */
+      )
+    );
+  }
+  set createProgressIndicator(createProgressIndicator) {
+    this.#createProgressIndicator = createProgressIndicator;
+  }
+  set recordingState(recording) {
+    if (this.recording !== recording) {
+      this.setRecording(recording);
+    }
+  }
+  set compactMode(compact) {
+    if (this.#compactMode === compact) {
+      return;
+    }
+    this.#compactMode = compact;
+    this.switchViewMode(!compact);
   }
   #updateGroupByFrame() {
     const value = Common12.Settings.Settings.instance().resolve(Settings10.NetworkSettings.groupByFrameSettingDescriptor).get();
@@ -13256,7 +13175,7 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
   }
   handleContextMenuForRequest(contextMenu, request) {
     contextMenu.appendApplicableItems(request);
-    const filtered = this.#filterBar.hasActiveFilter();
+    const filtered = this.#filterBar?.hasActiveFilter() ?? false;
     const copyMenu = contextMenu.clipboardSection().appendSubMenuItem(i18nString12(UIStrings13.copy), false, "copy");
     if (request) {
       const openAiAssistanceId = "drjones.network-panel-context";
@@ -13410,13 +13329,13 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
       { jslogContext: "clear-browser-cookies" }
     );
     if (request) {
-      let removeRequestCondition = function(pattern) {
+      let removeRequestCondition2 = function(pattern) {
         const entry = manager.requestConditions.findCondition(pattern.constructorString);
         if (entry) {
           manager.requestConditions.delete(entry);
           void UI14.ViewManager.ViewManager.instance().showView("network.blocked-urls");
         }
-      }, addRequestCondition = function(pattern, conditions) {
+      }, addRequestCondition2 = function(pattern, conditions) {
         const entry = manager.requestConditions.findCondition(pattern.constructorString);
         if (entry) {
           entry.conditions = conditions;
@@ -13426,6 +13345,7 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
         manager.requestConditions.conditionsEnabled = true;
         void UI14.ViewManager.ViewManager.instance().showView("network.blocked-urls");
       };
+      var removeRequestCondition = removeRequestCondition2, addRequestCondition = addRequestCondition2;
       const maxBlockedURLLength = 20;
       const manager = SDK11.NetworkManager.MultitargetNetworkManager.instance();
       const blockingMenu = contextMenu.debugSection().appendSubMenuItem(
@@ -13467,12 +13387,12 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
         const croppedURL = Platform6.StringUtilities.trimMiddle(urlPattern.constructorString, maxBlockedURLLength);
         blockingMenu.debugSection().appendItem(
           isBlocking ? i18nString12(UIStrings13.unblockS, { PH1: croppedURL }) : i18nString12(UIStrings13.blockRequestUrl),
-          () => isBlocking ? removeRequestCondition(urlPattern) : addRequestCondition(urlPattern, SDK11.NetworkManager.BlockingConditions),
+          () => isBlocking ? removeRequestCondition2(urlPattern) : addRequestCondition2(urlPattern, SDK11.NetworkManager.BlockingConditions),
           { jslogContext: "block-request-url" }
         );
         throttlingMenu.debugSection().appendItem(
           isThrottling ? i18nString12(UIStrings13.unthrottleS, { PH1: croppedURL }) : i18nString12(UIStrings13.throttleRequestUrl),
-          () => isThrottling ? removeRequestCondition(urlPattern) : addRequestCondition(urlPattern, SDK11.NetworkManager.Slow3GConditions),
+          () => isThrottling ? removeRequestCondition2(urlPattern) : addRequestCondition2(urlPattern, SDK11.NetworkManager.Slow3GConditions),
           { jslogContext: "throttle-request-url" }
         );
       }
@@ -13497,12 +13417,12 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
         const croppedURL = Platform6.StringUtilities.trimMiddle(domainPattern.constructorString, maxBlockedURLLength);
         blockingMenu.debugSection().appendItem(
           isBlocking ? i18nString12(UIStrings13.unblockS, { PH1: croppedURL }) : i18nString12(UIStrings13.blockRequestDomain),
-          () => isBlocking ? removeRequestCondition(domainPattern) : addRequestCondition(domainPattern, SDK11.NetworkManager.BlockingConditions),
+          () => isBlocking ? removeRequestCondition2(domainPattern) : addRequestCondition2(domainPattern, SDK11.NetworkManager.BlockingConditions),
           { jslogContext: "block-request-domain" }
         );
         throttlingMenu.debugSection().appendItem(
           isThrottling ? i18nString12(UIStrings13.unthrottleS, { PH1: croppedURL }) : i18nString12(UIStrings13.throttleRequestDomain),
-          () => isThrottling ? removeRequestCondition(domainPattern) : addRequestCondition(domainPattern, SDK11.NetworkManager.Slow3GConditions),
+          () => isThrottling ? removeRequestCondition2(domainPattern) : addRequestCondition2(domainPattern, SDK11.NetworkManager.Slow3GConditions),
           { jslogContext: "throttle-request-domain" }
         );
       }
@@ -13581,10 +13501,10 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
     }
     const contextDescription = NetworkRequestNode.getExecutionContextDescription(request);
     if (contextDescription) {
-      const contextComments = i18nString12(UIStrings13.originallyCalledFromContext, { PH1: contextDescription }) + "\n" + i18nString12(UIStrings13.selectExecutionContextInConsole) + "\n";
+      const contextComments = "// " + i18nString12(UIStrings13.originallyCalledFromContext, { PH1: contextDescription }) + "\n// " + i18nString12(UIStrings13.selectExecutionContextInConsole) + "\n";
       fetchCommand = contextComments + fetchCommand;
     }
-    fetchCommand += "\n" + i18nString12(UIStrings13.editAndEnterToResend);
+    fetchCommand += "\n// " + i18nString12(UIStrings13.editAndEnterToResend);
     UI14.InspectorView.InspectorView.instance().showDrawer({ focus: false, hasTargetDrawer: true });
     void UI14.ViewManager.ViewManager.instance().showView(
       "console-view",
@@ -13598,8 +13518,8 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
     if (!consoleViewWrapper) {
       return;
     }
-    const widget10 = await consoleViewWrapper.widget();
-    const consoleView = widget10;
+    const widget11 = await consoleViewWrapper.widget();
+    const consoleView = widget11;
     if (typeof consoleView.insertIntoPrompt !== "function") {
       return;
     }
@@ -13656,10 +13576,13 @@ var NetworkLogView = class _NetworkLogView extends NetworkLogViewBase {
     if (!await stream.open(Common12.ParsedURL.ParsedURL.concatenate(filename, ".har"))) {
       return;
     }
-    const progressIndicator = this.#progressBarContainer.createChild("devtools-progress");
-    await HAR.Writer.Writer.write(stream, this.#harRequests(), options, progressIndicator);
-    progressIndicator.done = true;
-    void stream.close();
+    const progressIndicator = this.#createProgressIndicator();
+    try {
+      await HAR.Writer.Writer.write(stream, this.#harRequests(), options, progressIndicator);
+    } finally {
+      progressIndicator.done = true;
+      void stream.close();
+    }
   }
   async #handleCreateResponseHeaderOverrideClick(request) {
     const requestLocation = NetworkForward2.UIRequestLocation.UIRequestLocation.responseHeaderMatch(request, { name: "", value: "" });
@@ -14483,6 +14406,15 @@ var networkPanel_css_default = `/*
   }
 }
 
+.network-throttling-select {
+  max-width: 160px;
+}
+
+.panel.network devtools-split-view {
+  flex: auto;
+  height: 100%;
+}
+
 /*# sourceURL=${import.meta.resolve("./networkPanel.css")} */`;
 
 // ../../front_end/panels/network/NetworkSearchScope.ts
@@ -14518,7 +14450,7 @@ var NetworkSearchScope = class _NetworkSearchScope {
     const requests = this.#networkLog.requests().filter((request) => searchConfig.filePathMatchesFileQuery(request.url()));
     progress.totalWork = requests.length;
     for (const request of requests) {
-      const promise = this.searchRequest(searchConfig, request, progress);
+      const promise = this.#searchRequest(searchConfig, request, progress);
       promises.push(promise);
     }
     const resultsWithNull = await Promise.all(promises);
@@ -14535,7 +14467,7 @@ var NetworkSearchScope = class _NetworkSearchScope {
     progress.done = true;
     searchFinishedCallback(true);
   }
-  async searchRequest(searchConfig, request, progress) {
+  async #searchRequest(searchConfig, request, progress) {
     const bodyMatches = await _NetworkSearchScope.#responseBodyMatches(searchConfig, request);
     if (progress.canceled) {
       return null;
@@ -14597,29 +14529,29 @@ var NetworkSearchScope = class _NetworkSearchScope {
   }
 };
 var NetworkSearchResult = class {
-  request;
-  locations;
+  #request;
+  #locations;
   constructor(request, locations) {
-    this.request = request;
-    this.locations = locations;
+    this.#request = request;
+    this.#locations = locations;
   }
   matchesCount() {
-    return this.locations.length;
+    return this.#locations.length;
   }
   label() {
-    return this.request.displayName;
+    return this.#request.displayName;
   }
   description() {
-    const parsedUrl = this.request.parsedURL;
+    const parsedUrl = this.#request.parsedURL;
     if (!parsedUrl) {
-      return this.request.url();
+      return this.#request.url();
     }
     return parsedUrl.urlWithoutScheme();
   }
   matchLineContent(index) {
-    const location = this.locations[index];
+    const location = this.#locations[index];
     if (location.isUrlMatch) {
-      return this.request.url();
+      return this.#request.url();
     }
     const header = location?.header?.header;
     if (header) {
@@ -14628,10 +14560,10 @@ var NetworkSearchResult = class {
     return location.searchMatch.lineContent;
   }
   matchRevealable(index) {
-    return this.locations[index];
+    return this.#locations[index];
   }
   matchLabel(index) {
-    const location = this.locations[index];
+    const location = this.#locations[index];
     if (location.isUrlMatch) {
       return i18nString13(UIStrings14.url);
     }
@@ -14642,17 +14574,18 @@ var NetworkSearchResult = class {
     return (location.searchMatch.lineNumber + 1).toString();
   }
   matchColumn(index) {
-    const location = this.locations[index];
+    const location = this.#locations[index];
     return location.searchMatch?.columnNumber;
   }
   matchLength(index) {
-    const location = this.locations[index];
+    const location = this.#locations[index];
     return location.searchMatch?.matchLength;
   }
 };
 
 // ../../front_end/panels/network/NetworkPanel.ts
-var { bindToSetting } = UI15.UIUtils;
+var { bindToAction: bindToAction2, bindToSetting } = UI15.UIUtils;
+var { widget: widget5, widgetRef } = UI15.Widget;
 var UIStrings15 = {
   /**
    * @description Text to close something
@@ -14855,6 +14788,104 @@ var BackendLinking2 = class {
     return null;
   }
 };
+function isSidebarOpenInSplitSetting(settingName) {
+  const state = Common13.Settings.Settings.instance().createSetting(settingName, {}).get();
+  const showMode = state.vertical?.showMode ?? state.horizontal?.showMode;
+  return showMode === UI15.SplitWidget.ShowMode.BOTH;
+}
+function setSidebarOpenInSplitSetting(settingName, open) {
+  const setting = Common13.Settings.Settings.instance().createSetting(settingName, {});
+  const state = setting.get();
+  const vertical = {
+    size: state.vertical?.size ?? 0,
+    showMode: open ? UI15.SplitWidget.ShowMode.BOTH : UI15.SplitWidget.ShowMode.ONLY_MAIN
+  };
+  setting.set({ ...state, vertical });
+}
+function renderToolbar(input, output, onFilterButtonContainer) {
+  const toolbarBtn = (iconName, title, jslogContext) => ({
+    variant: Buttons6.Button.Variant.TOOLBAR,
+    iconName,
+    title,
+    accessibleLabel: title,
+    jslogContext
+  });
+  return html13`
+    <devtools-toolbar role="presentation" wrappable jslog=${VisualLogging12.toolbar("network-main")}>
+      <devtools-button ${bindToAction2("network.toggle-recording")}></devtools-button>
+      <devtools-button ${bindToAction2("network.clear")}></devtools-button>
+      <div class="toolbar-divider"></div>
+      <span style="display: contents" ${Directives11.ref(onFilterButtonContainer)}></span>
+      <devtools-button
+          .data=${{
+    variant: Buttons6.Button.Variant.ICON_TOGGLE,
+    iconName: "search",
+    toggledIconName: "search",
+    toggleType: Buttons6.Button.ToggleType.PRIMARY,
+    toggled: input.isSidebarOpen,
+    toggleOnClick: false,
+    title: i18nString14(UIStrings15.search),
+    accessibleLabel: i18nString14(UIStrings15.search)
+  }}
+          jslog=${VisualLogging12.toggle("search").track({ click: true })}
+          ${Directives11.ref((el) => {
+    output.focusSearchToggle = el instanceof HTMLElement ? () => el.focus() : void 0;
+  })}
+          @click=${input.onSearchToggleClick}></devtools-button>
+      <div class="toolbar-divider"></div>
+      <devtools-checkbox title=${i18nString14(UIStrings15.doNotClearLogOnPageReload)}
+          ${bindToSetting(input.preserveLogSetting)}>${i18nString14(UIStrings15.preserveLog)}</devtools-checkbox>
+      <div class="toolbar-divider"></div>
+      <devtools-checkbox title=${i18nString14(UIStrings15.disableCacheWhileDevtoolsIsOpen)}
+          ${bindToSetting(input.disableCacheSetting)}>${i18nString14(UIStrings15.disableCache)}</devtools-checkbox>
+      <select class="network-throttling-select" title=${i18nString14(UIStrings15.throttling)}
+          ${widget5(MobileThrottling3.NetworkThrottlingSelector.NetworkThrottlingSelect, {
+    title: i18nString14(UIStrings15.throttling),
+    bindToGlobalConditions: true
+  })}
+          ${widgetRef(MobileThrottling3.NetworkThrottlingSelector.NetworkThrottlingSelect, (select) => {
+    output.focusAndHighlightThrottling = () => select.focusAndHighlight();
+  })}></select>
+      <devtools-button .data=${toolbarBtn("network-settings", i18nString14(UIStrings15.moreNetworkConditions), "network-conditions")}
+          @click=${input.onOpenNetworkConditions}></devtools-button>
+      <div class="toolbar-divider"></div>
+      <devtools-button .data=${toolbarBtn("import", i18nString14(UIStrings15.importHarFile), "import-har")}
+          @click=${input.onImportHarClick}></devtools-button>
+      ${input.showOptionsToGenerateHarWithSensitiveData ? html13`
+        <devtools-menu-button icon-name="download"
+            .accessibleLabel=${i18nString14(UIStrings15.exportHar)} .jslogContext=${"export-har-menu"}
+            .populateMenuCall=${input.onPopulateExportHarMenu}></devtools-menu-button>
+      ` : html13`
+        <devtools-button .data=${toolbarBtn("download", i18nString14(UIStrings15.exportHarSanitized), "export-har")}
+            @click=${input.onExportHarSanitized}></devtools-button>
+      `}
+    </devtools-toolbar>
+    <devtools-toolbar role="presentation">
+      ${input.progress ? html13`
+        <div>
+          <devtools-progress
+              .title=${input.progress.title}
+              .worked=${input.progress.worked}
+              .totalWork=${input.progress.totalWork}
+              @canceled=${input.progress.onCancel}>
+          </devtools-progress>
+        </div>
+        <div class="toolbar-divider"></div>` : nothing9}
+      <devtools-button
+          .data=${{
+    variant: Buttons6.Button.Variant.ICON_TOGGLE,
+    iconName: "gear",
+    toggledIconName: "gear-filled",
+    toggleType: Buttons6.Button.ToggleType.PRIMARY,
+    toggled: input.showSettingsPane,
+    toggleOnClick: false,
+    title: i18nString14(UIStrings15.networkSettings),
+    accessibleLabel: i18nString14(UIStrings15.networkSettings)
+  }}
+          jslog=${VisualLogging12.toggle("network-settings").track({ click: true })}
+          ${bindToSetting(input.showSettingsPaneSetting, { jslog: false })}></devtools-button>
+    </devtools-toolbar>`;
+}
 function renderSettingsPane(input, output) {
   return html13`
     <div class="network-settings-pane" ?hidden=${!input.showSettingsPane}>
@@ -14882,161 +14913,316 @@ function renderSettingsPane(input, output) {
     }
   }}>`;
 }
-var DEFAULT_SETTINGS_PANE_VIEW = (input, output, target) => {
-  render13(renderSettingsPane(input, output), target);
+var NetworkFilterBar = class extends UI15.FilterBar.FilterBar {
+  constructor(element) {
+    super("network-panel", true, element);
+  }
+};
+var NetworkOverviewPane = class extends PerfUI5.TimelineOverviewPane.TimelineOverviewPane {
+  #controls = [];
+  #bounds = null;
+  constructor(element) {
+    super(element, PerfUI5.TimelineOverviewPane.DEFAULT_VIEW, "network");
+  }
+  set controls(controls) {
+    if (this.#controls === controls) {
+      return;
+    }
+    this.#controls = controls;
+    this.setOverviewControls(controls);
+  }
+  set bounds(bounds) {
+    if (this.#bounds === bounds) {
+      return;
+    }
+    this.#bounds = bounds;
+    if (bounds) {
+      this.setBounds(bounds.min, bounds.max);
+    }
+  }
+};
+var initializedSidebarPanes = /* @__PURE__ */ new WeakSet();
+var DEFAULT_VIEW12 = (input, output, target) => {
+  if (!input.showRequestPanel || !input.requestDetailsConfig) {
+    output.focusNetworkItemView = void 0;
+  }
+  if (!input.showOverview) {
+    output.setOverviewWindowTimes = void 0;
+    output.resetOverviewPane = void 0;
+  }
+  let filterButtonContainer;
+  let currentFilterBar;
+  let currentLogView;
+  const syncFilterBar = () => {
+    if (filterButtonContainer && currentFilterBar) {
+      const buttonElement = currentFilterBar.filterButton().element;
+      if (buttonElement.parentElement !== filterButtonContainer) {
+        filterButtonContainer.replaceChildren(buttonElement);
+      }
+    }
+    if (currentLogView && currentFilterBar) {
+      currentLogView.filterBar = currentFilterBar;
+    }
+  };
+  render13(html13`
+    <style>${networkPanel_css_default}</style>
+    <devtools-split-view autofocus direction="column" sidebar-position="first" name="network-panel-sidebar-state"
+        sidebar-initial-size="225" show=${input.isSidebarOpen ? "both" : "main"}
+        @change=${(event) => {
+    if (event.target === event.currentTarget && event instanceof CustomEvent) {
+      input.onSidebarSplitChange(event.detail === UI15.SplitWidget.ShowMode.BOTH);
+    }
+  }}>
+      <devtools-tabbed-pane slot="sidebar" class="network-tabbed-pane"
+          ${widgetRef(UI15.TabbedPane.TabbedPane, (tabbedPane) => {
+    if (!initializedSidebarPanes.has(tabbedPane)) {
+      initializedSidebarPanes.add(tabbedPane);
+      tabbedPane.setMinimumSize(100, 25);
+      const closeSidebar = new UI15.UIUtils.DevToolsCloseButton();
+      closeSidebar.setAccessibleName(i18nString14(UIStrings15.close));
+      closeSidebar.addEventListener("click", () => input.onSidebarSplitChange(false));
+      tabbedPane.rightToolbar().appendToolbarItem(new UI15.Toolbar.ToolbarItem(closeSidebar));
+    }
+    output.createSidebarTabbedLocation = (viewManager, revealCallback) => viewManager.createTabbedLocation(revealCallback, "network-sidebar", true, void 0, {
+      tabbedPaneFactory: () => tabbedPane
+    });
+  })}
+          @keydown=${(event) => {
+    if (event.key === Platform8.KeyboardUtilities.ESCAPE_KEY && !event.isComposing) {
+      input.onSidebarSplitChange(false);
+      event.consume();
+      void VisualLogging12.logKeyDown(event.currentTarget, event, "hide-sidebar");
+    }
+  }}>
+      </devtools-tabbed-pane>
+      <devtools-widget slot="main" autofocus ${widget5(UI15.Widget.VBox)}>
+        <div class="network-toolbar-container" role="toolbar">
+          ${renderToolbar(input, output, (el) => {
+    filterButtonContainer = el instanceof HTMLElement ? el : void 0;
+    syncFilterBar();
+  })}
+        </div>
+        <devtools-widget autofocus
+            ${widget5(NetworkFilterBar)}
+            @Changed=${input.onFilterChanged}
+            ${widgetRef(NetworkFilterBar, (filterBar) => {
+    currentFilterBar = filterBar;
+    output.focusFilterBar = () => filterBar.focus();
+    syncFilterBar();
+  })}>
+        </devtools-widget>
+        ${renderSettingsPane(input, output)}
+        <div class="network-film-strip-placeholder">
+          ${input.showFilmStrip ? html13`
+            <devtools-widget class="network-film-strip"
+                jslog=${VisualLogging12.section("film-strip")}
+                ${widget5(PerfUI5.FilmStripView.FilmStripView, {
+    model: input.filmStripModel,
+    statusText: input.filmStripStatusText
+  })}
+                @FrameSelected=${(event) => input.onFilmFrameSelected(event.detail)}
+                @FrameEnter=${(event) => input.onFilmFrameEnter(event.detail)}
+                @FrameExit=${() => input.onFilmFrameExit()}>
+            </devtools-widget>` : nothing9}
+        </div>
+        ${input.showOverview ? html13`
+          <devtools-widget
+              ${widget5(NetworkOverviewPane, {
+    controls: input.overviewControls,
+    bounds: input.overviewBounds
+  })}
+              ${widgetRef(NetworkOverviewPane, (overviewPane) => {
+    output.setOverviewWindowTimes = (startTime, endTime) => overviewPane.setWindowTimes(startTime, endTime);
+    output.resetOverviewPane = () => overviewPane.reset();
+  })}
+              @OverviewPaneWindowChanged=${(event) => input.onOverviewWindowChanged(event.detail.startTime, event.detail.endTime)}>
+          </devtools-widget>` : nothing9}
+        <devtools-split-view direction="column" sidebar-position="first"
+            name="network-panel-split-view-state" show=${input.showRequestPanel ? "both" : "sidebar"}>
+          <devtools-widget slot="sidebar" id="network-container"
+              ${widget5(NetworkLogView, {
+    createProgressIndicator: input.createProgressIndicator,
+    recordingState: input.recording,
+    compactMode: input.showRequestPanel
+  })}
+              ${widgetRef(NetworkLogView, (logView) => {
+    currentLogView = logView;
+    output.setTextFilterValue = (val) => logView.setTextFilterValue(val);
+    output.setNetworkLogWindow = (start, end) => logView.setWindow(start, end);
+    output.addFilmStripFrames = (timestamps) => logView.addFilmStripFrames(timestamps);
+    output.selectFilmStripFrame = (time) => logView.selectFilmStripFrame(time);
+    output.clearFilmStripFrame = () => logView.clearFilmStripFrame();
+    output.resetFilter = () => logView.resetFilter();
+    output.resetNetworkLogFocus = () => logView.resetFocus();
+    output.selectRequest = (req, opts) => logView.selectRequest(req, opts);
+    output.revealAndHighlightRequest = (req) => logView.revealAndHighlightRequest(req);
+    output.revealAndHighlightRequestWithId = (id) => logView.revealAndHighlightRequestWithId(id);
+    output.importHarFile = (file) => logView.onLoadFromFile(file);
+    output.exportHar = (opts) => logView.exportAll(opts);
+    output.getScrollableElements = () => logView.elementsToRestoreScrollPositionsFor();
+    output.getTimeCalculator = () => logView.timeCalculator();
+    syncFilterBar();
+  })}
+              @RequestSelected=${(event) => input.onRequestSelected(event.detail)}
+              @RequestActivated=${(event) => input.onRequestActivated(event.detail)}>
+          </devtools-widget>
+          <devtools-widget slot="main"
+              class="network-details-view ${input.largeRows ? "network-details-view-tall-header" : ""}"
+              ${widget5(UI15.Widget.VBox)}>
+            ${input.showRequestPanel && input.requestDetailsConfig ? html13`
+              <devtools-widget
+                  ${widget5(NetworkItemView, {
+    config: input.requestDetailsConfig
+  })}
+                  ${widgetRef(NetworkItemView, (itemView) => {
+    output.focusNetworkItemView = () => itemView.focus();
+  })}>
+              </devtools-widget>` : nothing9}
+          </devtools-widget>
+        </devtools-split-view>
+      </devtools-widget>
+    </devtools-split-view>
+  `, target);
 };
 var NetworkPanel = class _NetworkPanel extends UI15.Panel.Panel {
   #networkLogShowOverviewSetting;
   #networkLogLargeRowsSetting;
+  // TODO(bmeurer): Still accessed in web_tests.
   networkRecordFilmStripSetting;
-  toggleRecordAction;
-  pendingStopTimer;
-  networkItemView;
-  filmStripView;
-  filmStripRecorder;
-  currentRequest;
-  panelToolbar;
-  rightToolbar;
-  filterBar;
   #showSettingsPaneSetting;
-  filmStripPlaceholderElement;
-  overviewPane;
-  networkOverview;
-  overviewPlaceholderElement;
-  calculator;
-  splitWidget;
-  sidebarLocation;
-  progressBarContainer;
-  networkLogView;
-  #settingsPaneContainer = document.createElement("div");
-  #settingsPaneOutput = {};
   #groupByFrameSetting;
-  detailsWidget;
-  preserveLogSetting;
+  #disableCacheSetting;
+  #showOptionsToGenerateHarWithSensitiveDataSetting;
+  #preserveLogSetting;
+  #toggleRecordAction;
+  #pendingStopTimer;
+  #filmStripRecorder = null;
+  #filmStripModel = null;
+  #filmStripStatusText = "";
+  #showFilmStrip = false;
+  #currentRequest = null;
+  #initialRequestTab;
+  #requestSelectionRevision = 0;
+  #networkOverview;
+  #overviewControls;
+  #overviewBounds = null;
+  #calculator;
+  #sidebarLocation;
+  #exportProgress = null;
+  #fallbackNetworkLogView;
   recordLogSetting;
-  #throttlingSelector;
-  displayScreenshotDelay;
+  #recording = false;
+  #displayScreenshotDelay;
   backendLinking;
-  #settingsPaneView;
-  constructor(displayScreenshotDelay, settingsPaneView = DEFAULT_SETTINGS_PANE_VIEW) {
+  #isSidebarOpen;
+  #showRequestPanel = false;
+  #hasRenderedOnce = false;
+  #hasPendingViewSync = false;
+  #view;
+  #viewOutput = {};
+  #createProgressIndicatorBound = () => this.#createExportProgress();
+  #onRecordLogSettingChanged = ({ data }) => {
+    this.toggleRecord(data);
+  };
+  // TODO(bmeurer): Revisit once Blink web_tests are migrated. Web tests synchronously inspect
+  // these legacy child-widget getters immediately after mutating settings or calling
+  // showRequestPanel()/hideRequestPanel() without awaiting updateComplete.
+  #flushPendingUpdateForWebTests() {
+    if (this.#hasPendingViewSync && this.isShowing()) {
+      this.performUpdate();
+    }
+  }
+  // Accessed in web_tests.
+  get networkItemView() {
+    this.#flushPendingUpdateForWebTests();
+    const el = this.contentElement.querySelector(
+      ".network-details-view > devtools-widget"
+    );
+    return el?.getWidget() ?? null;
+  }
+  // Accessed in web_tests.
+  get filmStripView() {
+    this.#flushPendingUpdateForWebTests();
+    const el = this.contentElement.querySelector(
+      ".network-film-strip"
+    );
+    return el?.getWidget() ?? null;
+  }
+  // Accessed in web_tests.
+  get overviewPane() {
+    this.#flushPendingUpdateForWebTests();
+    const el = this.contentElement.querySelector("#network-overview-pane");
+    return el?.getWidget() ?? null;
+  }
+  // Accessed in web_tests.
+  get networkLogView() {
+    const el = this.contentElement.querySelector("#network-container");
+    const mounted = el?.getWidget();
+    if (mounted) {
+      return mounted;
+    }
+    if (!this.#fallbackNetworkLogView) {
+      this.#fallbackNetworkLogView = new NetworkLogView(
+        new UI15.FilterBar.FilterBar("network-panel", true),
+        this.#createProgressIndicatorBound,
+        this.#networkLogLargeRowsSetting
+      );
+      this.#fallbackNetworkLogView.setRecording(this.#recording);
+      this.#fallbackNetworkLogView.addEventListener("RequestSelected" /* RequestSelected */, this.onRequestSelected, this);
+      this.#fallbackNetworkLogView.addEventListener("RequestActivated" /* RequestActivated */, this.#onRequestActivated, this);
+    }
+    return this.#fallbackNetworkLogView;
+  }
+  constructor(displayScreenshotDelay = 1e3, view = DEFAULT_VIEW12) {
     super("network");
-    this.#settingsPaneView = settingsPaneView;
-    this.registerRequiredCSS(networkPanel_css_default);
+    this.#view = view;
     const backendLinkingSetting = Common13.Settings.Settings.instance().maybeResolve(backendLinkingRulesSettingDescriptor);
     this.backendLinking = "setting" in backendLinkingSetting ? new BackendLinking2(backendLinkingSetting.setting) : null;
-    this.displayScreenshotDelay = displayScreenshotDelay;
+    this.#displayScreenshotDelay = displayScreenshotDelay;
     this.#networkLogShowOverviewSetting = Common13.Settings.Settings.instance().createSetting("network-log-show-overview", true);
     this.#networkLogLargeRowsSetting = Common13.Settings.Settings.instance().createSetting("network-log-large-rows", false);
     this.networkRecordFilmStripSetting = Common13.Settings.Settings.instance().createSetting("network-record-film-strip-setting", false);
-    this.toggleRecordAction = UI15.ActionRegistry.ActionRegistry.instance().getAction("network.toggle-recording");
-    this.networkItemView = null;
-    this.filmStripView = null;
-    this.filmStripRecorder = null;
-    this.currentRequest = null;
-    const panel3 = new UI15.Widget.VBox();
-    const networkToolbarContainer = panel3.contentElement.createChild("div", "network-toolbar-container");
-    networkToolbarContainer.role = "toolbar";
-    this.panelToolbar = networkToolbarContainer.createChild("devtools-toolbar");
-    this.panelToolbar.role = "presentation";
-    this.panelToolbar.wrappable = true;
-    this.panelToolbar.setAttribute("jslog", `${VisualLogging12.toolbar("network-main")}`);
-    this.rightToolbar = networkToolbarContainer.createChild("devtools-toolbar");
-    this.rightToolbar.role = "presentation";
-    this.filterBar = new UI15.FilterBar.FilterBar("network-panel", true);
-    this.filterBar.show(panel3.contentElement);
-    this.filterBar.addEventListener(UI15.FilterBar.FilterBarEvents.CHANGED, this.handleFilterChanged.bind(this));
+    this.#toggleRecordAction = UI15.ActionRegistry.ActionRegistry.instance().getAction("network.toggle-recording");
+    this.#disableCacheSetting = Common13.Settings.Settings.instance().resolve(SDK12.SDKSettings.cacheDisabledSettingDescriptor);
+    this.#showOptionsToGenerateHarWithSensitiveDataSetting = Common13.Settings.Settings.instance().resolve(
+      Settings12.NetworkSettings.showOptionsToGenerateHarWithSensitiveDataSettingDescriptor
+    );
     this.#groupByFrameSetting = Common13.Settings.Settings.instance().resolve(Settings12.NetworkSettings.groupByFrameSettingDescriptor);
     this.#showSettingsPaneSetting = Common13.Settings.Settings.instance().createSetting("network-show-settings-toolbar", false);
-    panel3.contentElement.appendChild(this.#settingsPaneContainer);
-    this.filmStripPlaceholderElement = panel3.contentElement.createChild("div", "network-film-strip-placeholder");
-    this.overviewPane = new PerfUI5.TimelineOverviewPane.TimelineOverviewPane("network");
-    this.overviewPane.addEventListener(
-      PerfUI5.TimelineOverviewPane.Events.OVERVIEW_PANE_WINDOW_CHANGED,
-      this.onWindowChanged.bind(this)
-    );
-    this.networkOverview = new NetworkOverview();
-    this.overviewPane.setOverviewControls([this.networkOverview]);
-    this.overviewPlaceholderElement = panel3.contentElement.createChild("div");
-    this.calculator = new NetworkTimeCalculator5.NetworkTransferTimeCalculator();
-    this.splitWidget = new UI15.SplitWidget.SplitWidget(true, false, "network-panel-split-view-state");
-    this.splitWidget.hideMain();
-    this.splitWidget.show(panel3.contentElement);
-    panel3.setDefaultFocusedChild(this.filterBar);
-    const initialSidebarWidth = 225;
-    const splitWidget = new UI15.SplitWidget.SplitWidget(true, false, "network-panel-sidebar-state", initialSidebarWidth);
-    splitWidget.hideSidebar();
-    splitWidget.enableShowModeSaving();
-    splitWidget.show(this.element);
-    this.sidebarLocation = UI15.ViewManager.ViewManager.instance().createTabbedLocation(async () => {
-      void UI15.ViewManager.ViewManager.instance().showView("network");
-      splitWidget.showBoth();
-    }, "network-sidebar", true);
-    const tabbedPane = this.sidebarLocation.tabbedPane();
-    tabbedPane.setMinimumSize(100, 25);
-    tabbedPane.element.classList.add("network-tabbed-pane");
-    tabbedPane.element.addEventListener("keydown", (event) => {
-      if (event.key !== Platform8.KeyboardUtilities.ESCAPE_KEY) {
-        return;
-      }
-      splitWidget.hideSidebar();
-      event.consume();
-      void VisualLogging12.logKeyDown(event.currentTarget, event, "hide-sidebar");
-    });
-    const closeSidebar = new UI15.Toolbar.ToolbarButton(i18nString14(UIStrings15.close), "cross");
-    closeSidebar.addEventListener(UI15.Toolbar.ToolbarButton.Events.CLICK, () => splitWidget.hideSidebar());
-    closeSidebar.element.setAttribute("jslog", `${VisualLogging12.close().track({ click: true })}`);
-    tabbedPane.rightToolbar().appendToolbarItem(closeSidebar);
-    splitWidget.setSidebarWidget(tabbedPane);
-    splitWidget.setMainWidget(panel3);
-    splitWidget.setDefaultFocusedChild(panel3);
-    this.setDefaultFocusedChild(splitWidget);
-    this.progressBarContainer = document.createElement("div");
-    this.networkLogView = new NetworkLogView(this.filterBar, this.progressBarContainer, this.#networkLogLargeRowsSetting);
-    this.splitWidget.setSidebarWidget(this.networkLogView);
-    this.detailsWidget = new UI15.Widget.VBox();
-    this.detailsWidget.element.classList.add("network-details-view");
-    this.splitWidget.setMainWidget(this.detailsWidget);
-    this.#networkLogShowOverviewSetting.addChangeListener(this.#toggleShowOverview, this);
-    this.#networkLogLargeRowsSetting.addChangeListener(this.#toggleLargerRequests, this);
-    this.networkRecordFilmStripSetting.addChangeListener(this.toggleRecordFilmStrip, this);
-    this.preserveLogSetting = Common13.Settings.Settings.instance().resolve(SDK12.SDKSettings.preserveNetworkLogSettingDescriptor);
+    this.#networkOverview = new NetworkOverview();
+    this.#overviewControls = [this.#networkOverview];
+    this.#calculator = new NetworkTimeCalculator5.NetworkTransferTimeCalculator();
+    this.#isSidebarOpen = isSidebarOpenInSplitSetting("network-panel-sidebar-state");
+    this.#preserveLogSetting = Common13.Settings.Settings.instance().resolve(SDK12.SDKSettings.preserveNetworkLogSettingDescriptor);
     this.recordLogSetting = Common13.Settings.Settings.instance().resolve(Logs6.NetworkLog.recordNetworkLogSettingDescriptor);
-    this.recordLogSetting.addChangeListener(({ data }) => this.toggleRecord(data));
-    this.#throttlingSelector = this.createThrottlingConditionsSelect();
-    this.setupToolbarButtons(splitWidget);
     this.toggleRecord(this.recordLogSetting.get());
-    this.#toggleShowOverview();
-    this.#toggleLargerRequests();
-    this.toggleRecordFilmStrip();
+    this.#toggleRecordFilmStrip();
     this.#updateUI();
-    this.performUpdate();
     SDK12.TargetManager.TargetManager.instance().addModelListener(
       SDK12.ResourceTreeModel.ResourceTreeModel,
       SDK12.ResourceTreeModel.Events.WillReloadPage,
-      this.willReloadPage,
+      this.#willReloadPage,
       this,
       { scoped: true }
     );
     SDK12.TargetManager.TargetManager.instance().addModelListener(
       SDK12.ResourceTreeModel.ResourceTreeModel,
       SDK12.ResourceTreeModel.Events.Load,
-      this.load,
+      this.#load,
       this,
       { scoped: true }
     );
-    this.networkLogView.addEventListener("RequestSelected" /* RequestSelected */, this.onRequestSelected, this);
-    this.networkLogView.addEventListener("RequestActivated" /* RequestActivated */, this.onRequestActivated, this);
     Logs6.NetworkLog.NetworkLog.instance().addEventListener(
       Logs6.NetworkLog.Events.RequestAdded,
-      this.onUpdateRequest,
+      this.#onUpdateRequest,
       this
     );
     Logs6.NetworkLog.NetworkLog.instance().addEventListener(
       Logs6.NetworkLog.Events.RequestUpdated,
-      this.onUpdateRequest,
+      this.#onUpdateRequest,
       this
     );
-    Logs6.NetworkLog.NetworkLog.instance().addEventListener(Logs6.NetworkLog.Events.Reset, this.onNetworkLogReset, this);
+    Logs6.NetworkLog.NetworkLog.instance().addEventListener(Logs6.NetworkLog.Events.Reset, this.#onNetworkLogReset, this);
   }
   static instance(opts) {
     if (!networkPanelInstance || opts?.forceNew) {
@@ -15055,362 +15241,403 @@ var NetworkPanel = class _NetworkPanel extends UI15.Panel.Panel {
       }
     }
     await UI15.ViewManager.ViewManager.instance().showView("network");
-    panel3.networkLogView.setTextFilterValue(filterString);
-    panel3.filterBar.setting().set(true);
-    panel3.filterBar.focus();
-  }
-  throttlingSelectForTest() {
-    return this.#throttlingSelector.toolbarItem;
+    await panel3.updateComplete;
+    if (panel3.#viewOutput.setTextFilterValue) {
+      panel3.#viewOutput.setTextFilterValue(filterString);
+    } else {
+      panel3.networkLogView.setTextFilterValue(filterString);
+    }
+    Common13.Settings.Settings.instance().createSetting("filter-bar-network-panel-toggled", true).set(true);
+    panel3.#viewOutput.focusFilterBar?.();
   }
   revealNetworkThrottling() {
-    this.#throttlingSelector.widget.focusAndHighlight();
+    this.#viewOutput.focusAndHighlightThrottling?.();
   }
-  updateNetworkLogWindow(startTimeMs, endTimeMs) {
-    const startTime = Math.max(this.calculator.minimumBoundary(), startTimeMs / 1e3);
-    const endTime = Math.min(this.calculator.maximumBoundary(), endTimeMs / 1e3);
-    if (startTime === this.calculator.minimumBoundary() && endTime === this.calculator.maximumBoundary()) {
-      this.networkLogView.setWindow(0, 0);
-    } else {
-      this.networkLogView.setWindow(startTime, endTime);
+  async #setSidebarOpen(isOpen) {
+    if (this.#isSidebarOpen === isOpen) {
+      return;
+    }
+    this.#isSidebarOpen = isOpen;
+    setSidebarOpenInSplitSetting("network-panel-sidebar-state", isOpen);
+    this.requestUpdate();
+    if (!isOpen) {
+      await this.updateComplete;
+      this.#viewOutput.focusSearchToggle?.();
     }
   }
-  onWindowChanged(event) {
-    this.updateNetworkLogWindow(event.data.startTime, event.data.endTime);
+  #createExportProgress() {
+    const delegate = new Common13.Progress.Progress();
+    const progress = new Common13.Progress.ProgressProxy(
+      delegate,
+      () => {
+        if (this.#exportProgress === delegate) {
+          this.#exportProgress = null;
+          this.requestUpdate();
+        }
+      },
+      () => this.requestUpdate()
+    );
+    this.#exportProgress = delegate;
+    this.requestUpdate();
+    return progress;
   }
-  async searchToggleClick() {
+  #populateExportHarMenu(contextMenu) {
+    contextMenu.defaultSection().appendItem(
+      i18nString14(UIStrings15.exportHarSanitized),
+      () => {
+        void this.#exportHar({ sanitize: true });
+      },
+      { jslogContext: "export-har" }
+    );
+    contextMenu.defaultSection().appendItem(
+      i18nString14(UIStrings15.exportHarWithSensitiveData),
+      () => {
+        void this.#exportHar({ sanitize: false });
+      },
+      { jslogContext: "export-har-with-sensitive-data" }
+    );
+  }
+  async #exportHar(options) {
+    if (this.#viewOutput.exportHar) {
+      await this.#viewOutput.exportHar(options);
+    } else {
+      await this.networkLogView.exportAll(options);
+    }
+  }
+  #updateNetworkLogWindow(startTimeMs, endTimeMs) {
+    const startTime = Math.max(this.#calculator.minimumBoundary(), startTimeMs / 1e3);
+    const endTime = Math.min(this.#calculator.maximumBoundary(), endTimeMs / 1e3);
+    const setWindow = (start, end) => {
+      if (this.#viewOutput.setNetworkLogWindow) {
+        this.#viewOutput.setNetworkLogWindow(start, end);
+      } else {
+        this.networkLogView.setWindow(start, end);
+      }
+    };
+    if (startTime === this.#calculator.minimumBoundary() && endTime === this.#calculator.maximumBoundary()) {
+      setWindow(0, 0);
+    } else {
+      setWindow(startTime, endTime);
+    }
+  }
+  async #searchToggleClick() {
     const action3 = UI15.ActionRegistry.ActionRegistry.instance().getAction("network.search");
     await action3.execute();
   }
-  setupToolbarButtons(splitWidget) {
-    const searchToggle = new UI15.Toolbar.ToolbarToggle(i18nString14(UIStrings15.search), "search", void 0, "search");
-    function updateSidebarToggle() {
-      const isSidebarShowing = splitWidget.showMode() !== UI15.SplitWidget.ShowMode.ONLY_MAIN;
-      searchToggle.setToggled(isSidebarShowing);
-      if (!isSidebarShowing) {
-        searchToggle.element.focus();
-      }
-    }
-    this.panelToolbar.appendToolbarItem(UI15.Toolbar.Toolbar.createActionButton(this.toggleRecordAction));
-    this.panelToolbar.appendToolbarItem(UI15.Toolbar.Toolbar.createActionButton("network.clear"));
-    this.panelToolbar.appendSeparator();
-    this.panelToolbar.appendToolbarItem(this.filterBar.filterButton());
-    updateSidebarToggle();
-    splitWidget.addEventListener(UI15.SplitWidget.Events.SHOW_MODE_CHANGED, updateSidebarToggle);
-    searchToggle.addEventListener(UI15.Toolbar.ToolbarButton.Events.CLICK, () => {
-      void this.searchToggleClick();
-    });
-    this.panelToolbar.appendToolbarItem(searchToggle);
-    this.panelToolbar.appendSeparator();
-    this.panelToolbar.appendToolbarItem(new UI15.Toolbar.ToolbarSettingCheckbox(
-      this.preserveLogSetting,
-      i18nString14(UIStrings15.doNotClearLogOnPageReload),
-      i18nString14(UIStrings15.preserveLog)
-    ));
-    this.panelToolbar.appendSeparator();
-    const disableCacheCheckbox = new UI15.Toolbar.ToolbarSettingCheckbox(
-      Common13.Settings.Settings.instance().resolve(SDK12.SDKSettings.cacheDisabledSettingDescriptor),
-      i18nString14(UIStrings15.disableCacheWhileDevtoolsIsOpen),
-      i18nString14(UIStrings15.disableCache)
-    );
-    this.panelToolbar.appendToolbarItem(disableCacheCheckbox);
-    this.panelToolbar.appendToolbarItem(this.#throttlingSelector.toolbarItem);
-    const networkConditionsButton = new UI15.Toolbar.ToolbarButton(
-      i18nString14(UIStrings15.moreNetworkConditions),
-      "network-settings",
-      void 0,
-      "network-conditions"
-    );
-    networkConditionsButton.addEventListener(UI15.Toolbar.ToolbarButton.Events.CLICK, () => {
-      void UI15.ViewManager.ViewManager.instance().showView("network.config");
-    }, this);
-    this.panelToolbar.appendToolbarItem(networkConditionsButton);
-    this.rightToolbar.appendToolbarItem(new UI15.Toolbar.ToolbarItem(this.progressBarContainer));
-    this.rightToolbar.appendSeparator();
-    this.rightToolbar.appendToolbarItem(new UI15.Toolbar.ToolbarSettingToggle(
-      this.#showSettingsPaneSetting,
-      "gear",
-      i18nString14(UIStrings15.networkSettings),
-      "gear-filled",
-      "network-settings"
-    ));
-    const exportHarContextMenu = (contextMenu) => {
-      contextMenu.defaultSection().appendItem(
-        i18nString14(UIStrings15.exportHarSanitized),
-        this.networkLogView.exportAll.bind(this.networkLogView, { sanitize: true }),
-        { jslogContext: "export-har" }
-      );
-      contextMenu.defaultSection().appendItem(
-        i18nString14(UIStrings15.exportHarWithSensitiveData),
-        this.networkLogView.exportAll.bind(this.networkLogView, { sanitize: false }),
-        { jslogContext: "export-har-with-sensitive-data" }
-      );
-    };
-    this.panelToolbar.appendSeparator();
-    const importHarButton = new UI15.Toolbar.ToolbarButton(i18nString14(UIStrings15.importHarFile), "import", void 0, "import-har");
-    importHarButton.addEventListener(
-      UI15.Toolbar.ToolbarButton.Events.CLICK,
-      () => this.#settingsPaneOutput.openFileSelector?.(),
-      this
-    );
-    this.panelToolbar.appendToolbarItem(importHarButton);
-    const exportHarButton = new UI15.Toolbar.ToolbarButton(i18nString14(UIStrings15.exportHarSanitized), "download", void 0, "export-har");
-    exportHarButton.addEventListener(
-      UI15.Toolbar.ToolbarButton.Events.CLICK,
-      this.networkLogView.exportAll.bind(this.networkLogView, { sanitize: true }),
-      this
-    );
-    this.panelToolbar.appendToolbarItem(exportHarButton);
-    const exportHarMenuButton = new UI15.Toolbar.ToolbarMenuButton(
-      exportHarContextMenu,
-      /* isIconDropdown */
-      true,
-      /* useSoftMenu */
-      false,
-      "export-har-menu",
-      "download"
-    );
-    exportHarMenuButton.setTitle(i18nString14(UIStrings15.exportHar));
-    this.panelToolbar.appendToolbarItem(exportHarMenuButton);
-    const networkShowOptionsToGenerateHarWithSensitiveData = Common13.Settings.Settings.instance().resolve(
-      Settings12.NetworkSettings.showOptionsToGenerateHarWithSensitiveDataSettingDescriptor
-    );
-    const updateShowOptionsToGenerateHarWithSensitiveData = () => {
-      const showOptionsToGenerateHarWithSensitiveData = networkShowOptionsToGenerateHarWithSensitiveData.get();
-      exportHarButton.setVisible(!showOptionsToGenerateHarWithSensitiveData);
-      exportHarMenuButton.setVisible(showOptionsToGenerateHarWithSensitiveData);
-    };
-    networkShowOptionsToGenerateHarWithSensitiveData.addChangeListener(updateShowOptionsToGenerateHarWithSensitiveData);
-    updateShowOptionsToGenerateHarWithSensitiveData();
-  }
-  createThrottlingConditionsSelect() {
-    const toolbarItem = new UI15.Toolbar.ToolbarItem(document.createElement("div"));
-    toolbarItem.setMaxWidth(160);
-    const widget10 = MobileThrottling3.NetworkThrottlingSelector.NetworkThrottlingSelect.createForGlobalConditions(
-      toolbarItem.element,
-      i18nString14(UIStrings15.throttling)
-    );
-    return { toolbarItem, widget: widget10 };
-  }
   toggleRecord(toggled) {
-    this.toggleRecordAction.setToggled(toggled);
+    this.#toggleRecordAction.setToggled(toggled);
     if (this.recordLogSetting.get() !== toggled) {
       this.recordLogSetting.set(toggled);
     }
-    this.networkLogView.setRecording(toggled);
-    if (!toggled && this.filmStripRecorder) {
-      this.filmStripRecorder.stopRecording(this.filmStripAvailable.bind(this));
+    this.#recording = toggled;
+    this.#fallbackNetworkLogView?.setRecording(toggled);
+    if (!toggled && this.#filmStripRecorder) {
+      this.#filmStripRecorder.stopRecording(this.#filmStripAvailable.bind(this));
     }
+    this.requestUpdate();
   }
-  filmStripAvailable(filmStrip) {
-    if (this.filmStripView) {
-      this.filmStripView.setModel(filmStrip);
-    }
+  #filmStripAvailable(filmStrip) {
+    this.#filmStripModel = filmStrip;
     const timestamps = filmStrip.frames.map((frame) => {
       return Trace2.Helpers.Timing.microToSeconds(frame.screenshotEvent.ts);
     });
-    this.networkLogView.addFilmStripFrames(timestamps);
+    if (this.#viewOutput.addFilmStripFrames) {
+      this.#viewOutput.addFilmStripFrames(timestamps);
+    } else {
+      this.networkLogView.addFilmStripFrames(timestamps);
+    }
+    this.requestUpdate();
   }
-  onNetworkLogReset(event) {
+  #onNetworkLogReset(event) {
     const { clearIfPreserved } = event.data;
-    if (!this.preserveLogSetting.get() || clearIfPreserved) {
-      this.calculator.reset();
-      this.overviewPane.reset();
+    if (!this.#preserveLogSetting.get() || clearIfPreserved) {
+      this.#calculator.reset();
+      this.#overviewBounds = null;
+      this.#viewOutput.resetOverviewPane?.();
     }
-    if (this.filmStripView) {
-      this.resetFilmStripView();
+    if (this.#showFilmStrip) {
+      this.#resetFilmStripState();
+    }
+    this.requestUpdate();
+  }
+  #willReloadPage() {
+    if (this.#pendingStopTimer) {
+      clearTimeout(this.#pendingStopTimer);
+      this.#pendingStopTimer = void 0;
+    }
+    if (this.isShowing() && this.#filmStripRecorder) {
+      this.#filmStripRecorder.startRecording();
     }
   }
-  willReloadPage() {
-    if (this.pendingStopTimer) {
-      clearTimeout(this.pendingStopTimer);
-      delete this.pendingStopTimer;
-    }
-    if (this.isShowing() && this.filmStripRecorder) {
-      this.filmStripRecorder.startRecording();
-    }
-  }
-  load() {
-    if (this.filmStripRecorder?.isRecording()) {
-      if (this.pendingStopTimer) {
-        window.clearTimeout(this.pendingStopTimer);
+  #load() {
+    if (this.#filmStripRecorder?.isRecording()) {
+      if (this.#pendingStopTimer) {
+        window.clearTimeout(this.#pendingStopTimer);
       }
-      this.pendingStopTimer = window.setTimeout(this.stopFilmStripRecording.bind(this), this.displayScreenshotDelay);
+      this.#pendingStopTimer = window.setTimeout(this.#stopFilmStripRecording.bind(this), this.#displayScreenshotDelay);
     }
   }
-  stopFilmStripRecording() {
-    if (this.filmStripRecorder) {
-      this.filmStripRecorder.stopRecording(this.filmStripAvailable.bind(this));
+  #stopFilmStripRecording() {
+    if (this.#filmStripRecorder) {
+      this.#filmStripRecorder.stopRecording(this.#filmStripAvailable.bind(this));
     }
-    delete this.pendingStopTimer;
+    this.#pendingStopTimer = void 0;
   }
   #toggleLargerRequests() {
     this.#updateUI();
   }
-  #toggleShowOverview() {
-    const toggled = this.#networkLogShowOverviewSetting.get();
-    if (toggled) {
-      this.overviewPane.show(this.overviewPlaceholderElement);
-    } else {
-      this.overviewPane.detach();
-    }
+  async #toggleShowOverview() {
+    this.requestUpdate();
+    await this.updateComplete;
     this.doResize();
   }
-  toggleRecordFilmStrip() {
+  #toggleRecordFilmStrip() {
     const toggled = this.networkRecordFilmStripSetting.get();
-    if (toggled && !this.filmStripRecorder) {
-      this.filmStripView = new PerfUI5.FilmStripView.FilmStripView();
-      this.filmStripView.element.classList.add("network-film-strip");
-      this.filmStripView.element.setAttribute("jslog", `${VisualLogging12.section("film-strip")}`);
-      this.filmStripRecorder = new FilmStripRecorder(this.networkLogView.timeCalculator(), this.filmStripView);
-      this.filmStripView.show(this.filmStripPlaceholderElement);
-      this.filmStripView.addEventListener(PerfUI5.FilmStripView.Events.FRAME_SELECTED, this.onFilmFrameSelected, this);
-      this.filmStripView.addEventListener(PerfUI5.FilmStripView.Events.FRAME_ENTER, this.onFilmFrameEnter, this);
-      this.filmStripView.addEventListener(PerfUI5.FilmStripView.Events.FRAME_EXIT, this.onFilmFrameExit, this);
-      this.resetFilmStripView();
-    }
-    if (!toggled && this.filmStripRecorder) {
-      if (this.filmStripView) {
-        this.filmStripView.detach();
-      }
-      this.filmStripView = null;
-      this.filmStripRecorder = null;
+    if (toggled && !this.#filmStripRecorder) {
+      this.#showFilmStrip = true;
+      this.#filmStripRecorder = new FilmStripRecorder(
+        () => this.#viewOutput.getTimeCalculator?.() ?? this.#calculator,
+        (statusText, reset) => {
+          if (reset) {
+            this.#filmStripModel = null;
+          }
+          this.#filmStripStatusText = statusText;
+          this.requestUpdate();
+        }
+      );
+      this.#resetFilmStripState();
+      this.requestUpdate();
+    } else if (!toggled && this.#filmStripRecorder) {
+      this.#showFilmStrip = false;
+      this.#filmStripModel = null;
+      this.#filmStripRecorder = null;
+      this.requestUpdate();
     }
   }
-  resetFilmStripView() {
+  #resetFilmStripState() {
     const reloadShortcut = UI15.ShortcutRegistry.ShortcutRegistry.instance().shortcutsForAction("inspector-main.reload")[0];
-    if (this.filmStripView) {
-      this.filmStripView.reset();
-      if (reloadShortcut) {
-        this.filmStripView.setStatusText(
-          i18nString14(UIStrings15.hitSToReloadAndCaptureFilmstrip, { PH1: reloadShortcut.title() })
-        );
-      }
-    }
+    this.#filmStripModel = null;
+    this.#filmStripStatusText = reloadShortcut ? i18nString14(UIStrings15.hitSToReloadAndCaptureFilmstrip, { PH1: reloadShortcut.title() }) : "";
   }
   elementsToRestoreScrollPositionsFor() {
-    return this.networkLogView.elementsToRestoreScrollPositionsFor();
+    return this.#viewOutput.getScrollableElements?.() ?? this.networkLogView.elementsToRestoreScrollPositionsFor();
+  }
+  requestUpdate() {
+    this.#hasPendingViewSync = true;
+    super.requestUpdate();
   }
   performUpdate() {
-    this.#settingsPaneView(
+    this.#hasPendingViewSync = false;
+    const showOverview = this.#networkLogShowOverviewSetting.get();
+    const requestDetailsConfig = this.#showRequestPanel && this.#currentRequest ? {
+      request: this.#currentRequest,
+      calculator: this.#viewOutput.getTimeCalculator?.() ?? this.#calculator,
+      initialTab: this.#initialRequestTab,
+      selectionRevision: this.#requestSelectionRevision
+    } : null;
+    this.#view(
       {
+        recording: this.#recording,
+        isSidebarOpen: this.#isSidebarOpen,
         showSettingsPane: this.#showSettingsPaneSetting.get(),
+        showOverview,
+        overviewControls: this.#overviewControls,
+        overviewBounds: this.#overviewBounds,
+        showFilmStrip: this.#showFilmStrip,
+        filmStripModel: this.#filmStripModel,
+        filmStripStatusText: this.#filmStripStatusText,
+        showRequestPanel: this.#showRequestPanel,
+        requestDetailsConfig,
+        largeRows: this.#networkLogLargeRowsSetting.get(),
+        showOptionsToGenerateHarWithSensitiveData: this.#showOptionsToGenerateHarWithSensitiveDataSetting.get(),
+        preserveLogSetting: this.#preserveLogSetting,
+        disableCacheSetting: this.#disableCacheSetting,
+        showSettingsPaneSetting: this.#showSettingsPaneSetting,
         largeRowsSetting: this.#networkLogLargeRowsSetting,
         groupByFrameSetting: this.#groupByFrameSetting,
         showOverviewSetting: this.#networkLogShowOverviewSetting,
         recordFilmStripSetting: this.networkRecordFilmStripSetting,
+        createProgressIndicator: this.#createProgressIndicatorBound,
+        onSidebarSplitChange: (isOpen) => void this.#setSidebarOpen(isOpen),
+        onFilterChanged: () => this.#handleFilterChanged(),
+        onOverviewWindowChanged: (startTimeMs, endTimeMs) => this.#updateNetworkLogWindow(startTimeMs, endTimeMs),
+        onFilmFrameSelected: (timestampMs) => this.#onFilmFrameSelected(timestampMs),
+        onFilmFrameEnter: (timestampMs) => this.#onFilmFrameEnter(timestampMs),
+        onFilmFrameExit: () => this.#onFilmFrameExit(),
+        onRequestSelected: (request) => this.#handleRequestSelected(request),
+        onRequestActivated: (event) => this.#handleRequestActivated(event),
+        onSearchToggleClick: () => {
+          void this.#searchToggleClick();
+        },
+        onOpenNetworkConditions: () => {
+          void UI15.ViewManager.ViewManager.instance().showView("network.config");
+        },
+        onImportHarClick: () => {
+          this.#viewOutput.openFileSelector?.();
+        },
         onLoadFromFile: (file) => {
-          void this.networkLogView.onLoadFromFile(file);
-        }
+          if (this.#viewOutput.importHarFile) {
+            void this.#viewOutput.importHarFile(file);
+          } else {
+            void this.networkLogView.onLoadFromFile(file);
+          }
+        },
+        onExportHarSanitized: () => {
+          void this.#exportHar({ sanitize: true });
+        },
+        onPopulateExportHarMenu: this.#populateExportHarMenu.bind(this),
+        progress: this.#exportProgress ? {
+          title: this.#exportProgress.title ?? "",
+          worked: this.#exportProgress.worked,
+          totalWork: this.#exportProgress.totalWork,
+          onCancel: () => {
+            if (this.#exportProgress) {
+              this.#exportProgress.canceled = true;
+              this.requestUpdate();
+            }
+          }
+        } : null
       },
-      this.#settingsPaneOutput,
-      this.#settingsPaneContainer
+      this.#viewOutput,
+      this.contentElement
     );
+    this.#hasRenderedOnce = true;
   }
   wasShown() {
     super.wasShown();
     UI15.Context.Context.instance().setFlavor(_NetworkPanel, this);
+    this.#networkLogShowOverviewSetting.addChangeListener(this.#toggleShowOverview, this);
+    this.#networkLogLargeRowsSetting.addChangeListener(this.#toggleLargerRequests, this);
+    this.networkRecordFilmStripSetting.addChangeListener(this.#toggleRecordFilmStrip, this);
     this.#showSettingsPaneSetting.addChangeListener(this.requestUpdate, this);
-    this.requestUpdate();
+    this.#showOptionsToGenerateHarWithSensitiveDataSetting.addChangeListener(this.requestUpdate, this);
+    this.recordLogSetting.addChangeListener(this.#onRecordLogSettingChanged);
+    this.toggleRecord(this.recordLogSetting.get());
+    this.#toggleRecordFilmStrip();
+    if (!this.#hasRenderedOnce) {
+      this.performUpdate();
+    }
+    this.#updateUI();
     UI15.UIUserMetrics.UIUserMetrics.instance().panelLoaded("network", "DevTools.Launch.Network");
   }
   willHide() {
+    this.#networkLogShowOverviewSetting.removeChangeListener(this.#toggleShowOverview, this);
+    this.#networkLogLargeRowsSetting.removeChangeListener(this.#toggleLargerRequests, this);
+    this.networkRecordFilmStripSetting.removeChangeListener(this.#toggleRecordFilmStrip, this);
     this.#showSettingsPaneSetting.removeChangeListener(this.requestUpdate, this);
+    this.#showOptionsToGenerateHarWithSensitiveDataSetting.removeChangeListener(this.requestUpdate, this);
+    this.recordLogSetting.removeChangeListener(this.#onRecordLogSettingChanged);
     UI15.Context.Context.instance().setFlavor(_NetworkPanel, null);
     super.willHide();
   }
   revealAndHighlightRequest(request) {
     this.hideRequestPanel();
     if (request) {
-      this.networkLogView.revealAndHighlightRequest(request);
+      if (this.#viewOutput.revealAndHighlightRequest) {
+        this.#viewOutput.revealAndHighlightRequest(request);
+      } else {
+        this.networkLogView.revealAndHighlightRequest(request);
+      }
     }
   }
   revealAndHighlightRequestWithId(request) {
     this.hideRequestPanel();
     if (request) {
-      this.networkLogView.revealAndHighlightRequestWithId(request);
+      if (this.#viewOutput.revealAndHighlightRequestWithId) {
+        this.#viewOutput.revealAndHighlightRequestWithId(request);
+      } else {
+        this.networkLogView.revealAndHighlightRequestWithId(request);
+      }
     }
   }
   async selectAndActivateRequest(request, shownTab, options) {
     await UI15.ViewManager.ViewManager.instance().showView("network");
-    this.networkLogView.selectRequest(request, options);
+    await this.updateComplete;
+    if (this.#viewOutput.selectRequest) {
+      this.#viewOutput.selectRequest(request, options);
+    } else {
+      this.networkLogView.selectRequest(request, options);
+    }
     this.showRequestPanel(shownTab);
-    this.networkLogView.revealAndHighlightRequest(request);
+    await this.updateComplete;
+    if (this.#viewOutput.revealAndHighlightRequest) {
+      this.#viewOutput.revealAndHighlightRequest(request);
+    } else {
+      this.networkLogView.revealAndHighlightRequest(request);
+    }
     return this.networkItemView;
   }
-  handleFilterChanged() {
+  #handleFilterChanged() {
     this.hideRequestPanel();
   }
+  // Used by legacy Blink web tests.
   onRequestSelected(event) {
-    const request = event.data;
-    this.currentRequest = request;
-    this.networkOverview.setHighlightedRequest(request);
-    this.updateNetworkItemView();
+    this.#handleRequestSelected(event.data);
+  }
+  #handleRequestSelected(request) {
+    this.#currentRequest = request;
+    this.#networkOverview.setHighlightedRequest(request);
+    if (this.#showRequestPanel) {
+      this.#initialRequestTab = void 0;
+      this.#requestSelectionRevision++;
+      this.#updateUI();
+    }
     UI15.Context.Context.instance().setFlavor(SDK12.NetworkRequest.NetworkRequest, request);
   }
-  onRequestActivated(event) {
-    const { showPanel, tab, takeFocus } = event.data;
+  #onRequestActivated(event) {
+    this.#handleRequestActivated(event.data);
+  }
+  #handleRequestActivated(data) {
+    const { showPanel, tab, takeFocus } = data;
     if (showPanel === "ShowPanel" /* ShowPanel */) {
       this.showRequestPanel(tab, takeFocus);
     } else if (showPanel === "HidePanel" /* HidePanel */) {
       this.hideRequestPanel();
     }
   }
+  // Accessed in web_tests.
   showRequestPanel(shownTab, takeFocus) {
-    if (this.splitWidget.showMode() === UI15.SplitWidget.ShowMode.BOTH && !shownTab && !takeFocus) {
+    if (this.#showRequestPanel && !shownTab && !takeFocus) {
       return;
     }
-    this.clearNetworkItemView();
-    if (this.currentRequest) {
-      const networkItemView = this.createNetworkItemView(shownTab);
-      if (networkItemView && takeFocus) {
-        networkItemView.focus();
-      }
-    }
+    this.#initialRequestTab = shownTab;
+    this.#requestSelectionRevision++;
+    this.#showRequestPanel = Boolean(this.#currentRequest);
     this.#updateUI();
+    if (this.#showRequestPanel && takeFocus) {
+      void this.updateComplete.then(() => this.#viewOutput.focusNetworkItemView?.());
+    }
+  }
+  isRequestPanelShown() {
+    return this.#showRequestPanel;
+  }
+  resetNetworkLogFocus() {
+    if (this.#viewOutput.resetNetworkLogFocus) {
+      this.#viewOutput.resetNetworkLogFocus();
+    } else {
+      this.networkLogView.resetFocus();
+    }
   }
   hideRequestPanel() {
-    this.clearNetworkItemView();
-    this.splitWidget.hideMain();
+    this.#initialRequestTab = void 0;
+    this.#showRequestPanel = false;
     this.#updateUI();
   }
-  updateNetworkItemView() {
-    if (this.splitWidget.showMode() === UI15.SplitWidget.ShowMode.BOTH) {
-      this.clearNetworkItemView();
-      this.createNetworkItemView();
-      this.#updateUI();
-    }
-  }
-  clearNetworkItemView() {
-    if (this.networkItemView) {
-      this.networkItemView.detach();
-      this.networkItemView = null;
-    }
-  }
-  createNetworkItemView(initialTab) {
-    if (!this.currentRequest) {
-      return;
-    }
-    this.networkItemView = new NetworkItemView(this.currentRequest, this.networkLogView.timeCalculator(), initialTab);
-    this.networkItemView.show(this.detailsWidget.element);
-    this.splitWidget.showBoth();
-    return this.networkItemView;
-  }
   #updateUI() {
-    if (this.detailsWidget) {
-      this.detailsWidget.element.classList.toggle(
-        "network-details-view-tall-header",
-        this.#networkLogLargeRowsSetting.get()
-      );
-    }
-    if (this.networkLogView) {
-      this.networkLogView.switchViewMode(!this.splitWidget.isResizable());
-    }
+    this.#fallbackNetworkLogView?.switchViewMode(!this.#showRequestPanel);
+    this.requestUpdate();
   }
   appendApplicableItems(event, contextMenu, target) {
+    const resetFilter = () => {
+      if (this.#viewOutput.resetFilter) {
+        return this.#viewOutput.resetFilter();
+      }
+      return this.networkLogView.resetFilter();
+    };
     const appendRevealItem = (request) => {
       contextMenu.revealSection().appendItem(
         i18nString14(UIStrings15.openInNetworkPanel),
-        () => UI15.ViewManager.ViewManager.instance().showView("network").then(this.networkLogView.resetFilter.bind(this.networkLogView)).then(this.revealAndHighlightRequest.bind(this, request)),
+        () => UI15.ViewManager.ViewManager.instance().showView("network").then(() => this.updateComplete).then(resetFilter).then(this.revealAndHighlightRequest.bind(this, request)),
         { jslogContext: "reveal-in-network" }
       );
     };
@@ -15424,7 +15651,7 @@ var NetworkPanel = class _NetworkPanel extends UI15.Panel.Panel {
     const appendRevealItemAndSelect = (request) => {
       contextMenu.revealSection().appendItem(
         i18nString14(UIStrings15.openInNetworkPanel),
-        () => UI15.ViewManager.ViewManager.instance().showView("network").then(this.networkLogView.resetFilter.bind(this.networkLogView)).then(this.selectAndActivateRequest.bind(
+        () => UI15.ViewManager.ViewManager.instance().showView("network").then(() => this.updateComplete).then(resetFilter).then(this.selectAndActivateRequest.bind(
           this,
           request.networkRequest,
           NetworkForward4.UIRequestLocation.UIRequestTabs.HEADERS_COMPONENT,
@@ -15461,37 +15688,60 @@ var NetworkPanel = class _NetworkPanel extends UI15.Panel.Panel {
       appendRevealItemAndSelect(target);
       return;
     }
-    if (this.networkItemView && this.networkItemView.isShowing() && this.networkItemView.request() === target) {
+    const activeItemView = this.networkItemView;
+    if (activeItemView && activeItemView.isShowing() && activeItemView.request() === target) {
       return;
     }
     appendRevealItem(target);
   }
-  onFilmFrameSelected(event) {
-    const timestamp = event.data;
-    this.overviewPane.setWindowTimes(Trace2.Types.Timing.Milli(0), Trace2.Types.Timing.Milli(timestamp));
-    this.updateNetworkLogWindow(0, timestamp);
+  #onFilmFrameSelected(timestamp) {
+    this.#viewOutput.setOverviewWindowTimes?.(Trace2.Types.Timing.Milli(0), Trace2.Types.Timing.Milli(timestamp));
+    this.#updateNetworkLogWindow(0, timestamp);
   }
-  onFilmFrameEnter(event) {
-    const timestamp = event.data;
-    this.networkOverview.selectFilmStripFrame(timestamp);
-    this.networkLogView.selectFilmStripFrame(timestamp / 1e3);
+  #onFilmFrameEnter(timestamp) {
+    this.#networkOverview.selectFilmStripFrame(timestamp);
+    if (this.#viewOutput.selectFilmStripFrame) {
+      this.#viewOutput.selectFilmStripFrame(timestamp / 1e3);
+    } else {
+      this.networkLogView.selectFilmStripFrame(timestamp / 1e3);
+    }
   }
-  onFilmFrameExit() {
-    this.networkOverview.clearFilmStripFrame();
-    this.networkLogView.clearFilmStripFrame();
+  #onFilmFrameExit() {
+    this.#networkOverview.clearFilmStripFrame();
+    if (this.#viewOutput.clearFilmStripFrame) {
+      this.#viewOutput.clearFilmStripFrame();
+    } else {
+      this.networkLogView.clearFilmStripFrame();
+    }
   }
-  onUpdateRequest(event) {
+  #onUpdateRequest(event) {
     const { request } = event.data;
-    this.calculator.updateBoundaries(request);
-    this.overviewPane.setBounds(
-      Trace2.Types.Timing.Milli(this.calculator.minimumBoundary() * 1e3),
-      Trace2.Types.Timing.Milli(this.calculator.maximumBoundary() * 1e3)
-    );
-    this.networkOverview.updateRequest(request);
+    this.#calculator.updateBoundaries(request);
+    this.#overviewBounds = {
+      min: Trace2.Types.Timing.Milli(this.#calculator.minimumBoundary() * 1e3),
+      max: Trace2.Types.Timing.Milli(this.#calculator.maximumBoundary() * 1e3)
+    };
+    this.#networkOverview.updateRequest(request);
+    this.requestUpdate();
   }
   resolveLocation(locationName) {
     if (locationName === "network-sidebar") {
-      return this.sidebarLocation;
+      if (!this.#sidebarLocation) {
+        if (!this.#hasRenderedOnce) {
+          this.performUpdate();
+        }
+        const viewManager = UI15.ViewManager.ViewManager.instance();
+        const revealCallback = () => {
+          void viewManager.showView("network");
+          if (!this.#isSidebarOpen) {
+            this.#isSidebarOpen = true;
+            setSidebarOpenInSplitSetting("network-panel-sidebar-state", true);
+            this.performUpdate();
+          }
+        };
+        this.#sidebarLocation = this.#viewOutput.createSidebarTabbedLocation ? this.#viewOutput.createSidebarTabbedLocation(viewManager, revealCallback) : viewManager.createTabbedLocation(revealCallback, "network-sidebar", true);
+      }
+      return this.#sidebarLocation;
     }
     return null;
   }
@@ -15523,17 +15773,22 @@ var NetworkLogWithFilterRevealer = class {
 var FilmStripRecorder = class {
   #tracingManager = null;
   #resourceTreeModel = null;
-  #timeCalculator;
-  #filmStripView;
+  #getTimeCalculator;
+  #onStatusUpdate;
   #callback = null;
   // Used to fetch screenshots of the page load and show them in the panel.
   #traceEngine = Trace2.TraceModel.Model.createWithSubsetOfHandlers({
     Screenshots: Trace2.Handlers.ModelHandlers.Screenshots
   });
   #collectedTraceEvents = [];
-  constructor(timeCalculator, filmStripView) {
-    this.#timeCalculator = timeCalculator;
-    this.#filmStripView = filmStripView;
+  constructor(timeCalculatorOrGetter, filmStripViewOrCallback) {
+    this.#getTimeCalculator = typeof timeCalculatorOrGetter === "function" ? timeCalculatorOrGetter : () => timeCalculatorOrGetter;
+    this.#onStatusUpdate = typeof filmStripViewOrCallback === "function" ? filmStripViewOrCallback : (statusText, reset) => {
+      if (reset) {
+        filmStripViewOrCallback.reset();
+      }
+      filmStripViewOrCallback.setStatusText(statusText);
+    };
   }
   traceEventsCollected(events) {
     this.#collectedTraceEvents.push(...events);
@@ -15543,18 +15798,21 @@ var FilmStripRecorder = class {
       return;
     }
     this.#tracingManager = null;
-    await this.#traceEngine.parse(this.#collectedTraceEvents);
+    const events = this.#collectedTraceEvents;
+    this.#collectedTraceEvents = [];
+    await this.#traceEngine.parse(events);
     const data = this.#traceEngine.parsedTrace(this.#traceEngine.size() - 1)?.data;
     if (!data) {
       return;
     }
-    const zeroTimeInSeconds = Trace2.Types.Timing.Seconds(this.#timeCalculator.minimumBoundary());
+    const zeroTimeInSeconds = Trace2.Types.Timing.Seconds(this.#getTimeCalculator().minimumBoundary());
     const filmStrip = Trace2.Extras.FilmStrip.fromHandlerData(data, Trace2.Helpers.Timing.secondsToMicro(zeroTimeInSeconds));
+    this.#traceEngine.deleteTraceByIndex(this.#traceEngine.size() - 1);
+    this.#traceEngine.resetProcessor();
     if (this.#callback) {
       this.#callback(filmStrip);
     }
     this.#callback = null;
-    this.#traceEngine.resetProcessor();
     if (this.#resourceTreeModel) {
       this.#resourceTreeModel.resumeReload();
     }
@@ -15566,8 +15824,7 @@ var FilmStripRecorder = class {
   }
   startRecording() {
     this.#collectedTraceEvents = [];
-    this.#filmStripView.reset();
-    this.#filmStripView.setStatusText(i18nString14(UIStrings15.recordingFrames));
+    this.#onStatusUpdate(i18nString14(UIStrings15.recordingFrames), true);
     const tracingManager = SDK12.TargetManager.TargetManager.instance().scopeTarget()?.model(Tracing2.TracingManager.TracingManager);
     if (this.#tracingManager || !tracingManager) {
       return;
@@ -15589,7 +15846,7 @@ var FilmStripRecorder = class {
       this.#resourceTreeModel.suspendReload();
     }
     this.#callback = callback;
-    this.#filmStripView.setStatusText(i18nString14(UIStrings15.fetchingFrames));
+    this.#onStatusUpdate(i18nString14(UIStrings15.fetchingFrames), false);
   }
 };
 var ActionDelegate2 = class {
@@ -15604,11 +15861,11 @@ var ActionDelegate2 = class {
         return true;
       }
       case "network.hide-request-details": {
-        if (!panel3.networkItemView) {
+        if (!panel3.isRequestPanelShown()) {
           return false;
         }
         panel3.hideRequestPanel();
-        panel3.networkLogView.resetFocus();
+        panel3.resetNetworkLogFocus();
         return true;
       }
       case "network.search": {
@@ -15652,8 +15909,10 @@ var RequestLocationRevealer = class {
 };
 var NetworkThrottlingRevealer = class {
   async reveal() {
+    const panel3 = NetworkPanel.instance();
     await UI15.ViewManager.ViewManager.instance().showView("network");
-    NetworkPanel.instance().revealNetworkThrottling();
+    await panel3.updateComplete;
+    panel3.revealNetworkThrottling();
   }
 };
 var searchNetworkViewInstance;
@@ -15682,11 +15941,11 @@ var SearchNetworkView = class _SearchNetworkView extends Search.SearchView.Searc
 // ../../front_end/panels/network/ShowMoreDetailsWidget.ts
 var ShowMoreDetailsWidget_exports = {};
 __export(ShowMoreDetailsWidget_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW12,
+  DEFAULT_VIEW: () => DEFAULT_VIEW13,
   ShowMoreDetailsWidget: () => ShowMoreDetailsWidget
 });
 import * as i18n31 from "../../core/i18n/i18n.js";
-import * as Buttons6 from "../../ui/components/buttons/buttons.js";
+import * as Buttons7 from "../../ui/components/buttons/buttons.js";
 import * as UI16 from "../../ui/legacy/legacy.js";
 import * as Lit2 from "../../ui/lit/lit.js";
 var UIStrings16 = {
@@ -15703,7 +15962,7 @@ var str_16 = i18n31.i18n.registerUIStrings("panels/network/ShowMoreDetailsWidget
 var i18nString15 = i18n31.i18n.getLocalizedString.bind(void 0, str_16);
 var { render: render14, html: html14 } = Lit2;
 var MAX_LENGTH = 3e3;
-var DEFAULT_VIEW12 = (input, output, target) => {
+var DEFAULT_VIEW13 = (input, output, target) => {
   const onContextMenuShowMore = (event) => {
     const contextMenu = new UI16.ContextMenu.ContextMenu(event);
     if (input.copy) {
@@ -15719,7 +15978,7 @@ var DEFAULT_VIEW12 = (input, output, target) => {
             @contextmenu=${onContextMenuShowMore}
             >${input.showMore ? input.text : input.text.substr(0, MAX_LENGTH)}</span>
           ${!input.showMore && input.text.length > MAX_LENGTH ? html14`<devtools-button
-            .variant=${Buttons6.Button.Variant.OUTLINED}
+            .variant=${Buttons7.Button.Variant.OUTLINED}
             .jslogContext=${"show-more"}
             @click=${input.onToggle}>
             ${i18nString15(UIStrings16.showMore)}
@@ -15732,7 +15991,7 @@ var ShowMoreDetailsWidget = class extends UI16.Widget.Widget {
   #text = "";
   #showMore = false;
   #copy = null;
-  constructor(target, view = DEFAULT_VIEW12) {
+  constructor(target, view = DEFAULT_VIEW13) {
     super(target);
     this.#view = view;
   }
@@ -15769,7 +16028,7 @@ var ShowMoreDetailsWidget = class extends UI16.Widget.Widget {
 
 // ../../front_end/panels/network/RequestHeadersView.ts
 var { render: render15, html: html15 } = Lit3;
-var { widget: widget5 } = UI17.Widget;
+var { widget: widget6 } = UI17.Widget;
 var UIStrings17 = {
   /**
    * @description Text in Request Headers View of the Network panel
@@ -15895,7 +16154,7 @@ function renderGeneralSection(input, forceOpen) {
     contents: renderGeneralRows(input)
   });
 }
-var DEFAULT_VIEW13 = (input, _output, target) => {
+var DEFAULT_VIEW14 = (input, _output, target) => {
   const requestHeadersText = input.request.requestHeadersText();
   render15(
     html15`
@@ -15945,7 +16204,7 @@ var DEFAULT_VIEW13 = (input, _output, target) => {
       forceOpen: input.toReveal?.section === NetworkForward5.UIRequestLocation.UIHeaderSection.REQUEST,
       loggingContext: "request-headers",
       contents: input.showRequestHeadersText && requestHeadersText ? renderRawHeaders(requestHeadersText) : html15`
-          <devtools-widget ${widget5(NetworkComponents.RequestHeaderSection.RequestHeaderSection, {
+          <devtools-widget ${widget6(NetworkComponents.RequestHeaderSection.RequestHeaderSection, {
         request: input.request,
         toReveal: input.toReveal
       })} jslog=${VisualLogging13.section("request-headers")}></devtools-widget>`
@@ -15984,7 +16243,7 @@ var RequestHeadersView = class _RequestHeadersView extends UI17.Widget.Widget {
       this.requestUpdate();
     }
   }
-  constructor(target, view = DEFAULT_VIEW13) {
+  constructor(target, view = DEFAULT_VIEW14) {
     super(target);
     this.#view = view;
   }
@@ -16142,8 +16401,8 @@ function renderBackendLinkButton({ backendLink }) {
   return html15`
     <devtools-button
       class="backend-link-button"
-      .variant=${Buttons7.Button.Variant.PRIMARY}
-      .size=${Buttons7.Button.Size.SMALL}
+      .variant=${Buttons8.Button.Variant.PRIMARY}
+      .size=${Buttons8.Button.Size.SMALL}
       jslog=${VisualLogging13.action("open-backend-link").track({ click: true })}
       title=${backendLink.url}
       @click=${(event) => {
@@ -16191,7 +16450,7 @@ function renderHeaderOverridesLink(input) {
 }
 function renderRawHeaders(text) {
   return html15`<div class="row raw-headers-row"><devtools-widget  class=raw-headers
-      ${widget5(ShowMoreDetailsWidget, { text })}></devtools-widget></div>`;
+      ${widget6(ShowMoreDetailsWidget, { text })}></devtools-widget></div>`;
 }
 function renderGeneralRow(input, name, value, id, classNames) {
   const isHighlighted = input.toReveal?.section === NetworkForward5.UIRequestLocation.UIHeaderSection.GENERAL && name.toLowerCase() === input.toReveal?.header?.toLowerCase();
@@ -16259,7 +16518,7 @@ function renderCategory(data) {
 // ../../front_end/panels/network/RequestPayloadView.ts
 var RequestPayloadView_exports = {};
 __export(RequestPayloadView_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW14,
+  DEFAULT_VIEW: () => DEFAULT_VIEW15,
   RequestPayloadView: () => RequestPayloadView
 });
 import * as Common15 from "../../core/common/common.js";
@@ -16268,7 +16527,7 @@ import * as i18n35 from "../../core/i18n/i18n.js";
 import * as Platform10 from "../../core/platform/platform.js";
 import * as SDK14 from "../../core/sdk/sdk.js";
 import * as TextUtils5 from "../../core/text_utils/text_utils.js";
-import * as Buttons8 from "../../ui/components/buttons/buttons.js";
+import * as Buttons9 from "../../ui/components/buttons/buttons.js";
 import * as ObjectUI2 from "../../ui/legacy/components/object_ui/object_ui.js";
 
 // gen/front_end/ui/legacy/components/object_ui/objectPropertiesSection.css.js
@@ -16284,6 +16543,11 @@ var objectPropertiesSection_css_default = `/*
 
 :host {
   display: block;
+}
+
+:host(devtools-tree[hide-overflow]) {
+  display: block;
+  max-width: 100%;
 }
 
 .object-properties-section {
@@ -16394,8 +16658,7 @@ var objectValue_css_default = `/*
   background-color: var(--sys-color-state-hover-on-subtle);
 }
 
-.object-value-function-prefix,
-.object-value-boolean {
+.object-value-function-prefix {
   color: var(--sys-color-token-attribute-value);
 }
 
@@ -16404,19 +16667,13 @@ var objectValue_css_default = `/*
 }
 
 .object-value-function.linkified:hover {
-  --override-linkified-hover-background: rgb(0 0 0 / 10%);
-
-  background-color: var(--override-linkified-hover-background);
+  background-color: var(--app-color-object-function-hover-background);
   cursor: pointer;
 }
 
-.theme-with-dark-background .object-value-function.linkified:hover,
-:host-context(.theme-with-dark-background) .object-value-function.linkified:hover {
-  --override-linkified-hover-background: rgb(230 230 230 / 10%);
-}
-
-.object-value-number {
-  color: var(--sys-color-token-attribute-value);
+.object-value-number,
+.object-value-boolean {
+  color: var(--app-color-object-primitive);
 }
 
 .object-value-bigint {
@@ -16456,15 +16713,6 @@ var objectValue_css_default = `/*
   flex-direction: column;
 }
 
-.theme-with-dark-background .object-value-number,
-:host-context(.theme-with-dark-background) .object-value-number,
-.theme-with-dark-background .object-value-boolean,
-:host-context(.theme-with-dark-background) .object-value-boolean {
-  --override-primitive-dark-mode-color: hsl(252deg 100% 75%);
-
-  color: var(--override-primitive-dark-mode-color);
-}
-
 .object-properties-section .object-description {
   color: var(--sys-color-token-subtle);
 }
@@ -16494,7 +16742,7 @@ var objectValue_css_default = `/*
 
 // ../../front_end/panels/network/RequestPayloadView.ts
 import * as UI18 from "../../ui/legacy/legacy.js";
-import { Directives as Directives12, html as html16, nothing as nothing11, render as render16 } from "../../ui/lit/lit.js";
+import { Directives as Directives12, html as html16, nothing as nothing12, render as render16 } from "../../ui/lit/lit.js";
 import * as VisualLogging14 from "../../ui/visual_logging/visual_logging.js";
 
 // gen/front_end/panels/network/requestPayloadTree.css.js
@@ -16509,7 +16757,7 @@ var requestPayloadTree_css_default = `/*
 }
 
 .tree-outline > ol {
-  padding-bottom: 5px;
+  padding-bottom: var(--sys-size-3);
   border-bottom: solid var(--sys-size-1) var(--sys-color-divider);
 }
 
@@ -16524,12 +16772,12 @@ var requestPayloadTree_css_default = `/*
 }
 
 .tree-outline li {
-  padding-left: 5px;
+  padding-left: var(--sys-size-3);
   line-height: var(--sys-size-9);
 }
 
 .tree-outline li:not(.parent) {
-  margin-left: 10px;
+  margin-left: var(--sys-size-5);
   display: block;
 
   &:has(.payload-name) {
@@ -16557,13 +16805,13 @@ var requestPayloadTree_css_default = `/*
 
 .tree-outline li.expanded .payload-toggle {
   display: inline;
-  margin-left: 30px;
+  margin-left: var(--sys-size-12);
   font-weight: normal;
 }
 
 .tree-outline li.expanded .payload-toggle:focus-visible {
   border: var(--sys-size-2) solid var(--sys-color-state-focus-ring);
-  border-radius: 5px;
+  border-radius: var(--sys-shape-corner-extra-small);
 }
 
 .tree-outline li .header-toggle:hover {
@@ -16575,8 +16823,8 @@ var requestPayloadTree_css_default = `/*
   font: var(--sys-typescale-body5-medium);
   white-space: pre-wrap;
   align-self: start;
-  min-width: 150px;
-  line-height: 18px;
+  min-width: var(--sys-size-23);
+  line-height: var(--sys-typescale-body3-5-line-height);
 }
 
 .tree-outline .payload-value {
@@ -16584,7 +16832,7 @@ var requestPayloadTree_css_default = `/*
   white-space: pre-wrap;
   word-break: break-all;
   font: var(--sys-typescale-body4-regular);
-  line-height: 18px;
+  line-height: var(--sys-typescale-body3-5-line-height);
 }
 
 .tree-outline .empty-request-payload {
@@ -16652,7 +16900,7 @@ var requestPayloadView_css_default = `/*
 
 // ../../front_end/panels/network/RequestPayloadView.ts
 var { classMap: classMap4 } = Directives12;
-var { widget: widget6 } = UI18.Widget;
+var { widget: widget7 } = UI18.Widget;
 var { ifExpanded } = UI18.TreeOutline;
 var UIStrings18 = {
   /**
@@ -16705,11 +16953,11 @@ var UIStrings18 = {
 };
 var str_18 = i18n35.i18n.registerUIStrings("panels/network/RequestPayloadView.ts", UIStrings18);
 var i18nString17 = i18n35.i18n.getLocalizedString.bind(void 0, str_18);
-var DEFAULT_VIEW14 = (input, output, target) => {
+var DEFAULT_VIEW15 = (input, output, target) => {
   const createViewSourceToggle = (viewSource, callback) => html16`<devtools-button
       class="payload-toggle"
       jslog=${VisualLogging14.action().track({ click: true }).context("source-parse")}
-      .variant=${Buttons8.Button.Variant.OUTLINED}
+      .variant=${Buttons9.Button.Variant.OUTLINED}
       @click=${(e) => {
     e.consume();
     callback(!viewSource);
@@ -16727,7 +16975,7 @@ var DEFAULT_VIEW14 = (input, output, target) => {
     const copy = () => input.copyValue(text);
     return html16`<li role=treeitem
       @contextmenu=${copyValueContextmenu(i18nString17(UIStrings18.copyPayload), () => text, "copy-payload")}>
-        <devtools-widget class='payload-value source-code' ${widget6(ShowMoreDetailsWidget, { text, copy })}>
+        <devtools-widget class='payload-value source-code' ${widget7(ShowMoreDetailsWidget, { text, copy })}>
         </devtools-widget>
       </li>`;
   };
@@ -16767,13 +17015,10 @@ var DEFAULT_VIEW14 = (input, output, target) => {
           @expand=${(e) => input.onPayloadToggle(e.detail.expanded, e.detail.recursively)}
           @contextmenu=${onPayloadContextMenu}>
         ${objectTree.object.description}
-        ${objectTree.object.hasChildren ? ObjectUI2.ObjectPropertiesSection.renderObjectTree(objectTree) : nothing11}
+        ${objectTree.object.hasChildren ? ObjectUI2.ObjectPropertiesSection.renderObjectTree(objectTree) : nothing12}
       </li>
     `;
   };
-  const queryStringExpandedSetting = Common15.Settings.Settings.instance().createSetting("request-info-query-string-category-expanded", true);
-  const formDataExpandedSetting = Common15.Settings.Settings.instance().createSetting("request-info-form-data-category-expanded", true);
-  const requestPayloadExpandedSetting = Common15.Settings.Settings.instance().createSetting("request-info-request-payload-category-expanded", true);
   const onContextMenu = (viewSource, setViewSource, decoding) => (event) => {
     const contextMenu = new UI18.ContextMenu.ContextMenu(event);
     const section4 = contextMenu.newSection();
@@ -16815,8 +17060,8 @@ var DEFAULT_VIEW14 = (input, output, target) => {
       toggleDecode: () => input.setDecodeQueryParameters(!input.decodeQueryParameters)
     }
   )}
-          @expanded=${(e) => queryStringExpandedSetting.set(e.detail.expanded)}
-          ?open=${queryStringExpandedSetting.get()}
+          @expand=${(e) => input.setQueryStringExpanded(e.detail.expanded)}
+          ?open=${input.queryStringExpanded}
         >
         <div class="selection fill"></div>${i18nString17(UIStrings18.queryStringParameters)}<span
           class=payload-count>${`\xA0(${input.queryParameters?.length ?? 0})`}</span>${createViewSourceToggle(input.viewQueryParamSource, input.setViewQueryParamSource)}
@@ -16824,7 +17069,7 @@ var DEFAULT_VIEW14 = (input, output, target) => {
             class=payload-toggle
             ?hidden=${input.viewQueryParamSource}
             jslog=${VisualLogging14.action().track({ click: true }).context("decode-encode")}
-            .variant=${Buttons8.Button.Variant.OUTLINED}
+            .variant=${Buttons9.Button.Variant.OUTLINED}
             @click=${(e) => {
     e.consume();
     input.setDecodeQueryParameters(!input.decodeQueryParameters);
@@ -16848,8 +17093,8 @@ var DEFAULT_VIEW14 = (input, output, target) => {
       toggleDecode: () => input.setDecodeFormParameters(!input.decodeFormParameters)
     }
   )}
-          @expanded=${(e) => formDataExpandedSetting.set(e.detail.expanded)}
-          ?open=${formDataExpandedSetting.get()}
+          @expand=${(e) => input.setFormDataExpanded(e.detail.expanded)}
+          ?open=${input.formDataExpanded}
         >
         <div class="selection fill"></div>${i18nString17(UIStrings18.formData)}<span
           class=payload-count>${`\xA0(${input.formParameters?.length ?? 0})`}</span>${createViewSourceToggle(input.viewFormParamSource, input.setViewFormParamSource)}
@@ -16857,7 +17102,7 @@ var DEFAULT_VIEW14 = (input, output, target) => {
             class=payload-toggle
             ?hidden=${input.viewFormParamSource}
             jslog=${VisualLogging14.action().track({ click: true }).context("decode-encode")}
-            .variant=${Buttons8.Button.Variant.OUTLINED}
+            .variant=${Buttons9.Button.Variant.OUTLINED}
             @click=${(e) => {
     e.consume();
     input.setDecodeFormParameters(!input.decodeFormParameters);
@@ -16877,8 +17122,8 @@ var DEFAULT_VIEW14 = (input, output, target) => {
     input.viewJSONPayloadSource,
     input.setViewJSONPayloadSource
   )}
-          @expanded=${(e) => requestPayloadExpandedSetting.set(e.detail.expanded)}
-          ?open=${requestPayloadExpandedSetting.get()}
+          @expand=${(e) => input.setRequestPayloadExpanded(e.detail.expanded)}
+          ?open=${input.requestPayloadExpanded}
         >
         <div class="selection fill"></div>${i18nString17(UIStrings18.requestPayload)}${createViewSourceToggle(input.viewJSONPayloadSource, input.setViewJSONPayloadSource)}
         <ul role=group>
@@ -16890,7 +17135,7 @@ var DEFAULT_VIEW14 = (input, output, target) => {
    ${input.binaryPayloadContentData ? html16`
      <div class="raw-payload-section"
           jslog=${VisualLogging14.section().context("binary-request-payload")}>
-       ${widget6((element) => {
+       ${widget7((element) => {
     const streamingContent = TextUtils5.StreamingContentData.StreamingContentData.from(
       input.binaryPayloadContentData
     );
@@ -16901,7 +17146,7 @@ var DEFAULT_VIEW14 = (input, output, target) => {
       element
     );
   })}
-     </div>` : nothing11}
+     </div>` : nothing12}
    `, target, {
     container: {
       classes: ["request-payload-view"],
@@ -16923,10 +17168,16 @@ var RequestPayloadView = class _RequestPayloadView extends UI18.Widget.VBox {
   #viewJSONPayloadSource = false;
   #viewFormParamSource = false;
   #viewQueryParamSource = false;
+  #queryStringExpandedSetting;
+  #formDataExpandedSetting;
+  #requestPayloadExpandedSetting;
   #refreshFormDataPromiseForTest = Promise.resolve();
-  constructor(target, view = DEFAULT_VIEW14) {
+  constructor(target, view = DEFAULT_VIEW15) {
     super(target);
     this.#view = view;
+    this.#queryStringExpandedSetting = Common15.Settings.Settings.instance().createSetting("request-info-query-string-category-expanded", true);
+    this.#formDataExpandedSetting = Common15.Settings.Settings.instance().createSetting("request-info-form-data-category-expanded", true);
+    this.#requestPayloadExpandedSetting = Common15.Settings.Settings.instance().createSetting("request-info-request-payload-category-expanded", true);
   }
   set request(request) {
     if (this.#request) {
@@ -16992,6 +17243,21 @@ var RequestPayloadView = class _RequestPayloadView extends UI18.Widget.VBox {
       viewJSONPayloadSource: this.#viewJSONPayloadSource,
       setViewJSONPayloadSource: (value) => {
         this.#viewJSONPayloadSource = value;
+        this.requestUpdate();
+      },
+      queryStringExpanded: this.#queryStringExpandedSetting.get(),
+      setQueryStringExpanded: (value) => {
+        this.#queryStringExpandedSetting.set(value);
+        this.requestUpdate();
+      },
+      formDataExpanded: this.#formDataExpandedSetting.get(),
+      setFormDataExpanded: (value) => {
+        this.#formDataExpandedSetting.set(value);
+        this.requestUpdate();
+      },
+      requestPayloadExpanded: this.#requestPayloadExpandedSetting.get(),
+      setRequestPayloadExpanded: (value) => {
+        this.#requestPayloadExpandedSetting.set(value);
         this.requestUpdate();
       },
       copyValue: (value) => {
@@ -17120,7 +17386,7 @@ var RequestPayloadView = class _RequestPayloadView extends UI18.Widget.VBox {
 // ../../front_end/panels/network/RequestPreviewView.ts
 var RequestPreviewView_exports = {};
 __export(RequestPreviewView_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW17,
+  DEFAULT_VIEW: () => DEFAULT_VIEW18,
   RequestPreviewView: () => RequestPreviewView
 });
 import "../../ui/legacy/legacy.js";
@@ -17135,11 +17401,11 @@ import * as VisualLogging15 from "../../ui/visual_logging/visual_logging.js";
 // ../../front_end/panels/network/RequestHTMLView.ts
 var RequestHTMLView_exports = {};
 __export(RequestHTMLView_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW15,
+  DEFAULT_VIEW: () => DEFAULT_VIEW16,
   RequestHTMLView: () => RequestHTMLView
 });
 import * as UI19 from "../../ui/legacy/legacy.js";
-import { html as html17, nothing as nothing12, render as render17 } from "../../ui/lit/lit.js";
+import { html as html17, nothing as nothing13, render as render17 } from "../../ui/lit/lit.js";
 
 // gen/front_end/panels/network/requestHTMLView.css.js
 var requestHTMLView_css_default = `/*
@@ -17161,7 +17427,7 @@ var requestHTMLView_css_default = `/*
 /*# sourceURL=${import.meta.resolve("./requestHTMLView.css")} */`;
 
 // ../../front_end/panels/network/RequestHTMLView.ts
-var DEFAULT_VIEW15 = (input, _output, target) => {
+var DEFAULT_VIEW16 = (input, _output, target) => {
   render17(
     html17`
     <style>${requestHTMLView_css_default}</style>
@@ -17170,7 +17436,7 @@ var DEFAULT_VIEW15 = (input, _output, target) => {
         <!-- @ts-ignore -->
         <iframe class="html-preview-frame" sandbox
           csp="default-src 'none';img-src data:;style-src 'unsafe-inline'" src=${input.dataURL}
-          tabindex="-1" role="presentation"></iframe>` : nothing12}
+          tabindex="-1" role="presentation"></iframe>` : nothing13}
     </div>`,
     target
   );
@@ -17178,7 +17444,7 @@ var DEFAULT_VIEW15 = (input, _output, target) => {
 var RequestHTMLView = class _RequestHTMLView extends UI19.Widget.VBox {
   #dataURL = "";
   #view;
-  constructor(element, view = DEFAULT_VIEW15) {
+  constructor(element, view = DEFAULT_VIEW16) {
     super(element, { useShadowDom: true });
     this.#view = view;
   }
@@ -17218,7 +17484,7 @@ var RequestHTMLView = class _RequestHTMLView extends UI19.Widget.VBox {
 // ../../front_end/panels/network/SignedExchangeInfoView.ts
 var SignedExchangeInfoView_exports = {};
 __export(SignedExchangeInfoView_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW16,
+  DEFAULT_VIEW: () => DEFAULT_VIEW17,
   SignedExchangeInfoView: () => SignedExchangeInfoView
 });
 import "../../ui/kit/kit.js";
@@ -17226,7 +17492,7 @@ import * as Common16 from "../../core/common/common.js";
 import * as Host9 from "../../core/host/host.js";
 import * as i18n37 from "../../core/i18n/i18n.js";
 import * as UI20 from "../../ui/legacy/legacy.js";
-import { Directives as Directives13, html as html18, nothing as nothing13, render as render18 } from "../../ui/lit/lit.js";
+import { Directives as Directives13, html as html18, nothing as nothing14, render as render18 } from "../../ui/lit/lit.js";
 
 // gen/front_end/panels/network/signedExchangeInfoTree.css.js
 var signedExchangeInfoTree_css_default = `/*
@@ -17441,9 +17707,9 @@ var UIStrings19 = {
 };
 var str_19 = i18n37.i18n.registerUIStrings("panels/network/SignedExchangeInfoView.ts", UIStrings19);
 var i18nString18 = i18n37.i18n.getLocalizedString.bind(void 0, str_19);
-var DEFAULT_VIEW16 = (input, _output, target) => {
+var DEFAULT_VIEW17 = (input, _output, target) => {
   if (!input) {
-    render18(nothing13, target);
+    render18(nothing14, target);
     return;
   }
   const { formatHeader, formatHeaderForHexData } = SignedExchangeInfoView;
@@ -17464,7 +17730,7 @@ var DEFAULT_VIEW16 = (input, _output, target) => {
       input.errors.map((errorMessage) => renderLeaf(html18`
                   <devtools-icon name="cross-circle-filled" class="prompt-icon small"></devtools-icon><div
                       class="error-log">${errorMessage}</div>`))
-    ) : nothing13}
+    ) : nothing14}
             ${renderCategory2(
       html18`<div class="header-name">${i18nString18(UIStrings19.signedHttpExchange)}</div><devtools-link
                     href="https://github.com/WICG/webpackage"
@@ -17474,7 +17740,7 @@ var DEFAULT_VIEW16 = (input, _output, target) => {
                   ${renderLeaf(html18`${formatHeader(i18nString18(UIStrings19.requestUrl), input.header.requestUrl)}${input.header.hasRedirectDestination ? html18`<devtools-link
                           class="header-toggle devtools-link"
                           jslogcontext="redirect-destination-request"
-                          @click=${input.onViewRequest}>${i18n37.i18n.lockedString("View request")}</devtools-link>` : nothing13}`)}
+                          @click=${input.onViewRequest}>${i18n37.i18n.lockedString("View request")}</devtools-link>` : nothing14}`)}
                   ${renderLeaf(formatHeader(i18nString18(UIStrings19.responseCode), input.header.responseCode))}
                   ${renderLeaf(formatHeader(i18nString18(UIStrings19.headerIntegrityHash), input.header.headerIntegrity))}
                   <li role="treeitem" open selectable="false">
@@ -17483,9 +17749,9 @@ var DEFAULT_VIEW16 = (input, _output, target) => {
                       <ul role="group">
                         ${input.header.responseHeaders.map((header) => renderLeaf(formatHeader(header.name, header.value)))}
                       </ul>
-                    ` : nothing13}
+                    ` : nothing14}
                   </li>
-                ` : nothing13
+                ` : nothing14
     )}
             ${(input.header?.signatures ?? []).map((signature) => renderCategory2(
       i18nString18(UIStrings19.signature),
@@ -17496,13 +17762,13 @@ var DEFAULT_VIEW16 = (input, _output, target) => {
                     ${formatHeader(i18nString18(UIStrings19.certificateUrl), signature.certUrl, signature.hasCertUrlError)}${signature.certificates ? html18`<devtools-link
                           class="devtools-link header-toggle"
                           jslogcontext="view-certificate"
-                          @click=${() => input.onViewCertificate(signature.certificates ?? [])}>${i18nString18(UIStrings19.viewCertificate)}</devtools-link>` : nothing13}`) : nothing13}
+                          @click=${() => input.onViewCertificate(signature.certificates ?? [])}>${i18nString18(UIStrings19.viewCertificate)}</devtools-link>` : nothing14}`) : nothing14}
                   ${renderLeaf(formatHeader(i18nString18(UIStrings19.integrity), signature.integrity, signature.hasIntegrityError))}
                   ${signature.certSha256 ? renderLeaf(formatHeaderForHexData(
         i18nString18(UIStrings19.certificateSha),
         signature.certSha256,
         signature.hasCertSha256Error
-      )) : nothing13}
+      )) : nothing14}
                   ${renderLeaf(formatHeader(i18nString18(UIStrings19.validityUrl), signature.validityUrl, signature.hasValidityUrlError))}
                   ${renderLeaf(formatHeader(i18nString18(UIStrings19.date), signature.date, signature.hasTimestampsError))}
                   ${renderLeaf(formatHeader(i18nString18(UIStrings19.expires), signature.expires, signature.hasTimestampsError))}
@@ -17516,7 +17782,7 @@ var DEFAULT_VIEW16 = (input, _output, target) => {
                   ${renderLeaf(formatHeader(i18nString18(UIStrings19.validUntil), input.securityDetails.validUntil))}
                   ${renderLeaf(formatHeader(i18nString18(UIStrings19.issuer), input.securityDetails.issuer))}
                 `
-    ) : nothing13}
+    ) : nothing14}
           </ul>
         `}></devtools-tree>
       `,
@@ -17527,7 +17793,7 @@ var DEFAULT_VIEW16 = (input, _output, target) => {
 var SignedExchangeInfoView = class extends UI20.Widget.VBox {
   #request;
   #view;
-  constructor(requestOrElement, elementOrView, view = DEFAULT_VIEW16) {
+  constructor(requestOrElement, elementOrView, view = DEFAULT_VIEW17) {
     super(
       requestOrElement instanceof HTMLElement ? requestOrElement : elementOrView instanceof HTMLElement ? elementOrView : void 0
     );
@@ -17630,7 +17896,7 @@ var SignedExchangeInfoView = class extends UI20.Widget.VBox {
 };
 
 // ../../front_end/panels/network/RequestPreviewView.ts
-var { widget: widget7 } = UI21.Widget;
+var { widget: widget8 } = UI21.Widget;
 var { repeat: repeat4 } = Directives14;
 var UIStrings20 = {
   /**
@@ -17649,44 +17915,44 @@ var UIStrings20 = {
 };
 var str_20 = i18n39.i18n.registerUIStrings("panels/network/RequestPreviewView.ts", UIStrings20);
 var i18nString19 = i18n39.i18n.getLocalizedString.bind(void 0, str_20);
-var DEFAULT_VIEW17 = (input, _output, target) => {
+var DEFAULT_VIEW18 = (input, _output, target) => {
   let previewTemplate;
   if (input.hasSignedExchange) {
-    previewTemplate = html19`${widget7(SignedExchangeInfoView, { request: input.request })}`;
+    previewTemplate = html19`${widget8(SignedExchangeInfoView, { request: input.request })}`;
   } else if (input.error !== null) {
-    previewTemplate = html19`${widget7(UI21.EmptyWidget.EmptyWidget, {
+    previewTemplate = html19`${widget8(UI21.EmptyWidget.EmptyWidget, {
       header: i18nString19(UIStrings20.failedToLoadResponseData),
       text: input.error
     })}`;
   } else if (input.parsedJSON) {
-    previewTemplate = html19`${widget7(SourceFrame2.JSONView.SearchableJsonView, { parsedJSON: input.parsedJSON })}`;
+    previewTemplate = html19`${widget8(SourceFrame2.JSONView.SearchableJsonView, { parsedJSON: input.parsedJSON })}`;
   } else if (input.htmlDataURL) {
-    previewTemplate = html19`${widget7(RequestHTMLView, { dataURL: input.htmlDataURL })}`;
+    previewTemplate = html19`${widget8(RequestHTMLView, { dataURL: input.htmlDataURL })}`;
   } else if (input.resourceType === Common17.ResourceType.resourceTypes.Image) {
-    previewTemplate = html19`${widget7(
+    previewTemplate = html19`${widget8(
       (element) => new SourceFrame2.ImageView.ImageView(input.mimeType, input.request, element),
       { showToolbar: true }
     )}`;
   } else if (input.resourceType === Common17.ResourceType.resourceTypes.Font) {
-    previewTemplate = html19`${widget7(
+    previewTemplate = html19`${widget8(
       (element) => new SourceFrame2.FontView.FontView(input.mimeType, input.request, element),
       { showToolbar: true }
     )}`;
   } else if (!input.isTextContent) {
-    previewTemplate = html19`${widget7(UI21.EmptyWidget.EmptyWidget, {
+    previewTemplate = html19`${widget8(UI21.EmptyWidget.EmptyWidget, {
       header: i18nString19(UIStrings20.previewNotAvailable),
       text: ""
     })}`;
   } else if (!input.hasTextContent) {
-    previewTemplate = html19`${widget7(UI21.EmptyWidget.EmptyWidget, {
+    previewTemplate = html19`${widget8(UI21.EmptyWidget.EmptyWidget, {
       header: i18nString19(UIStrings20.nothingToPreview),
       text: ""
     })}`;
   } else if (input.parsedXML) {
     const parsedXML = input.parsedXML;
-    previewTemplate = html19`${widget7((element) => SourceFrame2.XMLView.XMLView.createSearchableView(parsedXML, element))}`;
+    previewTemplate = html19`${widget8((element) => SourceFrame2.XMLView.XMLView.createSearchableView(parsedXML, element))}`;
   } else {
-    previewTemplate = html19`${widget7(
+    previewTemplate = html19`${widget8(
       (element) => new SourceFrame2.ResourceSourceFrame.SearchableContainer(
         input.request,
         input.highlighterType,
@@ -17715,7 +17981,7 @@ var RequestPreviewView = class extends UI21.Widget.VBox {
   #parsedXML = null;
   #isTextContent = false;
   #hasTextContent = false;
-  constructor(request, view = DEFAULT_VIEW17) {
+  constructor(request, view = DEFAULT_VIEW18) {
     super(request instanceof HTMLElement ? request : void 0);
     this.#view = view;
     if (request && !(request instanceof HTMLElement)) {
@@ -17831,7 +18097,7 @@ var RequestPreviewView = class extends UI21.Widget.VBox {
 // ../../front_end/panels/network/RequestResponseView.ts
 var RequestResponseView_exports = {};
 __export(RequestResponseView_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW18,
+  DEFAULT_VIEW: () => DEFAULT_VIEW19,
   RequestResponseView: () => RequestResponseView
 });
 import * as Common18 from "../../core/common/common.js";
@@ -17858,32 +18124,32 @@ var UIStrings21 = {
 };
 var str_21 = i18n41.i18n.registerUIStrings("panels/network/RequestResponseView.ts", UIStrings21);
 var i18nString20 = i18n41.i18n.getLocalizedString.bind(void 0, str_21);
-var { widgetRef, widget: widget8 } = UI22.Widget;
-var DEFAULT_VIEW18 = (input, output, target) => {
+var { widgetRef: widgetRef2, widget: widget9 } = UI22.Widget;
+var DEFAULT_VIEW19 = (input, output, target) => {
   let widgetTemplate;
   if (TextUtils7.StreamingContentData.isError(input.contentData)) {
-    widgetTemplate = html20`${widget8((element) => new UI22.EmptyWidget.EmptyWidget(
+    widgetTemplate = html20`${widget9((element) => new UI22.EmptyWidget.EmptyWidget(
       i18nString20(UIStrings21.failedToLoadResponseData),
       input.contentData.error,
       element
     ))}`;
   } else if (input.request.statusCode === 204 || input.request.failed) {
-    widgetTemplate = html20`${widget8((element) => new UI22.EmptyWidget.EmptyWidget(
+    widgetTemplate = html20`${widget9((element) => new UI22.EmptyWidget.EmptyWidget(
       i18nString20(UIStrings21.noPreview),
       i18nString20(UIStrings21.thisRequestHasNoResponseData),
       element
     ))}`;
   } else if (input.renderAsText) {
-    widgetTemplate = html20`<devtools-widget ${widget8((element) => new SourceFrame3.ResourceSourceFrame.SearchableContainer(
+    widgetTemplate = html20`<devtools-widget ${widget9((element) => new SourceFrame3.ResourceSourceFrame.SearchableContainer(
       input.request,
       input.mimeType,
       element
     ))}
-                    ${widgetRef(SourceFrame3.ResourceSourceFrame.SearchableContainer, (widget10) => {
-      output.revealPosition = widget10.revealPosition.bind(widget10);
+                    ${widgetRef2(SourceFrame3.ResourceSourceFrame.SearchableContainer, (widget11) => {
+      output.revealPosition = widget11.revealPosition.bind(widget11);
     })}></devtools-widget>`;
   } else {
-    widgetTemplate = html20`${widget8((element) => new BinaryResourceView(
+    widgetTemplate = html20`${widget9((element) => new BinaryResourceView(
       input.contentData,
       input.request.url(),
       input.request.resourceType(),
@@ -17896,7 +18162,7 @@ var RequestResponseView = class extends UI22.Widget.VBox {
   #request;
   #view;
   #revealPosition;
-  constructor(request, view = DEFAULT_VIEW18) {
+  constructor(request, view = DEFAULT_VIEW19) {
     super(request instanceof HTMLElement ? request : void 0);
     if (request && !(request instanceof HTMLElement)) {
       this.#request = request;
@@ -17981,7 +18247,7 @@ import * as Host11 from "../../core/host/host.js";
 import * as i18n43 from "../../core/i18n/i18n.js";
 import * as Platform11 from "../../core/platform/platform.js";
 import * as TextUtils9 from "../../core/text_utils/text_utils.js";
-import * as Buttons9 from "../../ui/components/buttons/buttons.js";
+import * as Buttons10 from "../../ui/components/buttons/buttons.js";
 import * as DataGrid6 from "../../ui/legacy/components/data_grid/data_grid.js";
 import * as SourceFrame4 from "../../ui/legacy/components/source_frame/source_frame.js";
 import * as UI23 from "../../ui/legacy/legacy.js";
@@ -18109,7 +18375,7 @@ function defaultHeaderTemplate() {
       <th id="time" sortable sort="ascending" weight="7">${i18nString21(UIStrings22.time)}</th>
     </tr>`;
 }
-var DEFAULT_VIEW19 = (input, _output, target) => {
+var DEFAULT_VIEW20 = (input, _output, target) => {
   render21(
     html21`
       <style>${resourceChunkView_css_default}</style>
@@ -18117,7 +18383,7 @@ var DEFAULT_VIEW19 = (input, _output, target) => {
         <devtools-toolbar class="resource-chunk-view-toolbar" jslog=${VisualLogging16.toolbar()}>
           <devtools-button
               .data=${{
-      variant: Buttons9.Button.Variant.TOOLBAR,
+      variant: Buttons10.Button.Variant.TOOLBAR,
       iconName: "clear",
       title: i18nString21(UIStrings22.clearAll),
       jslogContext: "network.clear-all"
@@ -18208,32 +18474,32 @@ var DEFAULT_VIEW19 = (input, _output, target) => {
 var ResourceChunkView = class extends UI23.Widget.VBox {
   #view;
   filterType = null;
-  filterText = "";
+  #filterText = "";
   filterRegex = null;
-  selectedChunk = null;
-  currentSelectedNode;
+  #selectedChunk = null;
+  #currentSelectedNode;
   #request;
-  messageFilterSetting;
-  sidebarWidget = null;
-  splitWidgetSettingKey;
-  dataGridDisplayName;
-  filterUsingRegexHint;
+  #messageFilterSetting;
+  #sidebarWidget = null;
+  #splitWidgetSettingKey;
+  #dataGridDisplayName;
+  #filterUsingRegexHint;
   get headerTemplate() {
     return defaultHeaderTemplate();
   }
-  constructor(request, messageFilterSettingKey, splitWidgetSettingKey, dataGridDisplayName, filterUsingRegexHint, opts, view = DEFAULT_VIEW19) {
+  constructor(request, messageFilterSettingKey, splitWidgetSettingKey, dataGridDisplayName, filterUsingRegexHint, opts, view = DEFAULT_VIEW20) {
     super(request instanceof HTMLElement ? request : void 0, opts);
     this.#view = view;
-    this.messageFilterSetting = Common19.Settings.Settings.instance().createSetting(messageFilterSettingKey, "");
-    this.splitWidgetSettingKey = splitWidgetSettingKey;
-    this.dataGridDisplayName = dataGridDisplayName;
-    this.filterUsingRegexHint = filterUsingRegexHint;
+    this.#messageFilterSetting = Common19.Settings.Settings.instance().createSetting(messageFilterSettingKey, "");
+    this.#splitWidgetSettingKey = splitWidgetSettingKey;
+    this.#dataGridDisplayName = dataGridDisplayName;
+    this.#filterUsingRegexHint = filterUsingRegexHint;
     if (request && !(request instanceof HTMLElement)) {
       this.#request = request;
     }
-    const initialFilter = this.messageFilterSetting.get();
+    const initialFilter = this.#messageFilterSetting.get();
     if (initialFilter) {
-      this.applyFilter(initialFilter);
+      this.#applyFilter(initialFilter);
     }
   }
   get request() {
@@ -18248,7 +18514,7 @@ var ResourceChunkView = class extends UI23.Widget.VBox {
       this.requestUpdate();
     }
   }
-  onRowContextMenu(contextMenu, node) {
+  #onRowContextMenu(contextMenu, node) {
     const binaryView = node.binaryView();
     if (binaryView) {
       binaryView.addCopyToContextMenu(contextMenu, i18nString21(UIStrings22.copyMessageD));
@@ -18266,7 +18532,7 @@ var ResourceChunkView = class extends UI23.Widget.VBox {
     }
     contextMenu.footerSection().appendItem(
       i18nString21(UIStrings22.clearAll),
-      this.clearChunks.bind(this),
+      this.#clearChunks.bind(this),
       { jslogContext: "clear-all" }
     );
   }
@@ -18289,23 +18555,23 @@ var ResourceChunkView = class extends UI23.Widget.VBox {
     }
     this.requestUpdate();
   }
-  clearChunks() {
+  #clearChunks() {
     clearChunkOffsets.set(this.request, this.getRequestChunks().length);
     this.requestUpdate();
   }
-  onFilterTypeChanged(event) {
+  #onFilterTypeChanged(event) {
     const select = event.target;
     this.filterType = select.value === "all" ? null : select.value;
     this.requestUpdate();
   }
-  onFilterTextChanged(event) {
+  #onFilterTextChanged(event) {
     const target = event.target;
     const text = target.value;
-    this.messageFilterSetting.set(text);
-    this.applyFilter(text);
+    this.#messageFilterSetting.set(text);
+    this.#applyFilter(text);
   }
-  applyFilter(text) {
-    this.filterText = text;
+  #applyFilter(text) {
+    this.#filterText = text;
     if (text) {
       try {
         this.filterRegex = new RegExp(text, "i");
@@ -18317,43 +18583,43 @@ var ResourceChunkView = class extends UI23.Widget.VBox {
     }
     this.requestUpdate();
   }
-  async onChunkSelected(chunk, item4) {
-    if (this.selectedChunk === chunk && this.currentSelectedNode === item4 && this.sidebarWidget) {
+  async #onChunkSelected(chunk, item4) {
+    if (this.#selectedChunk === chunk && this.#currentSelectedNode === item4 && this.#sidebarWidget) {
       return;
     }
-    this.selectedChunk = chunk;
-    this.currentSelectedNode = item4;
+    this.#selectedChunk = chunk;
+    this.#currentSelectedNode = item4;
     await this.updateSidebar();
   }
-  onChunkDeselected() {
-    if (this.selectedChunk === null && this.currentSelectedNode === null && this.sidebarWidget === null) {
+  #onChunkDeselected() {
+    if (this.#selectedChunk === null && this.#currentSelectedNode === null && this.#sidebarWidget === null) {
       return;
     }
-    this.selectedChunk = null;
-    this.currentSelectedNode = null;
+    this.#selectedChunk = null;
+    this.#currentSelectedNode = null;
     void this.updateSidebar();
   }
   async updateSidebar() {
-    const selectedNode = this.currentSelectedNode;
+    const selectedNode = this.#currentSelectedNode;
     if (!selectedNode) {
-      this.sidebarWidget = null;
+      this.#sidebarWidget = null;
       this.requestUpdate();
       return;
     }
     const binaryView = selectedNode.binaryView();
     if (binaryView) {
-      this.sidebarWidget = binaryView;
+      this.#sidebarWidget = binaryView;
       this.requestUpdate();
       return;
     }
     const content = selectedNode.dataText();
     const jsonView = await SourceFrame4.JSONView.JSONView.createView(content);
     if (jsonView) {
-      this.sidebarWidget = jsonView;
+      this.#sidebarWidget = jsonView;
       this.requestUpdate();
       return;
     }
-    this.sidebarWidget = new SourceFrame4.ResourceSourceFrame.ResourceSourceFrame(
+    this.#sidebarWidget = new SourceFrame4.ResourceSourceFrame.ResourceSourceFrame(
       TextUtils9.StaticContentProvider.StaticContentProvider.fromString(
         this.request.url(),
         this.request.resourceType(),
@@ -18377,7 +18643,7 @@ var ResourceChunkView = class extends UI23.Widget.VBox {
       return {
         chunk,
         item: item4,
-        selected: chunk === this.selectedChunk,
+        selected: chunk === this.#selectedChunk,
         cssClass: item4.cssClass,
         index,
         timeTooltip: time.toLocaleString(),
@@ -18385,14 +18651,14 @@ var ResourceChunkView = class extends UI23.Widget.VBox {
       };
     });
     const input = {
-      onClear: this.clearChunks.bind(this),
+      onClear: this.#clearChunks.bind(this),
       selectedFilterType: this.filterType ?? "all",
-      onFilterTypeChange: this.onFilterTypeChanged.bind(this),
-      filterUsingRegexHint: this.filterUsingRegexHint,
-      filterText: this.filterText,
-      onFilterTextChange: this.onFilterTextChanged.bind(this),
-      splitWidgetSettingKey: this.splitWidgetSettingKey,
-      dataGridDisplayName: this.dataGridDisplayName,
+      onFilterTypeChange: this.#onFilterTypeChanged.bind(this),
+      filterUsingRegexHint: this.#filterUsingRegexHint,
+      filterText: this.#filterText,
+      onFilterTextChange: this.#onFilterTextChanged.bind(this),
+      splitWidgetSettingKey: this.#splitWidgetSettingKey,
+      dataGridDisplayName: this.#dataGridDisplayName,
       columns: this.getColumns(),
       headerTemplate: this.headerTemplate,
       rows,
@@ -18402,20 +18668,20 @@ var ResourceChunkView = class extends UI23.Widget.VBox {
         if (index !== void 0) {
           const row = rows[Number(index)];
           if (row) {
-            void this.onChunkSelected(row.chunk, row.item);
+            void this.#onChunkSelected(row.chunk, row.item);
           }
         }
       },
-      onDeselect: this.onChunkDeselected.bind(this),
+      onDeselect: this.#onChunkDeselected.bind(this),
       onContextMenu: (item4, menu) => {
-        this.onRowContextMenu(menu, item4);
+        this.#onRowContextMenu(menu, item4);
       },
-      sidebarWidget: this.sidebarWidget
+      sidebarWidget: this.#sidebarWidget
     };
     this.#view(input, void 0, this.contentElement);
   }
   getSplitWidgetForTest() {
-    return this.sidebarWidget;
+    return this.#sidebarWidget;
   }
 };
 var FILTER_TYPES = [
@@ -18457,9 +18723,9 @@ var UIStrings23 = {
    */
   directSocketChunk: "Direct socket chunk",
   /**
-   * @description Example for placeholder text. Note: "(direct)?socket)" is an example code and should not be translated.
+   * @description Example for placeholder text. Note: "(direct)?socket" is an example code and should not be translated.
    */
-  filterUsingRegex: "Filter using regex (example: `(direct)?socket)`"
+  filterUsingRegex: "Filter using regex (example: `(direct)?socket`)"
 };
 var str_23 = i18n45.i18n.registerUIStrings("panels/network/ResourceDirectSocketChunkView.ts", UIStrings23);
 var i18nString22 = i18n45.i18n.getLocalizedString.bind(void 0, str_23);
@@ -18714,7 +18980,7 @@ var UIStrings24 = {
   /**
    * @description Placeholder text for filter input in WebSocket messages view of the Network panel.
    */
-  filterUsingRegex: "Filter using regex (example: (web)?socket)"
+  filterUsingRegex: "Filter using regex (example: `(web)?socket`)"
 };
 var str_24 = i18n47.i18n.registerUIStrings("panels/network/ResourceWebSocketFrameView.ts", UIStrings24);
 var i18nString23 = i18n47.i18n.getLocalizedString.bind(void 0, str_24);
@@ -18865,7 +19131,7 @@ var ResourceFrameNode = class extends DataGridItem {
 };
 
 // ../../front_end/panels/network/NetworkItemView.ts
-var { widget: widget9, widgetRef: widgetRef2 } = UI24.Widget;
+var { widget: widget10, widgetRef: widgetRef3 } = UI24.Widget;
 var UIStrings25 = {
   /**
    * @description Title of a tab in network item view of the Network panel for
@@ -19002,7 +19268,7 @@ var UIStrings25 = {
 };
 var str_25 = i18n49.i18n.registerUIStrings("panels/network/NetworkItemView.ts", UIStrings25);
 var i18nString24 = i18n49.i18n.getLocalizedString.bind(void 0, str_25);
-var DEFAULT_VIEW20 = (input, output, target) => {
+var DEFAULT_VIEW21 = (input, output, target) => {
   const shouldRenderTab = (tabId) => input.selectedTab === tabId || Boolean(input.visitedTabs?.has(tabId));
   render22(html23`
     <devtools-tabbed-pane
@@ -19025,7 +19291,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.connectionInfo)}
           tab-tooltip=${i18nString24(UIStrings25.connectionInfo)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CONNECTION)}>
-          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CONNECTION) ? widget9(NetworkComponents2.DirectSocketConnectionView.DirectSocketConnectionView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CONNECTION) ? widget10(NetworkComponents2.DirectSocketConnectionView.DirectSocketConnectionView, { request: input.request }) : nothing15}
         </div>
       ` : html23`
         <div
@@ -19036,17 +19302,17 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.HEADERS_COMPONENT)}>
           ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.HEADERS_COMPONENT) ? html23`
             <devtools-widget
-              ${widget9(RequestHeadersView, { request: input.request })}
-              ${widgetRef2(RequestHeadersView, (w) => {
+              ${widget10(RequestHeadersView, { request: input.request })}
+              ${widgetRef3(RequestHeadersView, (w) => {
     output.revealHeader = w.revealHeader.bind(w);
   })}>
             </devtools-widget>
-          ` : nothing14}
+          ` : nothing15}
         </div>
         ${input.hasOverriddenHeaders ? html23`
           <div slot=${`suffix-${NetworkForward6.UIRequestLocation.UIRequestTabs.HEADERS_COMPONENT}`} class="status-dot"
                title=${i18nString24(UIStrings25.containsOverriddenHeaders)}></div>
-        ` : nothing14}
+        ` : nothing15}
       `}
       ${input.hasPayload ? html23`
         <div
@@ -19055,9 +19321,9 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.payload)}
           tab-tooltip=${i18nString24(UIStrings25.payload)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.PAYLOAD)}>
-          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.PAYLOAD) ? widget9(RequestPayloadView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.PAYLOAD) ? widget10(RequestPayloadView, { request: input.request }) : nothing15}
         </div>
-      ` : nothing14}
+      ` : nothing15}
       ${input.isWebSocket ? html23`
         <div
           id=${NetworkForward6.UIRequestLocation.UIRequestTabs.WS_FRAMES}
@@ -19065,7 +19331,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.messages)}
           tab-tooltip=${i18nString24(UIStrings25.websocketMessages)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.WS_FRAMES)}>
-          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.WS_FRAMES) ? widget9(ResourceWebSocketFrameView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.WS_FRAMES) ? widget10(ResourceWebSocketFrameView, { request: input.request }) : nothing15}
         </div>
       ` : input.isDirectSocket ? html23`
         <div
@@ -19074,7 +19340,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.messages)}
           tab-tooltip=${i18nString24(UIStrings25.directsocketMessages)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CHUNKS)}>
-          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CHUNKS) ? widget9(ResourceDirectSocketChunkView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CHUNKS) ? widget10(ResourceDirectSocketChunkView, { request: input.request }) : nothing15}
         </div>
       ` : input.isEventStream ? html23`
         <div
@@ -19082,7 +19348,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           class="vbox flex-auto"
           label=${i18nString24(UIStrings25.eventstream)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.EVENT_SOURCE)}>
-          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.EVENT_SOURCE) ? widget9(EventSourceMessagesView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.EVENT_SOURCE) ? widget10(EventSourceMessagesView, { request: input.request }) : nothing15}
         </div>
         <div
           id=${NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE}
@@ -19092,12 +19358,12 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE)}>
           ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE) ? html23`
             <devtools-widget
-              ${widget9(RequestResponseView, { request: input.request })}
-              ${widgetRef2(RequestResponseView, (w) => {
+              ${widget10(RequestResponseView, { request: input.request })}
+              ${widgetRef3(RequestResponseView, (w) => {
     output.revealResponseBody = w.revealPosition.bind(w);
   })}>
             </devtools-widget>
-          ` : nothing14}
+          ` : nothing15}
         </div>
       ` : html23`
         <div
@@ -19106,12 +19372,12 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.preview)}
           tab-tooltip=${i18nString24(UIStrings25.responsePreview)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.PREVIEW)}>
-          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.PREVIEW) ? widget9(RequestPreviewView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.PREVIEW) ? widget10(RequestPreviewView, { request: input.request }) : nothing15}
         </div>
         ${input.hasSignedExchangeErrors ? html23`
           <devtools-icon slot=${`icon-${NetworkForward6.UIRequestLocation.UIRequestTabs.PREVIEW}`} class="small" name="cross-circle-filled"
                          title=${i18nString24(UIStrings25.signedexchangeError)}></devtools-icon>
-        ` : nothing14}
+        ` : nothing15}
         <div
           id=${NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE}
           class="vbox flex-auto"
@@ -19120,17 +19386,17 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE)}>
           ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE) ? html23`
             <devtools-widget
-              ${widget9(RequestResponseView, { request: input.request })}
-              ${widgetRef2(RequestResponseView, (w) => {
+              ${widget10(RequestResponseView, { request: input.request })}
+              ${widgetRef3(RequestResponseView, (w) => {
     output.revealResponseBody = w.revealPosition.bind(w);
   })}>
             </devtools-widget>
-          ` : nothing14}
+          ` : nothing15}
         </div>
         ${input.hasOverriddenContent ? html23`
           <div slot=${`suffix-${NetworkForward6.UIRequestLocation.UIRequestTabs.RESPONSE}`} class="status-dot"
                title=${i18nString24(UIStrings25.responseIsOverridden)}></div>
-        ` : nothing14}
+        ` : nothing15}
       `}
       <div
         id=${NetworkForward6.UIRequestLocation.UIRequestTabs.INITIATOR}
@@ -19138,7 +19404,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
         label=${i18nString24(UIStrings25.initiator)}
         tab-tooltip=${i18nString24(UIStrings25.requestInitiatorCallStack)}
         ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.INITIATOR)}>
-        ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.INITIATOR) ? widget9(RequestInitiatorView, { request: input.request }) : nothing14}
+        ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.INITIATOR) ? widget10(RequestInitiatorView, { request: input.request }) : nothing15}
       </div>
       <div
         id=${NetworkForward6.UIRequestLocation.UIRequestTabs.TIMING}
@@ -19146,7 +19412,7 @@ var DEFAULT_VIEW20 = (input, output, target) => {
         label=${i18nString24(UIStrings25.timing)}
         tab-tooltip=${i18nString24(UIStrings25.requestAndResponseTimeline)}
         ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.TIMING)}>
-        ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.TIMING) ? widget9(RequestTimingView, { request: input.request, calculator: input.calculator }) : nothing14}
+        ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.TIMING) ? widget10(RequestTimingView, { request: input.request, calculator: input.calculator }) : nothing15}
       </div>
       ${input.hasTrustTokens ? html23`
         <div
@@ -19155,12 +19421,12 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.trustTokens)}
           tab-tooltip=${i18nString24(UIStrings25.trustTokenOperationDetails)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.TRUST_TOKENS)}>
-          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.TRUST_TOKENS) ? widget9(NetworkComponents2.RequestTrustTokensView.RequestTrustTokensView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.TRUST_TOKENS) ? widget10(NetworkComponents2.RequestTrustTokensView.RequestTrustTokensView, { request: input.request }) : nothing15}
         </div>
         ${input.hasUnsuccessfulTrustToken ? html23`
           <devtools-icon slot=${`icon-${NetworkForward6.UIRequestLocation.UIRequestTabs.TRUST_TOKENS}`} class="small" name="cross-circle-filled"></devtools-icon>
-        ` : nothing14}
-      ` : nothing14}
+        ` : nothing15}
+      ` : nothing15}
       ${input.hasCookies ? html23`
         <div
           id=${NetworkForward6.UIRequestLocation.UIRequestTabs.COOKIES}
@@ -19168,13 +19434,13 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.cookies)}
           tab-tooltip=${i18nString24(UIStrings25.requestAndResponseCookies)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.COOKIES)}>
-          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.COOKIES) ? widget9(RequestCookiesView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.COOKIES) ? widget10(RequestCookiesView, { request: input.request }) : nothing15}
         </div>
         ${input.hasThirdPartyCookiePhaseoutIssue ? html23`
           <devtools-icon slot=${`suffix-${NetworkForward6.UIRequestLocation.UIRequestTabs.COOKIES}`} class="small" name="warning-filled"
                          title=${i18nString24(UIStrings25.thirdPartyPhaseout)}></devtools-icon>
-        ` : nothing14}
-      ` : nothing14}
+        ` : nothing15}
+      ` : nothing15}
       ${input.hasDeviceBoundSessions ? html23`
         <div
           id=${NetworkForward6.UIRequestLocation.UIRequestTabs.DEVICE_BOUND_SESSIONS}
@@ -19182,9 +19448,9 @@ var DEFAULT_VIEW20 = (input, output, target) => {
           label=${i18nString24(UIStrings25.deviceBoundSessions)}
           tab-tooltip=${i18nString24(UIStrings25.deviceBoundSessions)}
           ?selected=${Directives16.live(input.selectedTab === NetworkForward6.UIRequestLocation.UIRequestTabs.DEVICE_BOUND_SESSIONS)}>
-          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.DEVICE_BOUND_SESSIONS) ? widget9(RequestDeviceBoundSessionsView, { request: input.request }) : nothing14}
+          ${shouldRenderTab(NetworkForward6.UIRequestLocation.UIRequestTabs.DEVICE_BOUND_SESSIONS) ? widget10(RequestDeviceBoundSessionsView, { request: input.request }) : nothing15}
         </div>
-      ` : nothing14}
+      ` : nothing15}
     </devtools-tabbed-pane>
   `, target);
   target.querySelector("devtools-tabbed-pane")?.tabs;
@@ -19196,24 +19462,44 @@ var NetworkItemView = class extends UI24.Widget.VBox {
   #view;
   #viewOutput = {};
   #visitedTabs = /* @__PURE__ */ new Set();
-  #selectedTab;
+  #selectedTab = NetworkForward6.UIRequestLocation.UIRequestTabs.HEADERS_COMPONENT;
   #hasPayload = false;
-  constructor(request, calculator, initialTab, view = DEFAULT_VIEW20) {
-    super();
+  #lastSelectionRevision;
+  constructor(requestOrElement, calculatorOrView, initialTab, view = DEFAULT_VIEW21) {
+    super(requestOrElement instanceof HTMLElement ? requestOrElement : void 0);
+    this.#view = typeof calculatorOrView === "function" ? calculatorOrView : view;
+    if (requestOrElement && !(requestOrElement instanceof HTMLElement) && calculatorOrView && typeof calculatorOrView !== "function") {
+      this.#configure(requestOrElement, calculatorOrView, initialTab);
+    }
+  }
+  set config(config) {
+    if (this.#request === config.request && this.#lastSelectionRevision === config.selectionRevision) {
+      return;
+    }
+    this.#lastSelectionRevision = config.selectionRevision;
+    this.#configure(config.request, config.calculator, config.initialTab);
+    this.requestUpdate();
+  }
+  #configure(request, calculator, initialTab) {
+    const requestChanged = this.#request !== request;
+    if (requestChanged) {
+      this.#visitedTabs.clear();
+    }
+    if (this.isShowing() && this.#request && requestChanged) {
+      this.#detachRequestListeners();
+    }
     this.#request = request;
     this.#calculator = calculator;
-    this.#view = view;
     const firstTab = request.resourceType() === Common22.ResourceType.resourceTypes.DirectSocket ? NetworkForward6.UIRequestLocation.UIRequestTabs.DIRECT_SOCKET_CONNECTION : NetworkForward6.UIRequestLocation.UIRequestTabs.HEADERS_COMPONENT;
     this.#resourceViewTabSetting = Common22.Settings.Settings.instance().createSetting("resource-view-tab", firstTab);
     this.#selectedTab = initialTab || this.#resourceViewTabSetting.get();
     this.#hasPayload = Boolean(request.queryParameters);
+    if (this.isShowing() && requestChanged) {
+      this.#attachRequestListeners();
+    }
     void this.#updateHasPayload();
   }
-  shouldHideOnDetach() {
-    return false;
-  }
-  wasShown() {
-    super.wasShown();
+  #attachRequestListeners() {
     this.#request.addEventListener(
       SDK17.NetworkRequest.Events.REQUEST_HEADERS_CHANGED,
       this.#requestHeadersChanged,
@@ -19221,10 +19507,8 @@ var NetworkItemView = class extends UI24.Widget.VBox {
     );
     this.#request.addEventListener(SDK17.NetworkRequest.Events.RESPONSE_HEADERS_CHANGED, this.requestUpdate, this);
     this.#request.addEventListener(SDK17.NetworkRequest.Events.TRUST_TOKEN_RESULT_ADDED, this.requestUpdate, this);
-    this.requestUpdate();
   }
-  willHide() {
-    super.willHide();
+  #detachRequestListeners() {
     this.#request.removeEventListener(
       SDK17.NetworkRequest.Events.REQUEST_HEADERS_CHANGED,
       this.#requestHeadersChanged,
@@ -19233,7 +19517,27 @@ var NetworkItemView = class extends UI24.Widget.VBox {
     this.#request.removeEventListener(SDK17.NetworkRequest.Events.RESPONSE_HEADERS_CHANGED, this.requestUpdate, this);
     this.#request.removeEventListener(SDK17.NetworkRequest.Events.TRUST_TOKEN_RESULT_ADDED, this.requestUpdate, this);
   }
+  shouldHideOnDetach() {
+    return false;
+  }
+  wasShown() {
+    super.wasShown();
+    if (!this.#request) {
+      return;
+    }
+    this.#attachRequestListeners();
+    this.requestUpdate();
+  }
+  willHide() {
+    super.willHide();
+    if (this.#request) {
+      this.#detachRequestListeners();
+    }
+  }
   performUpdate() {
+    if (!this.#request) {
+      return;
+    }
     const isDirectSocket = this.#request.resourceType() === Common22.ResourceType.resourceTypes.DirectSocket;
     const isWebSocket = this.#request.resourceType() === Common22.ResourceType.resourceTypes.WebSocket;
     const isEventStream = !isDirectSocket && !isWebSocket && this.#request.mimeType === Platform14.MimeType.MimeType.EVENTSTREAM;
@@ -19293,7 +19597,7 @@ var NetworkItemView = class extends UI24.Widget.VBox {
         onTabSelect: (tabId) => {
           if (this.#selectedTab !== tabId) {
             this.#selectedTab = tabId;
-            this.#resourceViewTabSetting.set(tabId);
+            this.#resourceViewTabSetting?.set(tabId);
             this.requestUpdate();
           }
         },
@@ -19312,8 +19616,12 @@ var NetworkItemView = class extends UI24.Widget.VBox {
     this.requestUpdate();
   }
   async #updateHasPayload() {
-    const hasPayload = Boolean(this.#request.queryParameters || await this.#request.requestFormData());
-    if (this.#hasPayload !== hasPayload) {
+    const request = this.#request;
+    if (!request) {
+      return;
+    }
+    const hasPayload = Boolean(request.queryParameters || await request.requestFormData());
+    if (this.#request === request && this.#hasPayload !== hasPayload) {
       this.#hasPayload = hasPayload;
       if (this.isShowing()) {
         this.requestUpdate();

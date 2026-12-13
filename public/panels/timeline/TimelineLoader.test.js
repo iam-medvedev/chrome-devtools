@@ -2,11 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Platform from '../../core/platform/platform.js';
 import * as Trace from '../../models/trace/trace.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { makeInstantEvent } from '../../testing/TraceHelpers.js';
 import * as Timeline from './timeline.js';
 const { urlString } = Platform.DevToolsPath;
@@ -18,7 +19,9 @@ function getBasicCpuProfileUrl() {
     const href = new URL('./fixtures/traces/node-fibonacci-website.cpuprofile.gz', import.meta.url).href;
     return urlString `${href}`;
 }
-describeWithEnvironment('TimelineLoader', () => {
+describe('TimelineLoader', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const loadingStartedSpy = sinon.spy();
     const loadingProgressSpy = sinon.spy();
     const processingStartedSpy = sinon.spy();

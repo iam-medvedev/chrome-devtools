@@ -34,7 +34,8 @@ describe('FreDialog', () => {
         }
         UI.GlassPane.GlassPane.setContainer(previousGlassPaneContainer ?? document.body);
     });
-    async function showFreDialog(onLearnMoreClick = sinon.spy()) {
+    async function showFreDialog(overrides) {
+        const onLearnMoreClick = overrides?.onLearnMoreClick ?? sinon.spy();
         const resultPromise = Dialogs.FreDialog.FreDialog.show({
             header: {
                 iconName: 'pen-spark',
@@ -54,12 +55,18 @@ describe('FreDialog', () => {
             ariaLabel: 'Feature reminder dialog',
             learnMoreButtonText: 'Learn more',
             learnMoreButtonAriaLabel: 'Learn more about this feature',
+            ...overrides,
         });
         await RenderCoordinator.done();
         await raf();
         const dialog = UI.Dialog.Dialog.getInstance();
         assert.exists(dialog);
         return { dialog, resultPromise, onLearnMoreClick };
+    }
+    function getDialogButton(dialog, jslogContext) {
+        const button = [...dialog.contentElement.querySelectorAll('devtools-button')].find(element => element.jslogContext === jslogContext);
+        assert.instanceOf(button, Buttons.Button.Button);
+        return button;
     }
     it('renders correctly', async () => {
         const { dialog } = await showFreDialog();
@@ -72,25 +79,22 @@ describe('FreDialog', () => {
     });
     it('resolves to true when clicking Got it', async () => {
         const { dialog, resultPromise } = await showFreDialog();
-        const gotItButton = dialog.contentElement.querySelectorAll('footer devtools-button')[2];
-        assert.instanceOf(gotItButton, Buttons.Button.Button);
+        const gotItButton = getDialogButton(dialog, 'fre-disclaimer.continue');
         dispatchClickEvent(gotItButton, { bubbles: true, composed: true });
         assert.isTrue(await resultPromise);
         assert.isFalse(dialog.isShowing());
     });
     it('resolves to false when clicking Cancel', async () => {
         const { dialog, resultPromise } = await showFreDialog();
-        const cancelButton = dialog.contentElement.querySelectorAll('footer devtools-button')[1];
-        assert.instanceOf(cancelButton, Buttons.Button.Button);
+        const cancelButton = getDialogButton(dialog, 'fre-disclaimer.cancel');
         dispatchClickEvent(cancelButton, { bubbles: true, composed: true });
         assert.isFalse(await resultPromise);
         assert.isFalse(dialog.isShowing());
     });
     it('calls onLearnMoreClick when clicking Learn more', async () => {
         const onLearnMoreClick = sinon.spy();
-        const { dialog } = await showFreDialog(onLearnMoreClick);
-        const learnMoreButton = dialog.contentElement.querySelectorAll('footer devtools-button')[0];
-        assert.instanceOf(learnMoreButton, Buttons.Button.Button);
+        const { dialog } = await showFreDialog({ onLearnMoreClick });
+        const learnMoreButton = getDialogButton(dialog, 'fre-disclaimer.learn-more');
         dispatchClickEvent(learnMoreButton, { bubbles: true, composed: true });
         sinon.assert.calledOnce(onLearnMoreClick);
         assert.isTrue(dialog.isShowing());
@@ -100,6 +104,70 @@ describe('FreDialog', () => {
         dialog.element.ownerDocument.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
         assert.isFalse(await resultPromise);
         assert.isFalse(dialog.isShowing());
+    });
+    it('sets jslog attribute on the dialog when jslogContext is provided', async () => {
+        const { dialog } = await showFreDialog({ jslogContext: 'test-fre-dialog' });
+        assert.include(dialog.contentElement.getAttribute('jslog') ?? '', 'Dialog; context: test-fre-dialog');
+    });
+    it('omits jslog attribute on the dialog when jslogContext is omitted', async () => {
+        const { dialog } = await showFreDialog();
+        assert.isFalse(dialog.contentElement.hasAttribute('jslog'));
+    });
+    it('uses learnMoreButtonText as title when learnMoreButtonAriaLabel is omitted', async () => {
+        const { dialog } = await showFreDialog({
+            learnMoreButtonText: 'Manage in settings',
+            learnMoreButtonAriaLabel: undefined,
+        });
+        const learnMoreButton = getDialogButton(dialog, 'fre-disclaimer.learn-more');
+        assert.strictEqual(learnMoreButton.title, 'Manage in settings');
+    });
+    it('resolves to false when Escape is pressed', async () => {
+        const { dialog, resultPromise } = await showFreDialog();
+        dialog.element.ownerDocument.dispatchEvent(new KeyboardEvent('keydown', { keyCode: UI.KeyboardShortcut.Keys.Esc.code }));
+        assert.isFalse(await resultPromise);
+        assert.isFalse(dialog.isShowing());
+    });
+    it('hides the dialog, resolves false, and calls onLearnMoreClick when closeOnLearnMore is true', async () => {
+        let dialogInstanceOnClick;
+        const onLearnMoreClick = sinon.spy(() => {
+            dialogInstanceOnClick = UI.Dialog.Dialog.getInstance();
+        });
+        const { dialog, resultPromise } = await showFreDialog({
+            onLearnMoreClick,
+            closeOnLearnMore: true,
+        });
+        const learnMoreButton = getDialogButton(dialog, 'fre-disclaimer.learn-more');
+        dispatchClickEvent(learnMoreButton, { bubbles: true, composed: true });
+        sinon.assert.calledOnce(onLearnMoreClick);
+        assert.isNull(dialogInstanceOnClick);
+        assert.isFalse(await resultPromise);
+        assert.isFalse(dialog.isShowing());
+    });
+    it('keeps header and footer unclipped while reminder list scrolls in a short container', async () => {
+        target.style.position = 'relative';
+        target.style.width = '600px';
+        target.style.height = '200px';
+        const { dialog } = await showFreDialog({
+            reminderItems: Array.from({ length: 6 }, (_, index) => ({
+                iconName: 'info',
+                content: i18n.i18n.lockedString(`Reminder item ${index + 1} with multiple lines of disclaimer copy that overflows a short viewport`),
+            })),
+        });
+        const header = dialog.contentElement.querySelector('header');
+        const footer = dialog.contentElement.querySelector('footer');
+        const reminderContainer = dialog.contentElement.querySelector('.reminder-container');
+        assert.instanceOf(header, HTMLElement);
+        assert.instanceOf(footer, HTMLElement);
+        assert.instanceOf(reminderContainer, HTMLElement);
+        const headerRect = header.getBoundingClientRect();
+        const footerRect = footer.getBoundingClientRect();
+        const contentRect = dialog.contentElement.getBoundingClientRect();
+        assert.isAbove(headerRect.height, 0);
+        assert.isAtLeast(headerRect.height, header.scrollHeight);
+        assert.isAbove(footerRect.height, 0);
+        assert.isAtLeast(footerRect.height, footer.scrollHeight);
+        assert.isAtMost(footerRect.bottom, contentRect.bottom + 1);
+        assert.isAbove(reminderContainer.scrollHeight, reminderContainer.clientHeight);
     });
 });
 //# sourceMappingURL=FreDialog.test.js.map

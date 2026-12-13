@@ -7,7 +7,8 @@ import sinon from 'sinon';
 import * as i18n from '../../core/i18n/i18n.js';
 import * as Trace from '../../models/trace/trace.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment, registerNoopActions, } from '../../testing/EnvironmentHelpers.js';
+import { registerNoopActions, setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { getBaseTraceHandlerData } from '../../testing/TraceHelpers.js';
 import { TraceLoader } from '../../testing/TraceLoader.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
@@ -135,7 +136,9 @@ function addSyntheticRecording(historyManager, options) {
         parsedTrace,
     });
 }
-describeWithEnvironment('TimelineHistoryManager', function () {
+describe('TimelineHistoryManager', function () {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let historyManager;
     beforeEach(() => {
         registerNoopActions(['timeline.show-history']);

@@ -2,10 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import { assertScreenshot, TEST_CONTAINER_ID } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
-describeWithEnvironment('LighthouseTimespanView', () => {
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+describe('LighthouseTimespanView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let lighthouse;
     beforeEach(async () => {
         lighthouse = await import('./lighthouse.js');

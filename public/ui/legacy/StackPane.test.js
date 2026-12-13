@@ -2,10 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, beforeEach, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as Lit from '../lit/lit.js';
 import * as UI from './legacy.js';
 const { html, nothing, render } = Lit;
@@ -28,7 +29,9 @@ class PaneC extends UI.View.SimpleView {
 async function waitForSections() {
     await UI.Widget.Widget.allUpdatesComplete;
 }
-describeWithEnvironment('StackPane', () => {
+describe('StackPane', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let root;
     let container;
     beforeEach(() => {

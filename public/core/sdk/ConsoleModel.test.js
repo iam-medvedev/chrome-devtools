@@ -2,9 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, describe, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { FRAME_URL, getInitializedResourceTreeModel, getMainFrame, navigate, } from '../../testing/ResourceTreeHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
@@ -22,6 +23,9 @@ describe('ConsoleMessage', () => {
         universe = new TestUniverse({
             overrideAutoStartModels: new Set([SDK.ConsoleModel.ConsoleModel]),
         });
+    });
+    afterEach(() => {
+        universe.dispose();
     });
     const scriptId1 = '1';
     const scriptId2 = '2';
@@ -242,6 +246,50 @@ describe('ConsoleMessage', () => {
             executionContext.evaluateWithSelectedFrameFallback.resolves({ error: 'Execution context was destroyed' });
             await consoleModel.evaluateCommandInConsole(executionContext, commandMessage, 'x = 42', false);
             sinon.assert.notCalled(invalidateScopeChains);
+        });
+        it('passes allowUnsafeEvalBlockedByCSP false when evaluating a console command', async () => {
+            const connection = new MockCDPConnection();
+            let capturedRequest;
+            connection.setSuccessHandler('Runtime.evaluate', request => {
+                capturedRequest = request;
+                return {
+                    result: { type: "number" /* Protocol.Runtime.RemoteObjectType.Number */, value: 3 },
+                };
+            });
+            const target = universe.createTarget({ connection });
+            const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+            assert.exists(consoleModel);
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            connection.dispatchEvent('Runtime.executionContextCreated', {
+                context: {
+                    id: 1,
+                    origin: 'http://example.com',
+                    name: '',
+                    uniqueId: 'ctx-1',
+                    auxData: { isDefault: true, type: 'default' },
+                },
+            }, target.sessionId);
+            const executionContext = runtimeModel.executionContext(1);
+            assert.exists(executionContext);
+            const commandMessage = consoleModel.addCommandMessage(executionContext, 'eval("1+2")');
+            const commandEvaluated = consoleModel.once(SDK.ConsoleModel.Events.CommandEvaluated);
+            await consoleModel.evaluateCommandInConsole(executionContext, commandMessage, 'eval("1+2")', true);
+            const { result, commandMessage: evaluatedMessage, exceptionDetails } = await commandEvaluated;
+            assert.exists(capturedRequest);
+            assert.strictEqual(capturedRequest.expression, 'eval("1+2")');
+            assert.isFalse(capturedRequest.allowUnsafeEvalBlockedByCSP);
+            assert.isTrue(capturedRequest.replMode);
+            assert.isTrue(capturedRequest.includeCommandLineAPI);
+            assert.isFalse(capturedRequest.silent);
+            assert.isFalse(capturedRequest.returnByValue);
+            assert.isTrue(capturedRequest.generatePreview);
+            assert.isFalse(capturedRequest.awaitPromise);
+            assert.strictEqual(capturedRequest.objectGroup, 'console');
+            assert.strictEqual(capturedRequest.uniqueContextId, 'ctx-1');
+            assert.strictEqual(evaluatedMessage, commandMessage);
+            assert.strictEqual(result.value, 3);
+            assert.isUndefined(exceptionDetails);
         });
     });
 });

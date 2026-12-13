@@ -14,14 +14,16 @@ import * as Root4 from "../../core/root/root.js";
 import * as SDK6 from "../../core/sdk/sdk.js";
 import * as AiAssistanceModel8 from "../../models/ai_assistance/ai_assistance.js";
 import * as Badges from "../../models/badges/badges.js";
+import * as LHModel from "../../models/lighthouse/lighthouse.js";
 import * as Workspace4 from "../../models/workspace/workspace.js";
 import * as Buttons8 from "../../ui/components/buttons/buttons.js";
+import * as Dialogs from "../../ui/components/dialogs/dialogs.js";
 import * as Snackbars4 from "../../ui/components/snackbars/snackbars.js";
 import * as UIHelpers2 from "../../ui/helpers/helpers.js";
 import * as UI10 from "../../ui/legacy/legacy.js";
 import * as Lit12 from "../../ui/lit/lit.js";
 import * as VisualLogging9 from "../../ui/visual_logging/visual_logging.js";
-import * as LighthousePanel2 from "../lighthouse/lighthouse.js";
+import * as LighthousePanel from "../lighthouse/lighthouse.js";
 import * as NetworkForward2 from "../network/forward/forward.js";
 import * as NetworkPanel from "../network/network.js";
 import * as TimelinePanel2 from "../timeline/timeline.js";
@@ -431,7 +433,9 @@ import * as SDK3 from "../../core/sdk/sdk.js";
 import * as TextUtils from "../../core/text_utils/text_utils.js";
 import * as AiAssistanceModel5 from "../../models/ai_assistance/ai_assistance.js";
 import * as ComputedStyle from "../../models/computed_style/computed_style.js";
+import * as ElementsModel from "../../models/elements/elements.js";
 import * as Formatter from "../../models/formatter/formatter.js";
+import * as LighthouseModel from "../../models/lighthouse/lighthouse.js";
 import * as Trace2 from "../../models/trace/trace.js";
 import * as Workspace from "../../models/workspace/workspace.js";
 import * as PanelsCommon3 from "../common/common.js";
@@ -2603,7 +2607,7 @@ async function makeComputedStyleWidget(widgetData) {
   })}></devtools-widget>`;
   return {
     renderedWidget,
-    revealable: new Elements.ElementsPanel.NodeComputedStyles(domNodeForId),
+    revealable: new ElementsModel.NodeComputedStyles.NodeComputedStyles(domNodeForId),
     accessibleRevealLabel: lockedString4(UIStringsNotTranslate3.revealComputedStyles),
     // clang-format off
     title: html7`
@@ -3771,7 +3775,7 @@ async function makeLighthouseReportWidget(widgetData) {
   const customRevealTitle = reportEl ? void 0 : revealLighthouseLabel;
   return {
     renderedWidget: reportEl ? html7`<div class="lighthouse-report-widget">${reportEl}</div>` : null,
-    revealable: new Lighthouse.LighthousePanel.ActiveLighthouseReport(widgetData.data.report),
+    revealable: new LighthouseModel.ReporterTypes.ActiveLighthouseReport(widgetData.data.report),
     accessibleRevealLabel: revealLighthouseLabel,
     customRevealTitle,
     title,
@@ -4360,7 +4364,19 @@ var Audits;
     WebInstallIssueReason2["ManifestMissingNameOrShortName"] = "ManifestMissingNameOrShortName";
     WebInstallIssueReason2["ManifestMissingId"] = "ManifestMissingId";
     WebInstallIssueReason2["NoManifest"] = "NoManifest";
+    WebInstallIssueReason2["ManifestNetworkError"] = "ManifestNetworkError";
+    WebInstallIssueReason2["ManifestParsingError"] = "ManifestParsingError";
+    WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
+    WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let WebMCPToolRejectionReason;
+  ((WebMCPToolRejectionReason2) => {
+    WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
+    WebMCPToolRejectionReason2["Security"] = "Security";
+    WebMCPToolRejectionReason2["Throttling"] = "Throttling";
+    WebMCPToolRejectionReason2["Quality"] = "Quality";
+    WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
+  })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -4395,6 +4411,7 @@ var Audits;
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
+    InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -4423,38 +4440,6 @@ var BackgroundService;
     ServiceName2["PeriodicBackgroundSync"] = "periodicBackgroundSync";
   })(ServiceName = BackgroundService2.ServiceName || (BackgroundService2.ServiceName = {}));
 })(BackgroundService || (BackgroundService = {}));
-var BluetoothEmulation;
-((BluetoothEmulation2) => {
-  let CentralState;
-  ((CentralState2) => {
-    CentralState2["Absent"] = "absent";
-    CentralState2["PoweredOff"] = "powered-off";
-    CentralState2["PoweredOn"] = "powered-on";
-  })(CentralState = BluetoothEmulation2.CentralState || (BluetoothEmulation2.CentralState = {}));
-  let GATTOperationType;
-  ((GATTOperationType2) => {
-    GATTOperationType2["Connection"] = "connection";
-    GATTOperationType2["Discovery"] = "discovery";
-  })(GATTOperationType = BluetoothEmulation2.GATTOperationType || (BluetoothEmulation2.GATTOperationType = {}));
-  let CharacteristicWriteType;
-  ((CharacteristicWriteType2) => {
-    CharacteristicWriteType2["WriteDefaultDeprecated"] = "write-default-deprecated";
-    CharacteristicWriteType2["WriteWithResponse"] = "write-with-response";
-    CharacteristicWriteType2["WriteWithoutResponse"] = "write-without-response";
-  })(CharacteristicWriteType = BluetoothEmulation2.CharacteristicWriteType || (BluetoothEmulation2.CharacteristicWriteType = {}));
-  let CharacteristicOperationType;
-  ((CharacteristicOperationType2) => {
-    CharacteristicOperationType2["Read"] = "read";
-    CharacteristicOperationType2["Write"] = "write";
-    CharacteristicOperationType2["SubscribeToNotifications"] = "subscribe-to-notifications";
-    CharacteristicOperationType2["UnsubscribeFromNotifications"] = "unsubscribe-from-notifications";
-  })(CharacteristicOperationType = BluetoothEmulation2.CharacteristicOperationType || (BluetoothEmulation2.CharacteristicOperationType = {}));
-  let DescriptorOperationType;
-  ((DescriptorOperationType2) => {
-    DescriptorOperationType2["Read"] = "read";
-    DescriptorOperationType2["Write"] = "write";
-  })(DescriptorOperationType = BluetoothEmulation2.DescriptorOperationType || (BluetoothEmulation2.DescriptorOperationType = {}));
-})(BluetoothEmulation || (BluetoothEmulation = {}));
 var Browser;
 ((Browser2) => {
   let WindowState;
@@ -4695,16 +4680,6 @@ var DOMDebugger;
     CSPViolationType2["TrustedtypePolicyViolation"] = "trustedtype-policy-violation";
   })(CSPViolationType = DOMDebugger2.CSPViolationType || (DOMDebugger2.CSPViolationType = {}));
 })(DOMDebugger || (DOMDebugger = {}));
-var DigitalCredentials;
-((DigitalCredentials2) => {
-  let VirtualWalletAction;
-  ((VirtualWalletAction2) => {
-    VirtualWalletAction2["Respond"] = "respond";
-    VirtualWalletAction2["Decline"] = "decline";
-    VirtualWalletAction2["Wait"] = "wait";
-    VirtualWalletAction2["Clear"] = "clear";
-  })(VirtualWalletAction = DigitalCredentials2.VirtualWalletAction || (DigitalCredentials2.VirtualWalletAction = {}));
-})(DigitalCredentials || (DigitalCredentials = {}));
 var Emulation;
 ((Emulation2) => {
   let ScreenOrientationType;
@@ -4808,32 +4783,6 @@ var Extensions;
     StorageArea2["Managed"] = "managed";
   })(StorageArea = Extensions2.StorageArea || (Extensions2.StorageArea = {}));
 })(Extensions || (Extensions = {}));
-var FedCm;
-((FedCm2) => {
-  let LoginState;
-  ((LoginState2) => {
-    LoginState2["SignIn"] = "SignIn";
-    LoginState2["SignUp"] = "SignUp";
-  })(LoginState = FedCm2.LoginState || (FedCm2.LoginState = {}));
-  let DialogType;
-  ((DialogType2) => {
-    DialogType2["AccountChooser"] = "AccountChooser";
-    DialogType2["AutoReauthn"] = "AutoReauthn";
-    DialogType2["ConfirmIdpLogin"] = "ConfirmIdpLogin";
-    DialogType2["Error"] = "Error";
-  })(DialogType = FedCm2.DialogType || (FedCm2.DialogType = {}));
-  let DialogButton;
-  ((DialogButton2) => {
-    DialogButton2["ConfirmIdpLoginContinue"] = "ConfirmIdpLoginContinue";
-    DialogButton2["ErrorGotIt"] = "ErrorGotIt";
-    DialogButton2["ErrorMoreDetails"] = "ErrorMoreDetails";
-  })(DialogButton = FedCm2.DialogButton || (FedCm2.DialogButton = {}));
-  let AccountUrlType;
-  ((AccountUrlType2) => {
-    AccountUrlType2["TermsOfService"] = "TermsOfService";
-    AccountUrlType2["PrivacyPolicy"] = "PrivacyPolicy";
-  })(AccountUrlType = FedCm2.AccountUrlType || (FedCm2.AccountUrlType = {}));
-})(FedCm || (FedCm = {}));
 var Fetch;
 ((Fetch2) => {
   let RequestStage;
@@ -4853,15 +4802,6 @@ var Fetch;
     AuthChallengeResponseResponse2["ProvideCredentials"] = "ProvideCredentials";
   })(AuthChallengeResponseResponse = Fetch2.AuthChallengeResponseResponse || (Fetch2.AuthChallengeResponseResponse = {}));
 })(Fetch || (Fetch = {}));
-var HeadlessExperimental;
-((HeadlessExperimental2) => {
-  let ScreenshotParamsFormat;
-  ((ScreenshotParamsFormat2) => {
-    ScreenshotParamsFormat2["Jpeg"] = "jpeg";
-    ScreenshotParamsFormat2["Png"] = "png";
-    ScreenshotParamsFormat2["Webp"] = "webp";
-  })(ScreenshotParamsFormat = HeadlessExperimental2.ScreenshotParamsFormat || (HeadlessExperimental2.ScreenshotParamsFormat = {}));
-})(HeadlessExperimental || (HeadlessExperimental = {}));
 var IndexedDB;
 ((IndexedDB2) => {
   let KeyType;
@@ -5505,14 +5445,6 @@ var Overlay;
     InspectMode2["None"] = "none";
   })(InspectMode = Overlay2.InspectMode || (Overlay2.InspectMode = {}));
 })(Overlay || (Overlay = {}));
-var PWA;
-((PWA2) => {
-  let DisplayMode;
-  ((DisplayMode2) => {
-    DisplayMode2["Standalone"] = "standalone";
-    DisplayMode2["Browser"] = "browser";
-  })(DisplayMode = PWA2.DisplayMode || (PWA2.DisplayMode = {}));
-})(PWA || (PWA = {}));
 var Page;
 ((Page2) => {
   let AdFrameType;
@@ -5587,6 +5519,7 @@ var Page;
     PermissionsPolicyFeature2["ComputePressure"] = "compute-pressure";
     PermissionsPolicyFeature2["ControlledFrame"] = "controlled-frame";
     PermissionsPolicyFeature2["CrossOriginIsolated"] = "cross-origin-isolated";
+    PermissionsPolicyFeature2["CrossOriginStorage"] = "cross-origin-storage";
     PermissionsPolicyFeature2["DeferredFetch"] = "deferred-fetch";
     PermissionsPolicyFeature2["DeferredFetchMinimal"] = "deferred-fetch-minimal";
     PermissionsPolicyFeature2["DeviceAttributes"] = "device-attributes";
@@ -5961,11 +5894,27 @@ var Page;
     SetRPHRegistrationModeRequestMode2["AutoAccept"] = "autoAccept";
     SetRPHRegistrationModeRequestMode2["AutoReject"] = "autoReject";
   })(SetRPHRegistrationModeRequestMode = Page2.SetRPHRegistrationModeRequestMode || (Page2.SetRPHRegistrationModeRequestMode = {}));
+  let SetInterceptFileChooserDialogRequestMode;
+  ((SetInterceptFileChooserDialogRequestMode2) => {
+    SetInterceptFileChooserDialogRequestMode2["Handle"] = "handle";
+    SetInterceptFileChooserDialogRequestMode2["Cancel"] = "cancel";
+  })(SetInterceptFileChooserDialogRequestMode = Page2.SetInterceptFileChooserDialogRequestMode || (Page2.SetInterceptFileChooserDialogRequestMode = {}));
+  let HandleFileChooserRequestAction;
+  ((HandleFileChooserRequestAction2) => {
+    HandleFileChooserRequestAction2["Accept"] = "accept";
+    HandleFileChooserRequestAction2["Cancel"] = "cancel";
+  })(HandleFileChooserRequestAction = Page2.HandleFileChooserRequestAction || (Page2.HandleFileChooserRequestAction = {}));
   let FileChooserOpenedEventMode;
   ((FileChooserOpenedEventMode2) => {
     FileChooserOpenedEventMode2["SelectSingle"] = "selectSingle";
     FileChooserOpenedEventMode2["SelectMultiple"] = "selectMultiple";
   })(FileChooserOpenedEventMode = Page2.FileChooserOpenedEventMode || (Page2.FileChooserOpenedEventMode = {}));
+  let FileChooserOpenedEventType;
+  ((FileChooserOpenedEventType2) => {
+    FileChooserOpenedEventType2["OpenFile"] = "openFile";
+    FileChooserOpenedEventType2["SaveFile"] = "saveFile";
+    FileChooserOpenedEventType2["Directory"] = "directory";
+  })(FileChooserOpenedEventType = Page2.FileChooserOpenedEventType || (Page2.FileChooserOpenedEventType = {}));
   let FrameDetachedEventReason;
   ((FrameDetachedEventReason2) => {
     FrameDetachedEventReason2["Remove"] = "remove";
@@ -6215,72 +6164,6 @@ var ServiceWorker;
     ServiceWorkerRouterSourceType2["SourceDict"] = "sourceDict";
   })(ServiceWorkerRouterSourceType = ServiceWorker2.ServiceWorkerRouterSourceType || (ServiceWorker2.ServiceWorkerRouterSourceType = {}));
 })(ServiceWorker || (ServiceWorker = {}));
-var SmartCardEmulation;
-((SmartCardEmulation2) => {
-  let ResultCode;
-  ((ResultCode2) => {
-    ResultCode2["Success"] = "success";
-    ResultCode2["RemovedCard"] = "removed-card";
-    ResultCode2["ResetCard"] = "reset-card";
-    ResultCode2["UnpoweredCard"] = "unpowered-card";
-    ResultCode2["UnresponsiveCard"] = "unresponsive-card";
-    ResultCode2["UnsupportedCard"] = "unsupported-card";
-    ResultCode2["ReaderUnavailable"] = "reader-unavailable";
-    ResultCode2["SharingViolation"] = "sharing-violation";
-    ResultCode2["NotTransacted"] = "not-transacted";
-    ResultCode2["NoSmartcard"] = "no-smartcard";
-    ResultCode2["ProtoMismatch"] = "proto-mismatch";
-    ResultCode2["SystemCancelled"] = "system-cancelled";
-    ResultCode2["NotReady"] = "not-ready";
-    ResultCode2["Cancelled"] = "cancelled";
-    ResultCode2["InsufficientBuffer"] = "insufficient-buffer";
-    ResultCode2["InvalidHandle"] = "invalid-handle";
-    ResultCode2["InvalidParameter"] = "invalid-parameter";
-    ResultCode2["InvalidValue"] = "invalid-value";
-    ResultCode2["NoMemory"] = "no-memory";
-    ResultCode2["Timeout"] = "timeout";
-    ResultCode2["UnknownReader"] = "unknown-reader";
-    ResultCode2["UnsupportedFeature"] = "unsupported-feature";
-    ResultCode2["NoReadersAvailable"] = "no-readers-available";
-    ResultCode2["ServiceStopped"] = "service-stopped";
-    ResultCode2["NoService"] = "no-service";
-    ResultCode2["CommError"] = "comm-error";
-    ResultCode2["InternalError"] = "internal-error";
-    ResultCode2["ServerTooBusy"] = "server-too-busy";
-    ResultCode2["Unexpected"] = "unexpected";
-    ResultCode2["Shutdown"] = "shutdown";
-    ResultCode2["UnknownCard"] = "unknown-card";
-    ResultCode2["Unknown"] = "unknown";
-  })(ResultCode = SmartCardEmulation2.ResultCode || (SmartCardEmulation2.ResultCode = {}));
-  let ShareMode;
-  ((ShareMode2) => {
-    ShareMode2["Shared"] = "shared";
-    ShareMode2["Exclusive"] = "exclusive";
-    ShareMode2["Direct"] = "direct";
-  })(ShareMode = SmartCardEmulation2.ShareMode || (SmartCardEmulation2.ShareMode = {}));
-  let Disposition;
-  ((Disposition2) => {
-    Disposition2["LeaveCard"] = "leave-card";
-    Disposition2["ResetCard"] = "reset-card";
-    Disposition2["UnpowerCard"] = "unpower-card";
-    Disposition2["EjectCard"] = "eject-card";
-  })(Disposition = SmartCardEmulation2.Disposition || (SmartCardEmulation2.Disposition = {}));
-  let ConnectionState;
-  ((ConnectionState2) => {
-    ConnectionState2["Absent"] = "absent";
-    ConnectionState2["Present"] = "present";
-    ConnectionState2["Swallowed"] = "swallowed";
-    ConnectionState2["Powered"] = "powered";
-    ConnectionState2["Negotiable"] = "negotiable";
-    ConnectionState2["Specific"] = "specific";
-  })(ConnectionState = SmartCardEmulation2.ConnectionState || (SmartCardEmulation2.ConnectionState = {}));
-  let Protocol;
-  ((Protocol2) => {
-    Protocol2["T0"] = "t0";
-    Protocol2["T1"] = "t1";
-    Protocol2["Raw"] = "raw";
-  })(Protocol = SmartCardEmulation2.Protocol || (SmartCardEmulation2.Protocol = {}));
-})(SmartCardEmulation || (SmartCardEmulation = {}));
 var Storage;
 ((Storage2) => {
   let StorageType;
@@ -7491,8 +7374,12 @@ var ChatInput = class extends UI4.Widget.Widget {
     const text = this.#textAreaRef?.value?.value ?? this.textInputValue;
     return !text.trim();
   }
-  onTextSubmit = () => {
-  };
+  /**
+   * Called when the user submits a prompt. Returns `true` if the submission was
+   * accepted and the input should clear, or `false` to keep the draft text and
+   * image attachment.
+   */
+  onTextSubmit = () => true;
   onTextChange = () => {
   };
   onContextClick = () => {
@@ -7718,21 +7605,35 @@ var ChatInput = class extends UI4.Widget.Widget {
   focusTextInput() {
     this.#textAreaRef.value?.focus();
   }
+  #submit(text) {
+    const loadedImage = this.#imageInput && !this.#imageInput.isLoading ? this.#imageInput : void 0;
+    const imageInput = loadedImage?.data ? { inlineData: { data: loadedImage.data, mimeType: loadedImage.mimeType } } : void 0;
+    const clearIfSubmitted = (submitted) => {
+      if (!submitted) {
+        return;
+      }
+      this.#imageInput = void 0;
+      this.#historyOffset = -1;
+      this.#uncommittedText = "";
+      this.setInputValue("");
+    };
+    const result = this.onTextSubmit(text, imageInput, loadedImage?.inputType);
+    if (typeof result === "boolean") {
+      clearIfSubmitted(result);
+    } else {
+      void result.then(clearIfSubmitted);
+    }
+  }
   onSubmit = (event) => {
     event.preventDefault();
     if (this.#imageInput?.isLoading) {
       return;
     }
-    const imageInput = !this.#imageInput?.isLoading && this.#imageInput?.data ? { inlineData: { data: this.#imageInput.data, mimeType: this.#imageInput.mimeType } } : void 0;
-    const text = this.#textAreaRef.value?.value?.trim() ?? "";
-    if (!text && !imageInput) {
+    const text = this.#textAreaRef.value?.value ?? "";
+    if (!text.trim() && !this.#imageInput?.data) {
       return;
     }
-    this.onTextSubmit(this.#textAreaRef.value?.value ?? "", imageInput, this.#imageInput?.inputType);
-    this.#imageInput = void 0;
-    this.#historyOffset = -1;
-    this.#uncommittedText = "";
-    this.setInputValue("");
+    this.#submit(text);
   };
   onTextAreaKeyDown = (event) => {
     if (!event.target || !(event.target instanceof HTMLTextAreaElement)) {
@@ -7759,12 +7660,7 @@ var ChatInput = class extends UI4.Widget.Widget {
       if (!event.target?.value || this.#imageInput?.isLoading) {
         return;
       }
-      const imageInput = !this.#imageInput?.isLoading && this.#imageInput?.data ? { inlineData: { data: this.#imageInput.data, mimeType: this.#imageInput.mimeType } } : void 0;
-      this.onTextSubmit(event.target.value, imageInput, this.#imageInput?.inputType);
-      this.#imageInput = void 0;
-      this.#historyOffset = -1;
-      this.#uncommittedText = "";
-      this.setInputValue("");
+      this.#submit(event.target.value);
     }
   };
   onCancel = (ev) => {
@@ -8514,9 +8410,6 @@ var ChatView = class extends HTMLElement {
       return;
     }
     textArea.focus();
-  }
-  setInputValue(text) {
-    this.#output.input?.getWidget()?.setInputValue(text);
   }
   restoreScrollPosition() {
     if (this.#scrollTop === void 0) {
@@ -9479,7 +9372,53 @@ var UIStrings7 = {
   /**
    * @description The message shown in a toast when the response is copied to the clipboard.
    */
-  responseCopiedToClipboard: "Response copied to clipboard"
+  responseCopiedToClipboard: "Response copied to clipboard",
+  /**
+   * @description Heading text and accessible label for the AI assistance consent dialog shown when sending a prompt before turning on AI assistance.
+   */
+  consentDialogHeader: "Turn on AI assistance",
+  /**
+   * @description Secondary button label in the AI assistance consent dialog to open AI settings.
+   */
+  consentDialogManageSettingsButton: "Manage in settings",
+  /**
+   * @description Reminder item in the AI assistance consent dialog explaining that generative AI features may be inaccurate.
+   */
+  consentExperimentalFeatures: "These features use generative AI and may provide inaccurate or offensive information that doesn\u2019t represent Google\u2019s views",
+  /**
+   * @description Reminder item in the AI assistance consent dialog explaining what data is sent to Google and that human reviewers may see it.
+   */
+  consentSendsData: "To generate explanations, chat messages, data accessible for this site via DevTools panels and Web APIs, and items you select such as network requests, files, and performance traces are sent to Google and may be seen by human reviewers to improve this feature. This is an experimental AI feature and won\u2019t always get it right.",
+  /**
+   * @description Reminder item in the AI assistance consent dialog explaining what data is sent to Google when enterprise logging is disabled.
+   */
+  consentSendsDataNoLogging: "To generate explanations, chat messages, data accessible for this site via DevTools panels and Web APIs, and items you select such as network requests, files, and performance traces are sent to Google. The content you submit and that is generated by this feature won\u2019t be used to improve Google\u2019s AI models. This is an experimental AI feature and won\u2019t always get it right.",
+  /**
+   * @description Reminder item in the AI assistance consent dialog explaining regional limits on data collection.
+   */
+  consentDataCollection: "Depending on your region, Google may refrain from data collection",
+  /**
+   * @description Reminder item in the AI assistance consent dialog explaining enterprise and regional limits on data collection.
+   */
+  consentDataCollectionNoLogging: "Depending on your Google account management and/or region, Google may refrain from data collection",
+  /**
+   * @description Reminder item in the AI assistance consent dialog referencing the terms of service and privacy policy.
+   * @example {Google Terms of Service} PH1
+   * @example {Google Privacy Policy} PH2
+   */
+  consentTermsOfServicePrivacyNotice: "Use of these features is subject to the {PH1} and {PH2}",
+  /**
+   * @description Link text for the Google Terms of Service, inserted into the terms-of-service reminder sentence in the AI assistance consent dialog.
+   */
+  termsOfService: "Google Terms of Service",
+  /**
+   * @description Link text for the Google Privacy Policy, inserted into the terms-of-service reminder sentence in the AI assistance consent dialog.
+   */
+  privacyNotice: "Google Privacy Policy",
+  /**
+   * @description Reminder item in the AI assistance consent dialog explaining that AI assistance can be turned off in DevTools settings.
+   */
+  consentDisableAnytime: "You can turn off AI assistance at any time in DevTools settings"
 };
 var UIStringsNotTranslate7 = {
   /**
@@ -9841,12 +9780,10 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
   #selectedStorage = null;
   // Messages displayed in the `ChatView` component.
   #messages = [];
-  // Whether the UI should show loading or not.
-  #isLoading = false;
   // Stores the availability status of the `AidaClient` and the reason for unavailability, if any.
   #aidaAvailability;
   #timelinePanelInstance = null;
-  #runAbortController = new AbortController();
+  #runAbortController = null;
   #walkthrough = {
     isInlined: false,
     isExpanded: false,
@@ -9854,6 +9791,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
     inlineExpandedMessages: []
   };
   #textInputValue = "";
+  #isShowingConsentDialog = false;
   view;
   constructor(view = defaultView, { aidaClient, aidaAvailability }) {
     super(_AiAssistancePanel.panelName);
@@ -9865,11 +9803,15 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
       this.#toggleSearchElementAction = UI10.ActionRegistry.ActionRegistry.instance().getAction("elements.toggle-element-search");
     }
   }
+  get #isLoading() {
+    return this.#runAbortController !== null;
+  }
   #getToolbarInput() {
+    const showChatActions = this.#shouldShowChatActions();
     return {
       isLoading: this.#isLoading,
-      showChatActions: this.#shouldShowChatActions(),
-      showActiveConversationActions: Boolean(this.#conversation && !this.#conversation.isEmpty),
+      showChatActions,
+      showActiveConversationActions: showChatActions && Boolean(this.#conversation && !this.#conversation.isEmpty),
       onNewChatClick: this.#handleNewChatRequest.bind(this),
       populateHistoryMenu: this.#populateHistoryMenu.bind(this),
       onDeleteClick: this.#onDeleteClicked.bind(this),
@@ -9904,8 +9846,10 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
     return true;
   }
   async #getPanelViewInput() {
-    const blockedByAge = Root4.Runtime.hostConfig.aidaAvailability?.blockedByAge === true;
-    if (this.#aidaAvailability !== Host5.AidaClient.AidaAccessPreconditions.AVAILABLE || !this.#aiAssistanceEnabledSetting?.getIfNotDisabled() || blockedByAge) {
+    const hasDisabledReasons = AiAssistanceModel8.AiUtils.getDisabledReasons(this.#aidaAvailability).length > 0;
+    const isOptedIn = Boolean(this.#aiAssistanceEnabledSetting.getIfNotDisabled());
+    const canShowInlineConsentChat = this.#isEligibleForInlineConsent() && Boolean(this.#conversation);
+    if (hasDisabledReasons || !isOptedIn && !canShowInlineConsentChat) {
       return {
         state: "disabled-view" /* DISABLED_VIEW */,
         props: {
@@ -9955,6 +9899,9 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
           markdownRenderer,
           conversationMarkdown: conversation.getConversationMarkdown(),
           generateConversationSummary: async (markdown) => {
+            if (!this.#aiAssistanceEnabledSetting.getIfNotDisabled()) {
+              throw new Error("AI assistance is disabled");
+            }
             if (!this.#conversationSummary) {
               this.#conversationSummary = new AiAssistanceModel8.ConversationSummary.ConversationSummary({
                 aidaClient: this.#aidaClient
@@ -9965,28 +9912,40 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
               conversation.serverSideLoggingAllowed
             );
           },
-          onTextSubmit: async (text, imageInput, multimodalInputType) => {
+          onTextSubmit: (text, imageInput, multimodalInputType) => {
             const submit = () => {
               void this.#submitQuery(text, imageInput, multimodalInputType);
             };
+            if (!this.#aiAssistanceEnabledSetting.getIfNotDisabled()) {
+              return this.#requestInlineConsent().then((accepted) => {
+                if (!accepted) {
+                  return false;
+                }
+                submit();
+                return true;
+              });
+            }
             const seenSetting = Common6.Settings.Settings.instance().resolve(
               AiAssistanceModel8.AiUtils.aiAssistanceV2OptInChangeDialogSeenSettingDescriptor
             );
             if (!seenSetting.get()) {
-              OptInChangeDialog.show({
-                onGotIt: () => {
-                  seenSetting.set(true);
-                  submit();
-                },
-                onManageSettings: () => {
-                  seenSetting.set(true);
-                  this.#viewOutput.chatView?.setInputValue(text);
-                  void UI10.ViewManager.ViewManager.instance().showView("chrome-ai");
-                }
+              return new Promise((resolve) => {
+                OptInChangeDialog.show({
+                  onGotIt: () => {
+                    seenSetting.set(true);
+                    submit();
+                    resolve(true);
+                  },
+                  onManageSettings: () => {
+                    seenSetting.set(true);
+                    void UI10.ViewManager.ViewManager.instance().showView("chrome-ai");
+                    resolve(false);
+                  }
+                });
               });
-              return;
             }
             submit();
+            return true;
           },
           onInspectElementClick: this.#handleSelectElementClick.bind(this),
           onFeedbackSubmit: this.#handleFeedbackSubmit.bind(this, conversation),
@@ -10115,17 +10074,17 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
   }
   async #handlePerformanceRecordAndReload() {
     return await TimelinePanel2.TimelinePanel.TimelinePanel.executeRecordAndReload({
-      signal: this.#runAbortController.signal
+      signal: this.#runAbortController?.signal
     });
   }
   async #handleLighthouseRun(overrides) {
-    return await LighthousePanel2.LighthousePanel.LighthousePanel.executeLighthouseRecording(
+    return await LighthousePanel.LighthousePanel.LighthousePanel.executeLighthouseRecording(
       {
         isAIControlled: true,
         ...overrides
       },
       {
-        signal: this.#runAbortController.signal
+        signal: this.#runAbortController?.signal
       }
     );
   }
@@ -10206,7 +10165,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
     if (isNewConversation) {
       this.#cancel();
       this.#messages = [];
-      this.#isLoading = false;
+      this.#resetWalkthrough();
       this.#conversation?.archiveConversation();
       if (!conversation) {
         const conversationType = this.#getDefaultConversationType();
@@ -10255,11 +10214,11 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
     this.#selectedRequest = createRequestContext(UI10.Context.Context.instance().flavor(SDK6.NetworkRequest.NetworkRequest));
     this.#selectedPerformanceTrace = createPerformanceTraceContext(UI10.Context.Context.instance().flavor(AiAssistanceModel8.AIContext.AgentFocus));
     this.#selectedFile = createFileContext(UI10.Context.Context.instance().flavor(Workspace4.UISourceCode.UISourceCode));
-    this.#selectedLighthouse = createLighthouseContext(
-      UI10.Context.Context.instance().flavor(LighthousePanel2.LighthousePanel.ActiveLighthouseReport)
-    );
+    this.#selectedLighthouse = createLighthouseContext(UI10.Context.Context.instance().flavor(LHModel.ReporterTypes.ActiveLighthouseReport));
     this.#selectedStorage = createStorageContext(UI10.Context.Context.instance().flavor(AiAssistanceModel8.StorageItem.StorageItem));
-    this.#updateConversationState(this.#conversation);
+    if (!this.#resetConversationIfOptedOut()) {
+      this.#updateConversationState(this.#conversation);
+    }
     AiAssistanceModel8.AiHistoryStorage.AiHistoryStorage.instance().addEventListener(
       AiAssistanceModel8.AiHistoryStorage.Events.HISTORY_DELETED,
       this.#onHistoryDeleted,
@@ -10267,8 +10226,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
     );
     this.#aiAssistanceEnabledSetting.addEventListener(
       AiAssistanceModel8.AiSetting.Events.CHANGED,
-      this.requestUpdate,
-      this
+      this.#handleAiAssistanceSettingChanged
     );
     Host5.AidaClient.HostConfigTracker.instance().addEventListener(
       Host5.AidaClient.Events.AIDA_AVAILABILITY_CHANGED,
@@ -10297,7 +10255,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
       this.#handleUISourceCodeFlavorChange
     );
     UI10.Context.Context.instance().addFlavorChangeListener(
-      LighthousePanel2.LighthousePanel.ActiveLighthouseReport,
+      LHModel.ReporterTypes.ActiveLighthouseReport,
       this.#handleLighthouseReportFlavorChange
     );
     UI10.ViewManager.ViewManager.instance().addEventListener(
@@ -10338,8 +10296,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
     );
     this.#aiAssistanceEnabledSetting.removeEventListener(
       AiAssistanceModel8.AiSetting.Events.CHANGED,
-      this.requestUpdate,
-      this
+      this.#handleAiAssistanceSettingChanged
     );
     Host5.AidaClient.HostConfigTracker.instance().removeEventListener(
       Host5.AidaClient.Events.AIDA_AVAILABILITY_CHANGED,
@@ -10368,7 +10325,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
       this.#handleUISourceCodeFlavorChange
     );
     UI10.Context.Context.instance().removeFlavorChangeListener(
-      LighthousePanel2.LighthousePanel.ActiveLighthouseReport,
+      LHModel.ReporterTypes.ActiveLighthouseReport,
       this.#handleLighthouseReportFlavorChange
     );
     UI10.ViewManager.ViewManager.instance().removeEventListener(
@@ -10402,6 +10359,29 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
       this.#timelinePanelInstance = null;
     }
   }
+  /**
+   * Clears any active or in-flight conversation and walkthrough when AI assistance is opted out.
+   *
+   * Inline first-prompt consent keeps the panel in `CHAT_VIEW` after opt-out instead of switching to
+   * `DISABLED_VIEW`. Checking `#isLoading` aborts an in-flight first turn before messages are recorded,
+   * while idle empty conversations are left untouched. Returns `true` when state was reset and an update
+   * was already scheduled.
+   */
+  #resetConversationIfOptedOut() {
+    if (this.#aiAssistanceEnabledSetting.getIfNotDisabled()) {
+      return false;
+    }
+    if (!this.#isLoading && (!this.#conversation || this.#conversation.isEmpty)) {
+      return false;
+    }
+    this.#updateConversationState();
+    return true;
+  }
+  #handleAiAssistanceSettingChanged = () => {
+    if (!this.#resetConversationIfOptedOut()) {
+      this.requestUpdate();
+    }
+  };
   #updateAidaAvailability(aidaAvailability) {
     if (aidaAvailability !== this.#aidaAvailability) {
       this.#aidaAvailability = aidaAvailability;
@@ -10503,15 +10483,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
     return false;
   }
   #shouldShowChatActions() {
-    const aiAssistanceSetting = this.#aiAssistanceEnabledSetting?.getIfNotDisabled();
-    const isBlockedByAge = Root4.Runtime.hostConfig.aidaAvailability?.blockedByAge === true;
-    if (!aiAssistanceSetting || isBlockedByAge) {
-      return false;
-    }
-    if (this.#aidaAvailability === Host5.AidaClient.AidaAccessPreconditions.NO_ACCOUNT_EMAIL || this.#aidaAvailability === Host5.AidaClient.AidaAccessPreconditions.SYNC_IS_PAUSED) {
-      return false;
-    }
-    return true;
+    return Boolean(this.#aiAssistanceEnabledSetting.getIfNotDisabled()) && AiAssistanceModel8.AiUtils.getDisabledReasons(this.#aidaAvailability).length === 0;
   }
   #getContextlessPlaceholder() {
     return lockedString8(UIStringsNotTranslate7.inputPlaceholderForNoContext);
@@ -10559,6 +10531,9 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
     return lockedString8(UIStringsNotTranslate7.inputDisclaimerEnterpriseNoLogging);
   }
   #handleFeedbackSubmit(conversation, rpcId, rating, feedback) {
+    if (!this.#aiAssistanceEnabledSetting.getIfNotDisabled()) {
+      return;
+    }
     void this.#aidaClient.registerClientEvent({
       corresponding_aida_rpc_global_id: rpcId,
       disable_user_content_logging: !conversation.serverSideLoggingAllowed,
@@ -10615,14 +10590,100 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
     }
     this.requestUpdate();
   }
-  #canExecuteQuery() {
-    const isBrandedBuild = Boolean(Root4.Runtime.hostConfig.aidaAvailability?.enabled);
-    const isBlockedByAge = Boolean(Root4.Runtime.hostConfig.aidaAvailability?.blockedByAge);
-    const isAidaAvailable = Boolean(this.#aidaAvailability === Host5.AidaClient.AidaAccessPreconditions.AVAILABLE);
-    const isUserOptedIn = Boolean(this.#aiAssistanceEnabledSetting?.getIfNotDisabled());
-    return isBrandedBuild && isAidaAvailable && isUserOptedIn && !isBlockedByAge;
+  /**
+   * Checks whether inline first-prompt consent can be shown for the current session.
+   */
+  #isEligibleForInlineConsent() {
+    if (!Root4.Runtime.hostConfig.devToolsAiAssistanceFirstPromptConsent?.enabled) {
+      return false;
+    }
+    if (AiAssistanceModel8.AiUtils.getDisabledReasons(this.#aidaAvailability).length > 0) {
+      return false;
+    }
+    if (this.#aiAssistanceEnabledSetting.disabled || this.#aiAssistanceEnabledSetting.unavailable) {
+      return false;
+    }
+    return true;
+  }
+  /**
+   * Shows the modal inline consent dialog when eligible and enables AI assistance on acceptance.
+   * Uses `#isShowingConsentDialog` to drop re-entrant submissions while the dialog is open,
+   * and re-checks eligibility after awaiting because availability or policy state can change
+   * before the user responds.
+   */
+  async #requestInlineConsent() {
+    if (this.#isShowingConsentDialog || !this.#isEligibleForInlineConsent()) {
+      return false;
+    }
+    this.#isShowingConsentDialog = true;
+    try {
+      const noLogging = Root4.Runtime.hostConfig.aidaAvailability?.enterprisePolicyValue === Root4.Runtime.GenAiEnterprisePolicyValue.ALLOW_WITHOUT_LOGGING;
+      const headerText = i18nString7(UIStrings7.consentDialogHeader);
+      const tosLink = html15`<devtools-link
+        href="https://policies.google.com/terms"
+        class="link"
+        jslogcontext="terms-of-service"
+      >${i18nString7(UIStrings7.termsOfService)}</devtools-link>`;
+      const privacyNoticeLink = html15`<devtools-link
+        href="https://policies.google.com/privacy"
+        class="link"
+        jslogcontext="privacy-notice"
+      >${i18nString7(UIStrings7.privacyNotice)}</devtools-link>`;
+      const accepted = await Dialogs.FreDialog.FreDialog.show({
+        header: {
+          iconName: AiAssistanceModel8.AiUtils.getIconName(),
+          text: headerText
+        },
+        ariaLabel: headerText,
+        jslogContext: "ai-assistance-first-prompt-consent",
+        learnMoreButtonText: i18nString7(UIStrings7.consentDialogManageSettingsButton),
+        closeOnLearnMore: true,
+        onLearnMoreClick: () => {
+          void UI10.ViewManager.ViewManager.instance().showView("chrome-ai");
+        },
+        reminderItems: [
+          {
+            iconName: "psychiatry",
+            content: i18nString7(UIStrings7.consentExperimentalFeatures)
+          },
+          {
+            iconName: "google",
+            content: noLogging ? i18nString7(UIStrings7.consentSendsDataNoLogging) : i18nString7(UIStrings7.consentSendsData)
+          },
+          {
+            iconName: "corporate-fare",
+            content: noLogging ? i18nString7(UIStrings7.consentDataCollectionNoLogging) : i18nString7(UIStrings7.consentDataCollection)
+          },
+          {
+            iconName: "policy",
+            content: Lit12.i18nTemplate(str_7, UIStrings7.consentTermsOfServicePrivacyNotice, {
+              PH1: tosLink,
+              PH2: privacyNoticeLink
+            })
+          },
+          {
+            iconName: "gear",
+            content: i18nString7(UIStrings7.consentDisableAnytime)
+          }
+        ]
+      });
+      if (!accepted || !this.#isEligibleForInlineConsent()) {
+        return false;
+      }
+      if (this.#aiAssistanceEnabledSetting.getIfNotDisabled() === false) {
+        this.#aiAssistanceEnabledSetting.set(true);
+        Common6.Settings.Settings.instance().resolve(AiAssistanceModel8.AiUtils.aiAssistanceV2OptInChangeDialogSeenSettingDescriptor).set(true);
+        Host5.userMetrics.aiAssistanceOptIn(Host5.UserMetrics.AiAssistanceOptIn.FIRST_PROMPT_DIALOG);
+      }
+      return true;
+    } finally {
+      this.#isShowingConsentDialog = false;
+    }
   }
   async handleAction(actionId, opts) {
+    if (this.#isShowingConsentDialog) {
+      return;
+    }
     if (this.#isLoading && !opts?.["prompt"]) {
       this.#viewOutput.chatView?.focusTextInput();
       return;
@@ -10697,8 +10758,13 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
     this.#updateConversationState(conversation);
     const predefinedPrompt = opts?.["prompt"];
     if (predefinedPrompt && typeof predefinedPrompt === "string") {
-      if (!this.#canExecuteQuery()) {
+      if (AiAssistanceModel8.AiUtils.getDisabledReasons(this.#aidaAvailability).length > 0) {
         return;
+      }
+      if (this.#aiAssistanceEnabledSetting.getIfNotDisabled() !== true) {
+        if (!await this.#requestInlineConsent()) {
+          return;
+        }
       }
       if (this.#conversation && this.#conversation.isBlockedByOrigin) {
         this.#handleNewChatRequest();
@@ -10754,7 +10820,6 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
     if (!this.#conversation) {
       return;
     }
-    this.#resetWalkthrough();
     void AiAssistanceModel8.AiHistoryStorage.AiHistoryStorage.instance().deleteHistoryEntry(this.#conversation.id);
     this.#updateConversationState();
     UI10.ARIAUtils.LiveAnnouncer.alert(i18nString7(UIStrings7.chatDeleted));
@@ -10775,12 +10840,16 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
   #handleNewChatRequest() {
     this.#textInputValue = "";
     this.#updateConversationState();
-    this.#resetWalkthrough();
     UI10.ARIAUtils.LiveAnnouncer.alert(i18nString7(UIStrings7.newChatCreated));
   }
   #cancel() {
-    this.#runAbortController.abort();
-    this.#runAbortController = new AbortController();
+    const abortController = this.#runAbortController;
+    if (!abortController) {
+      return;
+    }
+    this.#runAbortController = null;
+    abortController.abort();
+    this.requestUpdate();
   }
   #getConversationContext(type) {
     switch (type) {
@@ -10826,6 +10895,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
     if (!this.#toggleSearchElementAction) {
       return null;
     }
+    const signal = this.#runAbortController?.signal;
     const result = new Promise((resolve) => {
       const handleDOMNodeFlavorChange = (ev) => {
         if (!ev.data) {
@@ -10852,11 +10922,11 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
           UI10.ActionRegistration.Events.TOGGLED,
           handleInspectModeToggled
         );
-        this.#runAbortController.signal.removeEventListener("abort", handleAbort);
+        signal?.removeEventListener("abort", handleAbort);
       };
       UI10.Context.Context.instance().addFlavorChangeListener(SDK6.DOMModel.DOMNode, handleDOMNodeFlavorChange);
       this.#toggleSearchElementAction?.addEventListener(UI10.ActionRegistration.Events.TOGGLED, handleInspectModeToggled);
-      this.#runAbortController.signal.addEventListener("abort", handleAbort, { once: true });
+      signal?.addEventListener("abort", handleAbort, { once: true });
     });
     void this.#toggleSearchElementAction.execute();
     try {
@@ -10872,7 +10942,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
    * Executes on every turn (both initial prompt and follow-up turns).
    */
   async #submitQuery(text, imageInput, multimodalInputType) {
-    if (!this.#conversation) {
+    if (!this.#conversation || !this.#aiAssistanceEnabledSetting.getIfNotDisabled()) {
       return;
     }
     this.#cancel();
@@ -10883,7 +10953,6 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
         getContextTypeString(this.#conversation.selectedContext)
       );
     }
-    const signal = this.#runAbortController.signal;
     if (this.#conversation.isEmpty) {
       Badges.UserBadges.instance().recordAction(Badges.BadgeAction.STARTED_AI_CONVERSATION);
       void VisualLogging9.logFunctionCall(`start-conversation-${this.#conversation.type}`, "ui");
@@ -10896,15 +10965,35 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
         type: multimodalInputType
       };
     }
-    await this.#consumeResponseStream(
-      this.#conversation.run(
-        text,
-        {
-          signal,
-          multimodalInput
-        }
-      )
+    const abortController = new AbortController();
+    this.#runAbortController = abortController;
+    const handleOptOutDuringRun = () => {
+      this.#resetConversationIfOptedOut();
+    };
+    this.#aiAssistanceEnabledSetting.addEventListener(
+      AiAssistanceModel8.AiSetting.Events.CHANGED,
+      handleOptOutDuringRun
     );
+    try {
+      await this.#consumeResponseStream(
+        this.#conversation.run(
+          text,
+          {
+            signal: abortController.signal,
+            multimodalInput
+          }
+        )
+      );
+    } finally {
+      this.#aiAssistanceEnabledSetting.removeEventListener(
+        AiAssistanceModel8.AiSetting.Events.CHANGED,
+        handleOptOutDuringRun
+      );
+      if (this.#runAbortController === abortController) {
+        this.#runAbortController = null;
+        this.requestUpdate();
+      }
+    }
   }
   /**
    * Consumes response items (live generator or historic array) and drives UI updates.
@@ -10912,7 +11001,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
   async #consumeResponseStream(items) {
     const release = await this.#mutex.acquire();
     try {
-      let commitStep = function() {
+      let commitStep2 = function() {
         const lastPart = systemMessage.parts.at(-1);
         if (lastPart?.type === "step" && lastPart.step === step) {
           return;
@@ -10921,7 +11010,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
           type: "step",
           step
         });
-      }, stepForCall = function(callId) {
+      }, stepForCall2 = function(callId) {
         if (callId === void 0) {
           return step;
         }
@@ -10933,6 +11022,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
         stepsByCallId.set(callId, newStep);
         return newStep;
       };
+      var commitStep = commitStep2, stepForCall = stepForCall2;
       let systemMessage = {
         entity: "model" /* MODEL */,
         parts: [],
@@ -10940,7 +11030,6 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
       };
       let step = { state: { type: "in_progress" } };
       const stepsByCallId = /* @__PURE__ */ new Map();
-      this.#isLoading = true;
       let announcedAnswerLoading = false;
       let announcedAnswerReady = false;
       for await (const data of items) {
@@ -10968,7 +11057,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
           case AiAssistanceModel8.AiAgent.ResponseType.QUERYING: {
             step = { state: { type: "in_progress" } };
             if (!systemMessage.parts.length) {
-              commitStep();
+              commitStep2();
             }
             break;
           }
@@ -10986,7 +11075,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
             step.contextDetails = data.details;
             step.widgets = data.widgets;
             step.state = { type: "completed" };
-            commitStep();
+            commitStep2();
             if (!this.#conversation?.isReadOnly && AiAssistanceModel8.AiUtils.isAiV2Enabled() && data.autoLearnedSkills) {
               for (const skill of data.autoLearnedSkills) {
                 void VisualLogging9.logFunctionCall("ai-v2-auto-learn-skill", skill);
@@ -10995,16 +11084,16 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
             break;
           }
           case AiAssistanceModel8.AiAgent.ResponseType.TITLE: {
-            step = stepForCall(data.callId);
+            step = stepForCall2(data.callId);
             step.title = data.title;
-            commitStep();
+            commitStep2();
             break;
           }
           case AiAssistanceModel8.AiAgent.ResponseType.THOUGHT: {
-            step = stepForCall(data.callId);
+            step = stepForCall2(data.callId);
             step.state = { type: "completed" };
             step.thought = data.thought;
-            commitStep();
+            commitStep2();
             break;
           }
           case AiAssistanceModel8.AiAgent.ResponseType.SUGGESTIONS: {
@@ -11021,7 +11110,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
             break;
           }
           case AiAssistanceModel8.AiAgent.ResponseType.SIDE_EFFECT: {
-            step = stepForCall(data.callId);
+            step = stepForCall2(data.callId);
             const approvalStep = step;
             approvalStep.javascriptCode = data.javascriptCode;
             const promptShownAt = performance.now();
@@ -11054,19 +11143,19 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
                 }
               }
             };
-            commitStep();
+            commitStep2();
             if (AiAssistanceModel8.AiUtils.isNaturalLanguageInterfaceEnabled() && !this.#conversation?.isReadOnly) {
               void VisualLogging9.logFunctionCall("ai-permission-prompt-shown", toolNameForLogging);
             }
             break;
           }
           case AiAssistanceModel8.AiAgent.ResponseType.ACTION: {
-            step = stepForCall(data.callId);
+            step = stepForCall2(data.callId);
             step.state = data.canceled ? { type: "canceled" } : { type: "completed" };
             step.action ??= data.action;
             step.output ??= data.output;
             step.widgets ??= data.widgets;
-            commitStep();
+            commitStep2();
             if (!this.#conversation?.isReadOnly) {
               if (AiAssistanceModel8.AiUtils.isAiV2Enabled()) {
                 if (data.toolName === "learnSkills") {
@@ -11150,7 +11239,7 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
             this.#handleConversationContextChange(data.context);
             step.state = { type: "completed" };
             step.widgets = data.widgets;
-            commitStep();
+            commitStep2();
             step = { state: { type: "in_progress" } };
             break;
           }
@@ -11176,7 +11265,6 @@ var AiAssistancePanel = class _AiAssistancePanel extends UI10.Panel.Panel {
           }
         }
       }
-      this.#isLoading = false;
       this.requestUpdate();
     } finally {
       release();
@@ -11271,7 +11359,7 @@ import * as SDK7 from "../../core/sdk/sdk.js";
 import * as AiAssistanceModel9 from "../../models/ai_assistance/ai_assistance.js";
 import * as NetworkTimeCalculator from "../../models/network_time_calculator/network_time_calculator.js";
 import * as UI11 from "../../ui/legacy/legacy.js";
-import * as LighthousePanel4 from "../lighthouse/lighthouse.js";
+import * as LighthousePanel3 from "../lighthouse/lighthouse.js";
 import * as TimelinePanel4 from "../timeline/timeline.js";
 function resolveConversationType(contextType) {
   switch (contextType) {
@@ -11312,7 +11400,7 @@ async function handleExternalAIRequest(options) {
     // Disable AIDA content logging so test/ai_evals runs do not pollute production logs.
     serverSideLoggingAllowed: false,
     performanceRecordAndReload: () => TimelinePanel4.TimelinePanel.TimelinePanel.executeRecordAndReload(),
-    lighthouseRecording: (overrides) => LighthousePanel4.LighthousePanel.LighthousePanel.executeLighthouseRecording(
+    lighthouseRecording: (overrides) => LighthousePanel3.LighthousePanel.LighthousePanel.executeLighthouseRecording(
       { isAIControlled: true, ...overrides }
     )
   });

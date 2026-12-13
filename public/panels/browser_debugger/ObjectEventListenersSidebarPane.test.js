@@ -2,17 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, it } from 'mocha';
+import { afterEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
 import { getAxeViolations } from '../../testing/AxeHelpers.js';
 import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment, registerNoopActions } from '../../testing/EnvironmentHelpers.js';
-import { setUpEnvironment } from '../../testing/OverridesHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { registerNoopActions, setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Lit from '../../ui/lit/lit.js';
 import * as BrowserDebugger from './browser_debugger.js';
-describeWithEnvironment('ObjectEventListenersSidebarPane', () => {
+describe('ObjectEventListenersSidebarPane', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     afterEach(() => {
         UI.Context.Context.instance().setFlavor(SDK.RuntimeModel.ExecutionContext, null);
     });
@@ -127,7 +132,6 @@ describeWithEnvironment('ObjectEventListenersSidebarPane', () => {
     });
     it('expands global window touchstart listener details and has no accessibility violations', async () => {
         registerNoopActions(['browser-debugger.refresh-global-event-listeners']);
-        setUpEnvironment();
         const pageTarget = createTarget();
         const domDebuggerModel = pageTarget.model(SDK.DOMDebuggerModel.DOMDebuggerModel);
         const debuggerModel = pageTarget.model(SDK.DebuggerModel.DebuggerModel);

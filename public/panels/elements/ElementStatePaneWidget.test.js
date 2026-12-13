@@ -5,13 +5,15 @@ import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
-import * as IssuesManager from '../../models/issues_manager/issues_manager.js';
 import { renderElementIntoDOM, setTestUniverseForWidgets } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
-import { TestUniverse } from '../../testing/TestUniverse.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Elements from './elements.js';
-describeWithEnvironment('ElementStatePaneWidget', () => {
+describe('ElementStatePaneWidget', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
     let target;
     let view;
     const pseudoClasses = [
@@ -239,21 +241,27 @@ describeWithEnvironment('ElementStatePaneWidget', () => {
     });
     describe('ButtonProvider', () => {
         it('shows the pane in the DOM', async () => {
-            const universe = new TestUniverse();
-            setTestUniverseForWidgets(universe);
-            sinon.stub(IssuesManager.IssuesManager.IssuesManager, 'instance').returns(universe.issuesManager);
+            setTestUniverseForWidgets(env.universe);
             const elementsPanel = Elements.ElementsPanel.ElementsPanel.instance({ forceNew: true });
             elementsPanel.stylesWidget.detach();
             renderElementIntoDOM(elementsPanel.stylesWidget);
             await elementsPanel.stylesWidget.updateComplete;
             const buttonProvider = Elements.ElementStatePaneWidget.ButtonProvider.instance({ forceNew: true });
             assert.isFalse(buttonProvider.item().isToggled());
-            const view = buttonProvider.view;
-            assert.isFalse(view.isShowing());
+            const findElementStatePane = () => {
+                for (const el of elementsPanel.stylesWidget.contentElement.querySelectorAll('.styles-sidebar-toolbar-pane *')) {
+                    const pane = el.shadowRoot?.querySelector('.styles-element-state-pane');
+                    if (pane) {
+                        return pane;
+                    }
+                }
+                return null;
+            };
+            assert.isNull(findElementStatePane());
             buttonProvider.showPane();
             assert.isTrue(buttonProvider.item().isToggled());
-            await elementsPanel.stylesWidget.updateComplete;
-            assert.isTrue(view.isShowing());
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.isNotNull(findElementStatePane());
         });
     });
 });

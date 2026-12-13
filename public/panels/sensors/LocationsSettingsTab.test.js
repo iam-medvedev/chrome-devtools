@@ -7,14 +7,16 @@ import * as sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import { getAxeViolations } from '../../testing/AxeHelpers.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import { render } from '../../ui/lit/lit.js';
 import * as SettingsUI from '../../ui/settings/settings.js';
 import * as Sensors from './sensors.js';
-describeWithEnvironment('LocationsSettingsTab', () => {
+describe('LocationsSettingsTab', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let tab;
     let customSetting;
     beforeEach(async () => {
@@ -54,7 +56,9 @@ describeWithEnvironment('LocationsSettingsTab', () => {
         await assertScreenshot('sensors/LocationsSettingsTab/populated.png');
     });
 });
-describeWithEnvironment('LocationsSettingsTab accessibility', () => {
+describe('LocationsSettingsTab accessibility', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let tab;
     beforeEach(async () => {
         const customSetting = Common.Settings.Settings.instance().resolve(SettingsUI.EmulationSettings.emulationLocationsSettingDescriptor);
@@ -167,7 +171,9 @@ async function setupLocationDialog(input, target) {
     await RenderCoordinator.done();
     await UI.Widget.Widget.allUpdatesComplete;
 }
-describeWithEnvironment('renderLocationDialog', () => {
+describe('renderLocationDialog', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     beforeEach(() => {
         target = document.createElement('div');
@@ -296,7 +302,9 @@ describeWithEnvironment('renderLocationDialog', () => {
         });
     });
 });
-describeWithEnvironment('renderLocationDialog screenshots', () => {
+describe('renderLocationDialog screenshots', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     beforeEach(() => {
         target = document.createElement('div');

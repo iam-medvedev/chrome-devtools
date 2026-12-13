@@ -23,12 +23,12 @@ describe('CPUThrottlingStateProvider', () => {
         manager.setCPUThrottlingRate(1);
         sinon.assert.calledTwice(listener);
         assert.deepEqual(listener.firstCall.args[0].data, {
-            kind: "cpu-throttling" /* DevToolsState.State.StateKind.CPU_THROTTLING */,
+            kind: DevToolsState.State.StateKind.CPU_THROTTLING,
             value: 4,
             isDefault: false,
         });
         assert.deepEqual(listener.secondCall.args[0].data, {
-            kind: "cpu-throttling" /* DevToolsState.State.StateKind.CPU_THROTTLING */,
+            kind: DevToolsState.State.StateKind.CPU_THROTTLING,
             value: 1,
             isDefault: true,
         });
@@ -37,23 +37,23 @@ describe('CPUThrottlingStateProvider', () => {
         const manager = new TestUniverse().cpuThrottlingManager;
         const provider = new DevToolsState.CPUThrottlingStateProvider.CPUThrottlingStateProvider(manager);
         assert.deepEqual(provider.allStates(), [
-            { kind: "cpu-throttling" /* DevToolsState.State.StateKind.CPU_THROTTLING */, value: 1, isDefault: true },
+            { kind: DevToolsState.State.StateKind.CPU_THROTTLING, value: 1, isDefault: true },
         ]);
         manager.setCPUThrottlingRate(4);
         assert.deepEqual(provider.allStates(), [
-            { kind: "cpu-throttling" /* DevToolsState.State.StateKind.CPU_THROTTLING */, value: 4, isDefault: false },
+            { kind: DevToolsState.State.StateKind.CPU_THROTTLING, value: 4, isDefault: false },
         ]);
     });
     it('resets CPU throttling only for StateKind.CPU_THROTTLING', () => {
         const manager = new TestUniverse().cpuThrottlingManager;
         const provider = new DevToolsState.CPUThrottlingStateProvider.CPUThrottlingStateProvider(manager);
         manager.setCPUThrottlingRate(4);
-        provider.reset("cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */);
+        provider.reset(DevToolsState.State.StateKind.CACHE_DISABLED);
         assert.strictEqual(manager.cpuThrottlingRate(), 4);
-        provider.reset("cpu-throttling" /* DevToolsState.State.StateKind.CPU_THROTTLING */);
+        provider.reset(DevToolsState.State.StateKind.CPU_THROTTLING);
         assert.strictEqual(manager.cpuThrottlingRate(), 1);
         assert.deepEqual(provider.allStates(), [
-            { kind: "cpu-throttling" /* DevToolsState.State.StateKind.CPU_THROTTLING */, value: 1, isDefault: true },
+            { kind: DevToolsState.State.StateKind.CPU_THROTTLING, value: 1, isDefault: true },
         ]);
     });
     it('skips reset when CPU throttling already has its default rate', () => {
@@ -61,7 +61,7 @@ describe('CPUThrottlingStateProvider', () => {
         const provider = new DevToolsState.CPUThrottlingStateProvider.CPUThrottlingStateProvider(manager);
         const listener = sinon.spy();
         provider.addEventListener("StateChanged" /* DevToolsState.State.Events.STATE_CHANGED */, listener);
-        provider.reset("cpu-throttling" /* DevToolsState.State.StateKind.CPU_THROTTLING */);
+        provider.reset(DevToolsState.State.StateKind.CPU_THROTTLING);
         sinon.assert.notCalled(listener);
     });
     it('stops reporting rate changes after dispose', () => {
@@ -85,8 +85,8 @@ describe('CPUThrottlingStateProvider', () => {
                 return { reveal };
             },
         });
-        await provider.reveal("cpu-throttling" /* DevToolsState.State.StateKind.CPU_THROTTLING */);
-        await provider.reveal("cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */);
+        await provider.reveal(DevToolsState.State.StateKind.CPU_THROTTLING);
+        await provider.reveal(DevToolsState.State.StateKind.CACHE_DISABLED);
         sinon.assert.calledOnceWithExactly(reveal, manager, false);
     });
 });

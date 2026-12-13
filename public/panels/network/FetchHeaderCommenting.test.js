@@ -3,10 +3,11 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { describe, it } from 'mocha';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as Network from './network.js';
 const { commentForbiddenHeaders, isForbiddenHeader } = Network.FetchHeaderCommenting;
-describeWithEnvironment('FetchHeaderCommenting', () => {
+describe('FetchHeaderCommenting', () => {
+    setupLocaleHooks();
     describe('isForbiddenHeader', () => {
         it('handles exact names, prefixes, and value-dependent rules', () => {
             assert.isTrue(isForbiddenHeader('Host', 'example.com'));

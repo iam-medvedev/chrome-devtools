@@ -105,11 +105,11 @@ export const SETTINGS_SCREEN_DEFAULT_VIEW = (input, _output, target) => {
     // clang-format on
 };
 export class SettingsScreen extends UI.Widget.VBox {
-    keybindsTab;
-    reportTabOnReveal;
+    #keybindsTab;
+    #reportTabOnReveal;
     #view;
     #views = [];
-    #onTabInvokedBound = this.tabInvoked.bind(this);
+    #onTabInvokedBound = this.#tabInvoked.bind(this);
     #selectedTabId = 'preferences';
     #focusTabHeader = false;
     constructor(view = SETTINGS_SCREEN_DEFAULT_VIEW) {
@@ -119,10 +119,10 @@ export class SettingsScreen extends UI.Widget.VBox {
         const keyBindsView = this.#views.find(v => v.viewId() === 'keybinds');
         if (keyBindsView) {
             void keyBindsView.widget().then(widget => {
-                this.keybindsTab = widget;
+                this.#keybindsTab = widget;
             });
         }
-        this.reportTabOnReveal = false;
+        this.#reportTabOnReveal = false;
     }
     wasShown() {
         super.wasShown();
@@ -147,12 +147,12 @@ export class SettingsScreen extends UI.Widget.VBox {
         settingsScreenInstance?.detach();
         settingsScreenInstance = undefined;
     }
-    static revealSettingsScreen() {
+    static #revealSettingsScreen() {
         const settingsScreen = SettingsScreen.instance();
         if (settingsScreen.isShowing()) {
             return settingsScreen;
         }
-        settingsScreen.reportTabOnReveal = true;
+        settingsScreen.#reportTabOnReveal = true;
         const dialog = new UI.Dialog.Dialog('settings');
         dialog.setAriaLabel(i18nString(UIStrings.settings));
         dialog.contentElement.removeAttribute('aria-modal');
@@ -162,7 +162,7 @@ export class SettingsScreen extends UI.Widget.VBox {
         dialog.setPointerEventsBehavior("PierceGlassPane" /* UI.GlassPane.PointerEventsBehavior.PIERCE_GLASS_PANE */);
         dialog.setOutsideTabIndexBehavior("PreserveMainViewTabIndex" /* UI.Dialog.OutsideTabIndexBehavior.PRESERVE_MAIN_VIEW_TAB_INDEX */);
         settingsScreen.show(dialog.contentElement);
-        dialog.setEscapeKeyCallback(settingsScreen.onEscapeKeyPressed.bind(settingsScreen));
+        dialog.setEscapeKeyCallback(settingsScreen.#onEscapeKeyPressed.bind(settingsScreen));
         dialog.setMarginBehavior("NoMargin" /* UI.GlassPane.MarginBehavior.NO_MARGIN */);
         dialog.show();
         dialog.contentElement.focus();
@@ -170,8 +170,8 @@ export class SettingsScreen extends UI.Widget.VBox {
     }
     static async showSettingsScreen(options = {}) {
         const { name, focusTabHeader } = options;
-        const settingsScreen = SettingsScreen.revealSettingsScreen();
-        await settingsScreen.selectTab(name || 'preferences', Boolean(focusTabHeader));
+        const settingsScreen = SettingsScreen.#revealSettingsScreen();
+        await settingsScreen.#selectTab(name || 'preferences', Boolean(focusTabHeader));
     }
     resolveLocation(_locationName) {
         return this;
@@ -202,9 +202,9 @@ export class SettingsScreen extends UI.Widget.VBox {
             const prevTabId = this.#selectedTabId;
             this.#selectedTabId = view.viewId();
             this.#focusTabHeader = false;
-            if (userGesture && (this.reportTabOnReveal || prevTabId !== view.viewId())) {
-                this.reportTabOnReveal = false;
-                this.reportSettingsPanelShown(view.viewId());
+            if (userGesture && (this.#reportTabOnReveal || prevTabId !== view.viewId())) {
+                this.#reportTabOnReveal = false;
+                this.#reportSettingsPanelShown(view.viewId());
             }
         }
         this.performUpdate();
@@ -230,15 +230,15 @@ export class SettingsScreen extends UI.Widget.VBox {
         return this;
     }
     reveal() {
-        SettingsScreen.revealSettingsScreen();
+        SettingsScreen.#revealSettingsScreen();
     }
-    async selectTab(name, focusTabHeader = false) {
+    async #selectTab(name, focusTabHeader = false) {
         const prevTabId = this.#selectedTabId;
         this.#selectedTabId = name;
         this.#focusTabHeader = focusTabHeader;
-        if (this.reportTabOnReveal || prevTabId !== name) {
-            this.reportTabOnReveal = false;
-            this.reportSettingsPanelShown(name);
+        if (this.#reportTabOnReveal || prevTabId !== name) {
+            this.#reportTabOnReveal = false;
+            this.#reportSettingsPanelShown(name);
         }
         this.performUpdate();
         const view = this.#views.find(v => v.viewId() === name);
@@ -251,7 +251,7 @@ export class SettingsScreen extends UI.Widget.VBox {
             this.requestUpdate();
         }
     }
-    tabInvoked(eventData) {
+    #tabInvoked(eventData) {
         if (this.#selectedTabId !== eventData.tabId) {
             this.#selectedTabId = eventData.tabId;
             this.requestUpdate();
@@ -265,22 +265,22 @@ export class SettingsScreen extends UI.Widget.VBox {
         }
         const prevTabId = eventData.prevTabId;
         const tabId = eventData.tabId;
-        if (!this.reportTabOnReveal && prevTabId && prevTabId === tabId) {
+        if (!this.#reportTabOnReveal && prevTabId && prevTabId === tabId) {
             return;
         }
-        this.reportTabOnReveal = false;
-        this.reportSettingsPanelShown(tabId);
+        this.#reportTabOnReveal = false;
+        this.#reportSettingsPanelShown(tabId);
     }
-    reportSettingsPanelShown(tabId) {
+    #reportSettingsPanelShown(tabId) {
         if (tabId === i18nString(UIStrings.shortcuts)) {
             UI.UIUserMetrics.UIUserMetrics.instance().settingsPanelShown('shortcuts');
             return;
         }
         UI.UIUserMetrics.UIUserMetrics.instance().settingsPanelShown(tabId);
     }
-    onEscapeKeyPressed(event) {
-        if (this.#selectedTabId === 'keybinds' && this.keybindsTab) {
-            this.keybindsTab.onEscapeKeyPressed(event);
+    #onEscapeKeyPressed(event) {
+        if (this.#selectedTabId === 'keybinds' && this.#keybindsTab) {
+            this.#keybindsTab.onEscapeKeyPressed(event);
         }
     }
 }
@@ -397,7 +397,7 @@ export class GenericSettingsTab extends UI.Widget.VBox {
         });
         for (const sectionCategory of EXPLICIT_SECTION_ORDER) {
             const settingsForSection = preRegisteredSettings.filter(setting => setting.uiDescriptor.category === sectionCategory && GenericSettingsTab.isSettingVisible(setting));
-            this.createSectionElement(sectionCategory, settingsForSection);
+            this.#createSectionElement(sectionCategory, settingsForSection);
         }
         this.requestUpdate();
     }
@@ -420,7 +420,7 @@ export class GenericSettingsTab extends UI.Widget.VBox {
         UI.Context.Context.instance().setFlavor(GenericSettingsTab, this);
         super.wasShown();
         this.performUpdate();
-        this.updateSyncSection();
+        this.#updateSyncSection();
     }
     willHide() {
         if (this.#updateSyncSectionTimerId > 0) {
@@ -430,7 +430,7 @@ export class GenericSettingsTab extends UI.Widget.VBox {
         super.willHide();
         UI.Context.Context.instance().setFlavor(GenericSettingsTab, null);
     }
-    updateSyncSection() {
+    #updateSyncSection() {
         if (this.#updateSyncSectionTimerId > 0) {
             window.clearTimeout(this.#updateSyncSectionTimerId);
             this.#updateSyncSectionTimerId = -1;
@@ -441,11 +441,11 @@ export class GenericSettingsTab extends UI.Widget.VBox {
                 this.#syncInfo = syncInfo;
                 this.requestUpdate();
                 if (!syncInfo.isSyncActive || !syncInfo.arePreferencesSynced) {
-                    this.#updateSyncSectionTimerId = window.setTimeout(this.updateSyncSection.bind(this), 500);
+                    this.#updateSyncSectionTimerId = window.setTimeout(this.#updateSyncSection.bind(this), 500);
                 }
             });
     }
-    createSectionElement(category, settings) {
+    #createSectionElement(category, settings) {
         // Always create the EXTENSIONS section and append the link handling control.
         if (category !== "EXTENSIONS" /* Common.Settings.SettingCategory.EXTENSIONS */ && settings.length === 0) {
             return;

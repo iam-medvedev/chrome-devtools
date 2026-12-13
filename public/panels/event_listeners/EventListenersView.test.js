@@ -2,23 +2,26 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
-import { setUpEnvironment } from '../../testing/OverridesHelpers.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { createContentProviderUISourceCode } from '../../testing/UISourceCodeHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as ObjectUI from '../../ui/legacy/components/object_ui/object_ui.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as EventListeners from './event_listeners.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('EventListenersView', () => {
+describe('EventListenersView', () => {
     setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     function assertElementDisplayStyle(view, selector, style) {
         const element = view.element.querySelector(selector);
         assert.exists(element);
@@ -273,7 +276,7 @@ describeWithEnvironment('EventListenersView', () => {
         assert.deepEqual([...view.input.listeners.keys()], ['click2']);
     });
     it('reveals the source location when the listener link is clicked', async () => {
-        const { debuggerWorkspaceBinding } = setUpEnvironment();
+        const { debuggerWorkspaceBinding } = env.universe;
         const target = createTarget();
         const domDebuggerModel = target.model(SDK.DOMDebuggerModel.DOMDebuggerModel);
         const debuggerModel = target.model(SDK.DebuggerModel.DebuggerModel);

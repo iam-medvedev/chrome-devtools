@@ -11,9 +11,12 @@ import { deinitializeGlobalVars, initializeGlobalVars } from '../../testing/Envi
 import { allThreadEntriesInTrace, renderWidgetInVbox } from '../../testing/TraceHelpers.js';
 import { makeCompleteEvent } from '../../testing/TraceHelpersCore.js';
 import { TraceLoader } from '../../testing/TraceLoader.js';
+import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
+import * as DataGrid from '../../ui/legacy/components/data_grid/data_grid.js';
 import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
+import { html, nothing } from '../../ui/lit/lit.js';
 import * as Timeline from './timeline.js';
 class MockViewDelegate {
     zoomEvent(_event) {
@@ -46,10 +49,11 @@ describe('TimelineTreeView', function () {
         afterEach(() => {
             // One of the unit tests changes this, so ensure it gets set back after the test.
             Trace.Styles.getCategoryStyles().scripting.hidden = false;
+            Trace.Styles.getCategoryStyles().loading.hidden = false;
         });
         it('Creates a tree from nestable async events', function () {
             const parsedTrace = syncLikeTimingsParsedTrace;
-            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(mockViewDelegate);
+            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(undefined, mockViewDelegate);
             const consoleTimings = [...parsedTrace.data.UserTimings.consoleTimings];
             eventTreeView.model = { selectedEvents: consoleTimings, parsedTrace, entityMapper: null };
             const tree = eventTreeView.buildTree();
@@ -63,7 +67,7 @@ describe('TimelineTreeView', function () {
         });
         it('shows instant events as nodes', function () {
             const parsedTrace = userTimingsParsedTrace;
-            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(mockViewDelegate);
+            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(undefined, mockViewDelegate);
             const consoleTimings = [...parsedTrace.data.UserTimings.performanceMarks];
             eventTreeView.model = { selectedEvents: consoleTimings, parsedTrace, entityMapper: null };
             const tree = eventTreeView.buildTree();
@@ -73,9 +77,11 @@ describe('TimelineTreeView', function () {
             const secondNode = topNodesIterator.next().value;
             assert.strictEqual(secondNode.event?.name, 'mark3');
         });
-        it('can filter events by text', function () {
+        it('can filter events by text', async function () {
             const parsedTrace = userTimingsParsedTrace;
-            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(mockViewDelegate);
+            const view = createViewFunctionStub(Timeline.EventsTimelineTreeView.EventsTimelineTreeView);
+            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(undefined, view);
+            const input = await view.nextInput;
             const consoleTimings = [...parsedTrace.data.UserTimings.performanceMarks];
             eventTreeView.model = { selectedEvents: consoleTimings, parsedTrace, entityMapper: null };
             let tree = eventTreeView.buildTree();
@@ -83,7 +89,7 @@ describe('TimelineTreeView', function () {
                 return childNode.event?.name || 'NO_EVENT_FOR_NODE';
             });
             assert.deepEqual(topLevelChildren, ['mark1', 'mark3']);
-            eventTreeView.textFilterUI?.setValue('mark1', true);
+            input.onTextFilterChanged('mark1');
             tree = eventTreeView.buildTree();
             const newTopLevelChildren = Array.from(tree.children().values(), childNode => {
                 return childNode.event?.name || 'NO_EVENT_FOR_NODE';
@@ -92,7 +98,7 @@ describe('TimelineTreeView', function () {
         });
         it('can filter and hide entire categories', function () {
             const parsedTrace = userTimingsParsedTrace;
-            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(mockViewDelegate);
+            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(undefined, mockViewDelegate);
             const performanceTimingEvents = [...parsedTrace.data.UserTimings.performanceMeasures];
             eventTreeView.model = { selectedEvents: performanceTimingEvents, parsedTrace, entityMapper: null };
             let tree = eventTreeView.buildTree();
@@ -111,7 +117,7 @@ describe('TimelineTreeView', function () {
         });
         it('selects events from activeSelection and preserves selection across filter changes', async function () {
             const parsedTrace = syncLikeTimingsParsedTrace;
-            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(mockViewDelegate);
+            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(undefined, mockViewDelegate);
             const consoleTimings = [...parsedTrace.data.UserTimings.consoleTimings];
             const startTime = Trace.Helpers.Timing.microToMilli(parsedTrace.data.Meta.traceBounds.min);
             const endTime = Trace.Helpers.Timing.microToMilli(parsedTrace.data.Meta.traceBounds.max);
@@ -144,7 +150,7 @@ describe('TimelineTreeView', function () {
         });
         it('looks up and selects events without walking grid nodes', async function () {
             const parsedTrace = syncLikeTimingsParsedTrace;
-            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(mockViewDelegate);
+            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(undefined, mockViewDelegate);
             const consoleTimings = [...parsedTrace.data.UserTimings.consoleTimings];
             const startTime = Trace.Helpers.Timing.microToMilli(parsedTrace.data.Meta.traceBounds.min);
             const endTime = Trace.Helpers.Timing.microToMilli(parsedTrace.data.Meta.traceBounds.max);
@@ -180,6 +186,67 @@ describe('TimelineTreeView', function () {
             assert.instanceOf(selectedNode, Timeline.TimelineTreeView.GridNode);
             assert.strictEqual(selectedNode.profileNode.event, thirdEvent);
             sinon.assert.notCalled(gridNodeForEventSpy);
+            eventTreeView.detach();
+        });
+        it('does not treat view function as delegate when constructed with (undefined, view)', async function () {
+            const view = createViewFunctionStub(Timeline.EventsTimelineTreeView.EventsTimelineTreeView);
+            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(undefined, view);
+            await view.nextInput;
+            assert.doesNotThrow(() => eventTreeView.onHover(null));
+        });
+        it('preserves event details sidebar and filter toolbar state when hidden and re-shown', async function () {
+            const parsedTrace = syncLikeTimingsParsedTrace;
+            const eventTreeView = new Timeline.EventsTimelineTreeView.EventsTimelineTreeView(undefined, mockViewDelegate);
+            const consoleTimings = [...parsedTrace.data.UserTimings.consoleTimings];
+            const startTime = Trace.Helpers.Timing.microToMilli(parsedTrace.data.Meta.traceBounds.min);
+            const endTime = Trace.Helpers.Timing.microToMilli(parsedTrace.data.Meta.traceBounds.max);
+            renderWidgetInVbox(eventTreeView, { flexAuto: true });
+            const container = eventTreeView.element.parentElement;
+            assert.exists(container);
+            eventTreeView.setRange(startTime, endTime);
+            eventTreeView.model = { selectedEvents: consoleTimings, parsedTrace, entityMapper: null };
+            await UI.Widget.Widget.allUpdatesComplete;
+            await RenderCoordinator.done();
+            const durationSelect = eventTreeView.contentElement.querySelector('select');
+            assert.isNotNull(durationSelect);
+            durationSelect.value = '1';
+            durationSelect.dispatchEvent(new Event('change'));
+            const loadingCheckbox = Array
+                .from(eventTreeView.contentElement.querySelectorAll('devtools-checkbox'))
+                .find(cb => cb.textContent?.trim() === 'Loading');
+            assert.exists(loadingCheckbox);
+            loadingCheckbox.checked = false;
+            loadingCheckbox.dispatchEvent(new Event('change'));
+            const selectedRow = eventTreeView.dataGrid.rootNode().children[1];
+            assert.exists(selectedRow);
+            selectedRow.select();
+            await UI.Widget.Widget.allUpdatesComplete;
+            await RenderCoordinator.done();
+            const initialSidebar = eventTreeView.contentElement.querySelector('[slot="sidebar"]');
+            assert.exists(initialSidebar);
+            assert.isNotNull(initialSidebar.querySelector('.timeline-details-view-block'));
+            eventTreeView.detach();
+            await UI.Widget.Widget.allUpdatesComplete;
+            eventTreeView.show(container);
+            await UI.Widget.Widget.allUpdatesComplete;
+            await RenderCoordinator.done();
+            const reshownSidebar = eventTreeView.contentElement.querySelector('[slot="sidebar"]');
+            assert.exists(reshownSidebar);
+            const reshownDurationSelect = eventTreeView.contentElement.querySelector('select');
+            assert.isNotNull(reshownDurationSelect);
+            const reshownLoadingCheckbox = Array
+                .from(eventTreeView.contentElement.querySelectorAll('devtools-checkbox'))
+                .find(cb => cb.textContent?.trim() === 'Loading');
+            assert.exists(reshownLoadingCheckbox);
+            assert.deepEqual({
+                hasDetails: Boolean(reshownSidebar.querySelector('.timeline-details-view-block')),
+                durationValue: reshownDurationSelect.value,
+                loadingChecked: reshownLoadingCheckbox.checked,
+            }, {
+                hasDetails: true,
+                durationValue: '1',
+                loadingChecked: false,
+            });
             eventTreeView.detach();
         });
     });
@@ -332,6 +399,17 @@ describe('TimelineTreeView', function () {
             callTreeView.dataGrid.rootNode().children[0].select();
             sinon.assert.notCalled(rowClicked);
         });
+        it('preserves the timeline-tree-view container class when hidden and re-shown within a single update cycle', async function () {
+            const callTreeView = new Timeline.TimelineTreeView.CallTreeTimelineTreeView();
+            renderWidgetInVbox(callTreeView, { flexAuto: true });
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.isTrue(callTreeView.element.classList.contains('timeline-tree-view'));
+            callTreeView.hideWidget();
+            callTreeView.showWidget();
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.isTrue(callTreeView.element.classList.contains('timeline-tree-view'), 'expected shown TimelineTreeView to retain timeline-tree-view class');
+            callTreeView.detach();
+        });
         it('renders the heaviest stack sidebar when a node is selected after showing the placeholder', async function () {
             const parsedTrace = syncLikeTimingsParsedTrace;
             const callTreeView = new Timeline.TimelineTreeView.CallTreeTimelineTreeView();
@@ -340,24 +418,30 @@ describe('TimelineTreeView', function () {
             const endTime = Trace.Helpers.Timing.microToMilli(parsedTrace.data.Meta.traceBounds.max);
             renderWidgetInVbox(callTreeView, { flexAuto: true });
             callTreeView.detailsSidebarVisible = true;
-            assert.isNotNull(callTreeView.detailsView.element.querySelector('.empty-state'));
+            await UI.Widget.Widget.allUpdatesComplete;
+            const sidebar = callTreeView.contentElement.querySelector('[slot="sidebar"]');
+            assert.exists(sidebar);
+            assert.isNotNull(sidebar.querySelector('.empty-state'));
             callTreeView.model = { selectedEvents: consoleTimings, parsedTrace, entityMapper: null };
             callTreeView.activeSelection = Timeline.TimelineSelection.selectionFromRangeMilliSeconds(startTime, endTime);
+            await UI.Widget.Widget.allUpdatesComplete;
             await RenderCoordinator.done();
-            assert.isNull(callTreeView.detailsView.element.querySelector('.empty-state'));
-            assert.isNotNull(callTreeView.detailsView.element.querySelector('devtools-data-grid'));
-            assert.isNotNull(callTreeView.detailsView.element.querySelector('.timeline-stack-view-header'));
+            assert.isNull(sidebar.querySelector('.empty-state'));
+            assert.isNotNull(sidebar.querySelector('devtools-data-grid'));
+            assert.isNotNull(sidebar.querySelector('.timeline-stack-view-header'));
             // Filtering out all rows shows the placeholder; clearing the filter restores details.
             callTreeView.textFilter().setRegExp(/non-existent-event-name/);
             callTreeView.refreshTree();
-            assert.isNotNull(callTreeView.detailsView.element.querySelector('.empty-state'));
-            assert.isNull(callTreeView.detailsView.element.querySelector('devtools-data-grid'));
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.isNotNull(sidebar.querySelector('.empty-state'));
+            assert.isNull(sidebar.querySelector('devtools-data-grid'));
             callTreeView.textFilter().setRegExp(null);
             callTreeView.refreshTree();
+            await UI.Widget.Widget.allUpdatesComplete;
             await RenderCoordinator.done();
-            assert.isNull(callTreeView.detailsView.element.querySelector('.empty-state'));
-            assert.isNotNull(callTreeView.detailsView.element.querySelector('devtools-data-grid'));
-            assert.isNotNull(callTreeView.detailsView.element.querySelector('.timeline-stack-view-header'));
+            assert.isNull(sidebar.querySelector('.empty-state'));
+            assert.isNotNull(sidebar.querySelector('devtools-data-grid'));
+            assert.isNotNull(sidebar.querySelector('.timeline-stack-view-header'));
             callTreeView.detach();
         });
         it('resolves and highlights top-level and expanded descendant rows for events', async function () {
@@ -390,6 +474,32 @@ describe('TimelineTreeView', function () {
             assert.isTrue(secondRow.classList.contains('highlighted'));
             callTreeView.highlightEventInTree(null);
             assert.isFalse(secondRow.classList.contains('highlighted'));
+            callTreeView.detach();
+        });
+        it('applies timeline tree view styles to rows in the heaviest stack sidebar', async function () {
+            const parsedTrace = syncLikeTimingsParsedTrace;
+            const callTreeView = new Timeline.TimelineTreeView.CallTreeTimelineTreeView();
+            renderWidgetInVbox(callTreeView, { flexAuto: true });
+            callTreeView.detailsSidebarVisible = true;
+            callTreeView.setRange(Trace.Helpers.Timing.microToMilli(parsedTrace.data.Meta.traceBounds.min), Trace.Helpers.Timing.microToMilli(parsedTrace.data.Meta.traceBounds.max));
+            callTreeView.model = {
+                selectedEvents: [...parsedTrace.data.UserTimings.consoleTimings],
+                parsedTrace,
+                entityMapper: null,
+            };
+            await UI.Widget.Widget.allUpdatesComplete;
+            await RenderCoordinator.done();
+            const sidebar = callTreeView.contentElement.querySelector('[slot="sidebar"]');
+            assert.exists(sidebar);
+            const dataGrid = sidebar.querySelector('devtools-data-grid');
+            assert.exists(dataGrid?.shadowRoot);
+            const renderedRoot = dataGrid.shadowRoot;
+            const nameContainer = renderedRoot.querySelector('.name-container');
+            assert.exists(nameContainer);
+            assert.strictEqual(window.getComputedStyle(nameContainer).display, 'flex');
+            const backgroundBar = renderedRoot.querySelector('.background-bar');
+            assert.exists(backgroundBar);
+            assert.strictEqual(window.getComputedStyle(backgroundBar).height, '18px');
             callTreeView.detach();
         });
     });
@@ -848,14 +958,276 @@ describe('TimelineTreeView', function () {
                 parsedTrace,
                 entityMapper: null,
             };
+            await UI.Widget.Widget.allUpdatesComplete;
             await RenderCoordinator.done();
-            const sidebar = callTreeView.detailsView.element;
+            const sidebar = callTreeView.contentElement.querySelector('[slot="sidebar"]');
+            assert.exists(sidebar);
             assert.strictEqual(sidebar.querySelector('.timeline-stack-view-header')?.textContent, 'Heaviest stack');
             const dataGrid = sidebar.querySelector('devtools-data-grid');
             assert.exists(dataGrid);
             const selectedRow = dataGrid.querySelector('tr[selected]');
             assert.strictEqual(selectedRow?.querySelector('.activity-name')?.textContent, 'first console time');
             callTreeView.detach();
+        });
+    });
+    describe('view', function () {
+        function makeDataGrid() {
+            // `ViewInput.dataGrid` is still the legacy grid until the view migrates to `<devtools-data-grid>`.
+            // eslint-disable-next-line @devtools/no-imperative-data-grid
+            return new DataGrid.DataGrid.DataGridImpl({
+                displayName: 'Test',
+                columns: [{ id: 'id', title: 'ID', sortable: false }],
+            });
+        }
+        function makeInput(overrides = {}) {
+            return {
+                compactMode: false,
+                jslog: 'Pane; context: bottom-up',
+                dataGrid: makeDataGrid(),
+                matchCase: false,
+                regex: true,
+                wholeWord: false,
+                textFilterValue: '',
+                showFilterControls: true,
+                toolbarItems: html `<span class="extra-toolbar-item"></span>`,
+                showDetailsSidebarToggle: false,
+                detailsSidebarVisible: false,
+                details: null,
+                onMatchCaseToggled: sinon.spy(),
+                onRegexToggled: sinon.spy(),
+                onWholeWordToggled: sinon.spy(),
+                onTextFilterChanged: sinon.spy(),
+                onDetailsSidebarToggled: sinon.spy(),
+                ...overrides,
+            };
+        }
+        let host;
+        afterEach(() => {
+            host?.detach();
+            host = undefined;
+        });
+        function renderView(input) {
+            host = new UI.Widget.Widget();
+            renderElementIntoDOM(host);
+            Timeline.TimelineTreeView.DEFAULT_VIEW(input, undefined, host.contentElement);
+            return host.contentElement;
+        }
+        it('sets the container class and visual logging on the target', function () {
+            const target = renderView(makeInput());
+            assert.isTrue(target.classList.contains('timeline-tree-view'));
+            assert.strictEqual(target.getAttribute('jslog'), 'Pane; context: bottom-up');
+        });
+        it('renders the filter toggles, text filter, and additional toolbar items', function () {
+            const target = renderView(makeInput({ textFilterValue: 'bar' }));
+            const toolbar = target.querySelector('devtools-toolbar');
+            assert.exists(toolbar);
+            const toggles = [...toolbar.querySelectorAll('devtools-button.toolbar-button')];
+            assert.deepEqual(toggles.map(toggle => toggle.accessibleLabel), ['Match case', 'Use regular expression', 'Match whole word']);
+            assert.deepEqual(toggles.map(toggle => toggle.toggled), [false, true, false]);
+            const filterInput = toolbar.querySelector('devtools-toolbar-input');
+            assert.exists(filterInput);
+            assert.strictEqual(filterInput.value, 'bar');
+            assert.exists(toolbar.querySelector('.extra-toolbar-item'));
+        });
+        it('dispatches filter toggle click callbacks', function () {
+            const input = makeInput();
+            const target = renderView(input);
+            const toggles = [...target.querySelectorAll('devtools-button.toolbar-button')];
+            assert.lengthOf(toggles, 3);
+            toggles[0].click();
+            sinon.assert.calledOnce(input.onMatchCaseToggled);
+            toggles[1].click();
+            sinon.assert.calledOnce(input.onRegexToggled);
+            toggles[2].click();
+            sinon.assert.calledOnce(input.onWholeWordToggled);
+        });
+        it('reports text filter changes', function () {
+            const input = makeInput();
+            const target = renderView(input);
+            const filter = target.querySelector('devtools-toolbar-input');
+            assert.exists(filter);
+            filter.dispatchEvent(new CustomEvent('change', { detail: 'foo' }));
+            sinon.assert.calledOnceWithExactly(input.onTextFilterChanged, 'foo');
+        });
+        it('omits the filter controls when they are disabled', function () {
+            const target = renderView(makeInput({ showFilterControls: false, toolbarItems: nothing }));
+            const toolbar = target.querySelector('devtools-toolbar');
+            assert.exists(toolbar);
+            assert.strictEqual(toolbar.childElementCount, 0);
+        });
+        it('renders only the data grid in compact mode', function () {
+            const dataGrid = makeDataGrid();
+            const target = renderView(makeInput({ compactMode: true, dataGrid }));
+            assert.notExists(target.querySelector('devtools-toolbar'));
+            assert.notExists(target.querySelector('devtools-split-view'));
+            assert.isTrue(target.contains(dataGrid.element));
+        });
+        it('renders the data grid in the main slot of the split view', function () {
+            const dataGrid = makeDataGrid();
+            const target = renderView(makeInput({ dataGrid }));
+            const main = target.querySelector('devtools-split-view > [slot="main"]');
+            assert.exists(main);
+            assert.isTrue(main.contains(dataGrid.element));
+        });
+        it('renders the group by dropdown and dispatches change callback', function () {
+            const groupBy = Timeline.TimelineTreeView.AggregatedTimelineTreeView.GroupBy;
+            const onChange = sinon.spy();
+            const target = renderView(makeInput({
+                groupBy: {
+                    options: [
+                        { label: 'No grouping', value: groupBy.None },
+                        { label: 'Group by category', value: groupBy.Category },
+                        { label: 'Group by domain', value: groupBy.Domain },
+                    ],
+                    selected: groupBy.Category,
+                    settingName: 'timeline-tree-group-by',
+                    onChange,
+                },
+            }));
+            const select = target.querySelector('select');
+            assert.exists(select);
+            assert.strictEqual(select.value, groupBy.Category);
+            assert.strictEqual(select.getAttribute('aria-label'), 'Group by');
+            assert.strictEqual(select.getAttribute('title'), 'Group by category');
+            select.value = groupBy.Domain;
+            select.dispatchEvent(new Event('change'));
+            sinon.assert.calledOnceWithExactly(onChange, groupBy.Domain);
+        });
+        it('shows the details sidebar only when it is visible', function () {
+            const target = renderView(makeInput());
+            assert.strictEqual(target.querySelector('devtools-split-view')?.getAttribute('show'), 'main');
+            Timeline.TimelineTreeView.DEFAULT_VIEW(makeInput({ detailsSidebarVisible: true }), undefined, target);
+            assert.strictEqual(target.querySelector('devtools-split-view')?.getAttribute('show'), 'both');
+        });
+        it('renders a placeholder when there are no details', function () {
+            const target = renderView(makeInput());
+            const sidebar = target.querySelector('[slot="sidebar"]');
+            assert.exists(sidebar);
+            assert.strictEqual(sidebar.querySelector('.empty-state')?.textContent, 'Select item for details');
+        });
+        it('renders the details of the selected node', function () {
+            const target = renderView(makeInput({ details: html `<div class="node-details">Details</div>` }));
+            const sidebar = target.querySelector('[slot="sidebar"]');
+            assert.exists(sidebar);
+            assert.notExists(sidebar.querySelector('.empty-state'));
+            assert.strictEqual(sidebar.querySelector('.node-details')?.textContent, 'Details');
+        });
+        it('renders the details sidebar button and dispatches click callback', function () {
+            const input = makeInput({ showDetailsSidebarToggle: true });
+            const target = renderView(input);
+            const toggle = target.querySelector('devtools-button[accessibleLabel="Show heaviest stack"]');
+            assert.exists(toggle);
+            assert.exists(target.querySelector('devtools-toolbar .toolbar-spacer'));
+            toggle.click();
+            sinon.assert.calledOnce(input.onDetailsSidebarToggled);
+        });
+        it('updates the sidebar button label when sidebar is visible', function () {
+            const target = renderView(makeInput({ showDetailsSidebarToggle: true, detailsSidebarVisible: true }));
+            assert.exists(target.querySelector('devtools-button[accessibleLabel="Hide heaviest stack"]'));
+        });
+        it('does not render the details sidebar toggle by default', function () {
+            const target = renderView(makeInput());
+            assert.notExists(target.querySelector('devtools-toolbar .toolbar-spacer'));
+            assert.notExists(target.querySelector('devtools-button[accessibleLabel="Show heaviest stack"]'));
+        });
+    });
+    describe('presenter', function () {
+        function createBottomUpTreeView() {
+            const view = createViewFunctionStub(Timeline.TimelineTreeView.BottomUpTimelineTreeView);
+            const treeView = new Timeline.TimelineTreeView.BottomUpTimelineTreeView(undefined, view);
+            return { treeView, view };
+        }
+        afterEach(() => {
+            Common.Settings.Settings.instance()
+                .createSetting('timeline-tree-group-by', Timeline.TimelineTreeView.AggregatedTimelineTreeView.GroupBy.None)
+                .set(Timeline.TimelineTreeView.AggregatedTimelineTreeView.GroupBy.None);
+        });
+        it('passes the initial state to the view', async function () {
+            const { treeView, view } = createBottomUpTreeView();
+            const input = await view.nextInput;
+            assert.isFalse(input.compactMode);
+            assert.strictEqual(input.jslog, 'Pane; context: bottom-up; track: resize');
+            assert.strictEqual(input.dataGrid, treeView.dataGrid);
+            assert.isFalse(input.matchCase);
+            assert.isFalse(input.regex);
+            assert.isFalse(input.wholeWord);
+            assert.strictEqual(input.textFilterValue, '');
+            assert.isTrue(input.showFilterControls);
+            assert.isTrue(input.showDetailsSidebarToggle);
+            assert.isFalse(input.detailsSidebarVisible);
+            assert.isNull(input.details);
+        });
+        it('updates the text filter when the filter toggles change', async function () {
+            const parsedTrace = syncLikeTimingsParsedTrace;
+            const { treeView, view } = createBottomUpTreeView();
+            renderElementIntoDOM(treeView);
+            treeView.setRange(Trace.Helpers.Timing.microToMilli(parsedTrace.data.Meta.traceBounds.min), Trace.Helpers.Timing.microToMilli(parsedTrace.data.Meta.traceBounds.max));
+            treeView.model = {
+                selectedEvents: [...parsedTrace.data.UserTimings.consoleTimings],
+                parsedTrace,
+                entityMapper: null,
+            };
+            let input = await view.nextInput;
+            input.onTextFilterChanged('first.console');
+            input = await view.nextInput;
+            assert.strictEqual(input.textFilterValue, 'first.console');
+            assert.strictEqual(treeView.textFilter().regExp()?.flags, 'gi');
+            assert.strictEqual(treeView.textFilter().regExp()?.source, 'first\\.console');
+            input.onMatchCaseToggled();
+            input = await view.nextInput;
+            assert.isTrue(input.matchCase);
+            assert.strictEqual(treeView.textFilter().regExp()?.flags, 'g');
+            input.onRegexToggled();
+            input = await view.nextInput;
+            assert.isTrue(input.regex);
+            assert.strictEqual(treeView.textFilter().regExp()?.source, 'first.console');
+            input.onWholeWordToggled();
+            input = await view.nextInput;
+            assert.isTrue(input.wholeWord);
+            assert.strictEqual(treeView.textFilter().regExp()?.source, '\\bfirst.console\\b');
+            input.onTextFilterChanged('');
+            input = await view.nextInput;
+            assert.strictEqual(input.textFilterValue, '');
+            assert.isNull(treeView.textFilter().regExp());
+            treeView.detach();
+        });
+        it('shows the heaviest stack of the selected node in the details sidebar', async function () {
+            const parsedTrace = syncLikeTimingsParsedTrace;
+            const { treeView, view } = createBottomUpTreeView();
+            renderElementIntoDOM(treeView);
+            treeView.model = {
+                selectedEvents: [...parsedTrace.data.UserTimings.consoleTimings],
+                parsedTrace,
+                entityMapper: null,
+            };
+            treeView.activeSelection = { bounds: parsedTrace.data.Meta.traceBounds };
+            let input = await view.nextInput;
+            assert.isNull(input.details);
+            input.onDetailsSidebarToggled();
+            input = await view.nextInput;
+            assert.isTrue(input.detailsSidebarVisible);
+            assert.isTrue(treeView.detailsSidebarVisible);
+            assert.isNotNull(input.details);
+            input.onDetailsSidebarToggled();
+            input = await view.nextInput;
+            assert.isFalse(input.detailsSidebarVisible);
+            treeView.detach();
+        });
+        it('passes group by options and updates setting on change', async function () {
+            const groupBy = Timeline.TimelineTreeView.AggregatedTimelineTreeView.GroupBy;
+            const { treeView, view } = createBottomUpTreeView();
+            renderElementIntoDOM(treeView);
+            treeView.setGroupBySetting(groupBy.Category);
+            let input = await view.nextInput;
+            assert.exists(input.groupBy);
+            assert.strictEqual(input.groupBy.selected, groupBy.Category);
+            assert.strictEqual(input.groupBy.settingName, 'timeline-tree-group-by');
+            const nextInput = view.nextInput;
+            input.groupBy.onChange(groupBy.Domain);
+            input = await nextInput;
+            assert.strictEqual(Common.Settings.Settings.instance().createSetting('timeline-tree-group-by', groupBy.None).get(), groupBy.Domain);
+            assert.strictEqual(input.groupBy?.selected, groupBy.Domain);
+            treeView.detach();
         });
     });
 });

@@ -40,8 +40,8 @@ var ProfileEntry = class _ProfileEntry {
   children = [];
   parent = null;
   expanded = false;
-  hasChildrenInternal;
-  savedPosition = null;
+  #hasChildrenInternal;
+  #savedPosition = null;
   constructor(profileNode, owningTree, hasChildren) {
     this.searchMatchedSelfColumn = false;
     this.searchMatchedTotalColumn = false;
@@ -56,7 +56,7 @@ var ProfileEntry = class _ProfileEntry {
     this.deoptReason = profileNode.deoptReason || "";
     this.url = profileNode.url;
     this.populated = false;
-    this.hasChildrenInternal = hasChildren;
+    this.#hasChildrenInternal = hasChildren;
   }
   static merge(container, child, shouldAbsorb) {
     container.self += child.self;
@@ -91,10 +91,10 @@ var ProfileEntry = class _ProfileEntry {
     container.populateChildren();
   }
   hasChildren() {
-    return this.hasChildrenInternal || this.children.length > 0;
+    return this.#hasChildrenInternal || this.children.length > 0;
   }
   setHasChildren(hasChildren) {
-    this.hasChildrenInternal = hasChildren;
+    this.#hasChildrenInternal = hasChildren;
   }
   appendChild(child) {
     this.insertChild(child, this.children.length);
@@ -171,22 +171,22 @@ var ProfileEntry = class _ProfileEntry {
     _ProfileEntry.merge(this, child, shouldAbsorb);
   }
   savePosition() {
-    if (this.savedPosition) {
+    if (this.#savedPosition) {
       return;
     }
     if (!this.parent) {
       throw new Error("savePosition: Node must have a parent.");
     }
-    this.savedPosition = { parent: this.parent, index: this.parent.children.indexOf(this) };
+    this.#savedPosition = { parent: this.parent, index: this.parent.children.indexOf(this) };
   }
   restorePosition() {
-    if (!this.savedPosition) {
+    if (!this.#savedPosition) {
       return;
     }
-    if (this.parent !== this.savedPosition.parent) {
-      this.savedPosition.parent.insertChild(this, this.savedPosition.index);
+    if (this.parent !== this.#savedPosition.parent) {
+      this.#savedPosition.parent.insertChild(this, this.#savedPosition.index);
     }
-    this.savedPosition = null;
+    this.#savedPosition = null;
   }
 };
 var ProfileDataGridTree = class {
@@ -1188,6 +1188,7 @@ import * as UI13 from "../../ui/legacy/legacy.js";
 var ProfilesPanel_exports = {};
 __export(ProfilesPanel_exports, {
   ActionDelegate: () => ActionDelegate,
+  DEFAULT_VIEW: () => DEFAULT_VIEW9,
   ProfileTypeSidebarSection: () => ProfileTypeSidebarSection,
   ProfilesPanel: () => ProfilesPanel
 });
@@ -1197,6 +1198,7 @@ import * as Common12 from "../../core/common/common.js";
 import * as i18n21 from "../../core/i18n/i18n.js";
 import * as SDK6 from "../../core/sdk/sdk.js";
 import * as Buttons3 from "../../ui/components/buttons/buttons.js";
+import * as Geometry from "../../ui/geometry/geometry.js";
 
 // gen/front_end/ui/legacy/components/object_ui/objectValue.css.js
 var objectValue_css_default = `/*
@@ -1209,8 +1211,7 @@ var objectValue_css_default = `/*
   background-color: var(--sys-color-state-hover-on-subtle);
 }
 
-.object-value-function-prefix,
-.object-value-boolean {
+.object-value-function-prefix {
   color: var(--sys-color-token-attribute-value);
 }
 
@@ -1219,19 +1220,13 @@ var objectValue_css_default = `/*
 }
 
 .object-value-function.linkified:hover {
-  --override-linkified-hover-background: rgb(0 0 0 / 10%);
-
-  background-color: var(--override-linkified-hover-background);
+  background-color: var(--app-color-object-function-hover-background);
   cursor: pointer;
 }
 
-.theme-with-dark-background .object-value-function.linkified:hover,
-:host-context(.theme-with-dark-background) .object-value-function.linkified:hover {
-  --override-linkified-hover-background: rgb(230 230 230 / 10%);
-}
-
-.object-value-number {
-  color: var(--sys-color-token-attribute-value);
+.object-value-number,
+.object-value-boolean {
+  color: var(--app-color-object-primitive);
 }
 
 .object-value-bigint {
@@ -1271,15 +1266,6 @@ var objectValue_css_default = `/*
   flex-direction: column;
 }
 
-.theme-with-dark-background .object-value-number,
-:host-context(.theme-with-dark-background) .object-value-number,
-.theme-with-dark-background .object-value-boolean,
-:host-context(.theme-with-dark-background) .object-value-boolean {
-  --override-primitive-dark-mode-color: hsl(252deg 100% 75%);
-
-  color: var(--override-primitive-dark-mode-color);
-}
-
 .object-properties-section .object-description {
   color: var(--sys-color-token-subtle);
 }
@@ -1309,7 +1295,7 @@ var objectValue_css_default = `/*
 
 // ../../front_end/panels/profiler/ProfilesPanel.ts
 import * as UI12 from "../../ui/legacy/legacy.js";
-import { Directives as Directives6, html as html9, nothing as nothing6, render as render9 } from "../../ui/lit/lit.js";
+import { Directive, Directives as Directives6, html as html9, noChange, nothing as nothing6, render as render9 } from "../../ui/lit/lit.js";
 import * as VisualLogging8 from "../../ui/visual_logging/visual_logging.js";
 
 // gen/front_end/panels/profiler/heapProfiler.css.js
@@ -3913,12 +3899,12 @@ __export(HeapSnapshotGridNodes_exports, {
   HeapSnapshotObjectNode: () => HeapSnapshotObjectNode,
   HeapSnapshotRetainingObjectNode: () => HeapSnapshotRetainingObjectNode
 });
+import "../../ui/kit/kit.js";
 import * as Common7 from "../../core/common/common.js";
 import * as i18n9 from "../../core/i18n/i18n.js";
 import * as Platform7 from "../../core/platform/platform.js";
 import * as SDK3 from "../../core/sdk/sdk.js";
 import * as HeapSnapshotModel from "../../models/heap_snapshot/heap_snapshot.js";
-import { createIcon } from "../../ui/kit/kit.js";
 import * as DataGrid from "../../ui/legacy/components/data_grid/data_grid.js";
 import * as UI6 from "../../ui/legacy/legacy.js";
 import { Directives as Directives4, html as html5, nothing as nothing2, render as render5 } from "../../ui/lit/lit.js";
@@ -4028,7 +4014,7 @@ var UIStrings4 = {
 };
 var str_4 = i18n9.i18n.registerUIStrings("panels/profiler/HeapSnapshotGridNodes.ts", UIStrings4);
 var i18nString4 = i18n9.i18n.getLocalizedString.bind(void 0, str_4);
-var { classMap, ifDefined } = Directives4;
+var { classMap, ifDefined, styleMap, until } = Directives4;
 function renderValueCell(input) {
   return html5`<td class="numeric-column"
                   aria-label=${ifDefined(input.accessibleName)}
@@ -4054,10 +4040,43 @@ function renderTextCell(input) {
   )}>${input.text}${input.objectsCount !== null ? html5`
       <span class="objects-count">×${input.objectsCount}</span>` : nothing2}</td>`;
 }
+function renderSourceLink(sourceLink) {
+  return html5`${until(
+    sourceLink.then((link) => link ? html5`<span class="heap-object-source-link">${link}</span>` : nothing2),
+    html5`<span class="heap-object-source-link"></span>`
+  )}`;
+}
+function renderObjectCell(input) {
+  const classes = {
+    "source-code": true,
+    "event-properties": true,
+    "cycled-ancestor-node": input.isCycledWithAncestor,
+    "unreachable-ancestor-node": input.isUnreachable
+  };
+  return html5`<td class="object-column disclosure"
+                  style=${styleMap({ "padding-left": input.indent ? `${input.indent}px` : void 0 })}
+                  jslog=${VisualLogging4.tableCell("object-column").track({ click: true })}>
+    <div class=${classMap(classes)} style="overflow: visible;">
+      ${input.prefix ? html5`
+        <span class="property-name ${input.prefix.nameClass}">${input.prefix.name}</span><span class="grayed">${input.prefix.separator}</span>` : nothing2}
+      <span class="value object-value-${input.valueStyle}">${input.value}</span>
+      <span class="object-value-id">@${input.snapshotNodeId}</span>
+      ${input.reachableFromWindow ? html5`
+        <devtools-icon name="frame" class="heap-object-tag"
+            title=${i18nString4(UIStrings4.userObjectReachableFromWindow)}></devtools-icon>` : nothing2}
+      ${input.detachedFromDOMTree ? html5`
+        <devtools-icon name="scissors" class="heap-object-tag"
+            title=${i18nString4(UIStrings4.detachedFromDomTree)}></devtools-icon>` : nothing2}
+      ${renderSourceLink(input.sourceLink)}
+    </div>
+  </td>`;
+}
 function renderCell(input) {
   switch (input.type) {
     case "value":
       return renderValueCell(input);
+    case "object":
+      return renderObjectCell(input);
     case "text":
       return renderTextCell(input);
     default:
@@ -4481,10 +4500,13 @@ var HeapSnapshotGenericObjectNode = class extends HeapSnapshotGridNode {
       snapshotNodeId: this.snapshotNodeId
     };
   }
-  createCell(columnId) {
-    return columnId !== "object" ? this.createValueCell(columnId) : this.createObjectCell();
+  createCells(element) {
+    this.createCellsWithView(element);
   }
-  createObjectCell() {
+  cellViewInput(columnId) {
+    return columnId !== "object" ? this.valueCellViewInput(columnId) : this.#objectCellViewInput();
+  }
+  #objectCellViewInput() {
     let value2 = this.nameInternal;
     let valueStyle = "object";
     switch (this.type) {
@@ -4515,65 +4537,28 @@ var HeapSnapshotGenericObjectNode = class extends HeapSnapshotGridNode {
         value2 = value2 ? `${value2}[]` : i18nString4(UIStrings4.internalArray);
         break;
     }
-    return this.createObjectCellWithValue(valueStyle, value2 || "");
+    return {
+      type: "object",
+      value: value2 || "",
+      valueStyle,
+      snapshotNodeId: this.snapshotNodeId,
+      ...this.prefixObjectCell(),
+      reachableFromWindow: this.reachableFromWindow,
+      detachedFromDOMTree: Boolean(this.detachedDOMTreeNode),
+      sourceLink: this.linkifySourceLocation(),
+      indent: this.leftPadding
+    };
   }
-  createObjectCellWithValue(valueStyle, value2) {
-    const jslog = VisualLogging4.tableCell("object-column").track({ click: true });
-    const cell = document.createElement("td");
-    cell.className = "object-column disclosure";
-    cell.setAttribute("jslog", jslog.toString());
-    const output = {};
-    render5(
-      html5`<div
-        class="source-code event-properties"
-        style="overflow: visible;"
-        ${Directives4.ref((el) => {
-        output.div = el;
-      })}
-      >
-        <span class="value object-value-${valueStyle}">${value2}</span>
-        <span class="object-value-id">@${this.snapshotNodeId}</span>
-      </div>`,
-      cell
-    );
-    const div = output.div;
-    if (!div) {
-      throw new Error("Expected div to exists");
-    }
-    this.prefixObjectCell(div);
-    if (this.reachableFromWindow) {
-      const frameIcon = createIcon("frame", "heap-object-tag");
-      UI6.Tooltip.Tooltip.install(frameIcon, i18nString4(UIStrings4.userObjectReachableFromWindow));
-      div.appendChild(frameIcon);
-    }
-    if (this.detachedDOMTreeNode) {
-      const frameIcon = createIcon("scissors", "heap-object-tag");
-      UI6.Tooltip.Tooltip.install(frameIcon, i18nString4(UIStrings4.detachedFromDomTree));
-      div.appendChild(frameIcon);
-    }
-    void this.appendSourceLocation(div);
-    if (this.depth) {
-      cell.style.setProperty(
-        "padding-left",
-        this.depth * this.dataGrid.indentWidth + "px"
-      );
-    }
-    return cell;
+  prefixObjectCell() {
+    return { prefix: null, isCycledWithAncestor: false, isUnreachable: false };
   }
-  prefixObjectCell(_div) {
-  }
-  async appendSourceLocation(div) {
-    const linkContainer = document.createElement("span");
-    linkContainer.className = "heap-object-source-link";
-    div.appendChild(linkContainer);
+  async linkifySourceLocation() {
     const link = await this.dataGridInternal.dataDisplayDelegate().linkifyObject(this.snapshotNodeIndex);
     if (link) {
       link.setAttribute("tabindex", "0");
-      linkContainer.appendChild(link);
       this.linkElement = link;
-    } else {
-      linkContainer.remove();
     }
+    return link;
   }
   async queryObjectContent(heapProfilerModel, objectGroupName) {
     const remoteObject = await this.tryQueryObjectContent(heapProfilerModel, objectGroupName);
@@ -4755,7 +4740,7 @@ var HeapSnapshotObjectNode = class _HeapSnapshotObjectNode extends HeapSnapshotG
         return new HeapSnapshotModel.HeapSnapshotModel.ComparatorConfig("!edgeName", true, "retainedSize", false);
     }
   }
-  prefixObjectCell(div) {
+  prefixObjectCell() {
     let name = this.referenceName || "(empty)";
     let nameClass = "name";
     switch (this.referenceType) {
@@ -4771,16 +4756,11 @@ var HeapSnapshotObjectNode = class _HeapSnapshotObjectNode extends HeapSnapshotG
         name = `[${name}]`;
         break;
     }
-    if (this.cycledWithAncestorGridNode) {
-      div.classList.add("cycled-ancestor-node");
-    }
-    const property = document.createElement("span");
-    property.classList.add("property-name", nameClass);
-    property.textContent = name;
-    const separator = document.createElement("span");
-    separator.classList.add("grayed");
-    separator.textContent = this.edgeNodeSeparator();
-    div.prepend(property, separator);
+    return {
+      ...super.prefixObjectCell(),
+      prefix: { name, nameClass, separator: this.edgeNodeSeparator() },
+      isCycledWithAncestor: Boolean(this.cycledWithAncestorGridNode)
+    };
   }
   edgeNodeSeparator() {
     return "::";
@@ -4836,11 +4816,8 @@ var HeapSnapshotRetainingObjectNode = class _HeapSnapshotRetainingObjectNode ext
   isReachable() {
     return (this.distance ?? 0) < HeapSnapshotModel.HeapSnapshotModel.baseUnreachableDistance;
   }
-  prefixObjectCell(div) {
-    super.prefixObjectCell(div);
-    if (!this.isReachable()) {
-      div.classList.add("unreachable-ancestor-node");
-    }
+  prefixObjectCell() {
+    return { ...super.prefixObjectCell(), isUnreachable: !this.isReachable() };
   }
   expandRetainersChain(maxExpandLevels) {
     if (!this.populated) {
@@ -6793,7 +6770,7 @@ var DEFAULT_VIEW6 = (input, output, target) => {
   output.disposeGrids = () => {
     currentState.allocationDataGrid?.dispose();
   };
-  const mainWidget = input.perspectiveType === "Comparison" /* COMPARISON */ ? currentState.diffWidget : input.perspectiveType === "Containment" /* CONTAINMENT */ ? currentState.containmentWidget : currentState.constructorsWidget;
+  const mainWidget = input.perspectiveType === "Statistics" /* STATISTICS */ ? null : input.perspectiveType === "Comparison" /* COMPARISON */ ? currentState.diffWidget : input.perspectiveType === "Containment" /* CONTAINMENT */ ? currentState.containmentWidget : currentState.constructorsWidget;
   const constructorsLog = mainWidget === currentState.constructorsWidget ? VisualLogging5.pane("heap-snapshot.constructors-view").track({ resize: true }) : nothing3;
   const sidebarContent = input.isHeapTimeline && input.hasAllocationStacks ? html6`
     <devtools-tabbed-pane id="heap-snapshot-details-resizer" slot="sidebar">
@@ -8421,6 +8398,125 @@ import * as SDK5 from "../../core/sdk/sdk.js";
 import * as UI9 from "../../ui/legacy/legacy.js";
 import { Directives as Directives5, html as html7, nothing as nothing4, render as render7 } from "../../ui/lit/lit.js";
 import * as VisualLogging6 from "../../ui/visual_logging/visual_logging.js";
+
+// gen/front_end/panels/profiler/isolateSelector.css.js
+var isolateSelector_css_default = `/*
+ * Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file.
+ */
+
+@scope to (devtools-widget > *) {
+  .profile-launcher-target-list {
+    margin-bottom: var(--sys-size-4);
+    border: var(--sys-size-1) solid var(--sys-color-divider);
+    flex: 150px 1 0;
+  }
+
+  .profile-launcher-target-list-container {
+    overflow: auto;
+  }
+
+  .profile-memory-usage-item {
+    min-width: 100%;
+    width: max-content;
+    padding: var(--sys-size-3);
+    line-height: var(--sys-size-8);
+  }
+
+  :scope > .profile-memory-usage-item {
+    margin-left: var(--sys-size-1);
+    margin-bottom: var(--sys-size-3);
+    font-weight: bolder;
+  }
+
+  .profile-memory-usage-item.selected {
+    background-color: var(--sys-color-neutral-container);
+  }
+
+  .profile-memory-usage-item:focus {
+    background-color: var(--sys-color-tonal-container);
+  }
+
+  .profile-launcher-target-list .profile-memory-usage-item:hover:not(.selected) {
+    background-color: var(--sys-color-state-hover-on-subtle);
+  }
+
+  .javascript-vm-instances-list {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .javascript-vm-instances-list:focus .profile-memory-usage-item.selected {
+    background-color: var(--sys-color-tonal-container);
+  }
+
+  .profile-memory-usage-item > div {
+    flex-shrink: 0;
+    margin-right: var(--sys-size-6);
+  }
+
+  .profile-memory-usage-item-size {
+    width: 60px;
+    text-align: right;
+  }
+
+  .profile-memory-usage-item-trend {
+    min-width: 5em;
+    color: var(--sys-color-tertiary);
+  }
+
+  .profile-memory-usage-item-trend.increasing {
+    color: var(--sys-color-error);
+  }
+
+  @media (forced-colors: active) {
+    .profile-memory-usage-item {
+      forced-color-adjust: none;
+      border-left-color: transparent;
+    }
+
+    .profile-memory-usage-item-trend,
+    .profile-memory-usage-item-trend.increasing {
+      color: ButtonText;
+    }
+
+    .javascript-vm-instances-list .profile-memory-usage-item:hover:not(.selected) {
+      background-color: Highlight;
+      color: HighlightText;
+    }
+
+    .javascript-vm-instances-list .profile-memory-usage-item.selected .profile-memory-usage-item-trend,
+    .javascript-vm-instances-list .profile-memory-usage-item.selected .profile-memory-usage-item-trend.increasing {
+      color: ButtonFace;
+    }
+
+    .javascript-vm-instances-list .profile-memory-usage-item:hover:not(.selected) .profile-memory-usage-item-trend,
+    .javascript-vm-instances-list
+    .profile-memory-usage-item:hover:not(.selected)
+    .profile-memory-usage-item-trend.increasing {
+      background-color: Highlight;
+      color: HighlightText;
+    }
+
+    .javascript-vm-instances-list .profile-memory-usage-item.selected {
+      background-color: ButtonText;
+      border-color: Highlight;
+      color: ButtonFace;
+    }
+
+    .javascript-vm-instances-list:focus .profile-memory-usage-item.selected,
+    .javascript-vm-instances-list:focus-visible .profile-memory-usage-item.selected {
+      background-color: Highlight;
+      border-color: ButtonText;
+      color: HighlightText;
+    }
+  }
+}
+
+/*# sourceURL=${import.meta.resolve("./isolateSelector.css")} */`;
+
+// ../../front_end/panels/profiler/IsolateSelector.ts
 var { classMap: classMap2, ifDefined: ifDefined2, ref: ref3, repeat: repeat2 } = Directives5;
 var UIStrings8 = {
   /**
@@ -8503,6 +8599,7 @@ var DEFAULT_VIEW7 = (input, output, target) => {
     }
   };
   render7(html7`
+    <style>${isolateSelector_css_default}</style>
     <div class="vbox profile-launcher-target-list profile-launcher-target-list-container">
       <div class="javascript-vm-instances-list"
            role="listbox"
@@ -8783,160 +8880,63 @@ var profileLauncherView_css_default = `/*
  * found in the LICENSE file.
  */
 
-.profile-launcher-view {
-  overflow: auto;
-}
-
-.profile-launcher-view-content {
-  margin: 10px var(--sys-size-8);
-  flex: auto 1 0;
-
-  & h1 {
-    font: var(--sys-typescale-headline4);
-    margin: var(--sys-size-4) 0 10px;
+@scope to (devtools-widget > *) {
+  :scope {
+    overflow: auto;
   }
 
-  & label {
-    font: var(--sys-typescale-body3-regular);
-  }
-
-  & p {
-    color: var(--sys-color-token-subtle);
-    margin-top: var(--sys-size-1);
-    margin-left: var(--sys-size-10);
-
-    & > devtools-checkbox {
-      display: flex;
-    }
-  }
-
-  .profile-launcher-view-content button.text-button.running,
-  .profile-launcher-view-content button.text-button.running:focus {
-    color: var(--sys-color-error);
-  }
-
-  & > div {
-    flex: auto 0 0;
-  }
-
-  & > .profile-isolate-selector-block {
+  .profile-launcher-view-content {
+    margin: 10px var(--sys-size-8);
     flex: auto 1 0;
-    overflow: hidden;
 
-    & > devtools-widget {
+    & h1 {
+      font: var(--sys-typescale-headline4);
+      margin: var(--sys-size-4) 0 10px;
+    }
+
+    & label {
+      font: var(--sys-typescale-body3-regular);
+    }
+
+    & p {
+      color: var(--sys-color-token-subtle);
+      margin-top: var(--sys-size-1);
+      margin-left: var(--sys-size-10);
+
+      & > devtools-checkbox {
+        display: flex;
+      }
+    }
+
+    .profile-launcher-view-content button.text-button.running,
+    .profile-launcher-view-content button.text-button.running:focus {
+      color: var(--sys-color-error);
+    }
+
+    & > div {
+      flex: auto 0 0;
+    }
+
+    & > .profile-isolate-selector-block {
       flex: auto 1 0;
       overflow: hidden;
+
+      & > devtools-widget {
+        flex: auto 1 0;
+        overflow: hidden;
+      }
     }
   }
-}
 
-.profile-launcher-target-list {
-  margin-bottom: var(--sys-size-4);
-  border: var(--sys-size-1) solid var(--sys-color-divider);
-  flex: 150px 1 0;
-}
-
-.profile-launcher-target-list-container {
-  overflow: auto;
-}
-
-.profile-memory-usage-item {
-  min-width: 100%;
-  width: max-content;
-  padding: var(--sys-size-3);
-  line-height: var(--sys-size-8);
-}
-
-.profile-isolate-selector-block > devtools-widget > .profile-memory-usage-item {
-  margin-left: var(--sys-size-1);
-  margin-bottom: var(--sys-size-3);
-  font-weight: bolder;
-}
-
-.profile-memory-usage-item.selected {
-  background-color: var(--sys-color-neutral-container);
-}
-
-.profile-memory-usage-item:focus {
-  background-color: var(--sys-color-tonal-container);
-}
-
-.profile-launcher-target-list .profile-memory-usage-item:hover:not(.selected) {
-  background-color: var(--sys-color-state-hover-on-subtle);
-}
-
-.javascript-vm-instances-list {
-  width: max-content;
-  min-width: 100%;
-}
-
-.javascript-vm-instances-list:focus .profile-memory-usage-item.selected {
-  background-color: var(--sys-color-tonal-container);
-}
-
-.profile-memory-usage-item > div {
-  flex-shrink: 0;
-  margin-right: var(--sys-size-6);
-}
-
-.profile-memory-usage-item-size {
-  width: 60px;
-  text-align: right;
-}
-
-.profile-memory-usage-item-trend {
-  min-width: 5em;
-  color: var(--sys-color-tertiary);
-}
-
-.profile-memory-usage-item-trend.increasing {
-  color: var(--sys-color-error);
-}
-
-.profile-launcher-buttons {
-  flex-wrap: wrap;
-  column-gap: var(--sys-size-5);
-}
-
-@media (forced-colors: active) {
-  .profile-memory-usage-item {
-    forced-color-adjust: none;
-    border-left-color: transparent;
+  .profile-launcher-buttons {
+    flex-wrap: wrap;
+    column-gap: var(--sys-size-5);
   }
 
-  .profile-memory-usage-item-trend,
-  .profile-memory-usage-item-trend.increasing,
-  .profile-launcher-view-content button.running {
-    color: ButtonText;
-  }
-
-  .javascript-vm-instances-list .profile-memory-usage-item:hover:not(.selected) {
-    background-color: Highlight;
-    color: HighlightText;
-  }
-
-  .javascript-vm-instances-list .profile-memory-usage-item.selected .profile-memory-usage-item-trend,
-  .javascript-vm-instances-list .profile-memory-usage-item.selected .profile-memory-usage-item-trend.increasing {
-    color: ButtonFace;
-  }
-
-  .javascript-vm-instances-list .profile-memory-usage-item:hover:not(.selected) .profile-memory-usage-item-trend,
-  .javascript-vm-instances-list .profile-memory-usage-item:hover:not(.selected) .profile-memory-usage-item-trend.increasing {
-    background-color: Highlight;
-    color: HighlightText;
-  }
-
-  .javascript-vm-instances-list .profile-memory-usage-item.selected {
-    background-color: ButtonText;
-    border-color: Highlight;
-    color: ButtonFace;
-  }
-
-  .javascript-vm-instances-list:focus .profile-memory-usage-item.selected,
-  .javascript-vm-instances-list:focus-visible .profile-memory-usage-item.selected {
-    background-color: Highlight;
-    border-color: ButtonText;
-    color: HighlightText;
+  @media (forced-colors: active) {
+    .profile-launcher-view-content button.running {
+      color: ButtonText;
+    }
   }
 }
 
@@ -9563,6 +9563,124 @@ var i18nString10 = i18n21.i18n.getLocalizedString.bind(void 0, str_10);
 var { classMap: classMap3, ifDefined: ifDefined3, repeat: repeat3 } = Directives6;
 var { bindToAction } = UI12.UIUtils;
 var { widget: widget5 } = UI12.Widget;
+var SIDEBAR_MINIMUM_SIZE = new Geometry.Size(100, 25);
+var ProfileViewToolbarItemsDirective = class extends Directive.Directive {
+  #items;
+  render(items) {
+    return repeat3([items], (item3) => item3, (item3) => item3);
+  }
+  update(_part, [items]) {
+    if (items === this.#items) {
+      return noChange;
+    }
+    this.#items = items;
+    return this.render(items);
+  }
+};
+var renderToolbarItems = Directive.directive(ProfileViewToolbarItemsDirective);
+var DEFAULT_VIEW9 = (input, _output, target) => {
+  const recordButtonData = {
+    variant: Buttons3.Button.Variant.ICON_TOGGLE,
+    iconName: input.recordButton.iconName,
+    toggledIconName: input.recordButton.toggledIconName,
+    toggleType: input.recordButton.toggleType,
+    toggled: input.recordButton.toggled,
+    toggleOnClick: false,
+    disabled: !input.recordButton.enabled
+  };
+  render9(
+    html9`
+    <style>${objectValue_css_default}</style>
+    <style>${profilesPanel_css_default}</style>
+    <style>${heapProfiler_css_default}</style>
+    <devtools-split-view direction="column" name=${`${input.panelName}-panel-split-view-state`}
+                         sidebar-initial-size="200">
+      <devtools-widget slot="sidebar" class="panel-sidebar profiles-tree-sidebar"
+                       jslog=${VisualLogging8.pane("sidebar").track({ resize: true })}
+                       ${widget5(UI12.Widget.VBox, { minimumSize: SIDEBAR_MINIMUM_SIZE })}>
+        <div class="profiles-toolbar" jslog=${VisualLogging8.toolbar("profiles-sidebar")}>
+          <devtools-toolbar wrappable>
+            <devtools-button .title=${input.recordButton.title}
+                             .accessibleLabel=${input.recordButton.title}
+                             .data=${recordButtonData}
+                             jslog=${VisualLogging8.toggle().track({ click: true }).context(input.recordButton.jslogContext)}
+                             @click=${input.onToggleRecord}></devtools-button>
+            <devtools-button ${bindToAction("profiler.clear-all")}></devtools-button>
+            <div class="toolbar-divider"></div>
+            <devtools-button ${bindToAction("profiler.load-from-file")}></devtools-button>
+            <devtools-button ${bindToAction("profiler.save-to-file")}></devtools-button>
+            <div class="toolbar-divider"></div>
+            <devtools-button ${bindToAction("components.collect-garbage")}></devtools-button>
+          </devtools-toolbar>
+        </div>
+        <devtools-tree class="profiles-sidebar-tree-box" autofocus
+                       .template=${html9`
+                         <style>${profilesSidebarTree_css_default}</style>
+                         <ul role="tree">
+                           <li role="treeitem"
+                               class="profile-launcher-view-tree-item"
+                               ?selected=${input.launcherSelected}
+                               @select=${(event) => {
+      if (event.detail.selectedByUser) {
+        input.onSelectLauncher();
+      }
+    }}>
+                             <div class="leading-icons icons-container">
+                               <devtools-icon name="tune"></devtools-icon>
+                             </div>
+                             <div class="titles no-subtitle">
+                               <span class="title-container">
+                                 <span class="title">${i18nString10(UIStrings11.profiles)}</span>
+                               </span>
+                             </div>
+                           </li>
+                           ${repeat3(
+      input.sidebarSections.filter((section3) => section3.entries.length > 0),
+      (section3) => section3.typeId,
+      (section3) => html9`
+                             <li role="treeitem"
+                                 class="profiles-tree-section"
+                                 selectable="false"
+                                 collapsible="false"
+                                 open>
+                               ${section3.title}
+                               <ul role="group">
+                                 ${repeat3(section3.entries, (entry) => entry, (entry) => entry instanceof ProfileSidebarTreeElement ? renderProfileTreeItem(entry, entry === input.selectedSidebarElement) : html9`
+                                       <li role="treeitem"
+                                           class="profile-group-sidebar-tree-item"
+                                           selectable="false"
+                                           toggle-on-click
+                                           open>
+                                         <div class="icon"></div>
+                                         <div class="titles no-subtitle">
+                                           <span class="title-container">
+                                             <span class="title">${entry.title}</span>
+                                           </span>
+                                         </div>
+                                         <ul role="group">
+                                           ${repeat3(entry.elements, (el) => el, (el) => renderProfileTreeItem(el, el === input.selectedSidebarElement))}
+                                         </ul>
+                                       </li>`)}
+                               </ul>
+                             </li>`
+    )}
+                         </ul>`}>
+        </devtools-tree>
+      </devtools-widget>
+      <devtools-widget slot="main" ${widget5(UI12.Widget.VBox)}>
+        <div class="profiles-toolbar" ?hidden=${input.profileViewToolbarHidden}>
+          <devtools-toolbar wrappable jslog=${VisualLogging8.toolbar("profile-view")}>
+            ${renderToolbarItems(input.profileViewToolbarItems)}
+          </devtools-toolbar>
+        </div>
+        <div id="profile-views" class="vbox">
+          ${widget5(UI12.Widget.WrapperWidget, { widget: input.visibleView })}
+        </div>
+      </devtools-widget>
+    </devtools-split-view>`,
+    target
+  );
+};
 var PROFILE_SIDEBAR_ITEM_VIEW = (input, _output, target) => {
   const hasSubtitle = input.subtitle.length > 0;
   render9(html9`
@@ -9744,26 +9862,23 @@ function createView(profiler, dataDisplayDelegate, registry) {
   }
   throw new Error("Not implemented.");
 }
-var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.PanelWithSidebar {
-  #sidebarTreeContainer = document.createElement("div");
-  #sidebarSections = [];
-  #selectedSidebarElement = null;
-  profileViews;
-  toolbarElement;
+var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.Panel {
   toggleRecordAction;
-  #sidebarToolbarContainer = document.createElement("div");
-  #recordButtonTitle;
-  #recordButtonEnabled;
-  #recordButtonToggled;
-  #fileSelectorElement;
   #saveToFileAction;
-  profileViewToolbar;
   profileGroups;
   launcherView;
   visibleView;
   profileToView;
   typeIdToSidebarSection;
   selectedProfileType;
+  #view;
+  #sidebarSections = [];
+  #selectedSidebarElement = null;
+  #recordButtonTitle;
+  #recordButtonEnabled;
+  #recordButtonToggled;
+  #profileViewToolbarItems = nothing6;
+  #fileSelectorElement;
   static #registry = null;
   static get registry() {
     if (!_ProfilesPanel.#registry) {
@@ -9779,30 +9894,15 @@ var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.PanelWithSidebar {
   static resetRegistryForTest() {
     _ProfilesPanel.#registry = null;
   }
-  constructor(name, recordingActionId) {
+  constructor(name, recordingActionId, view = DEFAULT_VIEW9) {
     super(name);
-    this.registerRequiredCSS(objectValue_css_default, profilesPanel_css_default, heapProfiler_css_default);
-    const mainContainer = new UI12.Widget.VBox();
-    this.splitWidget().setMainWidget(mainContainer);
-    this.panelSidebarElement().appendChild(this.#sidebarTreeContainer);
-    this.profileViews = document.createElement("div");
-    this.profileViews.id = "profile-views";
-    this.profileViews.classList.add("vbox");
-    mainContainer.element.appendChild(this.profileViews);
-    this.toolbarElement = document.createElement("div");
-    this.toolbarElement.classList.add("profiles-toolbar");
-    mainContainer.element.insertBefore(this.toolbarElement, mainContainer.element.firstChild);
-    this.panelSidebarElement().classList.add("profiles-tree-sidebar");
-    this.panelSidebarElement().insertBefore(this.#sidebarToolbarContainer, this.panelSidebarElement().firstChild);
+    this.#view = view;
     this.toggleRecordAction = UI12.ActionRegistry.ActionRegistry.instance().getAction(recordingActionId);
     this.#recordButtonTitle = this.toggleRecordAction.title();
     this.#recordButtonEnabled = this.toggleRecordAction.enabled();
     this.#recordButtonToggled = this.toggleRecordAction.toggled();
     this.#saveToFileAction = UI12.ActionRegistry.ActionRegistry.instance().getAction("profiler.save-to-file");
     this.#saveToFileAction.setEnabled(false);
-    this.profileViewToolbar = this.toolbarElement.createChild("devtools-toolbar");
-    this.profileViewToolbar.wrappable = true;
-    this.profileViewToolbar.setAttribute("jslog", `${VisualLogging8.toolbar("profile-view")}`);
     this.profileGroups = {};
     this.launcherView = new ProfileLauncherView(this);
     this.launcherView.addEventListener("ProfileTypeSelected" /* PROFILE_TYPE_SELECTED */, this.onProfileTypeSelected, this);
@@ -9814,7 +9914,6 @@ var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.PanelWithSidebar {
     }
     this.launcherView.restoreSelectedProfileType();
     this.showLauncherView();
-    this.requestUpdate();
     SDK6.TargetManager.TargetManager.instance().addEventListener(
       SDK6.TargetManager.Events.SUSPEND_STATE_CHANGED,
       this.onSuspendStateChanged,
@@ -9833,87 +9932,27 @@ var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.PanelWithSidebar {
   }
   performUpdate() {
     const iconName = this.toggleRecordAction.icon() ?? "";
-    const recordButtonData = {
-      variant: Buttons3.Button.Variant.ICON_TOGGLE,
-      iconName,
-      toggledIconName: this.toggleRecordAction.toggledIcon() ?? iconName,
-      toggleType: this.toggleRecordAction.toggleWithRedColor() ? Buttons3.Button.ToggleType.RED : Buttons3.Button.ToggleType.PRIMARY,
-      toggled: this.#recordButtonToggled,
-      toggleOnClick: false,
-      disabled: !this.#recordButtonEnabled
+    const input = {
+      panelName: this.panelName,
+      recordButton: {
+        jslogContext: this.toggleRecordAction.id(),
+        iconName,
+        toggledIconName: this.toggleRecordAction.toggledIcon() ?? iconName,
+        toggleType: this.toggleRecordAction.toggleWithRedColor() ? Buttons3.Button.ToggleType.RED : Buttons3.Button.ToggleType.PRIMARY,
+        title: this.#recordButtonTitle,
+        enabled: this.#recordButtonEnabled,
+        toggled: this.#recordButtonToggled
+      },
+      onToggleRecord: this.#onToggleRecord,
+      launcherSelected: this.visibleView === this.launcherView,
+      onSelectLauncher: this.#onSelectLauncher,
+      sidebarSections: this.#sidebarSections.map((section3) => section3.toSidebarSection()),
+      selectedSidebarElement: this.#selectedSidebarElement,
+      profileViewToolbarItems: this.#profileViewToolbarItems,
+      profileViewToolbarHidden: !this.visibleView || this.visibleView === this.launcherView,
+      visibleView: this.visibleView ?? null
     };
-    render9(html9`
-          <devtools-toolbar wrappable>
-            <devtools-button .title=${this.#recordButtonTitle}
-                             .accessibleLabel=${this.#recordButtonTitle}
-                             .data=${recordButtonData}
-                             jslog=${VisualLogging8.toggle().track({ click: true }).context(this.toggleRecordAction.id())}
-                             @click=${this.#onToggleRecord}></devtools-button>
-            <devtools-button ${bindToAction("profiler.clear-all")}></devtools-button>
-            <div class="toolbar-divider"></div>
-            <devtools-button ${bindToAction("profiler.load-from-file")}></devtools-button>
-            <devtools-button ${bindToAction("profiler.save-to-file")}></devtools-button>
-            <div class="toolbar-divider"></div>
-            <devtools-button ${bindToAction("components.collect-garbage")}></devtools-button>
-          </devtools-toolbar>`, this.#sidebarToolbarContainer, {
-      container: {
-        classes: ["profiles-toolbar"],
-        attributes: { jslog: `${VisualLogging8.toolbar("profiles-sidebar")}` }
-      }
-    });
-    render9(html9`<devtools-tree class="profiles-sidebar-tree-box" autofocus
-                       .template=${html9`
-                         <style>${profilesSidebarTree_css_default}</style>
-                         <ul role="tree">
-                           <li role="treeitem"
-                               class="profile-launcher-view-tree-item"
-                               ?selected=${this.visibleView === this.launcherView}
-                               @select=${(event) => {
-      if (event.detail.selectedByUser) {
-        this.#onSelectLauncher();
-      }
-    }}>
-                             <div class="leading-icons icons-container">
-                               <devtools-icon name="tune"></devtools-icon>
-                             </div>
-                             <div class="titles no-subtitle">
-                               <span class="title-container">
-                                 <span class="title">${i18nString10(UIStrings11.profiles)}</span>
-                               </span>
-                             </div>
-                           </li>
-                           ${repeat3(
-      this.#sidebarSections.map((s) => s.toSidebarSection()).filter((section3) => section3.entries.length > 0),
-      (section3) => section3.typeId,
-      (section3) => html9`
-                             <li role="treeitem"
-                                 class="profiles-tree-section"
-                                 selectable="false"
-                                 collapsible="false"
-                                 open>
-                               ${section3.title}
-                               <ul role="group">
-                                 ${repeat3(section3.entries, (entry) => entry, (entry) => entry instanceof ProfileSidebarTreeElement ? renderProfileTreeItem(entry, entry === this.#selectedSidebarElement) : html9`
-                                       <li role="treeitem"
-                                           class="profile-group-sidebar-tree-item"
-                                           selectable="false"
-                                           toggle-on-click
-                                           open>
-                                         <div class="icon"></div>
-                                         <div class="titles no-subtitle">
-                                           <span class="title-container">
-                                             <span class="title">${entry.title}</span>
-                                           </span>
-                                         </div>
-                                         <ul role="group">
-                                           ${repeat3(entry.elements, (el) => el, (el) => renderProfileTreeItem(el, el === this.#selectedSidebarElement))}
-                                         </ul>
-                                       </li>`)}
-                               </ul>
-                             </li>`
-    )}
-                         </ul>`}>
-        </devtools-tree>`, this.#sidebarTreeContainer, { container: { classes: ["vbox", "flex-auto"] } });
+    this.#view(input, void 0, this.contentElement);
   }
   #onToggleRecord = () => {
     void this.toggleRecordAction.execute();
@@ -10021,18 +10060,15 @@ var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.PanelWithSidebar {
     this.profileGroups = {};
     this.updateToggleRecordAction(false);
     this.launcherView.profileFinished();
-    this.profileViewToolbar.removeToolbarItems();
+    this.#profileViewToolbarItems = nothing6;
     this.showLauncherView();
   }
   showLauncherView() {
     this.closeVisibleView();
     this.#selectedSidebarElement = null;
-    this.profileViewToolbar.removeToolbarItems();
-    this.launcherView.show(this.profileViews);
-    this.visibleView = this.launcherView;
-    this.toolbarElement.classList.add("hidden");
+    this.#profileViewToolbarItems = nothing6;
+    this.#setVisibleView(this.launcherView);
     this.#saveToFileAction.setEnabled(false);
-    this.requestUpdate();
   }
   registerProfileType(profileType) {
     this.launcherView.addProfileType(profileType);
@@ -10107,13 +10143,14 @@ var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.PanelWithSidebar {
     }
     this.closeVisibleView();
     UI12.Context.Context.instance().setFlavor(ProfileHeader, profile);
-    view.show(this.profileViews);
-    this.toolbarElement.classList.remove("hidden");
-    this.visibleView = view;
-    this.requestUpdate();
-    this.profileViewToolbar.removeToolbarItems();
+    this.#setVisibleView(view);
+    this.#profileViewToolbarItems = nothing6;
     void view.toolbarItems().then((items) => {
-      render9(items, this.profileViewToolbar);
+      if (this.visibleView !== view) {
+        return;
+      }
+      this.#profileViewToolbarItems = items;
+      this.requestUpdate();
     });
     return view;
   }
@@ -10138,13 +10175,15 @@ var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.PanelWithSidebar {
   closeVisibleView() {
     UI12.Context.Context.instance().setFlavor(ProfileHeader, null);
     this.#saveToFileAction.setEnabled(false);
-    if (this.visibleView) {
-      this.visibleView.detach();
-    }
     delete this.visibleView;
+    this.requestUpdate();
   }
   #selectSidebarElement(sidebarElement) {
     this.#selectedSidebarElement = sidebarElement;
+    this.requestUpdate();
+  }
+  #setVisibleView(view) {
+    this.visibleView = view;
     this.requestUpdate();
   }
   wasShown() {

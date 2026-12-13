@@ -2,13 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import * as i18n from '../../core/i18n/i18n.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
-import { TestUniverse } from '../../testing/TestUniverse.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as UI from './legacy.js';
-describeWithEnvironment('StatusBarWidget', () => {
+describe('StatusBarWidget', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
     beforeEach(() => {
         UI.ViewManager.resetViewRegistration();
     });
@@ -32,7 +34,7 @@ describeWithEnvironment('StatusBarWidget', () => {
         return widget;
     }
     async function renderStatusBar() {
-        UI.ViewManager.ViewManager.instance({ forceNew: true, universe: new TestUniverse() });
+        UI.ViewManager.ViewManager.instance({ forceNew: true, universe: env.universe });
         const statusBarWidget = new UI.StatusBar.StatusBarWidget(undefined);
         renderElementIntoDOM(statusBarWidget, { includeCommonStyles: true, width: 300 });
         await statusBarWidget.updateComplete;

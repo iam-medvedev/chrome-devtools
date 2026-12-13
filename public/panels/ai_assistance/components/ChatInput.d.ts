@@ -49,8 +49,7 @@ export interface ViewInput {
     onContextRemoved: (() => void) | null;
     onContextAdd: (() => void) | null;
 }
-export type ViewOutput = undefined;
-export declare const DEFAULT_VIEW: (input: ViewInput, _output: ViewOutput, target: HTMLElement) => void;
+export declare const DEFAULT_VIEW: (input: ViewInput, _output: undefined, target: HTMLElement) => void;
 /**
  * ChatInput is a presenter for the input area in the AI Assistance panel.
  */
@@ -70,7 +69,12 @@ export declare class ChatInput extends UI.Widget.Widget implements SDK.TargetMan
     isReadOnly: boolean;
     textInputValue: string;
     setInputValue(text: string): void;
-    onTextSubmit: (text: string, imageInput?: Host.AidaClient.Part, multimodalInputType?: AiAssistanceModel.AiAgent.MultimodalInputType) => void;
+    /**
+     * Called when the user submits a prompt. Returns `true` if the submission was
+     * accepted and the input should clear, or `false` to keep the draft text and
+     * image attachment.
+     */
+    onTextSubmit: (text: string, imageInput?: Host.AidaClient.Part, multimodalInputType?: AiAssistanceModel.AiAgent.MultimodalInputType) => boolean | Promise<boolean>;
     onTextChange: (text: string) => void;
     onContextClick: () => void;
     onInspectElementClick: () => void;

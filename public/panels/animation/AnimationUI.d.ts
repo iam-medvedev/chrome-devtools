@@ -10,23 +10,7 @@ export declare class AnimationUI {
     get nameElement(): HTMLElement;
     get svg(): Element;
     setNode(node: SDK.DOMModel.DOMNode | null): void;
-    private createLine;
-    private drawAnimationLine;
-    private drawDelayLine;
-    private drawPoint;
-    private renderKeyframe;
     redraw(): void;
-    private renderTransition;
-    private renderIteration;
-    private delayOrStartTime;
-    private duration;
-    private offset;
-    private mouseDown;
-    private mouseMove;
-    private setMovementAndRedraw;
-    private mouseUp;
-    private keydownMove;
-    private onContextMenu;
 }
 export declare const enum Events {
     ANIMATION_DRAG = "AnimationDrag",

@@ -7,8 +7,8 @@ import * as Common from '../../../core/common/common.js';
 import * as Platform from '../../../core/platform/platform.js';
 import * as SDK from '../../../core/sdk/sdk.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment, } from '../../../testing/EnvironmentHelpers.js';
-import { setUpEnvironment, } from '../../../testing/OverridesHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../../ui/legacy/legacy.js';
 import * as NetworkComponents from './components.js';
@@ -39,9 +39,10 @@ function createNetworkRequest() {
 }
 let view;
 let socketConnectionView;
-describeWithEnvironment('DirectSocketConnectionView', () => {
+describe('DirectSocketConnectionView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     beforeEach(async () => {
-        setUpEnvironment();
         view = createViewFunctionStub(NetworkComponents.DirectSocketConnectionView.DirectSocketConnectionView);
         socketConnectionView =
             new NetworkComponents.DirectSocketConnectionView.DirectSocketConnectionView(createNetworkRequest(), view);
@@ -120,7 +121,9 @@ describeWithEnvironment('DirectSocketConnectionView', () => {
         });
     });
 });
-describeWithEnvironment('view', () => {
+describe('view', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     const view = NetworkComponents.DirectSocketConnectionView.DEFAULT_VIEW;
     beforeEach(async () => {

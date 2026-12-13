@@ -7,7 +7,8 @@ import sinon from 'sinon';
 import * as Trace from '../../../models/trace/trace.js';
 import { findMenuItemWithLabel, getMenu, getMenuItemLabels } from '../../../testing/ContextMenuHelpers.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../../testing/ViewFunctionHelpers.js';
 import * as TimelineComponents from './components.js';
 const { BreadcrumbsUI, DEFAULT_VIEW } = TimelineComponents.BreadcrumbsUI;
@@ -38,7 +39,9 @@ function makeThreeBreadcrumbs() {
     };
     return [first, second, third];
 }
-describeWithEnvironment('BreadcrumbsUI', () => {
+describe('BreadcrumbsUI', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     describe('presenter', () => {
         async function createWidget(outputValues) {
             const view = createViewFunctionStub(BreadcrumbsUI, outputValues);

@@ -3,8 +3,6 @@
 // found in the LICENSE file.
 /* eslint-disable @devtools/no-lit-render-outside-of-view, @devtools/enforce-custom-element-definitions-location */
 import * as Platform from '../../../core/platform/platform.js';
-import * as ComponentHelpers from '../../../ui/components/helpers/helpers.js';
-import * as RenderCoordinator from '../../../ui/components/render_coordinator/render_coordinator.js';
 import * as Lit from '../../../ui/lit/lit.js';
 import * as VisualLogging from '../../../ui/visual_logging/visual_logging.js';
 import * as Dialogs from '../dialogs/dialogs.js';
@@ -32,7 +30,7 @@ export class Menu extends HTMLElement {
     }
     set origin(origin) {
         this.#props.origin = origin;
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#render();
     }
     attributeChangedCallback(_name, oldValue, newValue) {
         if (oldValue === newValue) {
@@ -43,7 +41,7 @@ export class Menu extends HTMLElement {
             const element = 'getElementById' in root ? root.getElementById(newValue) : root.querySelector(`#${CSS.escape(newValue)}`);
             return element instanceof HTMLElement ? element : new DOMPoint(0, 0);
         } : null;
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#render();
     }
     get open() {
         return this.#props.open;
@@ -55,51 +53,55 @@ export class Menu extends HTMLElement {
         this.#props.open = open;
         this.toggleAttribute('has-open-dialog', this.open);
         void this.#getDialog().setDialogVisible(this.open);
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#render();
     }
     get position() {
         return this.#props.position;
     }
     set position(position) {
         this.#props.position = position;
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#render();
     }
     get showDivider() {
         return this.#props.showDivider;
     }
     set showDivider(showDivider) {
         this.#props.showDivider = showDivider;
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#updateStyleProperties();
+        this.#render();
     }
     get showSelectedItem() {
         return this.#props.showSelectedItem;
     }
     set showSelectedItem(showSelectedItem) {
         this.#props.showSelectedItem = showSelectedItem;
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#updateStyleProperties();
+        this.#render();
     }
     get horizontalAlignment() {
         return this.#props.horizontalAlignment;
     }
     set horizontalAlignment(horizontalAlignment) {
         this.#props.horizontalAlignment = horizontalAlignment;
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#render();
     }
     get getConnectorCustomXPosition() {
         return this.#props.getConnectorCustomXPosition;
     }
     set getConnectorCustomXPosition(connectorXPosition) {
         this.#props.getConnectorCustomXPosition = connectorXPosition;
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#render();
+    }
+    #updateStyleProperties() {
+        this.style.setProperty('--selected-item-check', `url(${selectedItemCheckmark})`);
+        this.style.setProperty('--menu-checkmark-width', this.#props.showSelectedItem ? 'var(--sys-size-8)' : '0px');
+        this.style.setProperty('--menu-checkmark-height', this.#props.showSelectedItem ? '12px' : '0px');
+        const dividerLine = this.showDivider ? '1px var(--divider-line) solid' : 'none';
+        this.style.setProperty('--override-divider-line', dividerLine);
     }
     connectedCallback() {
-        void RenderCoordinator.write(() => {
-            this.style.setProperty('--selected-item-check', `url(${selectedItemCheckmark})`);
-            this.style.setProperty('--menu-checkmark-width', this.#props.showSelectedItem ? 'var(--sys-size-8)' : '0px');
-            this.style.setProperty('--menu-checkmark-height', this.#props.showSelectedItem ? '12px' : '0px');
-            const dividerLine = this.showDivider ? '1px var(--divider-line) solid' : 'none';
-            this.style.setProperty('--override-divider-line', dividerLine);
-        });
+        this.#updateStyleProperties();
+        this.#render();
     }
     #getDialog() {
         if (!this.#dialog) {
@@ -107,16 +109,14 @@ export class Menu extends HTMLElement {
         }
         return this.#dialog;
     }
-    async #dialogDeployed() {
-        await RenderCoordinator.write(() => {
-            this.setAttribute('has-open-dialog', 'has-open-dialog');
-            // Focus the container so tha twe can capture key events.
-            const container = this.#shadow.querySelector('#container');
-            if (!(container instanceof HTMLElement)) {
-                return;
-            }
-            container.focus();
-        });
+    #dialogDeployed() {
+        this.setAttribute('has-open-dialog', 'has-open-dialog');
+        // Focus the container so that we can capture key events.
+        const container = this.#shadow.querySelector('#container');
+        if (!(container instanceof HTMLElement)) {
+            return;
+        }
+        container.focus();
     }
     #focusFirstItem() {
         this.#getFirstItem().focus();
@@ -306,10 +306,7 @@ export class Menu extends HTMLElement {
         void this.#getDialog().setDialogVisible(false);
         this.#itemIsFocused = false;
     }
-    async #render() {
-        if (!ComponentHelpers.ScheduledRender.isScheduledRender(this)) {
-            throw new Error('Menu render was not scheduled');
-        }
+    #render() {
         // clang-format off
         Lit.render(html `
       <style>${menuStyles}</style>
@@ -354,14 +351,14 @@ export class MenuItem extends HTMLElement {
     }
     set preventMenuCloseOnSelection(preventMenuCloseOnSelection) {
         this.#props.preventMenuCloseOnSelection = preventMenuCloseOnSelection;
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#render();
     }
     get value() {
         return this.#props.value;
     }
     set value(value) {
         this.#props.value = value;
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#render();
     }
     get selected() {
         return this.#props.selected;
@@ -369,19 +366,16 @@ export class MenuItem extends HTMLElement {
     set selected(selected) {
         this.#props.selected = selected;
         this.setAttribute('aria-selected', String(selected));
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#render();
     }
     get disabled() {
         return this.#props.disabled;
     }
     set disabled(disabled) {
         this.#props.disabled = disabled;
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#render();
     }
-    async #render() {
-        if (!ComponentHelpers.ScheduledRender.isScheduledRender(this)) {
-            throw new Error('MenuItem render was not scheduled');
-        }
+    #render() {
         // clang-format off
         Lit.render(html `
       <style>${menuItemStyles}</style>
@@ -408,12 +402,9 @@ export class MenuGroup extends HTMLElement {
     }
     set name(name) {
         this.#props.name = name;
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#render();
     }
-    async #render() {
-        if (!ComponentHelpers.ScheduledRender.isScheduledRender(this)) {
-            throw new Error('MenuGroup render was not scheduled');
-        }
+    #render() {
         // clang-format off
         Lit.render(html `
       <style>${menuGroupStyles}</style>

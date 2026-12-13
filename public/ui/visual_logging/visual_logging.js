@@ -368,6 +368,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "ai-annotations-enabled",
   "ai-assistance-always-allowed-tools",
   "ai-assistance-enabled",
+  "ai-assistance-first-prompt-consent",
   "ai-assistance-history-entries",
   "ai-assistance-history-images",
   "ai-assistance-patching-fre-completed",
@@ -1819,6 +1820,10 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "export-har",
   "export-har-menu",
   "export-har-with-sensitive-data",
+  "export-performance-trace-include-annotations",
+  "export-performance-trace-include-resources",
+  "export-performance-trace-include-sourcemaps",
+  "export-performance-trace-should-compress",
   "export-recording",
   "expose-internals",
   "expression",
@@ -1865,6 +1870,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "film-strip",
   "filter",
   "filter-bar",
+  "filter-bar-network-panel-toggled",
   "filter-bitset",
   "filter-by-rule-set",
   "filter-by-status",
@@ -2648,6 +2654,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "lighthouse.audit.forced-reflow-insight",
   "lighthouse.audit.form-field-multiple-labels",
   "lighthouse.audit.frame-title",
+  "lighthouse.audit.frame-title-unique",
   "lighthouse.audit.geolocation-on-start",
   "lighthouse.audit.has-hsts",
   "lighthouse.audit.heading-order",
@@ -5873,7 +5880,6 @@ globalThis.expectVeEvents = expectVeEvents;
 // ../../front_end/ui/visual_logging/LoggingDriver.ts
 import * as Common2 from "../../core/common/common.js";
 import * as Host3 from "../../core/host/host.js";
-import * as RenderCoordinator from "../components/render_coordinator/render_coordinator.js";
 
 // ../../front_end/ui/visual_logging/DomState.ts
 function getDomState(documents2) {
@@ -6254,7 +6260,11 @@ function scheduleProcessing() {
   if (!processingThrottler) {
     return;
   }
-  void processingThrottler.schedule(() => RenderCoordinator.read("processForLogging", process));
+  void processingThrottler.schedule(() => new Promise((resolve, reject) => {
+    window.requestAnimationFrame(() => {
+      process().then(resolve, reject);
+    });
+  }));
 }
 var viewportRects = /* @__PURE__ */ new WeakMap();
 var resizeListeners = /* @__PURE__ */ new WeakMap();

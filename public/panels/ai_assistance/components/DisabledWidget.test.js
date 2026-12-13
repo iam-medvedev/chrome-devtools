@@ -2,14 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Host from '../../../core/host/host.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as UI from '../../../ui/legacy/legacy.js';
 import * as AiAssistance from '../ai_assistance.js';
-describeWithEnvironment('ChatView', () => {
+describe('ChatView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     function renderViewForScreenshots(aidaAvailability, hostConfig) {
         const target = document.createElement('div');
         target.style.maxWidth = '420px';

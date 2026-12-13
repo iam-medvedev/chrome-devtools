@@ -6,7 +6,8 @@ import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Host from '../../core/host/host.js';
 import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { setupUserMetricHooks } from '../../testing/UserMetricsHelpers.js';
 import * as Lit from '../lit/lit.js';
 import * as UI from './legacy.js';
@@ -70,7 +71,9 @@ function makeContext(overrides) {
         showView: overrides.showView ?? (() => { }),
     };
 }
-describeWithEnvironment('PlusButton', () => {
+describe('PlusButton', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     setupUserMetricHooks();
     describe('populatePlusButtonMenu', () => {
         it('lists addable views (not currently shown as tabs) sorted alphabetically', () => {

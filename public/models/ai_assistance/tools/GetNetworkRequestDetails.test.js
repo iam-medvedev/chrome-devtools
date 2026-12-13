@@ -31,6 +31,7 @@ describe('GetNetworkRequestDetailsTool', () => {
         const request = createNetworkRequest({
             url: 'https://example.com/api/users',
             documentURL: 'https://example.com/',
+            requestMethod: 'POST',
             statusCode: 200,
             responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
             requestHeaders: [{ name: 'Accept', value: 'application/json' }],
@@ -50,6 +51,7 @@ describe('GetNetworkRequestDetailsTool', () => {
         assert.exists(response.widgets);
         assert.strictEqual(response.widgets[0].name, 'NETWORK_REQUEST_GENERAL_HEADERS');
         assert.include(response.result, 'Request: https://example.com/api/users');
+        assert.include(response.result, 'Request method: POST');
         assert.include(response.result, 'Response status: 200');
     });
     it('returns error if request is not found', async () => {

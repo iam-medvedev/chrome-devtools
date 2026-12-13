@@ -10,14 +10,29 @@ import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
 import { TestUniverse } from '../../testing/TestUniverse.js';
 import * as WebMCP from './web_mcp.js';
-function createTool(name, frameId) {
+function createTool(name, frameId, toolId = `${frameId}-${name}`) {
     return {
-        toolId: `${frameId}-${name}`,
+        toolId,
         name,
         description: `Description for ${name}`,
         inputSchema: { type: 'object' },
         frameId,
     };
+}
+function navigateFrame(target, frameId, url, securityOrigin) {
+    const resourceTreeModel = target.model(SDK.ResourceTreeModel.ResourceTreeModel);
+    assert.isNotNull(resourceTreeModel);
+    resourceTreeModel.frameNavigated({
+        id: frameId,
+        loaderId: 'loader-1',
+        url,
+        domainAndRegistry: '',
+        securityOrigin,
+        mimeType: 'text/html',
+        secureContextType: "Secure" /* Protocol.Page.SecureContextType.Secure */,
+        crossOriginIsolatedContextType: "NotIsolated" /* Protocol.Page.CrossOriginIsolatedContextType.NotIsolated */,
+        gatedAPIFeatures: [],
+    }, undefined);
 }
 describe('WebMCPModel', () => {
     setupLocaleHooks();
@@ -79,16 +94,17 @@ describe('WebMCPModel', () => {
         // Check state - should only have tool2
         const tools = [...webMCPModel.tools];
         assert.lengthOf(tools, 1);
-        assert.strictEqual(tools[0].name, tool2.name);
+        assert.strictEqual(tools[0].toolId, tool2.toolId);
         // Check event
         const eventTools = await toolsRemovedPromise;
-        assert.strictEqual(eventTools[0].name, tool1.name);
+        assert.strictEqual(eventTools[0].toolId, tool1.toolId);
     });
     it('clears the call log when clearCalls is called', async () => {
         const tool = createTool('test-tool', 'frame-1');
         webMCPModel.toolsAdded({ tools: [tool] });
         const toolInvokedPromise = webMCPModel.once("ToolInvoked" /* WebMCP.WebMCPModel.Events.TOOL_INVOKED */);
         const invokedEvent = {
+            toolId: tool.toolId,
             toolName: 'test-tool',
             frameId: 'frame-1',
             invocationId: '1',
@@ -105,6 +121,7 @@ describe('WebMCPModel', () => {
         webMCPModel.toolsAdded({ tools: [tool] });
         const toolInvokedPromise = webMCPModel.once("ToolInvoked" /* WebMCP.WebMCPModel.Events.TOOL_INVOKED */);
         const invokedEvent = {
+            toolId: tool.toolId,
             toolName: 'test-tool',
             frameId: 'frame-1',
             invocationId: 'cancelable-invocation',
@@ -168,6 +185,115 @@ describe('WebMCPModel', () => {
         const tool = [...webMCPModel.tools][0];
         assert.deepEqual(tool.outputSchema, outputSchema);
         assert.strictEqual(tool.outputSchema, tool.outputSchema);
+    });
+    it('exposes toolId and looks up tools via toolForId', () => {
+        const protocolTool = createTool('search', 'frame-1', 'id-1');
+        webMCPModel.toolsAdded({ tools: [protocolTool] });
+        const tool = webMCPModel.toolForId('id-1');
+        assert.isDefined(tool);
+        assert.strictEqual(tool.toolId, 'id-1');
+        assert.strictEqual(tool.frameId, 'frame-1');
+        assert.isUndefined(webMCPModel.toolForId('missing'));
+    });
+    it('keeps distinct toolId entries when a tool is re-registered with the same name', () => {
+        const frameId = 'frame-1';
+        const staleTool = createTool('search', frameId, 'id-1');
+        const replacementTool = createTool('search', frameId, 'id-2');
+        webMCPModel.toolsAdded({ tools: [staleTool] });
+        webMCPModel.toolsAdded({ tools: [replacementTool] });
+        webMCPModel.toolsRemoved({ tools: [staleTool] });
+        assert.isUndefined(webMCPModel.toolForId('id-1'));
+        const activeTool = webMCPModel.toolForId('id-2');
+        assert.isDefined(activeTool);
+        assert.strictEqual(activeTool.toolId, 'id-2');
+        assert.lengthOf([...webMCPModel.tools], 1);
+    });
+    it('invokes a tool by toolId without toolName', async () => {
+        const frameId = 'frame-1';
+        const protocolTool = createTool('search', frameId, 'id-1');
+        webMCPModel.toolsAdded({ tools: [protocolTool] });
+        const tool = webMCPModel.toolForId('id-1');
+        assert.isDefined(tool);
+        const invokeStub = sinon.stub(target.webMCPAgent(), 'invoke_invokeTool').resolves({
+            invocationId: 'inv-1',
+            getError: () => undefined,
+        });
+        const invocationId = await tool.invoke({ q: 'tokyo' });
+        sinon.assert.calledOnceWithExactly(invokeStub, {
+            toolId: 'id-1',
+            frameId,
+            input: { q: 'tokyo' },
+        });
+        assert.strictEqual(invocationId, 'inv-1');
+    });
+    it('matches toolInvoked events by toolId', () => {
+        const frameId = 'frame-1';
+        const protocolTool = createTool('search', frameId, 'id-1');
+        webMCPModel.toolsAdded({ tools: [protocolTool] });
+        webMCPModel.toolInvoked({
+            frameId,
+            invocationId: '1',
+            input: '{}',
+            toolId: protocolTool.toolId,
+        });
+        assert.lengthOf(webMCPModel.toolCalls, 1);
+        assert.strictEqual(webMCPModel.toolCalls[0].tool, webMCPModel.toolForId(protocolTool.toolId));
+    });
+    it('ignores toolInvoked events without toolId', () => {
+        const frameId = 'frame-1';
+        const protocolTool = createTool('search', frameId, 'id-1');
+        webMCPModel.toolsAdded({ tools: [protocolTool] });
+        webMCPModel.toolInvoked({
+            frameId,
+            invocationId: '2',
+            input: '{}',
+            toolName: protocolTool.name,
+        });
+        assert.isEmpty(webMCPModel.toolCalls);
+        assert.isUndefined(webMCPModel.toolCallForId('2'));
+    });
+    it('snapshots the frame securityOrigin at tool creation', () => {
+        const frameId = 'frame-1';
+        navigateFrame(target, frameId, 'https://example.com/app', 'https://example.com');
+        webMCPModel.toolsAdded({ tools: [createTool('search', frameId, 'id-1')] });
+        const tool = webMCPModel.toolForId('id-1');
+        assert.isDefined(tool);
+        assert.isTrue(tool.securityOrigin().isSameOriginWith(SDK.SecurityOrigin.SecurityOrigin.create('https://example.com')));
+    });
+    it('keeps securityOrigin immutable after cross-origin frame navigation', () => {
+        const frameId = 'frame-1';
+        navigateFrame(target, frameId, 'https://example.com/app', 'https://example.com');
+        webMCPModel.toolsAdded({ tools: [createTool('search', frameId, 'id-1')] });
+        const tool = webMCPModel.toolForId('id-1');
+        assert.isDefined(tool);
+        navigateFrame(target, frameId, 'https://attacker.example/', 'https://attacker.example');
+        assert.isTrue(tool.securityOrigin().isSameOriginWith(SDK.SecurityOrigin.SecurityOrigin.create('https://example.com')));
+        assert.isFalse(tool.securityOrigin().isSameOriginWith(SDK.SecurityOrigin.SecurityOrigin.create('https://attacker.example')));
+    });
+    it('snapshots an opaque securityOrigin for a sandboxed iframe', () => {
+        const frameId = 'frame-1';
+        navigateFrame(target, frameId, 'https://example.com/sandboxed', 'null');
+        webMCPModel.toolsAdded({ tools: [createTool('search', frameId, 'id-1')] });
+        const tool = webMCPModel.toolForId('id-1');
+        assert.isDefined(tool);
+        assert.isTrue(tool.securityOrigin().isOpaque());
+        assert.isFalse(tool.securityOrigin().isSameOriginWith(SDK.SecurityOrigin.SecurityOrigin.create('https://example.com')));
+    });
+    it('falls back to a unique opaque securityOrigin when the frame is missing', () => {
+        const missingFrameId = 'missing-frame';
+        webMCPModel.toolsAdded({
+            tools: [
+                createTool('tool-1', missingFrameId, 'id-1'),
+                createTool('tool-2', missingFrameId, 'id-2'),
+            ],
+        });
+        const tool1 = webMCPModel.toolForId('id-1');
+        const tool2 = webMCPModel.toolForId('id-2');
+        assert.isDefined(tool1);
+        assert.isDefined(tool2);
+        assert.isTrue(tool1.securityOrigin().isOpaque());
+        assert.isTrue(tool2.securityOrigin().isOpaque());
+        assert.isFalse(tool1.securityOrigin().isSameOriginWith(tool2.securityOrigin()));
     });
 });
 //# sourceMappingURL=WebMCPModel.test.js.map

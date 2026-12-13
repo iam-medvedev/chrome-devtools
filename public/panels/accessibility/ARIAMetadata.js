@@ -3,33 +3,33 @@
 // found in the LICENSE file.
 import * as ARIAProperties from '../../generated/ARIAProperties.js';
 export class ARIAMetadata {
-    attributes;
-    roleNames;
+    #attributes;
+    #roleNames;
     constructor(config) {
-        this.attributes = new Map();
-        this.roleNames = [];
+        this.#attributes = new Map();
+        this.#roleNames = [];
         if (config) {
-            this.initialize(config);
+            this.#initialize(config);
         }
     }
-    initialize(config) {
+    #initialize(config) {
         const attributes = config['attributes'];
         const booleanEnum = ['true', 'false'];
         for (const attributeConfig of attributes) {
             if (attributeConfig.type === 'boolean') {
                 attributeConfig.enum = booleanEnum;
             }
-            this.attributes.set(attributeConfig.name, new Attribute(attributeConfig));
+            this.#attributes.set(attributeConfig.name, new Attribute(attributeConfig));
         }
-        this.roleNames = config['roles'].map(roleConfig => roleConfig.name);
+        this.#roleNames = config['roles'].map(roleConfig => roleConfig.name);
     }
     valuesForProperty(property) {
-        const attribute = this.attributes.get(property);
+        const attribute = this.#attributes.get(property);
         if (attribute) {
             return attribute.getEnum();
         }
         if (property === 'role') {
-            return this.roleNames;
+            return this.#roleNames;
         }
         return [];
     }
@@ -42,15 +42,15 @@ export function ariaMetadata() {
     return instance;
 }
 export class Attribute {
-    enum;
+    #enumValues;
     constructor(config) {
-        this.enum = [];
+        this.#enumValues = [];
         if (config.enum) {
-            this.enum = config.enum;
+            this.#enumValues = config.enum;
         }
     }
     getEnum() {
-        return this.enum;
+        return this.#enumValues;
     }
 }
 //# sourceMappingURL=ARIAMetadata.js.map

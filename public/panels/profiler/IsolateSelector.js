@@ -7,6 +7,7 @@ import * as SDK from '../../core/sdk/sdk.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import { Directives, html, nothing, render } from '../../ui/lit/lit.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
+import isolateSelectorStyles from './isolateSelector.css.js';
 const { classMap, ifDefined, ref, repeat } = Directives;
 const UIStrings = {
     /**
@@ -90,6 +91,7 @@ export const DEFAULT_VIEW = (input, output, target) => {
     };
     // clang-format off
     render(html `
+    <style>${isolateSelectorStyles}</style>
     <div class="vbox profile-launcher-target-list profile-launcher-target-list-container">
       <div class="javascript-vm-instances-list"
            role="listbox"

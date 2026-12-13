@@ -5,11 +5,14 @@ import { assert } from 'chai';
 import { afterEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment, setupActionRegistry, } from '../../testing/EnvironmentHelpers.js';
+import { setupActionRegistry, setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub, } from '../../testing/ViewFunctionHelpers.js';
 import * as Models from './models/models.js';
 import { CreateRecordingView } from './recorder.js';
-describeWithEnvironment('CreateRecordingView', () => {
+describe('CreateRecordingView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     setupActionRegistry();
     const widgets = [];
     afterEach(() => {

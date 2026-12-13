@@ -10,24 +10,23 @@ import * as SDK from '../../core/sdk/sdk.js';
 import * as EmulationModel from '../../models/emulation/emulation.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { cleanTestDOM } from '../../testing/DOMHooks.js';
-import { createTarget, describeWithEnvironment, } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
-import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
-import { TestUniverse } from '../../testing/TestUniverse.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as SettingsUI from '../../ui/settings/settings.js';
 import * as MobileThrottling from '../mobile_throttling/mobile_throttling.js';
 import * as Emulation from './emulation.js';
-describeWithEnvironment('DeviceModeView', () => {
+describe('DeviceModeView', () => {
     setupLocaleHooks();
-    setupSettingsHooks();
+    const env = setupGlobalTestUniverseHooks();
     setupRuntimeHooks();
     let universe;
     beforeEach(() => {
-        universe = new TestUniverse();
+        universe = env.universe;
         UI.ActionRegistration.registerActionExtension({
             actionId: 'emulation.toggle-device-mode',
             category: "" /* UI.ActionRegistration.ActionCategory.NONE */,
@@ -152,10 +151,10 @@ describeWithEnvironment('DeviceModeView', () => {
         beforeEach(async () => {
             showRulersSetting =
                 Common.Settings.Settings.instance().resolve(SettingsUI.EmulationSettings.showRulersSettingDescriptor);
-            SDK.NetworkManager.MultitargetNetworkManager.instance({ forceNew: true });
+            SDK.NetworkManager.MultitargetNetworkManager.instance();
             MobileThrottling.ThrottlingManager.ThrottlingManager.instance({ forceNew: true });
             createTarget();
-            deviceModeModel = EmulationModel.DeviceModeModel.DeviceModeModel.instance({ forceNew: true });
+            deviceModeModel = EmulationModel.DeviceModeModel.DeviceModeModel.instance();
             deviceModeModel.enabledSetting().set(true);
             view = new Emulation.DeviceModeView.DeviceModeView();
         });

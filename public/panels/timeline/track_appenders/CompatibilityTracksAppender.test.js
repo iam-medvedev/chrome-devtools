@@ -4,12 +4,15 @@
 import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import * as Trace from '../../../models/trace/trace.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
-import { allThreadEntriesInTrace, setupIgnoreListManagerEnvironment } from '../../../testing/TraceHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
+import { allThreadEntriesInTrace } from '../../../testing/TraceHelpers.js';
 import { TraceLoader } from '../../../testing/TraceLoader.js';
 import * as PerfUI from '../../../ui/legacy/components/perf_ui/perf_ui.js';
 import * as Timeline from '../timeline.js';
-describeWithEnvironment('CompatibilityTracksAppender', function () {
+describe('CompatibilityTracksAppender', function () {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let parsedTrace;
     let tracksAppender;
     let entryData = [];
@@ -32,7 +35,6 @@ describeWithEnvironment('CompatibilityTracksAppender', function () {
         }
     }
     beforeEach(async () => {
-        setupIgnoreListManagerEnvironment();
         await initTrackAppender(this);
     });
     describe('Tree view data', () => {

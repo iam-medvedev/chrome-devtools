@@ -37,14 +37,14 @@ const str_ = i18n.i18n.registerUIStrings('panels/security/SecurityModel.ts', UIS
 const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
 const i18nLazyString = i18n.i18n.getLazilyComputedLocalizedString.bind(undefined, str_);
 export class SecurityModel extends SDK.SDKModel.SDKModel {
-    dispatcher;
-    securityAgent;
+    #dispatcher;
+    #securityAgent;
     constructor(target) {
         super(target);
-        this.dispatcher = new SecurityDispatcher(this);
-        this.securityAgent = target.securityAgent();
-        target.registerSecurityDispatcher(this.dispatcher);
-        void this.securityAgent.invoke_enable();
+        this.#dispatcher = new SecurityDispatcher(this);
+        this.#securityAgent = target.securityAgent();
+        target.registerSecurityDispatcher(this.#dispatcher);
+        void this.#securityAgent.invoke_enable();
     }
     resourceTreeModel() {
         return this.target().model(SDK.ResourceTreeModel.ResourceTreeModel);
@@ -173,13 +173,13 @@ export class SecurityStyleExplanation {
     }
 }
 class SecurityDispatcher {
-    model;
+    #model;
     constructor(model) {
-        this.model = model;
+        this.#model = model;
     }
     visibleSecurityStateChanged({ visibleSecurityState }) {
         const pageVisibleSecurityState = new PageVisibleSecurityState(visibleSecurityState.securityState, visibleSecurityState.certificateSecurityState || null, visibleSecurityState.safetyTipInfo || null, visibleSecurityState.securityStateIssueIds);
-        this.model.dispatchEventToListeners(Events.VisibleSecurityStateChanged, pageVisibleSecurityState);
+        this.#model.dispatchEventToListeners(Events.VisibleSecurityStateChanged, pageVisibleSecurityState);
     }
 }
 //# sourceMappingURL=SecurityModel.js.map

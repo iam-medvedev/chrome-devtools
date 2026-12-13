@@ -6,7 +6,10 @@ import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Host from '../../core/host/host.js';
 import * as Platform from '../../core/platform/platform.js';
-import { createTarget, describeWithEnvironment, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
+import { createTarget, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import * as UIHelpers from './helpers.js';
 const { urlString } = Platform.DevToolsPath;
 describe('openInNewTab', () => {
@@ -172,7 +175,10 @@ describe('openInNewTab', () => {
         openInNewTab('javascript:alert("Hey")', /* allowPrivileged=*/ true);
         sinon.assert.notCalled(stub);
     });
-    describeWithEnvironment('chrome:// link', () => {
+    describe('chrome:// link', () => {
+        setupLocaleHooks();
+        setupGlobalTestUniverseHooks();
+        setupRuntimeHooks();
         it('calls invoke_createTarget for chrome:// links when privileged navigation is allowed', async () => {
             const target = createTarget();
             const spy = sinon.spy(target.targetAgent(), 'invoke_createTarget');

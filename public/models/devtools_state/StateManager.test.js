@@ -32,23 +32,23 @@ describe('StateManager', () => {
         const listener = sinon.spy();
         manager.addEventListener("StateChanged" /* DevToolsState.State.Events.STATE_CHANGED */, listener);
         first.dispatchEventToListeners("StateChanged" /* DevToolsState.State.Events.STATE_CHANGED */, {
-            kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */,
+            kind: DevToolsState.State.StateKind.CACHE_DISABLED,
             value: true,
             isDefault: false,
         });
         second.dispatchEventToListeners("StateChanged" /* DevToolsState.State.Events.STATE_CHANGED */, {
-            kind: "java-script-disabled" /* DevToolsState.State.StateKind.JAVASCRIPT_DISABLED */,
+            kind: DevToolsState.State.StateKind.JAVASCRIPT_DISABLED,
             value: false,
             isDefault: true,
         });
         sinon.assert.calledTwice(listener);
         assert.deepEqual(listener.firstCall.args[0].data, {
-            kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */,
+            kind: DevToolsState.State.StateKind.CACHE_DISABLED,
             value: true,
             isDefault: false,
         });
         assert.deepEqual(listener.secondCall.args[0].data, {
-            kind: "java-script-disabled" /* DevToolsState.State.StateKind.JAVASCRIPT_DISABLED */,
+            kind: DevToolsState.State.StateKind.JAVASCRIPT_DISABLED,
             value: false,
             isDefault: true,
         });
@@ -57,36 +57,36 @@ describe('StateManager', () => {
         const first = new FakeProvider();
         const second = new FakeProvider();
         first.currentStates = [
-            { kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */, value: true, isDefault: false },
+            { kind: DevToolsState.State.StateKind.CACHE_DISABLED, value: true, isDefault: false },
         ];
         second.currentStates = [
-            { kind: "java-script-disabled" /* DevToolsState.State.StateKind.JAVASCRIPT_DISABLED */, value: false, isDefault: true },
+            { kind: DevToolsState.State.StateKind.JAVASCRIPT_DISABLED, value: false, isDefault: true },
         ];
         const manager = new DevToolsState.StateManager.StateManager([first, second]);
         assert.deepEqual(manager.allStates(), [
-            { kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */, value: true, isDefault: false },
-            { kind: "java-script-disabled" /* DevToolsState.State.StateKind.JAVASCRIPT_DISABLED */, value: false, isDefault: true },
+            { kind: DevToolsState.State.StateKind.CACHE_DISABLED, value: true, isDefault: false },
+            { kind: DevToolsState.State.StateKind.JAVASCRIPT_DISABLED, value: false, isDefault: true },
         ]);
         assert.deepEqual(manager.nonDefaultStates(), [
-            { kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */, value: true, isDefault: false },
+            { kind: DevToolsState.State.StateKind.CACHE_DISABLED, value: true, isDefault: false },
         ]);
-        assert.deepEqual(manager.state("java-script-disabled" /* DevToolsState.State.StateKind.JAVASCRIPT_DISABLED */), {
-            kind: "java-script-disabled" /* DevToolsState.State.StateKind.JAVASCRIPT_DISABLED */,
+        assert.deepEqual(manager.state(DevToolsState.State.StateKind.JAVASCRIPT_DISABLED), {
+            kind: DevToolsState.State.StateKind.JAVASCRIPT_DISABLED,
             value: false,
             isDefault: true,
         });
     });
     it('returns null from state(kind) when no provider owns the kind', () => {
         const manager = new DevToolsState.StateManager.StateManager([new FakeProvider()]);
-        assert.isNull(manager.state("cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */));
+        assert.isNull(manager.state(DevToolsState.State.StateKind.CACHE_DISABLED));
     });
     it('delegates reset to all providers', () => {
         const first = new FakeProvider();
         const second = new FakeProvider();
         const manager = new DevToolsState.StateManager.StateManager([first, second]);
-        manager.reset("cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */);
-        assert.deepEqual(first.resetCalls, ["cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */]);
-        assert.deepEqual(second.resetCalls, ["cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */]);
+        manager.reset(DevToolsState.State.StateKind.CACHE_DISABLED);
+        assert.deepEqual(first.resetCalls, [DevToolsState.State.StateKind.CACHE_DISABLED]);
+        assert.deepEqual(second.resetCalls, [DevToolsState.State.StateKind.CACHE_DISABLED]);
     });
     it('disposes all providers on dispose', () => {
         const first = new FakeProvider();
@@ -103,7 +103,7 @@ describe('StateManager', () => {
         manager.addEventListener("StateChanged" /* DevToolsState.State.Events.STATE_CHANGED */, listener);
         manager.dispose();
         first.dispatchEventToListeners("StateChanged" /* DevToolsState.State.Events.STATE_CHANGED */, {
-            kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */,
+            kind: DevToolsState.State.StateKind.CACHE_DISABLED,
             value: true,
             isDefault: false,
         });
@@ -113,11 +113,11 @@ describe('StateManager', () => {
         const first = new FakeProvider();
         const second = new FakeProvider();
         const manager = new DevToolsState.StateManager.StateManager([first, second]);
-        await manager.reveal("cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */);
-        await manager.reveal("cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */, 'devtools-overrides/index.html');
+        await manager.reveal(DevToolsState.State.StateKind.CACHE_DISABLED);
+        await manager.reveal(DevToolsState.State.StateKind.CACHE_DISABLED, 'devtools-overrides/index.html');
         assert.deepEqual(first.revealCalls, [
-            { kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */, item: undefined },
-            { kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */, item: 'devtools-overrides/index.html' },
+            { kind: DevToolsState.State.StateKind.CACHE_DISABLED, item: undefined },
+            { kind: DevToolsState.State.StateKind.CACHE_DISABLED, item: 'devtools-overrides/index.html' },
         ]);
         assert.deepEqual(second.revealCalls, first.revealCalls);
     });

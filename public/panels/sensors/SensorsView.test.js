@@ -8,7 +8,9 @@ import * as Common from '../../core/common/common.js';
 import * as i18n from '../../core/i18n/i18n.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as Geometry from '../../ui/geometry/geometry.js';
@@ -74,9 +76,12 @@ function registerSensorsUIRegistrations() {
         });
     }
 }
-describeWithEnvironment('SensorsView', () => {
+describe('SensorsView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks({ overrideAutoStartModels: new Set([SDK.EmulationModel.EmulationModel]) });
     let view;
     beforeEach(async () => {
+        SDK.CPUThrottlingManager.CPUThrottlingManager.instance().initialize();
         registerSensorsUIRegistrations();
         view = createSensorsView();
         renderElementIntoDOM(view);
@@ -931,7 +936,12 @@ describeWithEnvironment('SensorsView', () => {
         });
     });
 });
-describeWithEnvironment('SensorsView presenter', () => {
+describe('SensorsView presenter', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks({ overrideAutoStartModels: new Set([SDK.EmulationModel.EmulationModel]) });
+    beforeEach(() => {
+        SDK.CPUThrottlingManager.CPUThrottlingManager.instance().initialize();
+    });
     const BERLIN = {
         title: 'Berlin',
         lat: 52.52,
@@ -1024,7 +1034,12 @@ describeWithEnvironment('SensorsView presenter', () => {
         assert.notDeepEqual([alpha, beta, gamma], [0, 90, 0]);
     });
 });
-describeWithEnvironment('SensorsView screenshots', () => {
+describe('SensorsView screenshots', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks({ overrideAutoStartModels: new Set([SDK.EmulationModel.EmulationModel]) });
+    beforeEach(() => {
+        SDK.CPUThrottlingManager.CPUThrottlingManager.instance().initialize();
+    });
     let view;
     beforeEach(async () => {
         registerSensorsUIRegistrations();

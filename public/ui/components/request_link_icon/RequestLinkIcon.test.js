@@ -10,14 +10,12 @@ import { renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
 import { deinitializeGlobalVars, initializeGlobalVars } from '../../../testing/EnvironmentHelpers.js';
 import { Icon } from '../../kit/kit.js';
 import * as UI from '../../legacy/legacy.js';
-import * as RenderCoordinator from '../render_coordinator/render_coordinator.js';
 import * as RequestLinkIcon from './request_link_icon.js';
-const renderRequestLinkIcon = async (data) => {
+const renderRequestLinkIcon = (data) => {
     const component = new RequestLinkIcon.RequestLinkIcon.RequestLinkIcon();
     component.data = data;
     renderElementIntoDOM(component);
     assert.isNotNull(component.shadowRoot);
-    await RenderCoordinator.done();
     return { component, shadowRoot: component.shadowRoot };
 };
 export const extractElements = (shadowRoot) => {
@@ -88,8 +86,8 @@ describe('RequestLinkIcon', () => {
                 throw new Error('Couldn\'t resolve');
             },
         };
-        it('renders correctly without a request', async () => {
-            const { shadowRoot } = await renderRequestLinkIcon({
+        it('renders correctly without a request', () => {
+            const { shadowRoot } = renderRequestLinkIcon({
                 affectedRequest: { requestId: requestId1 },
                 requestResolver: failingRequestResolver,
             });
@@ -98,8 +96,8 @@ describe('RequestLinkIcon', () => {
             assert.strictEqual(icon.name, 'arrow-up-down-circle');
             assert.isNull(label, 'Didn\'t expect a label');
         });
-        it('renders correctly with a request', async () => {
-            const { shadowRoot } = await renderRequestLinkIcon({
+        it('renders correctly with a request', () => {
+            const { shadowRoot } = renderRequestLinkIcon({
                 request: mockRequest,
             });
             const { button, icon, label } = extractElements(shadowRoot);
@@ -107,24 +105,24 @@ describe('RequestLinkIcon', () => {
             assert.strictEqual(icon.name, 'arrow-up-down-circle');
             assert.isNull(label, 'Didn\'t expect a label');
         });
-        it('renders the request label correctly without a trailing slash', async () => {
-            const { shadowRoot } = await renderRequestLinkIcon({
+        it('renders the request label correctly without a trailing slash', () => {
+            const { shadowRoot } = renderRequestLinkIcon({
                 request: mockRequest,
                 displayURL: true,
             });
             const { label } = extractElements(shadowRoot);
             assert.strictEqual(label?.textContent, 'baz');
         });
-        it('renders the request label correctly with a trailing slash', async () => {
-            const { shadowRoot } = await renderRequestLinkIcon({
+        it('renders the request label correctly with a trailing slash', () => {
+            const { shadowRoot } = renderRequestLinkIcon({
                 request: mockRequestWithTrailingSlash,
                 displayURL: true,
             });
             const { label } = extractElements(shadowRoot);
             assert.strictEqual(label?.textContent, 'baz/');
         });
-        it('renders the request label correctly without a request', async () => {
-            const { shadowRoot } = await renderRequestLinkIcon({
+        it('renders the request label correctly without a request', () => {
+            const { shadowRoot } = renderRequestLinkIcon({
                 affectedRequest: { requestId: requestId1, url: 'https://alpha.beta/gamma' },
                 requestResolver: failingRequestResolver,
                 displayURL: true,
@@ -132,8 +130,8 @@ describe('RequestLinkIcon', () => {
             const { label } = extractElements(shadowRoot);
             assert.strictEqual(label?.textContent, 'gamma');
         });
-        it('renders alternative text for URL', async () => {
-            const { shadowRoot } = await renderRequestLinkIcon({
+        it('renders alternative text for URL', () => {
+            const { shadowRoot } = renderRequestLinkIcon({
                 affectedRequest: { requestId: requestId1, url: 'https://alpha.beta/gamma' },
                 requestResolver: failingRequestResolver,
                 displayURL: true,
@@ -151,30 +149,30 @@ describe('RequestLinkIcon', () => {
         };
         it('to change the style correctly', async () => {
             const resolver = new MockRequestResolver();
-            const { shadowRoot } = await renderRequestLinkIcon({
+            const { shadowRoot } = renderRequestLinkIcon({
                 affectedRequest: { requestId: requestId1, url: 'https://alpha.beta/gamma' },
                 requestResolver: resolver,
             });
             assert.isFalse(extractElements(shadowRoot).button.classList.contains('link'));
             resolver.resolve(mockRequest);
-            await RenderCoordinator.done({ waitForWork: true });
+            await Promise.resolve();
             assert.isTrue(extractElements(shadowRoot).button.classList.contains('link'));
         });
         it('to set the label correctly', async () => {
             const resolver = new MockRequestResolver();
-            const { shadowRoot } = await renderRequestLinkIcon({
+            const { shadowRoot } = renderRequestLinkIcon({
                 affectedRequest: { requestId: requestId1, url: 'https://alpha.beta/gamma' },
                 requestResolver: resolver,
                 displayURL: true,
             });
             assert.strictEqual(extractElements(shadowRoot).label?.textContent, 'gamma');
             resolver.resolve(mockRequest);
-            await RenderCoordinator.done({ waitForWork: true });
+            await Promise.resolve();
             assert.strictEqual(extractElements(shadowRoot).label?.textContent, 'baz');
         });
         it('handles multiple data assignments', async () => {
             const resolver = new MockRequestResolver();
-            const { shadowRoot, component } = await renderRequestLinkIcon({
+            const { shadowRoot, component } = renderRequestLinkIcon({
                 affectedRequest: { requestId: requestId2, url: 'https://alpha.beta/gamma' },
                 requestResolver: resolver,
                 displayURL: true,
@@ -194,7 +192,7 @@ describe('RequestLinkIcon', () => {
                 displayURL: true,
             };
             resolver.resolve(mockRequest2);
-            await RenderCoordinator.done({ waitForWork: true });
+            await Promise.resolve();
             assert.strictEqual(extractElements(shadowRoot).label?.textContent, 'baz');
             resolver.clear();
         });
@@ -223,9 +221,9 @@ describe('RequestLinkIcon', () => {
         after(() => {
             UI.ViewManager.maybeRemoveViewExtension('network');
         });
-        it('if the button is clicked', async () => {
+        it('if the button is clicked', () => {
             const revealOverride = sinon.fake(Common.Revealer.reveal);
-            const { shadowRoot } = await renderRequestLinkIcon({
+            const { shadowRoot } = renderRequestLinkIcon({
                 request: mockRequest,
                 displayURL: true,
                 revealOverride,

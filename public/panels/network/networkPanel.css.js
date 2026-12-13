@@ -172,4 +172,13 @@ export default `/*
   }
 }
 
+.network-throttling-select {
+  max-width: 160px;
+}
+
+.panel.network devtools-split-view {
+  flex: auto;
+  height: 100%;
+}
+
 /*# sourceURL=${import.meta.resolve('./networkPanel.css')} */`;

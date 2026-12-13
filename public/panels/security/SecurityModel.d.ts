@@ -1,8 +1,7 @@
 import * as SDK from '../../core/sdk/sdk.js';
 import * as Protocol from '../../generated/protocol.js';
 export declare class SecurityModel extends SDK.SDKModel.SDKModel<EventTypes> {
-    private readonly dispatcher;
-    private readonly securityAgent;
+    #private;
     constructor(target: SDK.Target.Target);
     resourceTreeModel(): SDK.ResourceTreeModel.ResourceTreeModel;
     networkManager(): SDK.NetworkManager.NetworkManager;

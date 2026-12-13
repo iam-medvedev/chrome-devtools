@@ -9,15 +9,10 @@ export interface ViewInput {
     onScrollRectClick: (index: number, event: Event) => void;
     onPaintProfilerRequested: () => void;
 }
-export type ViewOutput = undefined;
-export declare const DEFAULT_VIEW: (input: ViewInput, _output: ViewOutput, target: DocumentFragment) => void;
+export declare const DEFAULT_VIEW: (input: ViewInput, _output: undefined, target: DocumentFragment) => void;
 declare const LayerDetailsViewBase: Common.ObjectWrapper.EventMixin<EventTypes, typeof UI.Widget.Widget<ShadowRoot>>;
 export declare class LayerDetailsView extends LayerDetailsViewBase implements LayerView {
     #private;
-    private layerSnapshotMap;
-    private selection;
-    private compositingReasons;
-    private readonly view;
     constructor(layerViewHost?: LayerViewHost | HTMLElement, view?: typeof DEFAULT_VIEW);
     get layerViewHost(): LayerViewHost | undefined;
     set layerViewHost(layerViewHost: LayerViewHost | undefined);
@@ -25,10 +20,7 @@ export declare class LayerDetailsView extends LayerDetailsViewBase implements La
     selectObject(selection: Selection | null): void;
     setLayerTree(_layerTree: SDK.LayerTreeBase.LayerTreeBase | null): void;
     wasShown(): void;
-    private onScrollRectClicked;
-    private invokeProfilerLink;
     update(): void;
-    private updateCompositingReasons;
     performUpdate(): void;
 }
 export declare const enum Events {

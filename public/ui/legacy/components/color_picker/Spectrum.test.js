@@ -7,13 +7,17 @@ import sinon from 'sinon';
 import * as Common from '../../../../core/common/common.js';
 import * as SDK from '../../../../core/sdk/sdk.js';
 import * as TextUtils from '../../../../core/text_utils/text_utils.js';
-import { renderElementIntoDOM } from '../../../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../../../testing/EnvironmentHelpers.js';
+import { assertScreenshot, doubleRaf, raf, renderElementIntoDOM } from '../../../../testing/DOMHelpers.js';
+import { createTarget } from '../../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
 import * as UI from '../../legacy.js';
 import * as ColorPicker from './color_picker.js';
 const displayP3Color = Common.Color.parse('color(display-p3 1 1 1)');
 const rgbColor = Common.Color.parse('rgb(255 0 0)');
-describeWithEnvironment('ColorPicker aka Spectrum', () => {
+describe('ColorPicker aka Spectrum', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     beforeEach(async () => {
         const forceNew = true;
         const actionRegistry = UI.ActionRegistry.ActionRegistry.instance({ forceNew });
@@ -99,8 +103,83 @@ describeWithEnvironment('ColorPicker aka Spectrum', () => {
         spectrum.color = Common.Color.parse('oklch(0 0 0)');
         assert.strictEqual(parseFloat(alphaSlider.style.left), alphaOneLeft, 'alpha slider should be at 1 when alpha is omitted');
     });
+    describe('screenshots', () => {
+        async function finishAnimations(root) {
+            await raf();
+            function finishInRoot(node) {
+                if (node instanceof ShadowRoot) {
+                    for (const animation of node.getAnimations()) {
+                        animation.finish();
+                    }
+                }
+                else {
+                    for (const animation of node.getAnimations({ subtree: true })) {
+                        animation.finish();
+                    }
+                    if (node.shadowRoot) {
+                        finishInRoot(node.shadowRoot);
+                    }
+                }
+                for (const element of node.querySelectorAll('*')) {
+                    if (element.shadowRoot) {
+                        finishInRoot(element.shadowRoot);
+                    }
+                }
+            }
+            finishInRoot(root);
+            await raf();
+        }
+        async function renderSpectrumWithContrast() {
+            const contrastInfo = new ColorPicker.ContrastInfo.ContrastInfo({
+                backgroundColors: ['#f4f6f9'],
+                computedFontSize: '14px',
+                computedFontWeight: '400',
+            });
+            const spectrum = new ColorPicker.Spectrum.Spectrum(contrastInfo);
+            spectrum.color = Common.Color.parse('rgba(88, 128, 214, 0.85)');
+            renderElementIntoDOM(spectrum, { includeCommonStyles: true });
+            await doubleRaf();
+            await finishAnimations(spectrum.element);
+            return spectrum;
+        }
+        it('renders default color picker', async () => {
+            await renderSpectrumWithContrast();
+            await assertScreenshot('color_picker/spectrum_default.png');
+        });
+        it('renders expanded contrast details', async () => {
+            const spectrum = await renderSpectrumWithContrast();
+            const contrastContainer = spectrum.contentElement.querySelector('.spectrum-contrast-details div.container');
+            assert.exists(contrastContainer);
+            contrastContainer.click();
+            await doubleRaf();
+            await finishAnimations(spectrum.element);
+            const contrastLine = spectrum.contentElement.querySelector('.spectrum-contrast-line');
+            assert.exists(contrastLine);
+            assert.isNotEmpty(contrastLine.getAttribute('d'));
+            await assertScreenshot('color_picker/spectrum_contrast_details.png');
+        });
+        it('renders palette switcher panel', async () => {
+            const spectrum = await renderSpectrumWithContrast();
+            spectrum.addPalette({
+                title: 'Theme',
+                mutable: false,
+                matchUserFormat: true,
+                colors: ['#1a73e8', '#e8710a', '#188038', '#d93025', '#9334e6'],
+                colorNames: ['--primary', '--warning', '--success', '--error', '--accent'],
+            });
+            const paletteSwitcher = spectrum.contentElement.querySelector('.spectrum-palette-switcher');
+            assert.exists(paletteSwitcher);
+            paletteSwitcher.click();
+            await doubleRaf();
+            await finishAnimations(spectrum.element);
+            assert.isTrue(spectrum.contentElement.classList.contains('palette-panel-showing'));
+            await assertScreenshot('color_picker/spectrum_palette_panel.png');
+        });
+    });
 });
-describeWithEnvironment('PaletteGenerator', () => {
+describe('PaletteGenerator', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('does not interpret selectors as colors', async () => {
         createTarget();
         const [model] = SDK.TargetManager.TargetManager.instance().models(SDK.CSSModel.CSSModel);

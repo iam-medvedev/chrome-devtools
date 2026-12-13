@@ -2,12 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, it } from 'mocha';
+import { afterEach, describe, it } from 'mocha';
 import { assertScreenshot, renderElementIntoDOM, setColorScheme } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { TraceLoader } from '../../../testing/TraceLoader.js';
 import * as TimelineComponents from './components.js';
-describeWithEnvironment('InteractionBreakdown', () => {
+describe('InteractionBreakdown', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const { InteractionBreakdown } = TimelineComponents.InteractionBreakdown;
     afterEach(() => {
         setColorScheme('light');

@@ -3,9 +3,13 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
-import { createFakeSetting, describeWithEnvironment, } from '../../../testing/EnvironmentHelpers.js';
+import { createFakeSetting } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as TextEditor from './text_editor.js';
-describeWithEnvironment('AutocompleteHistory', () => {
+describe('AutocompleteHistory', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let setting;
     let history;
     beforeEach(() => {

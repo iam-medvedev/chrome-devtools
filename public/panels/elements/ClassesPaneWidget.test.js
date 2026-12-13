@@ -6,13 +6,17 @@ import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
 import { dispatchKeyDownEvent, querySelectorErrorOnMissing, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Elements from './elements.js';
 const CLASS_NAMES = ['class-1', 'class-2', 'class-3'];
-describeWithEnvironment('ClassesPaneWidget', () => {
+describe('ClassesPaneWidget', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     let view;
     beforeEach(() => {

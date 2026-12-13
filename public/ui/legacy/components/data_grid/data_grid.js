@@ -66,7 +66,8 @@ var dataGrid_css_default = `/*
 .data-grid thead {
   position: sticky;
   top: 0;
-  height: 21px;
+  /* 20px (--sys-size-9) row height + 1px (--sys-size-1) th bottom border */
+  height: calc(var(--sys-size-9) + var(--sys-size-1));
   z-index: 2;
 }
 
@@ -135,8 +136,9 @@ var dataGrid_css_default = `/*
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-  line-height: 18px;
-  height: 18px;
+  line-height: var(--sys-typescale-body3-5-line-height);
+  /* 20px (--sys-size-9) row height minus 2x 1px (--sys-size-1) vertical cell padding */
+  height: calc(var(--sys-size-9) - 2 * var(--sys-size-1));
   border-left: var(--sys-size-1) solid var(--sys-color-divider);
   padding: var(--sys-size-1) var(--sys-size-3);
 }
@@ -250,7 +252,7 @@ var dataGrid_css_default = `/*
 }
 
 .data-grid button {
-  line-height: 18px;
+  line-height: var(--sys-typescale-body3-5-line-height);
   color: inherit;
 }
 
@@ -263,7 +265,7 @@ var dataGrid_css_default = `/*
   margin-right: var(--sys-size-2);
   content: "";
   position: relative;
-  top: 3px;
+  top: var(--sys-size-2);
   background-color: var(--icon-default);
   transition: transform 200ms;
 }
@@ -362,8 +364,8 @@ var dataGrid_css_default = `/*
   devtools-button {
     margin-right: var(--sys-size-6);
     position: relative;
-    margin-top: 3px;
-    margin-bottom: 3px;
+    /* 2px (--sys-size-2) focus outline + 2px (--sys-size-2) outline-offset minus 1px (--sys-size-1) cell padding */
+    margin-block: calc(2 * var(--sys-size-2) - var(--sys-size-1));
   }
 }
 
@@ -375,7 +377,7 @@ var dataGrid_css_default = `/*
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 5px;
+  width: var(--sys-size-3);
   z-index: 500;
 }
 
@@ -2547,28 +2549,62 @@ var CreationDataGridNode = class extends DataGridNode {
   }
 };
 var DataGridWidget = class extends UI.Widget.VBox {
-  dataGrid;
-  constructor(dataGrid, element) {
-    super(element);
-    this.dataGrid = dataGrid;
-    this.element.appendChild(dataGrid.element);
-    this.setDefaultFocusedElement(dataGrid.element);
+  #dataGrid;
+  #defaultFocused = true;
+  constructor(dataGridOrElement, element) {
+    super(dataGridOrElement instanceof HTMLElement ? dataGridOrElement : element);
     this.registerRequiredCSS(dataGrid_css_default);
+    if (dataGridOrElement && !(dataGridOrElement instanceof HTMLElement)) {
+      this.dataGrid = dataGridOrElement;
+    }
+  }
+  get dataGrid() {
+    return this.#dataGrid;
+  }
+  set dataGrid(dataGrid) {
+    if (this.#dataGrid === dataGrid) {
+      return;
+    }
+    if (this.#dataGrid) {
+      if (this.isShowing()) {
+        this.#dataGrid.willHide();
+      }
+      this.#dataGrid.element.remove();
+      const prev = this.#dataGrid;
+      if (prev.dataGridWidget === this) {
+        prev.dataGridWidget = void 0;
+      }
+    }
+    this.#dataGrid = dataGrid;
+    dataGrid.dataGridWidget = this;
+    this.element.appendChild(dataGrid.element);
+    this.setDefaultFocusedElement(this.#defaultFocused ? dataGrid.element : null);
+    if (this.isShowing()) {
+      dataGrid.wasShown();
+      dataGrid.onResize();
+    }
+  }
+  get defaultFocused() {
+    return this.#defaultFocused;
+  }
+  set defaultFocused(defaultFocused) {
+    this.#defaultFocused = defaultFocused;
+    this.setDefaultFocusedElement(defaultFocused && this.#dataGrid ? this.#dataGrid.element : null);
   }
   wasShown() {
     super.wasShown();
-    this.dataGrid.wasShown();
+    this.#dataGrid?.wasShown();
   }
   willHide() {
-    this.dataGrid.willHide();
+    this.#dataGrid?.willHide();
     super.willHide();
   }
   onResize() {
     super.onResize();
-    this.dataGrid.onResize();
+    this.#dataGrid?.onResize();
   }
   elementsToRestoreScrollPositionsFor() {
-    return [this.dataGrid.scrollContainer];
+    return this.#dataGrid ? [this.#dataGrid.scrollContainer] : [];
   }
 };
 
@@ -3335,6 +3371,7 @@ var DataGridElement = class extends UI3.UIUtils.HTMLElementWithLightDOMTemplate 
   #columns = [];
   #hideableColumns = /* @__PURE__ */ new Set();
   #hiddenColumns = /* @__PURE__ */ new Set();
+  #styleClones = /* @__PURE__ */ new WeakMap();
   #usedCreationNode = null;
   #sortingChangedScheduled = false;
   #columnsVisibilitySetting;
@@ -3436,7 +3473,7 @@ var DataGridElement = class extends UI3.UIUtils.HTMLElementWithLightDOMTemplate 
     });
     this.#resizeObserver.observe(this);
     this.#updateColumns();
-    this.addNodes(this.templateRoot.querySelectorAll("tr"));
+    this.addNodes(this.templateRoot.querySelectorAll("tr, style"));
   }
   connectedCallback() {
     const scroll = this.#dataGrid.scrollContainer;
@@ -3639,6 +3676,9 @@ var DataGridElement = class extends UI3.UIUtils.HTMLElementWithLightDOMTemplate 
       if (node instanceof HTMLStyleElement) {
         return [node];
       }
+      if (node.parentElement instanceof HTMLStyleElement) {
+        return [node.parentElement];
+      }
       if (node instanceof HTMLElement) {
         return [...node.querySelectorAll("style")];
       }
@@ -3690,7 +3730,16 @@ var DataGridElement = class extends UI3.UIUtils.HTMLElementWithLightDOMTemplate 
       }
     }
     for (const element of new Set(this.#getStyleElements(nodes))) {
-      this.#shadowRoot.appendChild(element.cloneNode(true));
+      const existingClone = this.#styleClones.get(element);
+      if (existingClone) {
+        if (existingClone.textContent !== element.textContent) {
+          existingClone.textContent = element.textContent;
+        }
+      } else {
+        const clone = element.cloneNode(true);
+        this.#styleClones.set(element, clone);
+        this.#shadowRoot.appendChild(clone);
+      }
     }
     this.#scheduleSortingChanged();
   }
@@ -3701,10 +3750,23 @@ var DataGridElement = class extends UI3.UIUtils.HTMLElementWithLightDOMTemplate 
         removeNode(node);
       }
     }
+    for (const element of this.#getStyleElements(nodes)) {
+      if (!this.templateRoot.contains(element)) {
+        this.#styleClones.get(element)?.remove();
+        this.#styleClones.delete(element);
+      }
+    }
   }
   updateNode(node, attributeName) {
     while (node?.parentNode && !(node instanceof HTMLElement)) {
       node = node.parentNode;
+    }
+    if (node instanceof HTMLStyleElement) {
+      const clone = this.#styleClones.get(node);
+      if (clone && clone.textContent !== node.textContent) {
+        clone.textContent = node.textContent;
+      }
+      return;
     }
     const dataRow = node instanceof HTMLElement ? node.closest("tr") : null;
     const dataGridNode = dataRow ? getNode(dataRow) : null;

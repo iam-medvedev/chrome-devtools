@@ -2,14 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment, registerNoopActions } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
+import { registerNoopActions, setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { dispatchEvent } from '../../testing/MockConnection.js';
 import * as TextEditor from '../../ui/components/text_editor/text_editor.js';
 import * as UI from '../../ui/legacy/legacy.js';
@@ -19,7 +21,9 @@ function compileScriptResponse(exception) {
     const exceptionDetails = exception ? { exception: { description: exception } } : undefined;
     return { exceptionDetails, getError: () => { } };
 }
-describeWithEnvironment('ConsoleContextSelector', () => {
+describe('ConsoleContextSelector', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks({ overrideAutoStartModels: new Set([SDK.RuntimeModel.RuntimeModel]) });
     let target;
     let targetContext;
     let consolePrompt;

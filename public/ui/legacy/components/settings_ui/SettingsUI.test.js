@@ -7,12 +7,15 @@ import sinon from 'sinon';
 import * as Common from '../../../../core/common/common.js';
 import * as i18n from '../../../../core/i18n/i18n.js';
 import { renderElementIntoDOM } from '../../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
 import * as Lit from '../../../lit/lit.js';
 import * as SettingUIRegistration from '../../../settings/settings.js';
 import * as UI from '../../legacy.js';
 import * as SettingsUI from './settings_ui.js';
-describeWithEnvironment('SettingsUI', () => {
+describe('SettingsUI', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     afterEach(() => {
         SettingUIRegistration.SettingUIRegistration.resetSettings();
     });
@@ -48,6 +51,16 @@ describeWithEnvironment('SettingsUI', () => {
         assert.isNotNull(label);
         assert.include(label.textContent || '', 'Test Setting');
     });
+    it('selects the current non-first setting value on initial render', () => {
+        const setting = setup();
+        setting.set('b');
+        const container = document.createElement('div');
+        Lit.render(SettingsUI.SettingsUI.renderSettingSelect(setting), container);
+        renderElementIntoDOM(container);
+        const select = container.querySelector('select');
+        assert.isOk(select);
+        assert.strictEqual(select.value, 'b');
+    });
     it('disables the select element when disabled is true', () => {
         const setting = setup();
         const template = SettingsUI.SettingsUI.renderSettingSelect(setting, { disabled: true });
@@ -69,6 +82,19 @@ describeWithEnvironment('SettingsUI', () => {
         select.value = 'b';
         select.dispatchEvent(new Event('change'));
         assert.strictEqual(setting.get(), 'b');
+    });
+    it('updates the select when the setting changes externally', () => {
+        const setting = setup();
+        const container = document.createElement('div');
+        Lit.render(SettingsUI.SettingsUI.renderSettingSelect(setting), container);
+        renderElementIntoDOM(container);
+        const select = container.querySelector('select');
+        assert.isOk(select);
+        select.value = 'b';
+        select.dispatchEvent(new Event('change'));
+        assert.strictEqual(setting.get(), 'b');
+        setting.set('a');
+        assert.strictEqual(select.value, 'a');
     });
     it('shows a reload warning if required', () => {
         const setting = setup(undefined, { reloadRequired: true });

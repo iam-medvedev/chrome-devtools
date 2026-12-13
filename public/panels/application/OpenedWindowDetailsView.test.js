@@ -2,16 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { getCleanTextContentFromElements, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import { html, render } from '../../ui/lit/lit.js';
 import * as Application from './application.js';
-describeWithEnvironment('OpenedWindowDetailsView', () => {
+describe('OpenedWindowDetailsView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const targetInfo = {
         targetId: 'target-id',
         type: 'page',
@@ -112,7 +116,9 @@ describeWithEnvironment('OpenedWindowDetailsView', () => {
         assert.deepEqual(values, ['https://example.com/popup.html', '<#document>', 'No']);
     });
 });
-describeWithEnvironment('WorkerDetailsView', () => {
+describe('WorkerDetailsView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('passes worker details and COEP status to the view', async () => {
         const target = createTarget({ id: 'worker-id' });
         const networkManager = target.model(SDK.NetworkManager.NetworkManager);

@@ -6,15 +6,18 @@ import { afterEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Host from '../../core/host/host.js';
 import { assertScreenshot, doubleRaf, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment, setupActionRegistry, } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
+import { setupActionRegistry, setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Converters from './converters/converters.js';
 import * as Models from './models/models.js';
 import { RecordingView, StepView } from './recorder.js';
 import { TestExtension } from './testing/RecorderHelpers.js';
-describeWithEnvironment('RecordingView', () => {
+describe('RecordingView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     setupActionRegistry();
     const step = { type: Models.Schema.StepType.Scroll };
     const section = { title: 'test', steps: [step], url: 'https://example.com' };

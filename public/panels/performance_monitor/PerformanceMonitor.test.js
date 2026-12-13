@@ -2,16 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, beforeEach, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
 import { doubleRaf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as ThemeSupport from '../../ui/legacy/theme_support/theme_support.js';
 import * as PerformanceMonitor from './performance_monitor.js';
-describeWithEnvironment('PerformanceMonitor', () => {
+describe('PerformanceMonitor', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     let performanceMonitor;
     beforeEach(() => {
@@ -122,7 +126,9 @@ describeWithEnvironment('PerformanceMonitor', () => {
         }
     });
 });
-describeWithEnvironment('ControlPane', () => {
+describe('ControlPane', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const chartsInfo = [
         {
             title: 'Chart1',

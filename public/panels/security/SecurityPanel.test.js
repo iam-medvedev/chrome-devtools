@@ -10,8 +10,10 @@ import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { getAxeViolations } from '../../testing/AxeHelpers.js';
 import { assertScreenshot, doubleRaf, querySelectorErrorOnMissing, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
 import { getMainFrame, navigate } from '../../testing/ResourceTreeHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
@@ -128,7 +130,9 @@ describe('getSecurityStateIconForOverview', () => {
         assert.strictEqual(icon.getAttribute('title'), 'Secure tooltip');
     });
 });
-describeWithEnvironment('SecurityOriginView', () => {
+describe('SecurityOriginView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     function createOriginState(securityDetails = {}) {
         return {
             securityState: "secure" /* Protocol.Security.SecurityState.Secure */,
@@ -709,7 +713,9 @@ describeWithEnvironment('SecurityOriginView', () => {
         });
     });
 });
-describeWithEnvironment('SecurityPanelSidebarTree', () => {
+describe('SecurityPanelSidebarTree', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     describe('updateOrigin', () => {
         it('correctly updates the URL scheme highlighting', async () => {
             const origin = urlString `https://foo.bar`;
@@ -726,7 +732,9 @@ describeWithEnvironment('SecurityPanelSidebarTree', () => {
         });
     });
 });
-describeWithEnvironment('SecurityMainView', () => {
+describe('SecurityMainView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     function renderView(view, width = 600, height = 500) {
         return renderElementIntoDOM(view, { includeCommonStyles: true, width, height });
     }
@@ -1043,7 +1051,9 @@ describeWithEnvironment('SecurityMainView', () => {
         });
     });
 });
-describeWithEnvironment('SecurityPanel', () => {
+describe('SecurityPanel', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     let prerenderTarget;
     beforeEach(() => {

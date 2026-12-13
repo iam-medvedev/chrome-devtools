@@ -2,10 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { after, beforeEach, it } from 'mocha';
-import { describeWithEnvironment, } from '../../../testing/EnvironmentHelpers.js';
+import { after, beforeEach, describe, it } from 'mocha';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as Recorder from './models.js';
-describeWithEnvironment('RecordingStorage', () => {
+describe('RecordingStorage', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     beforeEach(() => {
         Recorder.RecordingStorage.RecordingStorage.instance().clearForTest();
     });

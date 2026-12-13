@@ -324,13 +324,16 @@ export class IssuesPane extends UI.Widget.VBox {
         return issuesTree ? [issuesTree] : [];
     }
     async performUpdate() {
-        const previousSelected = this.#hiddenIssuesRow.treeOutline?.selectedTreeElement ?? null;
-        const wasHiddenRowSelected = this.#showTree && Boolean(previousSelected?.hasAncestorOrSelf(this.#hiddenIssuesRow));
-        const hadFocus = previousSelected?.listItemElement.hasFocus() ?? false;
         // Snapshot and clear so new arrivals during `await` schedule a fresh update
         const issuesToUpdate = [...this.#dirtyIssues];
         this.#dirtyIssues.clear();
-        await Promise.allSettled(issuesToUpdate.map(issue => this.#updateIssueView(issue)));
+        const descriptions = await Promise.all(issuesToUpdate.map(issue => this.#loadIssueDescription(issue)));
+        const previousSelected = this.#hiddenIssuesRow.treeOutline?.selectedTreeElement ?? null;
+        const wasHiddenRowSelected = this.#showTree && Boolean(previousSelected?.hasAncestorOrSelf(this.#hiddenIssuesRow));
+        const hadFocus = previousSelected?.listItemElement.hasFocus() ?? false;
+        for (let i = 0; i < issuesToUpdate.length; ++i) {
+            this.#updateIssueView(issuesToUpdate[i], descriptions[i]);
+        }
         this.#updateCounts();
         const { categories, treeElements } = this.#buildTreeData();
         const input = {
@@ -361,17 +364,31 @@ export class IssuesPane extends UI.Widget.VBox {
             }
         }
     }
+    async #loadIssueDescription(issue) {
+        if (this.#issueViews.has(issue.aggregationKey())) {
+            return null;
+        }
+        const description = issue.getDescription();
+        if (!description) {
+            console.warn('Could not find description for issue code:', issue.code());
+            return null;
+        }
+        try {
+            return await IssuesManager.MarkdownIssueDescription.createIssueDescriptionFromMarkdown(description);
+        }
+        catch (err) {
+            console.error(err);
+            return null;
+        }
+    }
     /** Don't call directly. Use `requestUpdate` instead. */
-    async #updateIssueView(issue) {
+    #updateIssueView(issue, markdownDescription) {
         let issueView = this.#issueViews.get(issue.aggregationKey());
         if (!issueView) {
-            const description = issue.getDescription();
-            if (!description) {
-                console.warn('Could not find description for issue code:', issue.code());
+            if (!markdownDescription) {
                 return;
             }
             try {
-                const markdownDescription = await IssuesManager.MarkdownIssueDescription.createIssueDescriptionFromMarkdown(description);
                 issueView = new IssueView(issue, markdownDescription);
                 this.#issueCategories.set(issueView, issue.getCategory());
                 // `IssueView.createContent()` renders `MarkdownView` tokens and can throw if an unsupported token or missing

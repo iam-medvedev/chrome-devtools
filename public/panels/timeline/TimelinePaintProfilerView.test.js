@@ -2,11 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment, setupActionRegistry } from '../../testing/EnvironmentHelpers.js';
+import { setupActionRegistry, setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as LayerViewer from '../layer_viewer/layer_viewer.js';
@@ -31,7 +32,9 @@ async function waitForInput(view, pred) {
     }
     return view.input;
 }
-describeWithEnvironment('TimelinePaintProfilerView', () => {
+describe('TimelinePaintProfilerView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     async function createShownWidget() {
         const view = createViewFunctionStub(TimelinePaintProfilerView);
         const widget = new TimelinePaintProfilerView(undefined, undefined, view);
@@ -127,7 +130,9 @@ describeWithEnvironment('TimelinePaintProfilerView', () => {
         sinon.assert.calledOnce(s2.release);
     });
 });
-describeWithEnvironment('TimelinePaintProfilerView view', () => {
+describe('TimelinePaintProfilerView view', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     setupActionRegistry();
     async function renderView(overrides = {}) {
         const target = document.createElement('div');
@@ -170,7 +175,9 @@ describeWithEnvironment('TimelinePaintProfilerView view', () => {
         sinon.assert.calledOnceWithExactly(onWindowChanged, { left: 2, right: 5 });
     });
 });
-describeWithEnvironment('TimelinePaintImageView', () => {
+describe('TimelinePaintImageView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     setupActionRegistry();
     async function createShownImageView() {
         const view = createViewFunctionStub(TimelinePaintImageView);
@@ -224,7 +231,9 @@ describeWithEnvironment('TimelinePaintImageView', () => {
         });
     });
 });
-describeWithEnvironment('TimelinePaintImageView view', () => {
+describe('TimelinePaintImageView view', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     function renderImageView(input) {
         const target = document.createElement('div');
         renderElementIntoDOM(target);

@@ -2,16 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, beforeEach, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
-import { createTarget, describeWithEnvironment, registerNoopActions, } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { registerNoopActions, setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Elements from './elements.js';
 const NODE_ID = 1;
-describeWithEnvironment('InspectElementModeController', () => {
+describe('InspectElementModeController', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let inScopeTarget;
     let inScopeSubTarget;
     let outOfScopeTarget;
@@ -64,7 +68,9 @@ describeWithEnvironment('InspectElementModeController', () => {
         await modeToggles;
     });
 });
-describeWithEnvironment('InspectElementModeController panel interactions', () => {
+describe('InspectElementModeController panel interactions', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let elementsPanel;
     let node;
     let viewManager;

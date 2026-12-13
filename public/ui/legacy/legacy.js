@@ -2485,7 +2485,7 @@ function setUpLifecycleTracking(element) {
   } else {
     tracker = document.createElement("devtools-widget");
     tracker.style.display = "none";
-    element.appendChild(tracker);
+    element.prepend(tracker);
   }
   tracker.onDisconnect = () => {
     if (element.parentElement instanceof WidgetElement && element.parentElement.controlsChildWidget(element)) {
@@ -3045,7 +3045,8 @@ var Widget = class _Widget {
       return;
     }
     cancelUpdate(this);
-    const removeFromDOM = Boolean(overrideHideOnDetach) || !this.shouldHideOnDetach();
+    const keepInDOM = Boolean(this.element.parentElement) && trackerDetachingWidgets.has(this);
+    const removeFromDOM = Boolean(overrideHideOnDetach) || !keepInDOM && !this.shouldHideOnDetach();
     if (this.#visible) {
       this.#hideWidget(removeFromDOM);
     } else if (removeFromDOM) {
@@ -5121,6 +5122,10 @@ var tabbedPane_css_default = `/*
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+:host {
+  background-color: var(--override-tabbed-pane-background-color);
+}
+
 .tabbed-pane {
   flex: auto;
   overflow: hidden;
@@ -6559,7 +6564,7 @@ var Events6 = /* @__PURE__ */ ((Events12) => {
   return Events12;
 })(Events6 || {});
 var TabbedPaneTab = class {
-  closeable;
+  #closeable;
   previewFeature = false;
   tabbedPane;
   #id;
@@ -6583,7 +6588,7 @@ var TabbedPaneTab = class {
   dragStartX;
   #jslogContext;
   constructor(tabbedPane, id2, title, closeable, previewFeature, view, tooltip, jslogContext) {
-    this.closeable = closeable;
+    this.#closeable = closeable;
     this.previewFeature = previewFeature;
     this.tabbedPane = tabbedPane;
     this.#id = id2;
@@ -6592,6 +6597,26 @@ var TabbedPaneTab = class {
     this.#view = view;
     this.shown = false;
     this.#jslogContext = jslogContext;
+  }
+  get closeable() {
+    return this.#closeable;
+  }
+  set closeable(closeable) {
+    if (this.#closeable === closeable) {
+      return;
+    }
+    this.#closeable = closeable;
+    if (this.#tabElement) {
+      this.#tabElement.classList.toggle("closeable", closeable);
+      const existingCloseButton = this.#tabElement.querySelector(".close-button");
+      if (closeable && !existingCloseButton) {
+        this.#tabElement.appendChild(this.createCloseIconButton());
+      } else if (!closeable && existingCloseButton) {
+        existingCloseButton.remove();
+      }
+    }
+    delete this.measuredWidth;
+    this.tabbedPane.requestUpdate();
   }
   get id() {
     return this.#id;
@@ -7291,9 +7316,7 @@ var TabbedPaneElement = class extends WidgetElement {
           if (tab.jslogContext !== void 0) {
             existingTab.jslogContext = tab.jslogContext;
           }
-          if (tab.isCloseable !== void 0) {
-            existingTab.closeable = tab.isCloseable;
-          }
+          existingTab.closeable = tab.isCloseable ?? this.#closeableTabs;
           if (tab.previewFeature !== void 0) {
             existingTab.previewFeature = tab.previewFeature;
           }
@@ -11523,7 +11546,7 @@ var ContextMenu = class _ContextMenu extends SubMenu {
         this.softMenu.setContextMenuElementLabel(this.contextMenuLabel);
       }
     } else {
-      let listenToEvents = function() {
+      let listenToEvents2 = function() {
         Host8.InspectorFrontendHost.InspectorFrontendHostInstance.events.addEventListener(
           Host8.InspectorFrontendHostAPI.Events.ContextMenuCleared,
           this.menuCleared,
@@ -11535,6 +11558,7 @@ var ContextMenu = class _ContextMenu extends SubMenu {
           this
         );
       };
+      var listenToEvents = listenToEvents2;
       Host8.InspectorFrontendHost.InspectorFrontendHostInstance.showContextMenuAtPoint(
         this.x,
         this.y,
@@ -11551,7 +11575,7 @@ var ContextMenu = class _ContextMenu extends SubMenu {
         this.registerLoggablesWithin(menuObject);
       }
       this.openHostedMenu = menuObject;
-      queueMicrotask(listenToEvents.bind(this));
+      queueMicrotask(listenToEvents2.bind(this));
     }
   }
   /**
@@ -15452,6 +15476,11 @@ iframe.fill {
   background-color: var(--sys-color-cdt-base-container);
 }
 
+.y-overflow-only {
+  overflow: hidden auto;
+  background-color: var(--sys-color-cdt-base-container);
+}
+
 iframe.widget {
   position: absolute;
   width: 100%;
@@ -18070,7 +18099,7 @@ function maybeCreateNewBadge(promotionId) {
   }
   return void 0;
 }
-function bindToAction(actionName) {
+function bindToAction(actionName, options) {
   const action6 = ActionRegistry.instance().getAction(actionName);
   let setEnabled;
   let toggled;
@@ -18087,13 +18116,13 @@ function bindToAction(actionName) {
       return;
     }
     setEnabled = (enabled) => {
-      e.disabled = !enabled;
+      e.disabled = Boolean(options?.disabled) || !enabled;
     };
     action6.addEventListener("Enabled" /* ENABLED */, actionEnabledChanged);
     const toggleable = action6.toggleable();
     const title = action6.title();
     const iconName = action6.icon() ?? "";
-    const jslogContext = action6.id();
+    const jslogContext = e.hasAttribute("jslog") ? void 0 : action6.id();
     const toggledIconName = action6.toggledIcon() ?? iconName;
     const toggleType = action6.toggleWithRedColor() ? Buttons7.Button.ToggleType.RED : Buttons7.Button.ToggleType.PRIMARY;
     const hasContentChildren = Array.from(e.childNodes).some((node) => !(node instanceof Buttons7.Button.Button) && (node.nodeType !== Node.TEXT_NODE || Boolean(node.textContent?.trim())));
@@ -18697,12 +18726,30 @@ var bindToSetting = (setting, optionsOrValidator) => {
       setValue(setting.get());
     });
   }
-  if (typeof setting.defaultValue === "string") {
+  if (setting.type() === Common15.Settings.SettingType.ENUM || typeof setting.defaultValue === "string") {
     return Directives6.ref((e) => {
       if (e === void 0) {
         setting.removeChangeListener(settingChanged);
         cleanup?.();
         cleanup = void 0;
+        return;
+      }
+      if (e instanceof HTMLSelectElement) {
+        if (jslog) {
+          e.setAttribute("jslog", VisualLogging15.dropDown(setting.name).track({ change: true }).toString());
+        }
+        setting.addChangeListener(settingChanged);
+        const changeListener = () => {
+          setting.set(e.value);
+        };
+        e.addEventListener("change", changeListener);
+        cleanup = () => {
+          e.removeEventListener("change", changeListener);
+        };
+        setValue = (value) => {
+          e.value = String(value);
+        };
+        setValue(setting.get());
         return;
       }
       if (jslogBuilder) {
@@ -20107,7 +20154,7 @@ var UIStrings16 = {
   /**
    * @description Placeholder text for the search input in the filter bar.
    */
-  egSmalldUrlacomb: "e.g. `/small[d]+/ url:a.com/b`",
+  egSmalldUrlacomb: "e.g. `/small[\\d]+/ url:a.com/b`",
   /**
    * @description Tooltip text for the filter buttons in the filter bar.
    * @example {Ctrl + } PH1
@@ -20130,8 +20177,8 @@ var FilterBar = class extends FilterBarBase {
   filters;
   alwaysShowFilters;
   showingWidget;
-  constructor(name, visibleByDefault) {
-    super();
+  constructor(name, visibleByDefault, element) {
+    super(element);
     this.registerRequiredCSS(filter_css_default);
     this.enabled = true;
     this.element.classList.add("filter-bar");
@@ -21808,7 +21855,7 @@ var ProgressIndicator = class extends HTMLElement {
   }
   connectedCallback() {
     this.classList.add("progress-indicator");
-    if (!this.hasAttribute("no-stop-button")) {
+    if (!this.#stopButton && !this.hasAttribute("no-stop-button")) {
       this.#stopButton = this.#contentElement.createChild("button", "progress-indicator-shadow-stop-button");
       this.#stopButton.addEventListener("click", () => {
         this.canceled = true;

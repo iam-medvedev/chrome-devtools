@@ -1193,7 +1193,7 @@ var ExtensionView = class extends UI4.Widget.Widget {
       {
         src: this.#src,
         className: this.#className,
-        onLoad: this.onLoad.bind(this)
+        onLoad: this.#onLoad.bind(this)
       },
       output,
       this.element
@@ -1217,7 +1217,7 @@ var ExtensionView = class extends UI4.Widget.Widget {
       this.#server.notifyViewHidden(this.#id);
     }
   }
-  onLoad() {
+  #onLoad() {
     const contentWindow = this.#getContentWindow?.();
     if (!contentWindow) {
       return;
@@ -2006,7 +2006,7 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
   profilingStopped() {
     this.postNotification(Extensions2.ExtensionAPI.PrivateAPI.Events.ProfilingStopped, []);
   }
-  registerLanguageExtensionEndpoint(message, _shared_port) {
+  registerLanguageExtensionEndpoint(message, sharedPort) {
     if (message.command !== Extensions2.ExtensionAPI.PrivateAPI.Commands.RegisterLanguageExtensionPlugin) {
       return this.status.E_BADARG(
         "command",
@@ -2015,8 +2015,8 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
     }
     const { pluginManager } = Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance();
     const { pluginName, port, supportedScriptTypes: { language, symbol_types } } = message;
-    const symbol_types_array = Array.isArray(symbol_types) && symbol_types.every((e) => typeof e === "string") ? symbol_types : [];
-    const extensionOrigin = this.getExtensionOrigin(_shared_port);
+    const symbolTypesArray = Array.isArray(symbol_types) && symbol_types.every((e) => typeof e === "string") ? symbol_types : [];
+    const extensionOrigin = this.getExtensionOrigin(sharedPort);
     const registration = this.registeredExtensions.get(extensionOrigin);
     if (!registration) {
       throw new Error("Received a message from an unregistered extension");
@@ -2024,12 +2024,12 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
     const endpoint = new Extensions2.LanguageExtensionEndpoint.LanguageExtensionEndpoint(
       extensionOrigin,
       pluginName,
-      { language, symbol_types: symbol_types_array },
+      { language, symbol_types: symbolTypesArray },
       port,
       pluginManager,
       {
         allowFileAccess: registration.allowFileAccess,
-        canInspectScript: (script) => this.extensionEnabled(_shared_port) && this.extensionAllowedOnScript(script, registration)
+        canInspectScript: (script) => this.extensionEnabled(sharedPort) && this.extensionAllowedOnScript(script, registration)
       }
     );
     pluginManager.addPlugin(endpoint);
@@ -2138,17 +2138,17 @@ var ExtensionServer = class _ExtensionServer extends Common4.ObjectWrapper.Objec
     );
     return result ?? this.status.E_BADARG("op", `No operand with index ${op}`);
   }
-  registerRecorderExtensionEndpoint(message, _shared_port) {
+  registerRecorderExtensionEndpoint(message, sharedPort) {
     if (message.command !== Extensions2.ExtensionAPI.PrivateAPI.Commands.RegisterRecorderExtensionPlugin) {
       return this.status.E_BADARG(
         "command",
         `expected ${Extensions2.ExtensionAPI.PrivateAPI.Commands.RegisterRecorderExtensionPlugin}`
       );
     }
-    if (!this.checkBlockedHosts(_shared_port)) {
+    if (!this.checkBlockedHosts(sharedPort)) {
       return this.status.E_FAILED("Permission denied");
     }
-    const extensionOrigin = this.getExtensionOrigin(_shared_port);
+    const extensionOrigin = this.getExtensionOrigin(sharedPort);
     const { pluginName, mediaType, port, capabilities } = message;
     const recorderPluginManager = Extensions2.RecorderPluginManager.RecorderPluginManager.instance();
     recorderPluginManager.addPlugin(new Extensions2.RecorderExtensionEndpoint.RecorderExtensionEndpoint(
@@ -3620,6 +3620,7 @@ var ExtensionServerPanelView = class extends UI6.View.SimpleView {
   }
 };
 var ExtensionStatus = class {
+  /* eslint-disable @typescript-eslint/naming-convention */
   OK;
   E_EXISTS;
   E_BADARG;
@@ -3628,6 +3629,7 @@ var ExtensionStatus = class {
   E_NOTSUPPORTED;
   E_PROTOCOLERROR;
   E_FAILED;
+  /* eslint-enable @typescript-eslint/naming-convention */
   constructor() {
     function makeStatus(code, description, ...details) {
       const status = { code, description, details };
@@ -5686,7 +5688,6 @@ __export(StateChangesStatusBarPills_exports, {
   StateChangesStatusBarPills: () => StateChangesStatusBarPills
 });
 import * as i18n21 from "../../core/i18n/i18n.js";
-import * as Platform5 from "../../core/platform/platform.js";
 import * as DevToolsState from "../../models/devtools_state/devtools_state.js";
 import * as EmulationModel from "../../models/emulation/emulation.js";
 import * as Buttons5 from "../../ui/components/buttons/buttons.js";
@@ -5847,6 +5848,24 @@ var UIStrings9 = {
    */
   enableJavaScript: "Enable JavaScript",
   /**
+   * @description Text of a status bar pill showing how many rendering settings are changed.
+   * @example {2} PH1
+   */
+  rendering: "Rendering ({PH1})",
+  /**
+   * @description Tooltip and accessible name of the status bar button that resets all rendering settings.
+   */
+  resetRendering: "Reset rendering",
+  /**
+   * @description Menu item in the status bar Rendering pill that opens the setting for a CSS media feature.
+   * @example {prefers-color-scheme} PH1
+   */
+  emulateCssMediaFeature: "Emulate CSS media feature {PH1}",
+  /**
+   * @description Menu item in the status bar Rendering pill that opens the automatic dark mode setting.
+   */
+  enableAutoDarkMode: "Enable automatic dark mode",
+  /**
    * @description Label of a menu item in a submenu in the status bar at the bottom of DevTools.
    * Clicking it opens the panel or setting where the changed setting is configured.
    */
@@ -6002,62 +6021,47 @@ var DEFAULT_VIEW10 = (input, output, target) => {
     `}
   `, target, { container: { attributes: { jslog: `${VisualLogging5.section("state-changes")}` } } });
 };
-function pillTitle(state) {
-  switch (state.kind) {
-    case DevToolsState.State.StateKind.CPU_THROTTLING:
-      return i18nString9(UIStrings9.cpuThrottling, { PH1: cpuThrottlingRateFormatter.format(Number(state.value)) });
-    case DevToolsState.State.StateKind.NETWORK_THROTTLING:
-      return i18nString9(UIStrings9.networkThrottling, { PH1: String(state.value) });
-    case DevToolsState.State.StateKind.USER_AGENT: {
-      const preset = EmulationModel.UserAgentGroups.findUserAgentPreset(String(state.value));
+var PILL_CONFIGS = {
+  [DevToolsState.State.StateKind.CPU_THROTTLING]: {
+    title: (value) => i18nString9(UIStrings9.cpuThrottling, { PH1: cpuThrottlingRateFormatter.format(Number(value)) }),
+    resetTitle: () => i18nString9(UIStrings9.stopCpuThrottling)
+  },
+  [DevToolsState.State.StateKind.NETWORK_THROTTLING]: {
+    title: (value) => i18nString9(UIStrings9.networkThrottling, { PH1: String(value) }),
+    resetTitle: () => i18nString9(UIStrings9.resetNetworkThrottling)
+  },
+  [DevToolsState.State.StateKind.USER_AGENT]: {
+    title: (value) => {
+      const preset = EmulationModel.UserAgentGroups.findUserAgentPreset(String(value));
       return i18nString9(UIStrings9.userAgent, { PH1: preset?.title ?? i18nString9(UIStrings9.customUserAgent) });
-    }
-    case DevToolsState.State.StateKind.LOCAL_OVERRIDES:
-      return i18nString9(UIStrings9.localOverrides, { PH1: state.value.length });
-    case DevToolsState.State.StateKind.CACHE_DISABLED:
-      return i18nString9(UIStrings9.cacheDisabled);
-    case DevToolsState.State.StateKind.JAVASCRIPT_DISABLED:
-      return i18nString9(UIStrings9.javaScriptDisabled);
-    default:
-      Platform5.assertNever(state.kind, "Unknown state");
-  }
-}
-function pillResetTitle(state) {
-  switch (state.kind) {
-    case DevToolsState.State.StateKind.CPU_THROTTLING:
-      return i18nString9(UIStrings9.stopCpuThrottling);
-    case DevToolsState.State.StateKind.NETWORK_THROTTLING:
-      return i18nString9(UIStrings9.resetNetworkThrottling);
-    case DevToolsState.State.StateKind.USER_AGENT:
-      return i18nString9(UIStrings9.resetUserAgent);
-    case DevToolsState.State.StateKind.LOCAL_OVERRIDES:
-      return i18nString9(UIStrings9.disableLocalOverrides);
-    case DevToolsState.State.StateKind.CACHE_DISABLED:
-      return i18nString9(UIStrings9.enableCache);
-    case DevToolsState.State.StateKind.JAVASCRIPT_DISABLED:
-      return i18nString9(UIStrings9.enableJavaScript);
-    default:
-      Platform5.assertNever(state.kind, "Unknown state");
-  }
-}
-function toPill(state, stateManager) {
-  let menuItems = [];
-  if (state.kind === DevToolsState.State.StateKind.LOCAL_OVERRIDES) {
-    menuItems = state.value.map((file) => ({
+    },
+    resetTitle: () => i18nString9(UIStrings9.resetUserAgent)
+  },
+  [DevToolsState.State.StateKind.LOCAL_OVERRIDES]: {
+    title: (value) => i18nString9(UIStrings9.localOverrides, { PH1: value.length }),
+    resetTitle: () => i18nString9(UIStrings9.disableLocalOverrides),
+    menuItems: (value, stateManager) => value.map((file) => ({
       title: file,
       jslogContext: "devtools-override",
-      onSelect: () => void stateManager.reveal(state.kind, file)
-    }));
+      onSelect: () => void stateManager.reveal(DevToolsState.State.StateKind.LOCAL_OVERRIDES, file)
+    }))
+  },
+  [DevToolsState.State.StateKind.CACHE_DISABLED]: {
+    title: () => i18nString9(UIStrings9.cacheDisabled),
+    resetTitle: () => i18nString9(UIStrings9.enableCache)
+  },
+  [DevToolsState.State.StateKind.JAVASCRIPT_DISABLED]: {
+    title: () => i18nString9(UIStrings9.javaScriptDisabled),
+    resetTitle: () => i18nString9(UIStrings9.enableJavaScript)
   }
-  return {
-    id: state.kind,
-    title: pillTitle(state),
-    resetTitle: pillResetTitle(state),
-    onReveal: () => void stateManager.reveal(state.kind),
-    onReset: () => stateManager.reset(state.kind),
-    menuItems
-  };
-}
+};
+var RENDERING_MENU_ITEM_TITLES = {
+  [DevToolsState.State.StateKind.AUTO_DARK_MODE]: () => i18nString9(UIStrings9.enableAutoDarkMode),
+  [DevToolsState.State.StateKind.PREFERS_COLOR_SCHEME]: () => i18nString9(UIStrings9.emulateCssMediaFeature, { PH1: "prefers-color-scheme" }),
+  [DevToolsState.State.StateKind.FORCED_COLORS]: () => i18nString9(UIStrings9.emulateCssMediaFeature, { PH1: "forced-colors" }),
+  [DevToolsState.State.StateKind.PREFERS_CONTRAST]: () => i18nString9(UIStrings9.emulateCssMediaFeature, { PH1: "prefers-contrast" }),
+  [DevToolsState.State.StateKind.PREFERS_REDUCED_MOTION]: () => i18nString9(UIStrings9.emulateCssMediaFeature, { PH1: "prefers-reduced-motion" })
+};
 function countFittingPills(pillWidths, maxWidth, gap) {
   let usedWidth = 0;
   for (let i = 0; i < pillWidths.length; i++) {
@@ -6122,7 +6126,7 @@ var StateChangesStatusBarPills = class extends UI11.Widget.Widget {
     super.willHide();
   }
   performUpdate() {
-    const pills = this.#stateManager.nonDefaultStates().map((state) => toPill(state, this.#stateManager));
+    const pills = this.#toPills();
     const onResetAll = () => {
       for (const pill of pills) {
         pill.onReset();
@@ -6173,6 +6177,50 @@ var StateChangesStatusBarPills = class extends UI11.Widget.Widget {
     const displayedCount = Math.min(this.#visiblePillCount, pillWidths.length);
     this.#visiblePillCount = nextCount < pillWidths.length ? nextCount : Infinity;
     return nextCount !== displayedCount;
+  }
+  #toPills() {
+    const pills = [];
+    const renderingKinds = [];
+    for (const { kind, value } of this.#stateManager.nonDefaultStates()) {
+      if (DevToolsState.State.isInStateKindGroup(kind, DevToolsState.State.RenderingStateKind)) {
+        renderingKinds.push(kind);
+      } else {
+        pills.push(this.#toPill(kind, value));
+      }
+    }
+    if (renderingKinds.length > 0) {
+      pills.push(this.#toRenderingPill(renderingKinds));
+    }
+    return pills;
+  }
+  #toPill(kind, value) {
+    const config = PILL_CONFIGS[kind];
+    return {
+      id: kind,
+      title: config.title(value),
+      resetTitle: config.resetTitle(),
+      onReveal: () => void this.#stateManager.reveal(kind),
+      onReset: () => this.#stateManager.reset(kind),
+      menuItems: config.menuItems?.(value, this.#stateManager) ?? []
+    };
+  }
+  #toRenderingPill(kinds) {
+    return {
+      id: "rendering",
+      title: i18nString9(UIStrings9.rendering, { PH1: kinds.length }),
+      resetTitle: i18nString9(UIStrings9.resetRendering),
+      onReveal: () => void this.#stateManager.reveal(kinds[0]),
+      onReset: () => {
+        for (const kind of kinds) {
+          this.#stateManager.reset(kind);
+        }
+      },
+      menuItems: kinds.map((kind) => ({
+        title: RENDERING_MENU_ITEM_TITLES[kind](),
+        jslogContext: kind,
+        onSelect: () => void this.#stateManager.reveal(kind)
+      }))
+    };
   }
 };
 export {

@@ -1,11 +1,22 @@
 import '../../ui/legacy/legacy.js';
 import '../../ui/kit/kit.js';
 import * as Common from '../../core/common/common.js';
+import * as Buttons from '../../ui/components/buttons/buttons.js';
 import * as UI from '../../ui/legacy/legacy.js';
+import { type LitTemplate } from '../../ui/lit/lit.js';
 import { type DataDisplayDelegate, ProfileHeader, type ProfileType } from './ProfileHeader.js';
 import { ProfileLauncherView } from './ProfileLauncherView.js';
 import { ProfileSidebarTreeElement } from './ProfileSidebarTreeElement.js';
 import type { ProfileTypeRegistry } from './ProfileTypeRegistry.js';
+export interface RecordButtonState {
+    jslogContext: string;
+    iconName: string;
+    toggledIconName: string;
+    toggleType: Buttons.Button.ToggleType;
+    title: string;
+    enabled: boolean;
+    toggled: boolean;
+}
 export interface SidebarProfileGroup {
     title: string;
     elements: readonly ProfileSidebarTreeElement[];
@@ -16,12 +27,23 @@ export interface SidebarSection {
     title: string;
     entries: readonly SidebarSectionEntry[];
 }
-export declare class ProfilesPanel extends UI.Panel.PanelWithSidebar implements DataDisplayDelegate {
+export interface ViewInput {
+    panelName: string;
+    recordButton: RecordButtonState;
+    onToggleRecord: () => void;
+    launcherSelected: boolean;
+    onSelectLauncher: () => void;
+    sidebarSections: readonly SidebarSection[];
+    selectedSidebarElement: ProfileSidebarTreeElement | null;
+    profileViewToolbarItems: LitTemplate;
+    profileViewToolbarHidden: boolean;
+    visibleView: UI.Widget.Widget | null;
+}
+export type View = (input: ViewInput, output: undefined, target: HTMLElement) => void;
+export declare const DEFAULT_VIEW: View;
+export declare class ProfilesPanel extends UI.Panel.Panel implements DataDisplayDelegate {
     #private;
-    profileViews: HTMLDivElement;
-    readonly toolbarElement: HTMLDivElement;
     toggleRecordAction: UI.ActionRegistration.Action;
-    readonly profileViewToolbar: UI.Toolbar.Toolbar;
     profileGroups: Record<string, ProfileGroup>;
     launcherView: ProfileLauncherView;
     visibleView: UI.Widget.Widget | undefined;
@@ -33,7 +55,7 @@ export declare class ProfilesPanel extends UI.Panel.PanelWithSidebar implements 
     selectedProfileType?: ProfileType;
     static get registry(): ProfileTypeRegistry;
     static resetRegistryForTest(): void;
-    constructor(name: string, recordingActionId: string);
+    constructor(name: string, recordingActionId: string, view?: View);
     performUpdate(): void;
     get profileTypes(): ProfileType[];
     searchableView(): UI.SearchableView.SearchableView | null;

@@ -12,7 +12,6 @@ import { dispatchFocusEvent, dispatchFocusOutEvent, dispatchInputEvent, dispatch
 import { deinitializeGlobalVars, initializeGlobalVars, } from '../../../testing/EnvironmentHelpers.js';
 import { createFileSystemUISourceCode } from '../../../testing/UISourceCodeHelpers.js';
 import { recordedMetricsContain, resetRecordedMetrics, setupUserMetricHooks, } from '../../../testing/UserMetricsHelpers.js';
-import * as RenderCoordinator from '../../../ui/components/render_coordinator/render_coordinator.js';
 import * as SourcesComponents from './components.js';
 const { urlString } = Platform.DevToolsPath;
 describe('HeadersView', () => {
@@ -28,7 +27,7 @@ describe('HeadersView', () => {
         commitWorkingCopySpy.resetHistory();
         resetRecordedMetrics();
     });
-    async function renderEditor() {
+    function renderEditor() {
         const editor = new SourcesComponents.HeadersView.HeadersViewComponent();
         editor.data = {
             headerOverrides: [
@@ -64,7 +63,6 @@ describe('HeadersView', () => {
         };
         renderElementIntoDOM(editor);
         assert.isNotNull(editor.shadowRoot);
-        await RenderCoordinator.done();
         return editor;
     }
     async function renderEditorWithinWrapper() {
@@ -101,27 +99,23 @@ describe('HeadersView', () => {
         const editorWrapper = new SourcesComponents.HeadersView.HeadersView(uiSourceCode);
         renderElementIntoDOM(editorWrapper);
         await uiSourceCode.requestContentData();
-        await RenderCoordinator.done();
         const editor = editorWrapper.getComponent();
         assert.isNotNull(editor.shadowRoot);
-        await RenderCoordinator.done();
         workspace.removeProject(project);
         return editor;
     }
-    async function changeEditable(editable, value) {
+    function changeEditable(editable, value) {
         dispatchFocusEvent(editable, { bubbles: true });
         editable.innerText = value;
         dispatchInputEvent(editable, { inputType: 'insertText', data: value, bubbles: true, composed: true });
         dispatchFocusOutEvent(editable, { bubbles: true });
-        await RenderCoordinator.done();
         assert.isTrue(recordedMetricsContain("DevTools.ActionTaken" /* Host.InspectorFrontendHostAPI.EnumeratedHistogram.ActionTaken */, Host.UserMetrics.Action.HeaderOverrideHeadersFileEdited));
     }
-    async function pressButton(shadowRoot, rowIndex, selector) {
+    function pressButton(shadowRoot, rowIndex, selector) {
         const rowElements = shadowRoot.querySelectorAll('.row');
         const button = rowElements[rowIndex].querySelector(selector);
         assert.instanceOf(button, HTMLElement);
         button.click();
-        await RenderCoordinator.done();
     }
     function getRowContent(shadowRoot) {
         const rows = Array.from(shadowRoot.querySelectorAll('.row'));
@@ -153,7 +147,7 @@ describe('HeadersView', () => {
         const range = selection.getRangeAt(0);
         return (range.endOffset - range.startOffset === textContent.length);
     }
-    it('shows an error message when parsingError is true', async () => {
+    it('shows an error message when parsingError is true', () => {
         const editor = new SourcesComponents.HeadersView.HeadersViewComponent();
         editor.data = {
             headerOverrides: [],
@@ -164,12 +158,11 @@ describe('HeadersView', () => {
         };
         renderElementIntoDOM(editor);
         assert.isNotNull(editor.shadowRoot);
-        await RenderCoordinator.done();
         const errorHeader = editor.shadowRoot.querySelector('.error-header');
         assert.strictEqual(errorHeader?.textContent, 'Error when parsing \'.headers\'');
     });
-    it('displays data and allows editing', async () => {
-        const editor = await renderEditor();
+    it('displays data and allows editing', () => {
+        const editor = renderEditor();
         assert.isNotNull(editor.shadowRoot);
         let rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
@@ -186,10 +179,10 @@ describe('HeadersView', () => {
         assert.instanceOf(learnMoreLink, HTMLElement);
         assert.strictEqual(learnMoreLink.title, 'https://goo.gle/devtools-override');
         const editables = editor.shadowRoot.querySelectorAll('.editable');
-        await changeEditable(editables[0], 'index.html');
-        await changeEditable(editables[1], 'content-type');
-        await changeEditable(editables[4], 'example.com');
-        await changeEditable(editables[7], 'is image');
+        changeEditable(editables[0], 'index.html');
+        changeEditable(editables[1], 'content-type');
+        changeEditable(editables[4], 'example.com');
+        changeEditable(editables[7], 'is image');
         rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
             'Apply to:index.html',
@@ -200,8 +193,8 @@ describe('HeadersView', () => {
         ]);
         sinon.assert.callCount(commitWorkingCopySpy, 4);
     });
-    it('resets edited value to previous state on Escape key', async () => {
-        const editor = await renderEditor();
+    it('resets edited value to previous state on Escape key', () => {
+        const editor = renderEditor();
         assert.isNotNull(editor.shadowRoot);
         assert.deepEqual(getSingleRowContent(editor.shadowRoot, 1), 'server:DevTools Unit Test Server');
         const editables = editor.shadowRoot.querySelectorAll('.editable');
@@ -214,7 +207,6 @@ describe('HeadersView', () => {
             key: 'Escape',
             bubbles: true,
         });
-        await RenderCoordinator.done();
         assert.deepEqual(getSingleRowContent(editor.shadowRoot, 1), 'server:DevTools Unit Test Server');
         const headerName = editables[1];
         headerName.focus();
@@ -224,11 +216,10 @@ describe('HeadersView', () => {
             key: 'Escape',
             bubbles: true,
         });
-        await RenderCoordinator.done();
         assert.deepEqual(getSingleRowContent(editor.shadowRoot, 1), 'server:DevTools Unit Test Server');
     });
-    it('selects the whole content when clicking on an editable field', async () => {
-        const editor = await renderEditor();
+    it('selects the whole content when clicking on an editable field', () => {
+        const editor = renderEditor();
         assert.isNotNull(editor.shadowRoot);
         const editables = editor.shadowRoot.querySelectorAll('.editable');
         let element = editables[0];
@@ -241,8 +232,8 @@ describe('HeadersView', () => {
         element.focus();
         assert.isTrue(isWholeElementContentSelected(element));
     });
-    it('un-selects the content when an editable field loses focus', async () => {
-        const editor = await renderEditor();
+    it('un-selects the content when an editable field loses focus', () => {
+        const editor = renderEditor();
         assert.isNotNull(editor.shadowRoot);
         const editables = editor.shadowRoot.querySelectorAll('.editable');
         const element = editables[0];
@@ -251,8 +242,8 @@ describe('HeadersView', () => {
         element.blur();
         assert.isFalse(element.hasSelection());
     });
-    it('handles pressing \'Enter\' key by removing focus and moving it to the next field if possible', async () => {
-        const editor = await renderEditor();
+    it('handles pressing \'Enter\' key by removing focus and moving it to the next field if possible', () => {
+        const editor = renderEditor();
         assert.isNotNull(editor.shadowRoot);
         const editables = editor.shadowRoot.querySelectorAll('.editable');
         assert.lengthOf(editables, 8);
@@ -271,8 +262,8 @@ describe('HeadersView', () => {
             assert.isFalse(editable.hasSelection());
         }
     });
-    it('sets empty \'ApplyTo\' to \'*\'', async () => {
-        const editor = await renderEditor();
+    it('sets empty \'ApplyTo\' to \'*\'', () => {
+        const editor = renderEditor();
         assert.isNotNull(editor.shadowRoot);
         const editables = editor.shadowRoot.querySelectorAll('.editable');
         assert.lengthOf(editables, 8);
@@ -304,7 +295,6 @@ describe('HeadersView', () => {
         dispatchInputEvent(headerName, { inputType: 'deleteContentBackward', data: null, bubbles: true });
         assert.strictEqual(headerName.innerHTML, '');
         dispatchFocusOutEvent(headerName, { bubbles: true });
-        await RenderCoordinator.done();
         rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
             'Apply to:*',
@@ -317,7 +307,6 @@ describe('HeadersView', () => {
     });
     it('allows adding headers', async () => {
         const editor = await renderEditorWithinWrapper();
-        await RenderCoordinator.done();
         assert.isNotNull(editor.shadowRoot);
         let rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
@@ -327,7 +316,7 @@ describe('HeadersView', () => {
             'Apply to:*.jpg',
             'jpg-header:only for jpg files',
         ]);
-        await pressButton(editor.shadowRoot, 1, '.add-header');
+        pressButton(editor.shadowRoot, 1, '.add-header');
         rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
             'Apply to:*',
@@ -339,8 +328,8 @@ describe('HeadersView', () => {
         ]);
         assert.isTrue(recordedMetricsContain("DevTools.ActionTaken" /* Host.InspectorFrontendHostAPI.EnumeratedHistogram.ActionTaken */, Host.UserMetrics.Action.HeaderOverrideHeadersFileEdited));
         const editables = editor.shadowRoot.querySelectorAll('.editable');
-        await changeEditable(editables[3], 'cache-control');
-        await changeEditable(editables[4], 'max-age=1000');
+        changeEditable(editables[3], 'cache-control');
+        changeEditable(editables[4], 'max-age=1000');
         rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
             'Apply to:*',
@@ -353,7 +342,6 @@ describe('HeadersView', () => {
     });
     it('allows adding "ApplyTo"-blocks', async () => {
         const editor = await renderEditorWithinWrapper();
-        await RenderCoordinator.done();
         assert.isNotNull(editor.shadowRoot);
         let rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
@@ -366,7 +354,6 @@ describe('HeadersView', () => {
         const button = editor.shadowRoot.querySelector('.add-block');
         assert.instanceOf(button, HTMLElement);
         button.click();
-        await RenderCoordinator.done();
         rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
             'Apply to:*',
@@ -379,9 +366,9 @@ describe('HeadersView', () => {
         ]);
         assert.isTrue(recordedMetricsContain("DevTools.ActionTaken" /* Host.InspectorFrontendHostAPI.EnumeratedHistogram.ActionTaken */, Host.UserMetrics.Action.HeaderOverrideHeadersFileEdited));
         const editables = editor.shadowRoot.querySelectorAll('.editable');
-        await changeEditable(editables[8], 'articles/*');
-        await changeEditable(editables[9], 'cache-control');
-        await changeEditable(editables[10], 'max-age=1000');
+        changeEditable(editables[8], 'articles/*');
+        changeEditable(editables[9], 'cache-control');
+        changeEditable(editables[10], 'max-age=1000');
         rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
             'Apply to:*',
@@ -395,7 +382,6 @@ describe('HeadersView', () => {
     });
     it('allows removing headers', async () => {
         const editor = await renderEditorWithinWrapper();
-        await RenderCoordinator.done();
         assert.isNotNull(editor.shadowRoot);
         let rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
@@ -405,7 +391,7 @@ describe('HeadersView', () => {
             'Apply to:*.jpg',
             'jpg-header:only for jpg files',
         ]);
-        await pressButton(editor.shadowRoot, 1, '.remove-header');
+        pressButton(editor.shadowRoot, 1, '.remove-header');
         rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
             'Apply to:*',
@@ -414,9 +400,9 @@ describe('HeadersView', () => {
             'jpg-header:only for jpg files',
         ]);
         assert.isTrue(recordedMetricsContain("DevTools.ActionTaken" /* Host.InspectorFrontendHostAPI.EnumeratedHistogram.ActionTaken */, Host.UserMetrics.Action.HeaderOverrideHeadersFileEdited));
-        let hiddenDeleteElements = await editor.shadowRoot.querySelectorAll('.row.padded > .remove-header[hidden]');
+        let hiddenDeleteElements = editor.shadowRoot.querySelectorAll('.row.padded > .remove-header[hidden]');
         assert.lengthOf(hiddenDeleteElements, 0, 'remove-header button is visible');
-        await pressButton(editor.shadowRoot, 1, '.remove-header');
+        pressButton(editor.shadowRoot, 1, '.remove-header');
         rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
             'Apply to:*',
@@ -424,12 +410,11 @@ describe('HeadersView', () => {
             'Apply to:*.jpg',
             'jpg-header:only for jpg files',
         ]);
-        hiddenDeleteElements = await editor.shadowRoot.querySelectorAll('.row.padded > .remove-header[hidden]');
+        hiddenDeleteElements = editor.shadowRoot.querySelectorAll('.row.padded > .remove-header[hidden]');
         assert.lengthOf(hiddenDeleteElements, 1, 'remove-header button is hidden');
     });
     it('allows removing "ApplyTo"-blocks', async () => {
         const editor = await renderEditorWithinWrapper();
-        await RenderCoordinator.done();
         assert.isNotNull(editor.shadowRoot);
         let rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
@@ -439,7 +424,7 @@ describe('HeadersView', () => {
             'Apply to:*.jpg',
             'jpg-header:only for jpg files',
         ]);
-        await pressButton(editor.shadowRoot, 0, '.remove-block');
+        pressButton(editor.shadowRoot, 0, '.remove-block');
         rows = getRowContent(editor.shadowRoot);
         assert.deepEqual(rows, [
             'Apply to:*.jpg',
@@ -447,8 +432,8 @@ describe('HeadersView', () => {
         ]);
         assert.isTrue(recordedMetricsContain("DevTools.ActionTaken" /* Host.InspectorFrontendHostAPI.EnumeratedHistogram.ActionTaken */, Host.UserMetrics.Action.HeaderOverrideHeadersFileEdited));
     });
-    it('removes formatting for pasted content', async () => {
-        const editor = await renderEditor();
+    it('removes formatting for pasted content', () => {
+        const editor = renderEditor();
         assert.isNotNull(editor.shadowRoot);
         const editables = editor.shadowRoot.querySelectorAll('.editable');
         assert.lengthOf(editables, 8);
@@ -459,12 +444,11 @@ describe('HeadersView', () => {
         dt.setData('text/plain', 'foo\nbar');
         dt.setData('text/html', 'This is <b>bold</b>');
         dispatchPasteEvent(headerValue, { clipboardData: dt, bubbles: true });
-        await RenderCoordinator.done();
         assert.deepEqual(getSingleRowContent(editor.shadowRoot, 2), 'access-control-allow-origin:foo bar');
         assert.isTrue(recordedMetricsContain("DevTools.ActionTaken" /* Host.InspectorFrontendHostAPI.EnumeratedHistogram.ActionTaken */, Host.UserMetrics.Action.HeaderOverrideHeadersFileEdited));
     });
-    it('shows context menu', async () => {
-        const editor = await renderEditor();
+    it('shows context menu', () => {
+        const editor = renderEditor();
         assert.isNotNull(editor.shadowRoot);
         const contextMenu = getContextMenuForElement(editor);
         assert.exists(contextMenu);

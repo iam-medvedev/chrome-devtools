@@ -5,7 +5,7 @@ import { assert } from 'chai';
 import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as HeapSnapshotModel from '../../models/heap_snapshot/heap_snapshot.js';
-import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as Profiler from './profiler.js';
 const { DEFAULT_VIEW } = Profiler.HeapSnapshotGridNodes;
@@ -14,8 +14,28 @@ function createSnapshot(totalSize) {
     snapshot.staticData = new HeapSnapshotModel.HeapSnapshotModel.StaticData(10, 0, totalSize, 100);
     return snapshot;
 }
-function createDataDisplayDelegate() {
-    return { showProfile: () => null, showObject: () => { }, linkifyObject: () => Promise.resolve(null) };
+function createDataDisplayDelegate(createLink = () => null) {
+    return {
+        showProfile: () => null,
+        showObject: () => { },
+        linkifyObject: () => Promise.resolve(createLink()),
+    };
+}
+function objectCellInput(overrides) {
+    return {
+        type: 'object',
+        value: 'Foo',
+        valueStyle: 'object',
+        snapshotNodeId: 42,
+        prefix: null,
+        isCycledWithAncestor: false,
+        isUnreachable: false,
+        reachableFromWindow: false,
+        detachedFromDOMTree: false,
+        sourceLink: Promise.resolve(null),
+        indent: 0,
+        ...overrides,
+    };
 }
 describe('HeapSnapshotGridNodes', () => {
     setupLocaleHooks();
@@ -55,6 +75,41 @@ describe('HeapSnapshotGridNodes', () => {
             assert.deepEqual([...target.classList], ['numeric-column']);
             assert.strictEqual(target.textContent, '');
             assert.strictEqual(target.childElementCount, 0);
+        });
+        it('renders an object cell with a prefix and tags', () => {
+            const target = renderSingleCell(objectCellInput({
+                value: '"text"',
+                prefix: { name: 'foo', nameClass: 'object-value-null', separator: '::' },
+                reachableFromWindow: true,
+                detachedFromDOMTree: true,
+            }));
+            assert.strictEqual(target.textContent, 'foo::"text"@42');
+            const tags = [...target.querySelectorAll('devtools-icon')];
+            assert.deepEqual(tags.map(tag => tag.getAttribute('title')), ['User object reachable from window', 'Detached from DOM tree']);
+        });
+        it('renders an object cell without a prefix or tags', () => {
+            const target = renderSingleCell(objectCellInput({}));
+            assert.isNull(target.querySelector('devtools-icon'));
+            assert.strictEqual(target.textContent, 'Foo@42');
+        });
+        it('shows an empty source link container until the source link resolves', async () => {
+            const link = document.createElement('button');
+            link.textContent = 'script.js:10';
+            const { promise, resolve } = Promise.withResolvers();
+            const target = renderSingleCell(objectCellInput({ sourceLink: promise }));
+            const pendingContainer = target.querySelector('.heap-object-source-link');
+            assert.exists(pendingContainer);
+            assert.strictEqual(pendingContainer.childElementCount, 0);
+            resolve(link);
+            await raf();
+            const container = target.querySelector('.heap-object-source-link');
+            assert.exists(container);
+            assert.strictEqual(container.firstElementChild, link);
+        });
+        it('removes the source link container if there is no source link', async () => {
+            const target = renderSingleCell(objectCellInput({ sourceLink: Promise.resolve(null) }));
+            await raf();
+            assert.isNull(target.querySelector('.heap-object-source-link'));
         });
         it('renders a text cell with an objects count', () => {
             const target = renderSingleCell({
@@ -179,6 +234,50 @@ describe('HeapSnapshotGridNodes', () => {
             const cell = row.cells[objectIndex];
             assert.isFalse(cell.classList.contains('numeric-column'));
             assert.strictEqual(cell.textContent, 'Bar');
+        });
+    });
+    describe('HeapSnapshotRetainingObjectNode', () => {
+        function createNode(link, distance) {
+            const dataGrid = new Profiler.HeapSnapshotDataGrids.HeapSnapshotContainmentDataGrid(null, createDataDisplayDelegate(() => link), 'Retainers');
+            const snapshot = createSnapshot(2048);
+            const provider = sinon.createStubInstance(HeapSnapshotModel.HeapSnapshotProxy.HeapSnapshotProviderProxy);
+            provider.isEmpty.resolves(true);
+            snapshot.createRetainingEdgesProvider.returns(provider);
+            dataGrid.snapshot = snapshot;
+            const node = new HeapSnapshotModel.HeapSnapshotModel.Node(42, 'Foo', distance, 7, 1024, 512, 'object');
+            const edge = new HeapSnapshotModel.HeapSnapshotModel.Edge('foo', node, 'property', 3);
+            const gridNode = new Profiler.HeapSnapshotGridNodes.HeapSnapshotRetainingObjectNode(dataGrid, snapshot, edge, null);
+            dataGrid.rootNode().appendChild(gridNode);
+            return gridNode;
+        }
+        it('renders the retaining edge and the source link', async () => {
+            const link = document.createElement('button');
+            const node = createNode(link, 2);
+            const row = node.element();
+            renderElementIntoDOM(row);
+            const cell = row.cells[0];
+            await raf();
+            const div = cell.querySelector('div.source-code');
+            assert.exists(div);
+            assert.isFalse(div.classList.contains('unreachable-ancestor-node'));
+            assert.strictEqual(div.querySelector('.property-name.name')?.textContent, 'foo');
+            assert.strictEqual(div.querySelector('.grayed')?.textContent, 'in');
+            assert.strictEqual(div.querySelector('.object-value-id')?.textContent, '@42');
+            assert.strictEqual(cell.querySelector('.heap-object-source-link')?.firstElementChild, link);
+            assert.strictEqual(node.linkElement, link);
+            assert.strictEqual(link.getAttribute('tabindex'), '0');
+        });
+        it('marks unreachable retainers', async () => {
+            const node = createNode(null, HeapSnapshotModel.HeapSnapshotModel.baseUnreachableDistance);
+            const row = node.element();
+            renderElementIntoDOM(row);
+            const cell = row.cells[0];
+            await raf();
+            const div = cell.querySelector('div.source-code');
+            assert.exists(div);
+            assert.isTrue(div.classList.contains('unreachable-ancestor-node'));
+            assert.isNull(cell.querySelector('.heap-object-source-link'));
+            assert.isUndefined(node.linkElement);
         });
     });
 });

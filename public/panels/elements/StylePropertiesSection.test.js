@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, beforeEach, describe, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
@@ -10,10 +10,11 @@ import * as TextUtils from '../../core/text_utils/text_utils.js';
 import * as Bindings from '../../models/bindings/bindings.js';
 import * as ChangeTracker from '../../models/change_tracker/change_tracker.js';
 import * as ComputedStyle from '../../models/computed_style/computed_style.js';
-import * as Workspace from '../../models/workspace/workspace.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { getMatchedStylesWithBlankRule, getMatchedStylesWithStylesheet } from '../../testing/StyleHelpers.js';
 import * as Components from '../../ui/legacy/components/utils/utils.js';
@@ -21,23 +22,16 @@ import * as UI from '../../ui/legacy/legacy.js';
 import { render } from '../../ui/lit/lit.js';
 import * as ElementsComponents from './components/components.js';
 import * as Elements from './elements.js';
-describeWithEnvironment('StylesPropertySection', () => {
+describe('StylesPropertySection', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
     let computedStyleModel;
     let connection;
     beforeEach(() => {
         connection = new MockCDPConnection();
-        SDK.PageResourceLoader.PageResourceLoader.instance({ forceNew: true, loadOverride: null, maxConcurrentLoads: 1 });
-        const workspace = Workspace.Workspace.WorkspaceImpl.instance({ forceNew: true });
-        const resourceMapping = new Bindings.ResourceMapping.ResourceMapping(SDK.TargetManager.TargetManager.instance(), workspace);
-        Workspace.IgnoreListManager.IgnoreListManager.instance({ forceNew: true });
-        Bindings.CSSWorkspaceBinding.CSSWorkspaceBinding.instance({ forceNew: true, resourceMapping, targetManager: SDK.TargetManager.TargetManager.instance() });
+        void env.universe.ignoreListManager;
+        void env.universe.cssWorkspaceBinding;
         computedStyleModel = new ComputedStyle.ComputedStyleModel.ComputedStyleModel();
-    });
-    afterEach(() => {
-        Bindings.CSSWorkspaceBinding.CSSWorkspaceBinding.removeInstance();
-        Workspace.IgnoreListManager.IgnoreListManager.removeInstance();
-        Workspace.Workspace.WorkspaceImpl.removeInstance();
-        SDK.PageResourceLoader.PageResourceLoader.removeInstance();
     });
     function createChangeTrackingSetup(cssModel) {
         const changeTracker = sinon.createStubInstance(ChangeTracker.ChangeTracker.ChangeTracker);
@@ -551,7 +545,8 @@ describeWithEnvironment('StylesPropertySection', () => {
             section.startEditingSelector();
             commitHandler(selectorElement, '#inspected, a, hr', 'foo, #inspected, .bar, #inspected', undefined, 'forward');
             await selectorCommitted;
-            simpleSelectors = selectorElement.querySelectorAll('.simple-selector');
+            // The section renders a new selector element when editing ends.
+            simpleSelectors = section.element.querySelectorAll('.selector .simple-selector');
             assert.lengthOf(simpleSelectors, 3);
             assert.strictEqual(simpleSelectors[0].textContent, '#inspected');
             assert.isTrue(simpleSelectors[0].classList.contains('selector-matches'));
@@ -886,11 +881,11 @@ describeWithEnvironment('StylesPropertySection', () => {
         const section = new Elements.StylePropertiesSection.StylePropertiesSection(new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel), matchedStyles, matchedStyles.nodeStyles()[0], 0, null, null, null);
         assert.strictEqual(section.propertiesTreeOutline.rootElement().childCount(), 50);
         const showAllButton = section.element.querySelector('.styles-show-all');
-        assert.isFalse(showAllButton.classList.contains('hidden'));
+        assert.isFalse(showAllButton.hidden);
         assert.include(showAllButton.textContent ?? '', '55');
         showAllButton.click();
         assert.strictEqual(section.propertiesTreeOutline.rootElement().childCount(), 105);
-        assert.isTrue(showAllButton.classList.contains('hidden'));
+        assert.isTrue(showAllButton.hidden);
     });
     it('supports editing selector text via setSelectorText and undoing via DOMModelUndoStack', async () => {
         const cssModel = createTarget({ connection }).model(SDK.CSSModel.CSSModel);
@@ -1740,7 +1735,7 @@ describeWithEnvironment('StylesPropertySection', () => {
                 };
             });
             connection.setHandler('CSS.setKeyframeKey', setKeyframeKeyStub);
-            SDK.DOMModel.DOMModelUndoStack.instance({ forceNew: true });
+            SDK.DOMModel.DOMModelUndoStack.instance();
             const keyframesRule = matchedStyles.keyframes()[0];
             assert.exists(keyframesRule);
             const stylesSidebarPane = new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel, changeTracker);
@@ -1757,18 +1752,22 @@ describeWithEnvironment('StylesPropertySection', () => {
                 commitHandler = config.commitHandler;
                 return { cancel: () => { }, commit: () => { } };
             });
-            const selectorElement = section.element.querySelector('.keyframe-key');
-            assert.instanceOf(selectorElement, HTMLElement);
+            // The section renders a new key element when editing ends.
+            function selectorElement() {
+                const element = section.element.querySelector('.keyframe-key');
+                assert.instanceOf(element, HTMLElement);
+                return element;
+            }
             const selectorCommittedStub = stubSelectorCommitted(section);
             // Starts editing the key in the section header and commits `newText` like the in-place editor does on Enter.
             async function editKey(newText) {
-                assert.instanceOf(selectorElement, HTMLElement);
+                const editedElement = selectorElement();
                 section.startEditingSelector();
                 assert.exists(commitHandler);
-                const oldText = selectorElement.textContent ?? '';
-                selectorElement.textContent = newText;
+                const oldText = editedElement.textContent ?? '';
+                editedElement.textContent = newText;
                 const selectorCommitted = expectCall(selectorCommittedStub, { callCount: selectorCommittedStub.callCount + 1 });
-                commitHandler(selectorElement, newText, oldText, undefined, '');
+                commitHandler(editedElement, newText, oldText, undefined, '');
                 await selectorCommitted;
             }
             return {
@@ -1785,14 +1784,14 @@ describeWithEnvironment('StylesPropertySection', () => {
         }
         it('commits a new keyframe key through CSS.setKeyframeKey and renders it in the header', async () => {
             const { section, selectorElement, editKey, setKeyframeKeyStub, markUndoableStateStub, refreshUpdateSpy, changeTracker, } = await createKeyframeSection();
-            assert.strictEqual(selectorElement.textContent, '0%');
+            assert.strictEqual(selectorElement().textContent, '0%');
             await editKey('1%');
             sinon.assert.calledOnce(setKeyframeKeyStub);
             assert.deepEqual(setKeyframeKeyStub.firstCall.args[0], { styleSheetId, range: keyRange, keyText: '1%' });
             sinon.assert.calledOnce(markUndoableStateStub);
             sinon.assert.calledOnceWithExactly(refreshUpdateSpy, section);
             assert.strictEqual(section.headerText(), '1%');
-            assert.strictEqual(selectorElement.textContent, '1%');
+            assert.strictEqual(selectorElement().textContent, '1%');
             sinon.assert.calledOnceWithExactly(changeTracker.trackChange, 'Changed keyframe key from "0%" to "1%"', sinon.match.object);
         });
         it('supports undo and redo of a keyframe key edit', async () => {
@@ -1818,7 +1817,7 @@ describeWithEnvironment('StylesPropertySection', () => {
             sinon.assert.notCalled(refreshUpdateSpy);
             sinon.assert.notCalled(changeTracker.trackChange);
             assert.strictEqual(section.headerText(), '1%');
-            assert.strictEqual(selectorElement.textContent, '1%');
+            assert.strictEqual(selectorElement().textContent, '1%');
         });
     });
     it('matches untruncated stylesheet filename in updateFilter when Linkifier truncates link text', async () => {
@@ -2310,6 +2309,63 @@ describeWithEnvironment('StylesPropertySection', () => {
             await UI.Widget.Widget.allUpdatesComplete;
             await assertScreenshot('elements/function_rule_section_nested.png');
         });
+    });
+    it('opens specificity tooltip on hover after re-rendering selectors on a connected section', async () => {
+        const clock = sinon.useFakeTimers();
+        const cssModel = createTarget({ connection }).model(SDK.CSSModel.CSSModel);
+        assert.exists(cssModel);
+        const origin = "regular" /* Protocol.CSS.StyleSheetOrigin.Regular */;
+        const styleSheetId = '0';
+        const range = { startLine: 0, startColumn: 0, endLine: 0, endColumn: 6 };
+        const matchedStyles = await getMatchedStylesWithStylesheet({
+            cssModel,
+            origin,
+            styleSheetId,
+            ...range,
+            matchedPayload: [{
+                    rule: {
+                        selectorList: {
+                            selectors: [{ text: '.child', specificity: { a: 0, b: 1, c: 0 } }],
+                            text: '.child',
+                        },
+                        origin,
+                        styleSheetId,
+                        style: { styleSheetId, cssProperties: [{ name: 'color', value: 'red', range }], shorthandEntries: [], range },
+                    },
+                    matchingSelectors: [0],
+                }],
+            connection,
+        });
+        const section = new Elements.StylePropertiesSection.StylePropertiesSection(new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel), matchedStyles, matchedStyles.nodeStyles()[0], 0, null, null, null);
+        renderElementIntoDOM(section.element);
+        let selectorSpan = section.element.querySelector('.selector .simple-selector');
+        let tooltip = section.element.querySelector('devtools-tooltip');
+        assert.exists(selectorSpan);
+        assert.exists(tooltip);
+        selectorSpan.dispatchEvent(new MouseEvent('mouseenter'));
+        clock.tick(tooltip.hoverDelay);
+        assert.isTrue(tooltip.open, 'Expected specificity tooltip to open on initial selector hover');
+        selectorSpan.dispatchEvent(new MouseEvent('mouseleave'));
+        assert.isFalse(tooltip.open);
+        section.markSelectorMatches();
+        selectorSpan = section.element.querySelector('.selector .simple-selector');
+        tooltip = section.element.querySelector('devtools-tooltip');
+        assert.exists(selectorSpan);
+        assert.exists(tooltip);
+        selectorSpan.dispatchEvent(new MouseEvent('mouseenter'));
+        clock.tick(tooltip.hoverDelay);
+        assert.isTrue(tooltip.open, 'Expected specificity tooltip to open on selector hover after markSelectorMatches');
+        selectorSpan.dispatchEvent(new MouseEvent('mouseleave'));
+        section.startEditingSelector();
+        section.editingSelectorCancelled();
+        selectorSpan = section.element.querySelector('.selector .simple-selector');
+        tooltip = section.element.querySelector('devtools-tooltip');
+        assert.exists(selectorSpan);
+        assert.exists(tooltip);
+        assert.strictEqual(tooltip.anchor, selectorSpan, 'Expected specificity tooltip to re-attach to selector span after editing');
+        selectorSpan.dispatchEvent(new MouseEvent('mouseenter'));
+        clock.tick(tooltip.hoverDelay);
+        assert.isTrue(tooltip.open, 'Expected specificity tooltip to open on selector hover after editing');
     });
 });
 //# sourceMappingURL=StylePropertiesSection.test.js.map

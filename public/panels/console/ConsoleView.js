@@ -64,7 +64,6 @@ import { ConsoleSidebar } from './ConsoleSidebar.js';
 import consoleViewStyles from './consoleView.css.js';
 import { ConsoleCommand, ConsoleCommandResult, ConsoleGroupViewMessage, ConsoleTableMessageView, ConsoleViewMessage, getMessageForElement, } from './ConsoleViewMessage.js';
 import { ConsoleViewport } from './ConsoleViewport.js';
-import symbolizedErrorWidgetStyles from './symbolizedErrorWidget.css.js';
 const UIStrings = {
     /**
      * @description Label for button which links to Issues tab, specifying how many issues there are.
@@ -211,7 +210,7 @@ const UIStrings = {
     /**
      * @description Placeholder hint text inside the filter input box in the Console view.
      */
-    egEventdCdnUrlacom: 'e.g. `/event\d/ -cdn url:a.com`',
+    egEventdCdnUrlacom: 'e.g. `/event\\d/ -cdn url:a.com`',
     /**
      * @description Label for the verbose log level option in the filter dropdown in the Console view.
      */
@@ -581,10 +580,7 @@ export class ConsoleView extends UI.Widget.VBox {
         this.#toolbarView = toolbarView;
         this.#viewportFooterView = viewportFooterView;
         this.setMinimumSize(0, 35);
-        // We register the SymbolizedErrorWidget styles here because many web and e2e
-        // tests use `deepTextContent`, which would also include <style> tags if they
-        // were injected directly into the widget's shadow DOM.
-        this.registerRequiredCSS(consoleViewStyles, symbolizedErrorWidgetStyles, objectValueStyles, CodeHighlighter.codeHighlighterStyles);
+        this.registerRequiredCSS(consoleViewStyles, objectValueStyles, CodeHighlighter.codeHighlighterStyles);
         this.#searchableView = new UI.SearchableView.SearchableView(this, null);
         this.#searchableView.element.classList.add('console-searchable-view');
         this.#searchableView.setPlaceholder(i18nString(UIStrings.findStringInLogs));
@@ -1060,9 +1056,9 @@ export class ConsoleView extends UI.Widget.VBox {
         this.addConsoleMessage(consoleMessage);
     }
     consoleTimestampsSettingChanged() {
-        this.updateMessageList();
         this.consoleMessages.forEach(viewMessage => viewMessage.updateTimestamp());
         this.groupableMessageTitle.forEach(viewMessage => viewMessage.updateTimestamp());
+        this.updateMessageList();
     }
     executionContextChanged() {
         this.#footerOutput.clearPromptAutocomplete?.();
@@ -1863,7 +1859,7 @@ export class ConsoleView extends UI.Widget.VBox {
             return;
         }
         let matchRange;
-        if (this.currentMatchRangeIndex >= 0) {
+        if (this.currentMatchRangeIndex >= 0 && this.currentMatchRangeIndex < this.regexMatchRanges.length) {
             matchRange = this.regexMatchRanges[this.currentMatchRangeIndex];
             const message = this.visibleViewMessages[matchRange.messageIndex];
             message.searchHighlightNode(matchRange.matchIndex)

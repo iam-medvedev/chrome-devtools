@@ -6,13 +6,11 @@ import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
-import * as SDK from '../../core/sdk/sdk.js';
-import * as Bindings from '../../models/bindings/bindings.js';
 import * as Persistence from '../../models/persistence/persistence.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import * as WorkspaceDiff from '../../models/workspace_diff/workspace_diff.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createContentProviderUISourceCode, createFileSystemUISourceCode } from '../../testing/UISourceCodeHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
@@ -26,18 +24,9 @@ const { urlString } = Platform.DevToolsPath;
 const ORIGINAL_CONTENT = 'const data={original:true}';
 const URL = urlString `file:///workspace/example.html`;
 function createWorkspace() {
-    return Workspace.Workspace.WorkspaceImpl.instance({ forceNew: true });
+    return Workspace.Workspace.WorkspaceImpl.instance();
 }
 function createWorkspaceDiff({ workspace }) {
-    const ignoreListManager = Workspace.IgnoreListManager.IgnoreListManager.instance({ forceNew: true });
-    Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance({
-        forceNew: true,
-        targetManager: SDK.TargetManager.TargetManager.instance(),
-        resourceMapping: new Bindings.ResourceMapping.ResourceMapping(SDK.TargetManager.TargetManager.instance(), workspace),
-        ignoreListManager,
-        workspace,
-    });
-    Persistence.NetworkPersistenceManager.NetworkPersistenceManager.instance({ forceNew: true, workspace });
     return new WorkspaceDiff.WorkspaceDiff.WorkspaceDiffImpl(workspace, Persistence.Persistence.PersistenceImpl.instance(), Persistence.NetworkPersistenceManager.NetworkPersistenceManager.instance(), Common.Settings.Settings.instance());
 }
 async function createCombinedDiffView({ workspaceDiff }) {
@@ -51,10 +40,14 @@ async function createCombinedDiffView({ workspaceDiff }) {
     await view.nextInput;
     return { widget, view };
 }
-describeWithEnvironment('CombinedDiffView', () => {
+describe('CombinedDiffView', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
     let workspaceDiff;
     let uiSourceCode;
     beforeEach(() => {
+        void env.universe.debuggerWorkspaceBinding;
+        void env.universe.networkPersistenceManager;
         const workspace = createWorkspace();
         workspaceDiff = createWorkspaceDiff({ workspace });
         ({ uiSourceCode } = createFileSystemUISourceCode({

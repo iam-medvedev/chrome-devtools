@@ -11,15 +11,13 @@ export interface Config {
     roles: RoleConfig[];
 }
 export declare class ARIAMetadata {
-    private readonly attributes;
-    private roleNames;
+    #private;
     constructor(config: Config | null);
-    private initialize;
     valuesForProperty(property: string): string[];
 }
 export declare function ariaMetadata(): ARIAMetadata;
 export declare class Attribute {
-    private readonly enum;
+    #private;
     constructor(config: AttributeConfig);
     getEnum(): string[];
 }

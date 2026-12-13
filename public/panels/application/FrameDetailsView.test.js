@@ -2,15 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
-import * as Bindings from '../../models/bindings/bindings.js';
-import * as Workspace from '../../models/workspace/workspace.js';
 import { assertScreenshot, raf, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { dispatchEvent } from '../../testing/MockConnection.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import * as Application from './application.js';
 const makeFrame = (target) => {
     const newFrame = {
@@ -72,7 +73,10 @@ const makeFrame = (target) => {
     };
     return newFrame;
 };
-describeWithEnvironment('FrameDetailsView', () => {
+describe('FrameDetailsView', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     beforeEach(() => {
         Root.Runtime.experiments.register({
             name: Root.ExperimentNames.ExperimentName.PROTOCOL_MONITOR,
@@ -81,16 +85,7 @@ describeWithEnvironment('FrameDetailsView', () => {
             isEnabled: false,
             requiresChromeRestart: false,
         });
-        const workspace = Workspace.Workspace.WorkspaceImpl.instance({ forceNew: true });
-        const targetManager = SDK.TargetManager.TargetManager.instance();
-        const ignoreListManager = Workspace.IgnoreListManager.IgnoreListManager.instance({ forceNew: true });
-        Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance({
-            forceNew: true,
-            resourceMapping: new Bindings.ResourceMapping.ResourceMapping(targetManager, workspace),
-            targetManager,
-            ignoreListManager,
-            workspace,
-        });
+        void env.universe.debuggerWorkspaceBinding;
     });
     it('renders with a title', async () => {
         const frame = makeFrame(createTarget());

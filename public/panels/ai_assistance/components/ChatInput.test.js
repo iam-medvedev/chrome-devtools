@@ -7,11 +7,15 @@ import sinon from 'sinon';
 import * as SDK from '../../../core/sdk/sdk.js';
 import * as AiAssistanceModel from '../../../models/ai_assistance/ai_assistance.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment, } from '../../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../../testing/ViewFunctionHelpers.js';
 import * as Snackbars from '../../../ui/components/snackbars/snackbars.js';
 import * as AiAssistance from '../ai_assistance.js';
-describeWithEnvironment('ChatInput', () => {
+describe('ChatInput', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     function createComponent() {
         const view = createViewFunctionStub(AiAssistance.ChatInput.ChatInput);
         const component = new AiAssistance.ChatInput.ChatInput(undefined, view);
@@ -127,6 +131,42 @@ describeWithEnvironment('ChatInput', () => {
             component.setInputValue('test');
             const submitEvent = new SubmitEvent('submit', { cancelable: true });
             view.input.onSubmit(submitEvent);
+            assert.isUndefined(view.input.imageInput);
+        });
+        it('preserves text and image input when onTextSubmit resolves to false', async () => {
+            const [view, component] = createComponent();
+            const mockTextArea = document.createElement('textarea');
+            view.input.textAreaRef.value = mockTextArea;
+            const file = new File(['dummy'], 'dummy.jpg', { type: 'image/jpeg' });
+            await triggerImageUpload(view, file);
+            component.setInputValue('Explain this image');
+            const submitDeferred = Promise.withResolvers();
+            component.onTextSubmit = () => submitDeferred.promise;
+            view.input.onSubmit(new SubmitEvent('submit', { cancelable: true }));
+            assert.strictEqual(mockTextArea.value, 'Explain this image');
+            assert.isDefined(view.input.imageInput);
+            submitDeferred.resolve(false);
+            await submitDeferred.promise;
+            assert.strictEqual(mockTextArea.value, 'Explain this image');
+            assert.isDefined(view.input.imageInput);
+        });
+        it('clears text and image input when onTextSubmit resolves to true', async () => {
+            const [view, component] = createComponent();
+            const mockTextArea = document.createElement('textarea');
+            view.input.textAreaRef.value = mockTextArea;
+            const file = new File(['dummy'], 'dummy.jpg', { type: 'image/jpeg' });
+            await triggerImageUpload(view, file);
+            component.setInputValue('Explain this image');
+            const submitDeferred = Promise.withResolvers();
+            component.onTextSubmit = () => submitDeferred.promise;
+            const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+            Object.defineProperty(enterEvent, 'target', { value: mockTextArea });
+            view.input.onTextAreaKeyDown(enterEvent);
+            assert.strictEqual(mockTextArea.value, 'Explain this image');
+            assert.isDefined(view.input.imageInput);
+            submitDeferred.resolve(true);
+            await submitDeferred.promise;
+            assert.strictEqual(mockTextArea.value, '');
             assert.isUndefined(view.input.imageInput);
         });
         function createImageTransferEvents() {
@@ -529,7 +569,7 @@ describeWithEnvironment('ChatInput', () => {
         });
         it('does not trigger onTextSubmit on submit event when input is empty', async () => {
             const [, component] = createComponent();
-            const onTextSubmit = sinon.stub();
+            const onTextSubmit = sinon.stub().returns(true);
             component.onTextSubmit = onTextSubmit;
             const event = new SubmitEvent('submit', { cancelable: true });
             component.onSubmit(event);

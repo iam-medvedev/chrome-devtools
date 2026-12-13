@@ -9,13 +9,19 @@ import * as Host from '../../../core/host/host.js';
 import * as AiAssistanceModel from '../../../models/ai_assistance/ai_assistance.js';
 import { createConsoleInsightWidget } from '../../../testing/ConsoleInsightHelpers.js';
 import { assertScreenshot, renderElementIntoDOM, setColorScheme, } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment, updateHostConfig } from '../../../testing/EnvironmentHelpers.js';
+import { updateHostConfig } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
+import { setupRuntimeHooks } from '../../../testing/RuntimeHelpers.js';
 import { setupUserMetricHooks } from '../../../testing/UserMetricsHelpers.js';
 import * as MarkdownView from '../../../ui/components/markdown_view/markdown_view.js';
 import * as Lit from '../../../ui/lit/lit.js';
 import * as Console from '../../console/console.js';
 import * as Explain from '../explain.js';
-describeWithEnvironment('ConsoleInsight', () => {
+describe('ConsoleInsight', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     setupUserMetricHooks();
     let component;
     const containerCss = `

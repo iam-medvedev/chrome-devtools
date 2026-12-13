@@ -2,14 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
 import { assertScreenshot, dispatchClickEvent, raf, renderElementIntoDOM, TEST_CONTAINER_ID, } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment, registerActions } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { registerActions, setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Resources from './application.js';
-describeWithEnvironment('BackgroundServiceView', () => {
+describe('BackgroundServiceView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const testKey = 'test-storage-key';
     const serviceName = "backgroundFetch" /* Protocol.BackgroundService.ServiceName.BackgroundFetch */;
     let target;

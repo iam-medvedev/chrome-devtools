@@ -1,11 +1,64 @@
 // Copyright 2025 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
+var __addDisposableResource = (this && this.__addDisposableResource) || function (env, value, async) {
+    if (value !== null && value !== void 0) {
+        if (typeof value !== "object" && typeof value !== "function") throw new TypeError("Object expected.");
+        var dispose, inner;
+        if (async) {
+            if (!Symbol.asyncDispose) throw new TypeError("Symbol.asyncDispose is not defined.");
+            dispose = value[Symbol.asyncDispose];
+        }
+        if (dispose === void 0) {
+            if (!Symbol.dispose) throw new TypeError("Symbol.dispose is not defined.");
+            dispose = value[Symbol.dispose];
+            if (async) inner = dispose;
+        }
+        if (typeof dispose !== "function") throw new TypeError("Object not disposable.");
+        if (inner) dispose = function() { try { inner.call(this); } catch (e) { return Promise.reject(e); } };
+        env.stack.push({ value: value, dispose: dispose, async: async });
+    }
+    else if (async) {
+        env.stack.push({ async: true });
+    }
+    return value;
+};
+var __disposeResources = (this && this.__disposeResources) || (function (SuppressedError) {
+    return function (env) {
+        function fail(e) {
+            env.error = env.hasError ? new SuppressedError(e, env.error, "An error was suppressed during disposal.") : e;
+            env.hasError = true;
+        }
+        var r, s = 0;
+        function next() {
+            while (r = env.stack.pop()) {
+                try {
+                    if (!r.async && s === 1) return s = 0, env.stack.push(r), Promise.resolve().then(next);
+                    if (r.dispose) {
+                        var result = r.dispose.call(r.value);
+                        if (r.async) return s |= 2, Promise.resolve(result).then(next, function(e) { fail(e); return next(); });
+                    }
+                    else s |= 1;
+                }
+                catch (e) {
+                    fail(e);
+                }
+            }
+            if (s === 1) return env.hasError ? Promise.reject(env.error) : Promise.resolve();
+            if (env.hasError) throw env.error;
+        }
+        return next();
+    };
+})(typeof SuppressedError === "function" ? SuppressedError : function (error, suppressed, message) {
+    var e = new Error(message);
+    return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
+});
 import { assert } from 'chai';
 import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../core/common/common.js';
 import * as Host from '../core/host/host.js';
+import * as Root from '../core/root/root.js';
 import * as SDK from '../core/sdk/sdk.js';
 import * as DevToolsState from '../models/devtools_state/devtools_state.js';
 import * as Persistence from '../models/persistence/persistence.js';
@@ -228,9 +281,11 @@ describe('Universe', () => {
             inspectorFrontendHost: Host.InspectorFrontendHost.InspectorFrontendHostInstance,
             supportsEmulation: false,
         });
-        const disposeSpy = sinon.spy(universe.targetManager, 'dispose');
+        const target = createTarget({ targetManager: universe.targetManager });
+        const disposeSpy = sinon.spy(target, 'dispose');
         universe.dispose();
         sinon.assert.calledOnce(disposeSpy);
+        assert.isEmpty(universe.targetManager.targets());
     });
     it('wires StateManager to settings changes', () => {
         const universe = new Foundation.Universe.Universe({
@@ -244,9 +299,9 @@ describe('Universe', () => {
         universe.settings.resolve(SDK.SDKSettings.cacheDisabledSettingDescriptor).set(true);
         sinon.assert.calledOnce(listener);
         assert.deepEqual(universe.stateManager.nonDefaultStates(), [
-            { kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */, value: true, isDefault: false },
+            { kind: DevToolsState.State.StateKind.CACHE_DISABLED, value: true, isDefault: false },
         ]);
-        universe.stateManager.reset("cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */);
+        universe.stateManager.reset(DevToolsState.State.StateKind.CACHE_DISABLED);
         assert.deepEqual(universe.stateManager.nonDefaultStates(), []);
         universe.dispose();
         listener.resetHistory();
@@ -265,9 +320,9 @@ describe('Universe', () => {
         universe.cpuThrottlingManager.setCPUThrottlingRate(4);
         sinon.assert.calledOnce(listener);
         assert.deepEqual(universe.stateManager.nonDefaultStates(), [
-            { kind: "cpu-throttling" /* DevToolsState.State.StateKind.CPU_THROTTLING */, value: 4, isDefault: false },
+            { kind: DevToolsState.State.StateKind.CPU_THROTTLING, value: 4, isDefault: false },
         ]);
-        universe.stateManager.reset("cpu-throttling" /* DevToolsState.State.StateKind.CPU_THROTTLING */);
+        universe.stateManager.reset(DevToolsState.State.StateKind.CPU_THROTTLING);
         assert.deepEqual(universe.stateManager.nonDefaultStates(), []);
         universe.dispose();
         listener.resetHistory();
@@ -286,9 +341,9 @@ describe('Universe', () => {
         universe.get(SDK.NetworkManager.MultitargetNetworkManager).setCustomUserAgentOverride('CustomAgent');
         sinon.assert.calledOnce(listener);
         assert.deepEqual(universe.stateManager.nonDefaultStates(), [
-            { kind: "user-agent" /* DevToolsState.State.StateKind.USER_AGENT */, value: 'CustomAgent', isDefault: false },
+            { kind: DevToolsState.State.StateKind.USER_AGENT, value: 'CustomAgent', isDefault: false },
         ]);
-        universe.stateManager.reset("user-agent" /* DevToolsState.State.StateKind.USER_AGENT */);
+        universe.stateManager.reset(DevToolsState.State.StateKind.USER_AGENT);
         assert.deepEqual(universe.stateManager.nonDefaultStates(), []);
         universe.dispose();
         listener.resetHistory();
@@ -308,9 +363,9 @@ describe('Universe', () => {
             .setNetworkConditions(SDK.NetworkManager.Slow3GConditions);
         sinon.assert.calledOnce(listener);
         assert.deepEqual(universe.stateManager.nonDefaultStates(), [
-            { kind: "network-throttling" /* DevToolsState.State.StateKind.NETWORK_THROTTLING */, value: '3G', isDefault: false },
+            { kind: DevToolsState.State.StateKind.NETWORK_THROTTLING, value: '3G', isDefault: false },
         ]);
-        universe.stateManager.reset("network-throttling" /* DevToolsState.State.StateKind.NETWORK_THROTTLING */);
+        universe.stateManager.reset(DevToolsState.State.StateKind.NETWORK_THROTTLING);
         assert.deepEqual(universe.stateManager.nonDefaultStates(), []);
         universe.dispose();
     });
@@ -326,9 +381,199 @@ describe('Universe', () => {
         const stateChanged = universe.stateManager.once("StateChanged" /* DevToolsState.State.Events.STATE_CHANGED */);
         enabledSetting.set(true);
         const state = await stateChanged;
-        assert.strictEqual(state.kind, "local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */);
-        universe.stateManager.reset("local-overrides" /* DevToolsState.State.StateKind.LOCAL_OVERRIDES */);
+        assert.strictEqual(state.kind, DevToolsState.State.StateKind.LOCAL_OVERRIDES);
+        universe.stateManager.reset(DevToolsState.State.StateKind.LOCAL_OVERRIDES);
         assert.isFalse(enabledSetting.get());
+        universe.dispose();
+    });
+    it('deterministically tears down TestUniverse via `using` (Symbol.dispose)', () => {
+        function exerciseScopedTestUniverse() {
+            const env_1 = { stack: [], error: void 0, hasError: false };
+            try {
+                const testUniverse = __addDisposableResource(env_1, new TestUniverse(), false);
+                const target = testUniverse.createTarget();
+                return {
+                    targetDisposeSpy: sinon.spy(target, 'dispose'),
+                    isolatedFsDisposeSpy: sinon.spy(testUniverse.isolatedFileSystemManager, 'dispose'),
+                };
+            }
+            catch (e_1) {
+                env_1.error = e_1;
+                env_1.hasError = true;
+            }
+            finally {
+                __disposeResources(env_1);
+            }
+        }
+        const { targetDisposeSpy, isolatedFsDisposeSpy } = exerciseScopedTestUniverse();
+        sinon.assert.calledOnce(targetDisposeSpy);
+        sinon.assert.calledOnce(isolatedFsDisposeSpy);
+    });
+    it('deterministically tears down Universe via `using` (Symbol.dispose)', () => {
+        function exerciseScopedUniverse() {
+            const env_2 = { stack: [], error: void 0, hasError: false };
+            try {
+                const universe = __addDisposableResource(env_2, new Foundation.Universe.Universe({
+                    settingsCreationOptions: createSettingsCreationOptions(),
+                    hostConfig: {},
+                    inspectorFrontendHost: Host.InspectorFrontendHost.InspectorFrontendHostInstance,
+                    supportsEmulation: false,
+                }), false);
+                const target = createTarget({ targetManager: universe.targetManager });
+                return sinon.spy(target, 'dispose');
+            }
+            catch (e_2) {
+                env_2.error = e_2;
+                env_2.hasError = true;
+            }
+            finally {
+                __disposeResources(env_2);
+            }
+        }
+        const targetDisposeSpy = exerciseScopedUniverse();
+        sinon.assert.calledOnce(targetDisposeSpy);
+    });
+    it('auto-registers Disposable services in WritableDevToolsContext and disposes them in LIFO order', () => {
+        const order = [];
+        class FirstService {
+            [Symbol.dispose]() {
+                order.push('first');
+            }
+        }
+        class SecondService {
+            [Symbol.dispose]() {
+                order.push('second');
+            }
+        }
+        class PlainService {
+        }
+        {
+            const env_3 = { stack: [], error: void 0, hasError: false };
+            try {
+                const context = __addDisposableResource(env_3, new Root.DevToolsContext.WritableDevToolsContext(), false);
+                context.set(FirstService, new FirstService());
+                context.set(PlainService, new PlainService());
+                context.set(SecondService, new SecondService());
+            }
+            catch (e_3) {
+                env_3.error = e_3;
+                env_3.hasError = true;
+            }
+            finally {
+                __disposeResources(env_3);
+            }
+        }
+        assert.deepEqual(order, ['second', 'first']);
+    });
+    it('does not dispose a Disposable service removed via delete()', () => {
+        const firstDispose = sinon.spy();
+        const secondDispose = sinon.spy();
+        class FirstService {
+            [Symbol.dispose] = firstDispose;
+        }
+        class SecondService {
+            [Symbol.dispose] = secondDispose;
+        }
+        {
+            const env_4 = { stack: [], error: void 0, hasError: false };
+            try {
+                const context = __addDisposableResource(env_4, new Root.DevToolsContext.WritableDevToolsContext(), false);
+                context.set(FirstService, new FirstService());
+                context.set(SecondService, new SecondService());
+                context.delete(FirstService);
+            }
+            catch (e_4) {
+                env_4.error = e_4;
+                env_4.hasError = true;
+            }
+            finally {
+                __disposeResources(env_4);
+            }
+        }
+        sinon.assert.notCalled(firstDispose);
+        sinon.assert.calledOnce(secondDispose);
+    });
+    it('does not dispose replaced instances or double-dispose re-set instances in WritableDevToolsContext', () => {
+        const replacedDispose = sinon.spy();
+        const activeDispose = sinon.spy();
+        class Service {
+            onDispose;
+            constructor(onDispose) {
+                this.onDispose = onDispose;
+            }
+            [Symbol.dispose]() {
+                this.onDispose();
+            }
+        }
+        {
+            const env_5 = { stack: [], error: void 0, hasError: false };
+            try {
+                const context = __addDisposableResource(env_5, new Root.DevToolsContext.WritableDevToolsContext(), false);
+                const replaced = new Service(replacedDispose);
+                const active = new Service(activeDispose);
+                context.set(Service, replaced);
+                context.set(Service, active);
+                context.set(Service, active);
+            }
+            catch (e_5) {
+                env_5.error = e_5;
+                env_5.hasError = true;
+            }
+            finally {
+                __disposeResources(env_5);
+            }
+        }
+        sinon.assert.notCalled(replacedDispose);
+        sinon.assert.calledOnce(activeDispose);
+    });
+    it('makes WritableDevToolsContext[Symbol.dispose]() idempotent', () => {
+        const onDispose = sinon.spy();
+        class Service {
+            [Symbol.dispose] = onDispose;
+        }
+        const context = new Root.DevToolsContext.WritableDevToolsContext();
+        context.set(Service, new Service());
+        context[Symbol.dispose]();
+        context[Symbol.dispose]();
+        sinon.assert.calledOnce(onDispose);
+    });
+    it('disposes Disposable singletons registered on testUniverse.globalContextForTest', () => {
+        const onDispose = sinon.spy();
+        class ExtraSingleton {
+            [Symbol.dispose] = onDispose;
+        }
+        {
+            const env_6 = { stack: [], error: void 0, hasError: false };
+            try {
+                const testUniverse = __addDisposableResource(env_6, new TestUniverse(), false);
+                testUniverse.globalContextForTest.set(ExtraSingleton, new ExtraSingleton());
+            }
+            catch (e_6) {
+                env_6.error = e_6;
+                env_6.hasError = true;
+            }
+            finally {
+                __disposeResources(env_6);
+            }
+        }
+        sinon.assert.calledOnce(onDispose);
+    });
+    it('wires StateManager to rendering setting changes', () => {
+        const universe = new Foundation.Universe.Universe({
+            settingsCreationOptions: createSettingsCreationOptions(),
+            hostConfig: {},
+            inspectorFrontendHost: Host.InspectorFrontendHost.InspectorFrontendHostInstance,
+            supportsEmulation: false,
+        });
+        const listener = sinon.spy();
+        universe.stateManager.addEventListener("StateChanged" /* DevToolsState.State.Events.STATE_CHANGED */, listener);
+        universe.settings.resolve(SDK.SDKSettings.emulatedCSSMediaFeaturePrefersColorSchemeSettingDescriptor).set('dark');
+        sinon.assert.calledOnce(listener);
+        assert.deepEqual(universe.stateManager.nonDefaultStates(), [
+            { kind: DevToolsState.State.StateKind.PREFERS_COLOR_SCHEME, value: 'dark', isDefault: false },
+        ]);
+        universe.stateManager.reset(DevToolsState.State.StateKind.PREFERS_COLOR_SCHEME);
+        assert.deepEqual(universe.stateManager.nonDefaultStates(), []);
         universe.dispose();
     });
 });

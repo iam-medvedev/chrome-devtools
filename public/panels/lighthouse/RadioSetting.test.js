@@ -6,9 +6,12 @@ import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
-describeWithEnvironment('RadioSetting', () => {
+describe('RadioSetting', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let lighthouse;
     let setting;
     const options = [

@@ -6,11 +6,14 @@ import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Host from '../../core/host/host.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Accessibility from './accessibility.js';
-describeWithEnvironment('AccessibilityAnnouncementRecordingListView', () => {
+describe('AccessibilityAnnouncementRecordingListView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const { AnnouncementApi } = Accessibility.AccessibilityAnnouncementRecordingView;
     const mockAnnouncement = {
         api: AnnouncementApi.ARIA_LIVE,

@@ -2,10 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { describe, it } from 'mocha';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as Elements from './elements.js';
-describeWithEnvironment('StylePropertyUtils', () => {
+describe('StylePropertyUtils', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('convert CSS declaration to JS property', () => {
         assert.strictEqual(Elements.StylePropertyUtils.getCssDeclarationAsJavascriptProperty({ name: 'display', value: 'flex' }), 'display: \'flex\'');
         assert.strictEqual(Elements.StylePropertyUtils.getCssDeclarationAsJavascriptProperty({ name: 'box-sizing', value: 'border-box' }), 'boxSizing: \'border-box\'');

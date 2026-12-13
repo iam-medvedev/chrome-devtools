@@ -253,9 +253,8 @@ describe('GetInsightDetailsTool', () => {
             contentType: () => Common.ResourceType.resourceTypes.Image,
             requestContentData: sinon.stub().resolves(fakeContentData),
         };
-        // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-        const networkLog = Logs.NetworkLog.NetworkLog.instance();
-        sinon.stub(networkLog, 'requestByManagerAndId').returns(fakeSDKRequest);
+        sinon.stub(Logs.NetworkLog.NetworkLog, 'instance').returns(universe.networkLog);
+        sinon.stub(universe.networkLog, 'requestByManagerAndId').returns(fakeSDKRequest);
         const capabilities = createPerformanceTraceCapabilities(parsedTrace, { isFresh: true, target });
         const tool = new GetInsightDetailsTool();
         const result = await tool.handler({ insightSetId: insightSet.id, insightName: 'LCPBreakdown' }, capabilities);

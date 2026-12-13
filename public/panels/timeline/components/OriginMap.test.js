@@ -2,13 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../../core/sdk/sdk.js';
 import * as CrUXManager from '../../../models/crux-manager/crux-manager.js';
-import { renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
-import * as RenderCoordinator from '../../../ui/components/render_coordinator/render_coordinator.js';
+import { doubleRaf, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as UI from '../../../ui/legacy/legacy.js';
 import * as Components from './components.js';
 function getDataGrid(view) {
@@ -81,13 +81,15 @@ function createOriginMap() {
     view.show(widget.contentElement);
     return view;
 }
-describeWithEnvironment('OriginMap', () => {
+describe('OriginMap', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let cruxManager;
     let targetManager;
     let mockFieldData;
     beforeEach(async () => {
-        cruxManager = CrUXManager.CrUXManager.instance({ forceNew: true });
-        targetManager = SDK.TargetManager.TargetManager.instance({ forceNew: true });
+        cruxManager = CrUXManager.CrUXManager.instance();
+        targetManager = SDK.TargetManager.TargetManager.instance();
         sinon.stub(cruxManager, 'getFieldDataForPage').callsFake(async () => mockFieldData);
         sinon.stub(targetManager, 'inspectedURL').returns('http://localhost:8080');
         mockFieldData = {
@@ -114,7 +116,7 @@ describeWithEnvironment('OriginMap', () => {
         });
         const view = createOriginMap();
         await view.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const mappings = getOriginMappings(view);
         assert.deepEqual(mappings, [
             ['http://localhost:8080', 'https://example.com', undefined],
@@ -131,7 +133,7 @@ describeWithEnvironment('OriginMap', () => {
         });
         const view = createOriginMap();
         await view.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const mappings = getOriginMappings(view);
         assert.deepEqual(mappings, [
             [
@@ -152,7 +154,7 @@ describeWithEnvironment('OriginMap', () => {
         });
         const view = createOriginMap();
         await view.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const mappings = getOriginMappings(view);
         assert.deepEqual(mappings, [
             ['http://localhost:8080', 'https://no-data.com', undefined],
@@ -168,7 +170,7 @@ describeWithEnvironment('OriginMap', () => {
         });
         const view = createOriginMap();
         await view.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         {
             const mappings = getOriginMappings(view);
             assert.deepEqual(mappings, [
@@ -184,7 +186,7 @@ describeWithEnvironment('OriginMap', () => {
             ],
         });
         await view.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         {
             const mappings = getOriginMappings(view);
             assert.deepEqual(mappings, [
@@ -197,7 +199,7 @@ describeWithEnvironment('OriginMap', () => {
         const originMap = createOriginMap();
         originMap.startCreation();
         await originMap.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const devInput = getDevInput(originMap);
         assert.strictEqual(devInput?.textContent, 'http://localhost:8080');
         const prodInput = getProdInput(originMap);
@@ -207,13 +209,13 @@ describeWithEnvironment('OriginMap', () => {
         const originMap = createOriginMap();
         originMap.startCreation();
         await originMap.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const developmentOrigin = 'http://localhost:8080';
         const productionOrigin = 'https://example.com';
         const dataGrid = getDataGrid(originMap);
         dataGrid.dispatchEvent(new CustomEvent('create', { detail: { developmentOrigin, productionOrigin } }));
         await originMap.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const mappings = getOriginMappings(originMap);
         assert.deepEqual(mappings, [
             ['http://localhost:8080', 'https://example.com', undefined],
@@ -223,13 +225,13 @@ describeWithEnvironment('OriginMap', () => {
         const originMap = createOriginMap();
         originMap.startCreation();
         await originMap.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const developmentOrigin = 'http://localhost:8080';
         const productionOrigin = '';
         const dataGrid = getDataGrid(originMap);
         dataGrid.dispatchEvent(new CustomEvent('create', { detail: { developmentOrigin, productionOrigin } }));
         await originMap.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const mappings = getOriginMappings(originMap);
         assert.deepEqual(mappings, []);
     });
@@ -237,13 +239,13 @@ describeWithEnvironment('OriginMap', () => {
         const originMap = createOriginMap();
         originMap.startCreation();
         await originMap.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const developmentOrigin = 'http://localhost:8080/path/to/something';
         const productionOrigin = 'https://example.com?hello';
         const dataGrid = getDataGrid(originMap);
         dataGrid.dispatchEvent(new CustomEvent('create', { detail: { developmentOrigin, productionOrigin } }));
         await originMap.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const mappings = getOriginMappings(originMap);
         assert.deepEqual(mappings, [
             ['http://localhost:8080', 'https://example.com', undefined],
@@ -253,13 +255,13 @@ describeWithEnvironment('OriginMap', () => {
         const originMap = createOriginMap();
         originMap.startCreation();
         await originMap.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const developmentOrigin = 'bad-origin';
         const productionOrigin = 'jj**Sdafsdf';
         const dataGrid = getDataGrid(originMap);
         dataGrid.dispatchEvent(new CustomEvent('create', { detail: { developmentOrigin, productionOrigin } }));
         await originMap.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const errors = getValidationErrors(originMap);
         assert.deepEqual(errors, '"bad-origin" isn’t a valid origin or URL\n"jj**Sdafsdf" isn’t a valid origin or URL');
     });
@@ -274,13 +276,13 @@ describeWithEnvironment('OriginMap', () => {
         const originMap = createOriginMap();
         originMap.startCreation();
         await originMap.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const developmentOrigin = 'http://localhost:8080';
         const productionOrigin = 'https://example2.com';
         const dataGrid = getDataGrid(originMap);
         dataGrid.dispatchEvent(new CustomEvent('create', { detail: { developmentOrigin, productionOrigin } }));
         await originMap.updateComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
         const errors = getValidationErrors(originMap);
         assert.deepEqual(errors, '"http://localhost:8080" is already mapped to a production origin');
     });

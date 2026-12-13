@@ -2,6 +2,7 @@ import * as Platform from '../../core/platform/platform.js';
 import type * as CPUProfile from '../../models/cpu_profile/cpu_profile.js';
 import * as UI from '../../ui/legacy/legacy.js';
 export declare class ProfileEntry {
+    #private;
     searchMatchedSelfColumn: boolean;
     searchMatchedTotalColumn: boolean;
     searchMatchedFunctionColumn: boolean;
@@ -21,8 +22,6 @@ export declare class ProfileEntry {
     children: ProfileEntry[];
     parent: ProfileEntry | ProfileDataGridTree | null;
     expanded: boolean;
-    private hasChildrenInternal;
-    private savedPosition;
     constructor(profileNode: CPUProfile.ProfileTreeModel.ProfileNode, owningTree: ProfileDataGridTree, hasChildren: boolean);
     static merge(container: ProfileDataGridTree | ProfileEntry, child: ProfileEntry, shouldAbsorb: boolean): void;
     static populate(container: ProfileDataGridTree | ProfileEntry): void;

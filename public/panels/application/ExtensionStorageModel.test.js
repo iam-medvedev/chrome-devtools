@@ -2,11 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as Resources from './application.js';
 const { urlString } = Platform.DevToolsPath;
 class ExtensionStorageListener {
@@ -40,7 +42,9 @@ class ExtensionStorageListener {
         }
     }
 }
-describeWithEnvironment('ExtensionStorageModel', () => {
+describe('ExtensionStorageModel', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let extensionStorageModel;
     let extensionStorage;
     let target;

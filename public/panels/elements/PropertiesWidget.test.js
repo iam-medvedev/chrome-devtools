@@ -7,14 +7,18 @@ import sinon from 'sinon';
 import * as Host from '../../core/host/host.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as ObjectUI from '../../ui/legacy/components/object_ui/object_ui.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Elements from './elements.js';
 const NODE_ID = 1;
-describeWithEnvironment('PropertiesWidget', () => {
+describe('PropertiesWidget', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     let connection;
     beforeEach(() => {
@@ -217,7 +221,9 @@ describeWithEnvironment('PropertiesWidget', () => {
         sinon.assert.calledWith(actionTaken, Host.UserMetrics.Action.DOMPropertiesExpanded);
     });
 });
-describeWithEnvironment('PropertiesWidget DEFAULT_VIEW', () => {
+describe('PropertiesWidget DEFAULT_VIEW', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     async function setUpView(filter) {
         const container = document.createElement('div');
         renderElementIntoDOM(container, { includeCommonStyles: true });

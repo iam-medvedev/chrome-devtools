@@ -6,7 +6,9 @@ import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as BrowserDebugger from './browser_debugger.js';
@@ -30,7 +32,9 @@ class TestSidebarPane extends BrowserDebugger.CategorizedBreakpointsSidebarPane.
         return this.breakpointFromPausedDetails;
     }
 }
-describeWithEnvironment('CategorizedBreakpointsSidebarPane', () => {
+describe('CategorizedBreakpointsSidebarPane', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('sorts and groups the breakpoint', async () => {
         const pane = new TestSidebarPane();
         pane.update();

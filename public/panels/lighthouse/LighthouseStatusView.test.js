@@ -2,11 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import { getCleanTextContentFromSingleElement, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as LighthouseModule from './lighthouse.js';
-describeWithEnvironment('LighthouseStatusView', () => {
+describe('LighthouseStatusView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let statusView;
     let container;
     beforeEach(() => {

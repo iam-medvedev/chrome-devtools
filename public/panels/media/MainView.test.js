@@ -2,17 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
-import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Media from './media.js';
 const PLAYER_ID = 'PLAYER_ID';
-describeWithEnvironment('MediaMainView', () => {
+describe('MediaMainView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     beforeEach(() => {
         target = createTarget();
@@ -184,6 +188,45 @@ describeWithEnvironment('MediaMainView', () => {
         model.dispatchEventToListeners("PlayerCreated" /* Media.MediaModel.Events.PLAYER_CREATED */, player);
         await promise; // This will time out if the promise is not resolved.
         mainView.detach();
+    });
+    it('MediaDOMNodeRevealer shows media view and selects player for the DOM node', async () => {
+        const model = target.model(Media.MediaModel.MediaModel);
+        assert.exists(model);
+        const domModel = target.model(SDK.DOMModel.DOMModel);
+        assert.exists(domModel);
+        const domNodeId = 42;
+        const videoNode = SDK.DOMModel.DOMNode.create(domModel, null, false, {
+            nodeId: 2,
+            backendNodeId: domNodeId,
+            nodeType: Node.ELEMENT_NODE,
+            nodeName: 'VIDEO',
+            localName: 'video',
+            nodeValue: '',
+            childNodeCount: 0,
+            attributes: [],
+        });
+        const mainView = new Media.MainView.MainView();
+        const renderMainPanelSpy = sinon.spy(mainView, 'renderMainPanel');
+        renderElementIntoDOM(mainView);
+        try {
+            const viewManager = UI.ViewManager.ViewManager.instance();
+            const showViewStub = sinon.stub(viewManager, 'showView').resolves();
+            const viewStub = sinon.createStubInstance(UI.View.SimpleView);
+            viewStub.widget.resolves(mainView);
+            sinon.stub(viewManager, 'view').withArgs('medias').returns(viewStub);
+            const revealer = new Media.MainView.MediaDOMNodeRevealer();
+            const revealPromise = revealer.reveal(new SDK.DOMModel.RevealableMediaNode(videoNode));
+            // Let reveal() pass showView() and view.widget() and suspend on waitForInitialPlayers().
+            await raf();
+            sinon.assert.calledOnceWithExactly(showViewStub, 'medias');
+            sinon.assert.notCalled(renderMainPanelSpy);
+            model.dispatchEventToListeners("PlayerCreated" /* Media.MediaModel.Events.PLAYER_CREATED */, { playerId: PLAYER_ID, domNodeId });
+            await revealPromise;
+            sinon.assert.calledOnceWithExactly(renderMainPanelSpy, PLAYER_ID);
+        }
+        finally {
+            mainView.detach();
+        }
     });
     it('continues updating player details after receiving an unsupported property', async () => {
         const model = target.model(Media.MediaModel.MediaModel);

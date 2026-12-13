@@ -2,22 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../../core/common/common.js';
 import * as Host from '../../../core/host/host.js';
 import * as Platform from '../../../core/platform/platform.js';
 import * as SDK from '../../../core/sdk/sdk.js';
-import * as Bindings from '../../../models/bindings/bindings.js';
 import * as Persistence from '../../../models/persistence/persistence.js';
 import * as Workspace from '../../../models/workspace/workspace.js';
 import { dispatchInputEvent, getCleanTextContentFromElements, raf, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { createNetworkRequest } from '../../../testing/NetworkRequestHelpers.js';
-import { createWorkspaceProject, setUpEnvironment, } from '../../../testing/OverridesHelpers.js';
-import { TestUniverse } from '../../../testing/TestUniverse.js';
+import { createWorkspaceProject, } from '../../../testing/OverridesHelpers.js';
 import { recordedMetricsContain, resetRecordedMetrics, setupUserMetricHooks, } from '../../../testing/UserMetricsHelpers.js';
-import * as RenderCoordinator from '../../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../../ui/legacy/legacy.js';
 import * as NetworkForward from '../forward/forward.js';
 import * as NetworkComponents from './components.js';
@@ -35,7 +33,7 @@ async function renderResponseHeaderSection(request) {
         request,
         toReveal: { section: "Response" /* NetworkForward.UIRequestLocation.UIHeaderSection.RESPONSE */, header: 'highlighted-header' },
     };
-    await RenderCoordinator.done();
+    await raf();
     await UI.Widget.Widget.allUpdatesComplete;
     assert.instanceOf(component, HTMLElement);
     assert.isNotNull(component.shadowRoot);
@@ -56,7 +54,7 @@ async function editHeaderRow(component, index, headerAttribute, newValue) {
     editable.innerText = newValue;
     dispatchInputEvent(editable, { inputType: 'insertText', data: newValue, bubbles: true, composed: true });
     editable.blur();
-    await RenderCoordinator.done();
+    await raf();
     await UI.Widget.Widget.allUpdatesComplete;
 }
 async function removeHeaderRow(component, index) {
@@ -67,7 +65,7 @@ async function removeHeaderRow(component, index) {
     const button = row.shadowRoot.querySelector('.remove-header');
     assert.instanceOf(button, HTMLElement);
     button.click();
-    await RenderCoordinator.done();
+    await raf();
     await UI.Widget.Widget.allUpdatesComplete;
 }
 async function setupHeaderEditing(headerOverridesFileContent, actualHeaders, originalHeaders) {
@@ -138,17 +136,14 @@ function isRowFocused(component, rowIndex) {
     assert.isTrue(rows.length > rowIndex);
     return Boolean(rows[rowIndex].shadowRoot?.activeElement);
 }
-describeWithEnvironment('ResponseHeaderSection', () => {
+describe('ResponseHeaderSection', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     setupUserMetricHooks();
     beforeEach(async () => {
-        const universe = new TestUniverse();
-        sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
-            .returns(universe.debuggerWorkspaceBinding);
-        sinon.stub(Bindings.CSSWorkspaceBinding.CSSWorkspaceBinding, 'instance').returns(universe.cssWorkspaceBinding);
         Common.Settings.Settings.instance()
             .resolve(Persistence.NetworkPersistenceManager.persistenceNetworkOverridesEnabledSettingDescriptor)
             .set(true);
-        await setUpEnvironment();
         resetRecordedMetrics();
     });
     it('renders detailed reason for blocked requests', async () => {
@@ -336,7 +331,7 @@ Learn more`);
             .resolve(Persistence.NetworkPersistenceManager.persistenceNetworkOverridesEnabledSettingDescriptor)
             .set(false);
         component.data = { request };
-        await RenderCoordinator.done();
+        await raf();
         await UI.Widget.Widget.allUpdatesComplete;
         checkHeaderSectionRow(rows[0], 'cache-control', 'max-age=600', false, false, false);
         checkHeaderSectionRow(rows[1], 'server', 'overridden server', true, false, false);
@@ -657,7 +652,7 @@ Learn more`);
         const addHeaderButton = component.shadowRoot.querySelector('.add-header-button');
         assert.instanceOf(addHeaderButton, HTMLElement);
         addHeaderButton.click();
-        await RenderCoordinator.done();
+        await raf();
         await UI.Widget.Widget.allUpdatesComplete;
         let expected = [{
                 applyTo: 'index.html',
@@ -722,7 +717,7 @@ Learn more`);
         const addHeaderButton = component.shadowRoot.querySelector('.add-header-button');
         assert.instanceOf(addHeaderButton, HTMLElement);
         addHeaderButton.click();
-        await RenderCoordinator.done();
+        await raf();
         await UI.Widget.Widget.allUpdatesComplete;
         sinon.assert.callCount(spy, 1);
         await editHeaderRow(component, 1, "HeaderName" /* HeaderAttribute.HEADER_NAME */, 'valid');
@@ -739,7 +734,7 @@ Learn more`);
         const addHeaderButton = component.shadowRoot.querySelector('.add-header-button');
         assert.instanceOf(addHeaderButton, HTMLElement);
         addHeaderButton.click();
-        await RenderCoordinator.done();
+        await raf();
         await UI.Widget.Widget.allUpdatesComplete;
         const expected = [{
                 applyTo: 'index.html',
@@ -775,7 +770,7 @@ Learn more`);
         const addHeaderButton = component.shadowRoot.querySelector('.add-header-button');
         assert.instanceOf(addHeaderButton, HTMLElement);
         addHeaderButton.click();
-        await RenderCoordinator.done();
+        await raf();
         await UI.Widget.Widget.allUpdatesComplete;
         let rows = component.shadowRoot.querySelectorAll('devtools-header-section-row');
         assert.lengthOf(rows, 2);
@@ -978,7 +973,7 @@ Learn more`);
         const addHeaderButton = component.shadowRoot.querySelector('.add-header-button');
         assert.instanceOf(addHeaderButton, HTMLElement);
         addHeaderButton.click();
-        await RenderCoordinator.done();
+        await raf();
         await UI.Widget.Widget.allUpdatesComplete;
         await editHeaderRow(component, 0, "HeaderValue" /* HeaderAttribute.HEADER_VALUE */, 'unit test');
         await editHeaderRow(component, 1, "HeaderName" /* HeaderAttribute.HEADER_NAME */, 'foo');
@@ -1025,7 +1020,7 @@ Learn more`);
         const addHeaderButton = component.shadowRoot.querySelector('.add-header-button');
         assert.instanceOf(addHeaderButton, HTMLElement);
         addHeaderButton.click();
-        await RenderCoordinator.done();
+        await raf();
         await UI.Widget.Widget.allUpdatesComplete;
         await raf();
         assert.isFalse(isRowFocused(component, 0));
@@ -1056,12 +1051,12 @@ Learn more`);
         let addHeaderButton = component.shadowRoot.querySelector('.add-header-button');
         assert.instanceOf(addHeaderButton, HTMLElement);
         addHeaderButton.click();
-        await RenderCoordinator.done();
+        await raf();
         await UI.Widget.Widget.allUpdatesComplete;
         await editHeaderRow(component, 0, "HeaderValue" /* HeaderAttribute.HEADER_VALUE */, 'unit test');
         sinon.stub(Workspace.Workspace.WorkspaceImpl.instance(), 'uiSourceCodeForURL').callsFake(() => null);
         component.data = { request };
-        await RenderCoordinator.done();
+        await raf();
         await UI.Widget.Widget.allUpdatesComplete;
         const rows = component.shadowRoot.querySelectorAll('devtools-header-section-row');
         assert.lengthOf(rows, 1);

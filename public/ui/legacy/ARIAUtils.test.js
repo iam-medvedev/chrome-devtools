@@ -3,7 +3,8 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as UI from './legacy.js';
 const NBSP = '\u00A0';
 function clearAlerts() {
@@ -16,7 +17,9 @@ function clearStatuses() {
         status.remove();
     }
 }
-describeWithEnvironment('ARIAUtils', () => {
+describe('ARIAUtils', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     beforeEach(() => {
         UI.Dialog.Dialog.getInstance()?.hide();
         clearAlerts();

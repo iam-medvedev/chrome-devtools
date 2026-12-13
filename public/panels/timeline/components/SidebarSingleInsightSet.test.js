@@ -2,11 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import * as Trace from '../../../models/trace/trace.js';
 import { getCleanTextContentFromElements, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
 import { getInsightSetOrError } from '../../../testing/InsightHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { TraceLoader } from '../../../testing/TraceLoader.js';
 import * as Components from './components.js';
 function getInsightComponents(insightSetComponent) {
@@ -33,7 +34,9 @@ function getPassedInsights(insightSetComponent) {
         .filter(widget => widget.element.closest('.passed-insights-section'))
         .flatMap(widget => getCleanTextContentFromElements(widget.element.shadowRoot, '.insight-title'));
 }
-describeWithEnvironment('SidebarSingleInsightSet', () => {
+describe('SidebarSingleInsightSet', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders a list of insights', async function () {
         const parsedTrace = await TraceLoader.traceEngine(this, 'web-dev-with-commit.json.gz');
         assert.isOk(parsedTrace.insights);

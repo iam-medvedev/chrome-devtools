@@ -2,18 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Platform from '../../core/platform/platform.js';
 import * as Persistence from '../../models/persistence/persistence.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
 import * as Settings from './settings.js';
 const { EditFileSystemView, DEFAULT_VIEW } = Settings.EditFileSystemView;
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('EditFileSystemView view', () => {
+describe('EditFileSystemView view', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders excluded sub-directories', async () => {
         const target = document.createElement('div');
         renderElementIntoDOM(target, { includeCommonStyles: true });
@@ -82,7 +85,9 @@ describeWithEnvironment('EditFileSystemView view', () => {
         assert.strictEqual(document.activeElement, prompts[1]);
     });
 });
-describeWithEnvironment('EditFileSystemView widget', () => {
+describe('EditFileSystemView widget', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     async function setup(initialExcludedFolders) {
         const view = createViewFunctionStub(EditFileSystemView);
         const widget = new EditFileSystemView(undefined, view);

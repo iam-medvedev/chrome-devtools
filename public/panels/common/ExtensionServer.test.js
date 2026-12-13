@@ -15,9 +15,10 @@ import * as Logs from '../../models/logs/logs.js';
 import * as Persistence from '../../models/persistence/persistence.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment, expectConsoleLogs } from '../../testing/EnvironmentHelpers.js';
+import { createTarget, expectConsoleLogs } from '../../testing/EnvironmentHelpers.js';
 import { expectCall, spyCall } from '../../testing/ExpectStubCall.js';
 import { getExtensionOrigin, setupDevtoolsExtensionHooks, } from '../../testing/ExtensionHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
 import { addChildFrame, FRAME_URL, getInitializedResourceTreeModel, getMainFrame, mockResourceTree, } from '../../testing/ResourceTreeHelpers.js';
@@ -2251,7 +2252,9 @@ describe('ExtensionFramesWidget', () => {
             assert.strictEqual(updatedFrames[1].style.display, 'none');
         });
     });
-    describeWithEnvironment('ExtensionServer.addExtensionFrame', () => {
+    describe('ExtensionServer.addExtensionFrame', () => {
+        setupLocaleHooks();
+        setupGlobalTestUniverseHooks();
         let server;
         afterEach(() => {
             server?.dispose();
@@ -3495,7 +3498,9 @@ describe('Keyboard event forwarding', () => {
         assert.isTrue(forwardsH(/* ctrlKey= */ true), 'Ctrl+H did not reach DevTools');
     });
 });
-describeWithEnvironment('ExtensionServer.removeInstance', () => {
+describe('ExtensionServer.removeInstance', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     afterEach(() => {
         PanelCommon.ExtensionServer.ExtensionServer.removeInstance();
     });
@@ -3506,6 +3511,145 @@ describeWithEnvironment('ExtensionServer.removeInstance', () => {
         sinon.assert.calledOnce(disposeSpy);
         const server2 = PanelCommon.ExtensionServer.ExtensionServer.instance();
         assert.notStrictEqual(server2, server1);
+    });
+});
+describe('network HAR, onRequestFinished, and getContent', () => {
+    const context = setupDevtoolsExtensionHooks();
+    const baseUrl = 'http://example.com/devtools/extensions/resources';
+    const requestToManager = new Map();
+    let target;
+    let networkManager;
+    const frameId = 'frame-id';
+    function emitFinishedRequest(options) {
+        const request = createNetworkRequest({
+            requestId: options.id,
+            url: urlString `${options.url}`,
+            documentURL: urlString `${baseUrl}/extensions-network.html`,
+            frameId,
+            resourceType: options.resourceType,
+            mimeType: options.mimeType,
+            statusCode: options.statusCode,
+            failed: options.failed,
+            finished: true,
+            contentData: options.contentData,
+        });
+        requestToManager.set(request, networkManager);
+        networkManager.dispatchEventToListeners(SDK.NetworkManager.Events.RequestStarted, { request, originalRequest: null });
+        networkManager.dispatchEventToListeners(SDK.NetworkManager.Events.RequestFinished, request);
+        return request;
+    }
+    beforeEach(() => {
+        requestToManager.clear();
+        sinon.stub(SDK.NetworkManager.NetworkManager, 'forRequest')
+            .callsFake(request => requestToManager.get(request) || null);
+        target = getBackend(context).createTarget({ id: 'target' });
+        target.setInspectedURL(urlString `${baseUrl}/extensions-network.html`);
+        const manager = target.model(SDK.NetworkManager.NetworkManager);
+        assert.exists(manager);
+        networkManager = manager;
+    });
+    it('returns HAR entries across resource types without leaking internal _requestId', async () => {
+        emitFinishedRequest({
+            id: 'req-doc',
+            url: `${baseUrl}/extensions-network.html`,
+            resourceType: Common.ResourceType.resourceTypes.Document,
+            mimeType: 'text/html',
+            statusCode: 200,
+        });
+        emitFinishedRequest({
+            id: 'req-css',
+            url: `${baseUrl}/audits-style1.css`,
+            resourceType: Common.ResourceType.resourceTypes.Stylesheet,
+            mimeType: 'text/css',
+            statusCode: 200,
+        });
+        emitFinishedRequest({
+            id: 'req-font',
+            url: `${baseUrl}/Ahem.ttf`,
+            resourceType: Common.ResourceType.resourceTypes.Font,
+            mimeType: 'font/ttf',
+            statusCode: 200,
+        });
+        emitFinishedRequest({
+            id: 'req-img',
+            url: `${baseUrl}/abe.png`,
+            resourceType: Common.ResourceType.resourceTypes.Image,
+            mimeType: 'image/png',
+            statusCode: 200,
+        });
+        emitFinishedRequest({
+            id: 'req-missing',
+            url: `${baseUrl}/missing-image.png`,
+            resourceType: Common.ResourceType.resourceTypes.Image,
+            mimeType: 'image/png',
+            statusCode: 404,
+            failed: true,
+        });
+        emitFinishedRequest({
+            id: 'req-xhr',
+            url: `${baseUrl}/extensions-network.html`,
+            resourceType: Common.ResourceType.resourceTypes.Fetch,
+            mimeType: 'text/html',
+            statusCode: 200,
+        });
+        const harLog = await context.chrome.devtools.network.getHAR();
+        const urls = harLog.entries.map(entry => entry.request.url).sort();
+        assert.deepEqual(urls, [
+            `${baseUrl}/Ahem.ttf`,
+            `${baseUrl}/abe.png`,
+            `${baseUrl}/audits-style1.css`,
+            `${baseUrl}/extensions-network.html`,
+            `${baseUrl}/extensions-network.html`,
+            `${baseUrl}/missing-image.png`,
+        ]);
+        assert.strictEqual(harLog.entries.find(entry => entry.request.url === `${baseUrl}/missing-image.png`)?.response.status, 404);
+        for (const entry of harLog.entries) {
+            assert.notProperty(entry, '_requestId');
+        }
+    });
+    it('delivers onRequestFinished with HAR payload and working getContent() for text, base64, and errors', async () => {
+        const finishedRequests = [];
+        context.chrome.devtools.network.onRequestFinished.addListener(request => finishedRequests.push(request));
+        await waitForFunction(() => PanelCommon.ExtensionServer.ExtensionServer.instance().hasSubscribers("network-request-finished" /* Extensions.ExtensionAPI.PrivateAPI.Events.NetworkRequestFinished */));
+        const cssText = '.some-style {\n    vertical-align: middle;\n}';
+        const pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+        emitFinishedRequest({
+            id: 'req-css',
+            url: `${baseUrl}/audits-style1.css`,
+            resourceType: Common.ResourceType.resourceTypes.Stylesheet,
+            mimeType: 'text/css',
+            statusCode: 200,
+            contentData: new TextUtils.ContentData.ContentData(cssText, false, 'text/css'),
+        });
+        emitFinishedRequest({
+            id: 'req-png',
+            url: `${baseUrl}/abe.png`,
+            resourceType: Common.ResourceType.resourceTypes.Image,
+            mimeType: 'image/png',
+            statusCode: 200,
+            contentData: new TextUtils.ContentData.ContentData(pngBase64, true, 'image/png'),
+        });
+        emitFinishedRequest({
+            id: 'req-err',
+            url: `${baseUrl}/missing.txt`,
+            resourceType: Common.ResourceType.resourceTypes.XHR,
+            mimeType: 'text/plain',
+            statusCode: 404,
+            contentData: () => Promise.resolve({ error: 'Load error' }),
+        });
+        await waitForFunction(() => finishedRequests.length === 3);
+        assert.deepEqual(finishedRequests.map(entry => entry.request.url), [`${baseUrl}/audits-style1.css`, `${baseUrl}/abe.png`, `${baseUrl}/missing.txt`]);
+        for (const entry of finishedRequests) {
+            assert.notProperty(entry, '_requestId');
+        }
+        assert.deepEqual(await finishedRequests[0].getContent(), { content: cssText, encoding: '' });
+        assert.deepEqual(await finishedRequests[1].getContent(), { content: pngBase64, encoding: 'base64' });
+        const pngCallback = await new Promise(resolve => {
+            finishedRequests[1].getContent((content, encoding) => resolve([content, encoding]));
+        });
+        assert.deepEqual(pngCallback, [pngBase64, 'base64']);
+        const errorContent = await finishedRequests[2].getContent();
+        assert.deepEqual(errorContent, { content: null, encoding: '' });
     });
 });
 //# sourceMappingURL=ExtensionServer.test.js.map

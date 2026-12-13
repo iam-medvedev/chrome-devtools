@@ -2,9 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { makeInstantEvent } from '../../testing/TraceHelpers.js';
 import * as Tracing from './tracing.js';
@@ -22,7 +24,9 @@ const fakeEvents = [
     makeInstantEvent('test-event-1', 1),
     makeInstantEvent('test-event-2', 2),
 ];
-describeWithEnvironment('TracingManager', () => {
+describe('TracingManager', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let connection;
     let lastStartRequest = null;
     beforeEach(() => {

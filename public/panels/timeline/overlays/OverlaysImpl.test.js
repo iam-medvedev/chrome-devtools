@@ -9,11 +9,13 @@ import * as AiAssistanceModels from '../../../models/ai_assistance/ai_assistance
 import * as Trace from '../../../models/trace/trace.js';
 import { mockAidaClient } from '../../../testing/AiAssistanceHelpers.js';
 import { cleanTextContent, dispatchClickEvent, doubleRaf, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment, updateHostConfig } from '../../../testing/EnvironmentHelpers.js';
-import { makeInstantEvent, microsecondsTraceWindow, MockFlameChartDelegate, setupIgnoreListManagerEnvironment, } from '../../../testing/TraceHelpers.js';
+import { updateHostConfig } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
+import { setupRuntimeHooks } from '../../../testing/RuntimeHelpers.js';
+import { makeInstantEvent, microsecondsTraceWindow, MockFlameChartDelegate, } from '../../../testing/TraceHelpers.js';
 import { TraceLoader } from '../../../testing/TraceLoader.js';
 import * as Dialogs from '../../../ui/components/dialogs/dialogs.js';
-import * as RenderCoordinator from '../../../ui/components/render_coordinator/render_coordinator.js';
 import * as PerfUI from '../../../ui/legacy/components/perf_ui/perf_ui.js';
 import * as UI from '../../../ui/legacy/legacy.js';
 import * as Timeline from '../timeline.js';
@@ -61,11 +63,13 @@ function createCharts(parsedTrace) {
         networkChart,
     };
 }
-describeWithEnvironment('Overlays', () => {
+describe('Overlays', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     let showFreDialogStub;
     beforeEach(() => {
         showFreDialogStub = sinon.stub(Dialogs.FreDialog.FreDialog, 'show');
-        setupIgnoreListManagerEnvironment();
     });
     it('can calculate the x position of an event based on the dimensions and its timestamp', async () => {
         const flameChartsContainer = document.createElement('div');
@@ -294,7 +298,6 @@ describeWithEnvironment('Overlays', () => {
                 label: label ?? '',
             }, { loadedFromFile: false, muteAriaNotifications: false });
             await overlays.update();
-            await RenderCoordinator.done();
             // Ensure that the overlay was created.
             const overlayDOM = container.querySelector('.overlay-type-ENTRY_LABEL');
             assert.isOk(overlayDOM);
@@ -510,7 +513,6 @@ describeWithEnvironment('Overlays', () => {
             const { elementsWrapper, inputField } = await createAnnotationsLabelElement(this, 'web-dev.json.gz', 50);
             // Double click on the label box to make it editable and focus on it
             inputField.dispatchEvent(new FocusEvent('dblclick', { bubbles: true }));
-            await RenderCoordinator.done();
             const aiLabelButtonWrapper = elementsWrapper.querySelector('.ai-label-button-wrapper');
             assert.isOk(aiLabelButtonWrapper);
             const aiButton = aiLabelButtonWrapper.querySelector('.ai-label-button');
@@ -518,7 +520,6 @@ describeWithEnvironment('Overlays', () => {
             // This dialog should not be visible unless the `generate annotation` button is clicked
             assert.isFalse(showFreDialogStub.called, 'Expected FreDialog to be not shown but it\'s shown');
             aiButton.dispatchEvent(new FocusEvent('click', { bubbles: true }));
-            await RenderCoordinator.done();
             // This dialog should be visible
             assert.isTrue(showFreDialogStub.called, 'Expected FreDialog to be shown but it\'s not shown');
             const customLearnMoreButtonTitle = showFreDialogStub.lastCall.args[0].learnMoreButtonText;
@@ -605,7 +606,6 @@ describeWithEnvironment('Overlays', () => {
                 component.addEventListener(Components.EntryLabelOverlay.EntryLabelChangeEvent.eventName, () => resolve(), { once: true });
             });
             dispatchClickEvent(generateButton);
-            await RenderCoordinator.done();
             await changeEvent;
             assert.strictEqual(inputField.innerHTML, 'This is an interesting entry');
         });
@@ -971,7 +971,6 @@ describeWithEnvironment('Overlays', () => {
                 bounds: parsedTrace.data.Meta.traceBounds,
             });
             await overlays.update();
-            await RenderCoordinator.done();
             await UI.Widget.Widget.allUpdatesComplete;
             const overlayDOM = container.querySelector('.overlay-type-TIME_RANGE');
             assert.isOk(overlayDOM);

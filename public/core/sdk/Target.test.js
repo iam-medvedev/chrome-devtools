@@ -1,6 +1,58 @@
 // Copyright 2022 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
+var __addDisposableResource = (this && this.__addDisposableResource) || function (env, value, async) {
+    if (value !== null && value !== void 0) {
+        if (typeof value !== "object" && typeof value !== "function") throw new TypeError("Object expected.");
+        var dispose, inner;
+        if (async) {
+            if (!Symbol.asyncDispose) throw new TypeError("Symbol.asyncDispose is not defined.");
+            dispose = value[Symbol.asyncDispose];
+        }
+        if (dispose === void 0) {
+            if (!Symbol.dispose) throw new TypeError("Symbol.dispose is not defined.");
+            dispose = value[Symbol.dispose];
+            if (async) inner = dispose;
+        }
+        if (typeof dispose !== "function") throw new TypeError("Object not disposable.");
+        if (inner) dispose = function() { try { inner.call(this); } catch (e) { return Promise.reject(e); } };
+        env.stack.push({ value: value, dispose: dispose, async: async });
+    }
+    else if (async) {
+        env.stack.push({ async: true });
+    }
+    return value;
+};
+var __disposeResources = (this && this.__disposeResources) || (function (SuppressedError) {
+    return function (env) {
+        function fail(e) {
+            env.error = env.hasError ? new SuppressedError(e, env.error, "An error was suppressed during disposal.") : e;
+            env.hasError = true;
+        }
+        var r, s = 0;
+        function next() {
+            while (r = env.stack.pop()) {
+                try {
+                    if (!r.async && s === 1) return s = 0, env.stack.push(r), Promise.resolve().then(next);
+                    if (r.dispose) {
+                        var result = r.dispose.call(r.value);
+                        if (r.async) return s |= 2, Promise.resolve(result).then(next, function(e) { fail(e); return next(); });
+                    }
+                    else s |= 1;
+                }
+                catch (e) {
+                    fail(e);
+                }
+            }
+            if (s === 1) return env.hasError ? Promise.reject(env.error) : Promise.resolve();
+            if (env.hasError) throw env.error;
+        }
+        return next();
+    };
+})(typeof SuppressedError === "function" ? SuppressedError : function (error, suppressed, message) {
+    var e = new Error(message);
+    return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
+});
 import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
@@ -168,6 +220,191 @@ describe('Target', () => {
                 });
             }
         }
+        it('disposes SDKModel disposables and invokes legacy dispose() exactly once', () => {
+            const deferredCleanup = sinon.stub();
+            const legacyDisposeStub = sinon.stub();
+            class CustomDisposableModel extends SDK.SDKModel.SDKModel {
+                constructor(target) {
+                    super(target);
+                    this.registerDeferred(deferredCleanup);
+                }
+                dispose() {
+                    // Intentionally omit super.dispose() to verify hybrid backward compatibility.
+                    legacyDisposeStub();
+                }
+            }
+            SDK.SDKModel.SDKModel.register(CustomDisposableModel, {
+                capabilities: 0 /* SDK.Target.Capability.NONE */,
+                autostart: false,
+            });
+            try {
+                const target = universe.createTarget();
+                const model = target.model(CustomDisposableModel);
+                assert.exists(model);
+                target.dispose('test');
+                sinon.assert.calledOnce(legacyDisposeStub);
+                sinon.assert.calledOnce(deferredCleanup);
+                // Subsequent [Symbol.dispose]() calls are idempotent.
+                model[Symbol.dispose]();
+                sinon.assert.calledOnce(legacyDisposeStub);
+                sinon.assert.calledOnce(deferredCleanup);
+            }
+            finally {
+                SDK.SDKModel.SDKModel.registeredModels.delete(CustomDisposableModel);
+            }
+        });
+        it('disposes SDKModel subclass that calls super.dispose() without recursion', () => {
+            const deferredCleanup = sinon.stub();
+            const subclassDisposeStub = sinon.stub();
+            class SuperCallingModel extends SDK.SDKModel.SDKModel {
+                constructor(target) {
+                    super(target);
+                    this.registerDeferred(deferredCleanup);
+                }
+                dispose() {
+                    subclassDisposeStub();
+                    super.dispose();
+                }
+            }
+            SDK.SDKModel.SDKModel.register(SuperCallingModel, {
+                capabilities: 0 /* SDK.Target.Capability.NONE */,
+                autostart: false,
+            });
+            try {
+                const target = universe.createTarget();
+                const model = target.model(SuperCallingModel);
+                assert.exists(model);
+                target.dispose('test');
+                sinon.assert.calledOnce(subclassDisposeStub);
+                sinon.assert.calledOnce(deferredCleanup);
+                model[Symbol.dispose]();
+                sinon.assert.calledOnce(subclassDisposeStub);
+                sinon.assert.calledOnce(deferredCleanup);
+            }
+            finally {
+                SDK.SDKModel.SDKModel.registeredModels.delete(SuperCallingModel);
+            }
+        });
+        it('runs registered cleanup on target.dispose() after direct model.dispose() without super.dispose()', () => {
+            const deferredCleanup = sinon.stub();
+            const legacyDisposeStub = sinon.stub();
+            class LegacyNoSuperModel extends SDK.SDKModel.SDKModel {
+                constructor(target) {
+                    super(target);
+                    this.registerDeferred(deferredCleanup);
+                }
+                dispose() {
+                    legacyDisposeStub();
+                }
+            }
+            SDK.SDKModel.SDKModel.register(LegacyNoSuperModel, {
+                capabilities: 0 /* SDK.Target.Capability.NONE */,
+                autostart: false,
+            });
+            try {
+                const target = universe.createTarget();
+                const model = target.model(LegacyNoSuperModel);
+                assert.exists(model);
+                // Calling dispose() directly on an override that omits super.dispose()
+                // bypasses SDKModel's disposal state and leaves registered cleanups alive
+                // until target disposal runs [Symbol.dispose]().
+                model.dispose();
+                sinon.assert.calledOnce(legacyDisposeStub);
+                sinon.assert.notCalled(deferredCleanup);
+                target.dispose('test');
+                sinon.assert.calledTwice(legacyDisposeStub);
+                sinon.assert.calledOnce(deferredCleanup);
+            }
+            finally {
+                SDK.SDKModel.SDKModel.registeredModels.delete(LegacyNoSuperModel);
+            }
+        });
+        it('throws when registering disposables on an already-disposed SDKModel', () => {
+            class LateRegisterModel extends SDK.SDKModel.SDKModel {
+                registerLateDeferred(fn) {
+                    this.registerDeferred(fn);
+                }
+                registerLateDisposable(d) {
+                    this.registerDisposable(d);
+                }
+            }
+            SDK.SDKModel.SDKModel.register(LateRegisterModel, {
+                capabilities: 0 /* SDK.Target.Capability.NONE */,
+                autostart: false,
+            });
+            try {
+                const target = universe.createTarget();
+                const model = target.model(LateRegisterModel);
+                assert.exists(model);
+                target.dispose('test');
+                assert.throws(() => model.registerLateDeferred(() => { }), ReferenceError);
+                assert.throws(() => model.registerLateDisposable({ [Symbol.dispose]() { } }), ReferenceError);
+            }
+            finally {
+                SDK.SDKModel.SDKModel.registeredModels.delete(LateRegisterModel);
+            }
+        });
+        it('disposes models in reverse-creation (LIFO) order', () => {
+            const order = [];
+            class FirstModel extends SDK.SDKModel.SDKModel {
+                constructor(target) {
+                    super(target);
+                    this.registerDeferred(() => order.push('first'));
+                }
+            }
+            class SecondModel extends SDK.SDKModel.SDKModel {
+                constructor(target) {
+                    super(target);
+                    this.registerDeferred(() => order.push('second'));
+                }
+            }
+            SDK.SDKModel.SDKModel.register(FirstModel, { capabilities: 0 /* SDK.Target.Capability.NONE */, autostart: false });
+            SDK.SDKModel.SDKModel.register(SecondModel, { capabilities: 0 /* SDK.Target.Capability.NONE */, autostart: false });
+            try {
+                const target = universe.createTarget();
+                assert.exists(target.model(FirstModel));
+                assert.exists(target.model(SecondModel));
+                target.dispose('test');
+                assert.deepEqual(order, ['second', 'first']);
+            }
+            finally {
+                SDK.SDKModel.SDKModel.registeredModels.delete(FirstModel);
+                SDK.SDKModel.SDKModel.registeredModels.delete(SecondModel);
+            }
+        });
+        it('allows lazily accessing a model after the target has been disposed and disposes it immediately', () => {
+            const deferredCleanup = sinon.stub();
+            class LazyModel extends SDK.SDKModel.SDKModel {
+                constructor(target) {
+                    super(target);
+                    this.registerDeferred(deferredCleanup);
+                }
+            }
+            SDK.SDKModel.SDKModel.register(LazyModel, { capabilities: 0 /* SDK.Target.Capability.NONE */, autostart: false });
+            try {
+                const env_1 = { stack: [], error: void 0, hasError: false };
+                try {
+                    const target = universe.createTarget();
+                    target.dispose('test');
+                    const observer = sinon.spy(new SDK.TargetManager.SDKModelObserver());
+                    const subscription = __addDisposableResource(env_1, universe.targetManager.observeModels(LazyModel, observer), false);
+                    observer.modelAdded.resetHistory();
+                    assert.exists(target.model(LazyModel));
+                    sinon.assert.calledOnce(deferredCleanup);
+                    sinon.assert.notCalled(observer.modelAdded);
+                }
+                catch (e_1) {
+                    env_1.error = e_1;
+                    env_1.hasError = true;
+                }
+                finally {
+                    __disposeResources(env_1);
+                }
+            }
+            finally {
+                SDK.SDKModel.SDKModel.registeredModels.delete(LazyModel);
+            }
+        });
     });
     it('does not call suspendModel if resumed while preSuspendModel is pending', async () => {
         const { promise, resolve } = Promise.withResolvers();

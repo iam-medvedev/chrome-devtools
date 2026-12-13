@@ -2,17 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
 import { getAllRows, getCellByIndexes, getValuesOfAllBodyRows, } from '../../testing/DataGridHelpers.js';
 import { assertScreenshot, doubleRaf, getCleanTextContentFromElements, getElementWithinComponent, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
 import { expectCall, expectCalled } from '../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as ReportView from '../../ui/components/report_view/report_view.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Application from './application.js';
-describeWithEnvironment('IDBDatabaseView', () => {
+describe('IDBDatabaseView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders with a title and top-level site', async function () {
         if (this.timeout() > 0) {
             this.timeout(10000);
@@ -182,7 +185,9 @@ describeWithEnvironment('IDBDatabaseView', () => {
         sinon.assert.calledOnceWithExactly(model.refreshDatabase, databaseId);
     });
 });
-describeWithEnvironment('IDBDataView', () => {
+describe('IDBDataView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     async function performActionAndWaitForSettle(component, action) {
         const stub = sinon.stub(component, 'updatedDataForTests');
         const updatedDataPromise = expectCall(stub);

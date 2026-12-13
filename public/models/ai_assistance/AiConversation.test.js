@@ -72,7 +72,7 @@ describe('AiConversation', () => {
         sinon.stub(universe.targetManager, 'primaryPageTarget').returns(target);
         const listNetworkRequestsTool = AiAssistance.ToolRegistry.ToolRegistry.get('listNetworkRequests');
         assert.exists(listNetworkRequestsTool);
-        const stub = sinon.stub(listNetworkRequestsTool, 'handler').resolves({ result: 'id;type;url;status;duration;size' });
+        const stub = sinon.stub(listNetworkRequestsTool, 'handler').resolves({ result: 'id;type;method;url;status;duration;size' });
         const aidaClient = mockAidaClient([
             // Turn 1: Model automatically has network skill loaded and executes listNetworkRequests.
             [{
@@ -1258,6 +1258,17 @@ describe('AiConversation', () => {
             assert.strictEqual(recordTraceAction.output, 'Error: Cannot record a performance trace on an imported file.');
             sinon.assert.notCalled(performanceRecordAndReload);
         });
+    });
+    it('returns immediately without recording history or calling AIDA when signal is already aborted', async () => {
+        const aidaClient = mockAidaClient([[{ explanation: 'Should not run' }]]);
+        const conversation = new AiAssistance.AiConversation.AiConversation({
+            type: "freestyler" /* AiAssistance.AiHistoryStorage.ConversationType.STYLING */,
+            aidaClient,
+        });
+        const responses = await Array.fromAsync(conversation.run('test query', { signal: AbortSignal.abort() }));
+        assert.isEmpty(responses);
+        assert.isTrue(conversation.isEmpty);
+        sinon.assert.notCalled(aidaClient.doConversation);
     });
 });
 //# sourceMappingURL=AiConversation.test.js.map

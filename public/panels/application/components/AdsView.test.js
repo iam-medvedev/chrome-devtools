@@ -10,16 +10,21 @@ import * as SDK from '../../../core/sdk/sdk.js';
 import { findMenuItemWithLabel, getMenuItemLabels } from '../../../testing/ContextMenuHelpers.js';
 import { raf, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
 import { cleanTestDOM } from '../../../testing/DOMHooks.js';
-import { createTarget, describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../../testing/MockCDPConnection.js';
-import { setUpEnvironment } from '../../../testing/OverridesHelpers.js';
 import { activate, FRAME, getEffectivePayload, getInitializedResourceTreeModel, getMainFrame, MAIN_FRAME_ID, navigate, } from '../../../testing/ResourceTreeHelpers.js';
+import { setupRuntimeHooks } from '../../../testing/RuntimeHelpers.js';
 import { createViewFunctionStub } from '../../../testing/ViewFunctionHelpers.js';
 import * as RenderCoordinator from '../../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../../ui/legacy/legacy.js';
 import * as ApplicationComponents from './components.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('AdsView', () => {
+describe('AdsView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     const NO_AD_METRICS = {
         viewportAdDensityByArea: 0,
         averageViewportAdDensityByArea: 0,
@@ -76,7 +81,6 @@ describeWithEnvironment('AdsView', () => {
         connection.setSuccessHandler('Ads.getAdScripts', () => ({
             newScripts: [],
         }));
-        setUpEnvironment();
         const tabTarget = createTarget({ type: SDK.Target.Type.TAB, connection });
         prerenderTarget = createTarget({ parentTarget: tabTarget, subtype: 'prerender' });
         target = createTarget({ parentTarget: tabTarget });

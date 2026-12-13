@@ -2,10 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
-import { describeWithEnvironment } from '../../../../testing/EnvironmentHelpers.js';
+import { describe, it } from 'mocha';
+import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
 import * as InlineEditor from './inline_editor.js';
-describeWithEnvironment('AnimationTimingUI', () => {
+describe('AnimationTimingUI', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('can be instantiated successfully', () => {
         const model = InlineEditor.AnimationTimingModel.AnimationTimingModel.parse('linear(0, 1)');
         const animationTimingUI = new InlineEditor.AnimationTimingUI.AnimationTimingUI({

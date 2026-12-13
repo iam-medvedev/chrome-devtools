@@ -3,10 +3,10 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
-import * as Common from '../../../core/common/common.js';
 import * as CrUXManager from '../../../models/crux-manager/crux-manager.js';
 import { renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as Components from './components.js';
 function getLocalMetricValue(view) {
     const localValueEl = view.contentElement.querySelector('#local-value .metric-value');
@@ -58,17 +58,10 @@ function createMockHistogram() {
         { start: 4000, density: 0.2 },
     ];
 }
-describeWithEnvironment('MetricCard', () => {
+describe('MetricCard', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     beforeEach(async () => {
-        const dummyStorage = new Common.Settings.SettingsStorage({});
-        Common.Settings.Settings.instance({
-            forceNew: true,
-            syncedStorage: dummyStorage,
-            globalStorage: dummyStorage,
-            localStorage: dummyStorage,
-            console: new Common.Console.Console(),
-        });
-        CrUXManager.CrUXManager.instance({ forceNew: true });
         CrUXManager.CrUXManager.instance().getConfigSetting().set({ enabled: true, override: '' });
     });
     it('should show LCP value', async () => {

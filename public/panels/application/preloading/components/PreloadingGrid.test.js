@@ -2,10 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import * as Platform from '../../../../core/platform/platform.js';
 import * as SDK from '../../../../core/sdk/sdk.js';
-import { describeWithEnvironment } from '../../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../../../testing/ViewFunctionHelpers.js';
 import * as PreloadingComponents from './components.js';
 const { urlString } = Platform.DevToolsPath;
@@ -23,7 +24,9 @@ async function assertRenderResult(rowsInput) {
     assert.strictEqual(rowsInput.rows, view.input.rows);
     assert.strictEqual(rowsInput.pageURL, view.input.pageURL);
 }
-describeWithEnvironment('PreloadingGrid', () => {
+describe('PreloadingGrid', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders grid', async () => {
         await assertRenderResult({
             rows: [{

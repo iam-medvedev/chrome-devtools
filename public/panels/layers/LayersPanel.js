@@ -23,41 +23,41 @@ const str_ = i18n.i18n.registerUIStrings('panels/layers/LayersPanel.ts', UIStrin
 const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
 let layersPanelInstance;
 export class LayersPanel extends UI.Panel.PanelWithSidebar {
-    model;
-    layerViewHost;
-    layerTreeOutline;
-    rightSplitWidget;
+    #model;
+    #layerViewHost;
+    #layerTreeOutline;
+    #rightSplitWidget;
     layers3DView;
-    tabbedPane;
-    layerDetailsView;
-    paintProfilerView;
-    updateThrottler;
-    layerBeingProfiled;
+    #tabbedPane;
+    #layerDetailsView;
+    #paintProfilerView;
+    #updateThrottler;
+    #layerBeingProfiled;
     constructor() {
         super('layers', 225);
-        this.model = null;
+        this.#model = null;
         SDK.TargetManager.TargetManager.instance().observeTargets(this, { scoped: true });
-        this.layerViewHost = new LayerViewer.LayerViewHost.LayerViewHost();
-        this.layerTreeOutline = new LayerViewer.LayerTreeOutline.LayerTreeOutline(this.layerViewHost);
-        this.layerTreeOutline.addEventListener("PaintProfilerRequested" /* LayerViewer.LayerTreeOutline.Events.PAINT_PROFILER_REQUESTED */, this.onPaintProfileRequested, this);
-        this.layerTreeOutline.show(this.panelSidebarElement());
-        this.setDefaultFocusedElement(this.layerTreeOutline.element);
-        this.rightSplitWidget = new UI.SplitWidget.SplitWidget(false, true, 'layer-details-split-view-state');
-        this.splitWidget().setMainWidget(this.rightSplitWidget);
+        this.#layerViewHost = new LayerViewer.LayerViewHost.LayerViewHost();
+        this.#layerTreeOutline = new LayerViewer.LayerTreeOutline.LayerTreeOutline(this.#layerViewHost);
+        this.#layerTreeOutline.addEventListener("PaintProfilerRequested" /* LayerViewer.LayerTreeOutline.Events.PAINT_PROFILER_REQUESTED */, this.#onPaintProfileRequested, this);
+        this.#layerTreeOutline.show(this.panelSidebarElement());
+        this.setDefaultFocusedElement(this.#layerTreeOutline.element);
+        this.#rightSplitWidget = new UI.SplitWidget.SplitWidget(false, true, 'layer-details-split-view-state');
+        this.splitWidget().setMainWidget(this.#rightSplitWidget);
         this.splitWidget().hideSidebar();
-        this.layers3DView = new LayerViewer.Layers3DView.Layers3DView(this.layerViewHost);
-        this.rightSplitWidget.setMainWidget(this.layers3DView);
-        this.rightSplitWidget.hideSidebar();
-        this.layers3DView.addEventListener("PaintProfilerRequested" /* LayerViewer.Layers3DView.Events.PAINT_PROFILER_REQUESTED */, this.onPaintProfileRequested, this);
-        this.layers3DView.addEventListener("ScaleChanged" /* LayerViewer.Layers3DView.Events.SCALE_CHANGED */, this.onScaleChanged, this);
-        this.tabbedPane = new UI.TabbedPane.TabbedPane();
-        this.rightSplitWidget.setSidebarWidget(this.tabbedPane);
-        this.layerDetailsView = new LayerViewer.LayerDetailsView.LayerDetailsView(this.layerViewHost);
-        this.layerDetailsView.addEventListener("PaintProfilerRequested" /* LayerViewer.LayerDetailsView.Events.PAINT_PROFILER_REQUESTED */, this.onPaintProfileRequested, this);
-        this.tabbedPane.appendTab(DetailsViewTabs.Details, i18nString(UIStrings.details), this.layerDetailsView);
-        this.paintProfilerView = new LayerPaintProfilerView(this.showImage.bind(this));
-        this.tabbedPane.addEventListener(UI.TabbedPane.Events.TabClosed, this.onTabClosed, this);
-        this.updateThrottler = new Common.Throttler.Throttler(100);
+        this.layers3DView = new LayerViewer.Layers3DView.Layers3DView(this.#layerViewHost);
+        this.#rightSplitWidget.setMainWidget(this.layers3DView);
+        this.#rightSplitWidget.hideSidebar();
+        this.layers3DView.addEventListener("PaintProfilerRequested" /* LayerViewer.Layers3DView.Events.PAINT_PROFILER_REQUESTED */, this.#onPaintProfileRequested, this);
+        this.layers3DView.addEventListener("ScaleChanged" /* LayerViewer.Layers3DView.Events.SCALE_CHANGED */, this.#onScaleChanged, this);
+        this.#tabbedPane = new UI.TabbedPane.TabbedPane();
+        this.#rightSplitWidget.setSidebarWidget(this.#tabbedPane);
+        this.#layerDetailsView = new LayerViewer.LayerDetailsView.LayerDetailsView(this.#layerViewHost);
+        this.#layerDetailsView.addEventListener("PaintProfilerRequested" /* LayerViewer.LayerDetailsView.Events.PAINT_PROFILER_REQUESTED */, this.#onPaintProfileRequested, this);
+        this.#tabbedPane.appendTab(DetailsViewTabs.Details, i18nString(UIStrings.details), this.#layerDetailsView);
+        this.#paintProfilerView = new LayerPaintProfilerView(this.#showImage.bind(this));
+        this.#tabbedPane.addEventListener(UI.TabbedPane.Events.TabClosed, this.#onTabClosed, this);
+        this.#updateThrottler = new Common.Throttler.Throttler(100);
     }
     static instance(opts) {
         if (!layersPanelInstance || opts?.forceNew) {
@@ -66,17 +66,17 @@ export class LayersPanel extends UI.Panel.PanelWithSidebar {
         return layersPanelInstance;
     }
     focus() {
-        this.layerTreeOutline.focus();
+        this.#layerTreeOutline.focus();
     }
     wasShown() {
         super.wasShown();
-        if (this.model) {
-            this.model.enable();
+        if (this.#model) {
+            this.#model.enable();
         }
     }
     willHide() {
-        if (this.model) {
-            void this.model.disable();
+        if (this.#model) {
+            void this.#model.disable();
         }
         super.willHide();
     }
@@ -84,35 +84,35 @@ export class LayersPanel extends UI.Panel.PanelWithSidebar {
         if (target !== target.outermostTarget()) {
             return;
         }
-        this.model = target.model(LayerTreeModel);
-        if (!this.model) {
+        this.#model = target.model(LayerTreeModel);
+        if (!this.#model) {
             return;
         }
-        this.model.addEventListener(Events.LayerTreeChanged, this.onLayerTreeUpdated, this);
-        this.model.addEventListener(Events.LayerPainted, this.onLayerPainted, this);
+        this.#model.addEventListener(Events.LayerTreeChanged, this.#onLayerTreeUpdated, this);
+        this.#model.addEventListener(Events.LayerPainted, this.#onLayerPainted, this);
         if (this.isShowing()) {
-            this.model.enable();
+            this.#model.enable();
             void this.update();
         }
     }
     targetRemoved(target) {
-        if (!this.model || this.model.target() !== target) {
+        if (!this.#model || this.#model.target() !== target) {
             return;
         }
-        this.model.removeEventListener(Events.LayerTreeChanged, this.onLayerTreeUpdated, this);
-        this.model.removeEventListener(Events.LayerPainted, this.onLayerPainted, this);
-        void this.model.disable();
-        this.model = null;
+        this.#model.removeEventListener(Events.LayerTreeChanged, this.#onLayerTreeUpdated, this);
+        this.#model.removeEventListener(Events.LayerPainted, this.#onLayerPainted, this);
+        void this.#model.disable();
+        this.#model = null;
     }
-    onLayerTreeUpdated() {
-        void this.updateThrottler.schedule(this.update.bind(this));
+    #onLayerTreeUpdated() {
+        void this.#updateThrottler.schedule(this.update.bind(this));
     }
     update() {
-        if (this.model) {
+        if (this.#model) {
             this.splitWidget().showBoth();
-            this.rightSplitWidget.showBoth();
-            this.layerViewHost.setLayerTree(this.model.layerTree());
-            const resourceModel = this.model.target().model(SDK.ResourceTreeModel.ResourceTreeModel);
+            this.#rightSplitWidget.showBoth();
+            this.#layerViewHost.setLayerTree(this.#model.layerTree());
+            const resourceModel = this.#model.target().model(SDK.ResourceTreeModel.ResourceTreeModel);
             if (resourceModel) {
                 const mainFrame = resourceModel.mainFrame;
                 if (mainFrame) {
@@ -123,44 +123,44 @@ export class LayersPanel extends UI.Panel.PanelWithSidebar {
             }
         }
     }
-    onLayerPainted({ data: layer }) {
-        if (!this.model) {
+    #onLayerPainted({ data: layer }) {
+        if (!this.#model) {
             return;
         }
-        const selection = this.layerViewHost.selection();
+        const selection = this.#layerViewHost.selection();
         if (selection && selection.layer() === layer) {
-            this.layerDetailsView.update();
+            this.#layerDetailsView.update();
         }
         this.layers3DView.updateLayerSnapshot(layer);
     }
-    onPaintProfileRequested({ data: selection }) {
+    #onPaintProfileRequested({ data: selection }) {
         void this.layers3DView.snapshotForSelection(selection).then(snapshotWithRect => {
             if (!snapshotWithRect) {
                 return;
             }
-            this.layerBeingProfiled = selection.layer();
-            if (!this.tabbedPane.hasTab(DetailsViewTabs.Profiler)) {
-                this.tabbedPane.appendTab(DetailsViewTabs.Profiler, i18nString(UIStrings.profiler), this.paintProfilerView, undefined, true, true);
+            this.#layerBeingProfiled = selection.layer();
+            if (!this.#tabbedPane.hasTab(DetailsViewTabs.Profiler)) {
+                this.#tabbedPane.appendTab(DetailsViewTabs.Profiler, i18nString(UIStrings.profiler), this.#paintProfilerView, undefined, true, true);
             }
-            this.tabbedPane.selectTab(DetailsViewTabs.Profiler);
-            this.paintProfilerView.profile(snapshotWithRect.snapshot);
+            this.#tabbedPane.selectTab(DetailsViewTabs.Profiler);
+            this.#paintProfilerView.profile(snapshotWithRect.snapshot);
         });
     }
-    onTabClosed(event) {
-        if (event.data.tabId !== DetailsViewTabs.Profiler || !this.layerBeingProfiled) {
+    #onTabClosed(event) {
+        if (event.data.tabId !== DetailsViewTabs.Profiler || !this.#layerBeingProfiled) {
             return;
         }
-        this.paintProfilerView.reset();
-        this.layers3DView.showImageForLayer(this.layerBeingProfiled, undefined);
-        this.layerBeingProfiled = null;
+        this.#paintProfilerView.reset();
+        this.layers3DView.showImageForLayer(this.#layerBeingProfiled, undefined);
+        this.#layerBeingProfiled = null;
     }
-    showImage(imageURL) {
-        if (this.layerBeingProfiled) {
-            this.layers3DView.showImageForLayer(this.layerBeingProfiled, imageURL);
+    #showImage(imageURL) {
+        if (this.#layerBeingProfiled) {
+            this.layers3DView.showImageForLayer(this.#layerBeingProfiled, imageURL);
         }
     }
-    onScaleChanged(event) {
-        this.paintProfilerView.setScale(event.data);
+    #onScaleChanged(event) {
+        this.#paintProfilerView.setScale(event.data);
     }
 }
 export const DetailsViewTabs = {
