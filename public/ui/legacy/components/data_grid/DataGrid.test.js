@@ -7,9 +7,12 @@ import sinon from 'sinon';
 import * as Common from '../../../../core/common/common.js';
 import * as i18n from '../../../../core/i18n/i18n.js';
 import { assertScreenshot, renderElementIntoDOM, setColorScheme } from '../../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
 import * as DataGrid from './data_grid.js';
-describeWithEnvironment('DataGrid', () => {
+describe('DataGrid', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let container;
     beforeEach(() => {
         container = document.createElement('div');
@@ -563,6 +566,47 @@ describe('DataGridImpl', () => {
         // https://bugs.webkit.org/show_bug.cgi?id=101363
         it('caps minPercent at an equal share of 25 columns', () => {
             assert.deepEqual(autoSizedWeights([3, 10, 7, 7, 13, 13, 9, 10, 15, 15, 20, 20, 14, 14, 12, 12, 12, 10, 9, 14, 10, 6, 7, 10, 18], 5), [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]);
+        });
+    });
+    describe('DataGridWidget', () => {
+        it('supports declarative element construction and dataGrid/defaultFocused setters', () => {
+            const columns = [{ id: 'col', title: 'Col', sortable: false }];
+            const grid1 = new DataGrid.DataGrid.DataGridImpl({ displayName: 'Grid 1', columns });
+            const grid2 = new DataGrid.DataGrid.DataGridImpl({ displayName: 'Grid 2', columns });
+            const hostElement = document.createElement('div');
+            const widget = new DataGrid.DataGrid.DataGridWidget(hostElement);
+            renderElementIntoDOM(widget);
+            assert.isTrue(widget.defaultFocused);
+            widget.defaultFocused = false;
+            assert.isFalse(widget.defaultFocused);
+            widget.dataGrid = grid1;
+            assert.strictEqual(widget.dataGrid, grid1);
+            assert.isTrue(widget.element.contains(grid1.element));
+            assert.isNull(widget.getDefaultFocusedElement());
+            widget.defaultFocused = true;
+            assert.strictEqual(widget.getDefaultFocusedElement(), grid1.element);
+            widget.dataGrid = grid2;
+            assert.strictEqual(widget.dataGrid, grid2);
+            assert.isFalse(widget.element.contains(grid1.element));
+            assert.isTrue(widget.element.contains(grid2.element));
+            assert.strictEqual(widget.getDefaultFocusedElement(), grid2.element);
+            widget.detach();
+        });
+        it('calls onResize when assigning dataGrid to an already-showing widget', () => {
+            const widget = new DataGrid.DataGrid.DataGridWidget();
+            renderElementIntoDOM(widget, { width: 360 });
+            const dataGrid = new DataGrid.DataGrid.DataGridImpl({
+                displayName: 'Test',
+                columns: [
+                    { id: 'key', title: i18n.i18n.lockedString('Key'), sortable: false, weight: 1 },
+                    { id: 'value', title: i18n.i18n.lockedString('Value'), sortable: false, weight: 1 },
+                ],
+            });
+            const wasShownSpy = sinon.spy(dataGrid, 'wasShown');
+            const onResizeSpy = sinon.spy(dataGrid, 'onResize');
+            widget.dataGrid = dataGrid;
+            sinon.assert.calledOnce(wasShownSpy);
+            sinon.assert.calledOnce(onResizeSpy);
         });
     });
 });

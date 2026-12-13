@@ -2,13 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
+import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as ObjectUI from '../../ui/legacy/components/object_ui/object_ui.js';
@@ -16,7 +18,9 @@ import * as UI from '../../ui/legacy/legacy.js';
 import { render } from '../../ui/lit/lit.js';
 import * as Network from './network.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('RequestPayloadView', () => {
+describe('RequestPayloadView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('decodes headers', async () => {
         const encoded = 'Test+%21%40%23%24%25%5E%26*%28%29_%2B+parameters.';
         const parameterElement = document.createDocumentFragment();
@@ -179,6 +183,12 @@ describeWithEnvironment('RequestPayloadView', () => {
             setViewFormParamSource: sinon.spy(),
             viewJSONPayloadSource: true,
             setViewJSONPayloadSource: sinon.spy(),
+            queryStringExpanded: true,
+            setQueryStringExpanded: sinon.spy(),
+            formDataExpanded: true,
+            setFormDataExpanded: sinon.spy(),
+            requestPayloadExpanded: true,
+            setRequestPayloadExpanded: sinon.spy(),
             copyValue,
             formData: text,
             formParameters: undefined,
@@ -217,6 +227,12 @@ describeWithEnvironment('RequestPayloadView', () => {
             setViewFormParamSource: sinon.spy(),
             viewJSONPayloadSource: true,
             setViewJSONPayloadSource: sinon.spy(),
+            queryStringExpanded: true,
+            setQueryStringExpanded: sinon.spy(),
+            formDataExpanded: true,
+            setFormDataExpanded: sinon.spy(),
+            requestPayloadExpanded: true,
+            setRequestPayloadExpanded: sinon.spy(),
             copyValue,
             formData: undefined,
             formParameters: undefined,
@@ -340,6 +356,12 @@ describeWithEnvironment('RequestPayloadView', () => {
             setViewFormParamSource: sinon.spy(),
             viewJSONPayloadSource: false,
             setViewJSONPayloadSource: sinon.spy(),
+            queryStringExpanded: true,
+            setQueryStringExpanded: sinon.spy(),
+            formDataExpanded: true,
+            setFormDataExpanded: sinon.spy(),
+            requestPayloadExpanded: true,
+            setRequestPayloadExpanded: sinon.spy(),
             copyValue: sinon.spy(),
             formData: '{"foo": "bar"}',
             formParameters: undefined,
@@ -579,6 +601,100 @@ describeWithEnvironment('RequestPayloadView', () => {
         assert.isFalse(sectionElement.expanded);
         sectionElement.listItemElement.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 100 }));
         assert.isTrue(sectionElement.expanded);
+    });
+    it('persists the section expansion state in a setting', async () => {
+        const setting = Common.Settings.Settings.instance().createSetting('request-info-query-string-category-expanded', true);
+        setting.set(true);
+        const request = createNetworkRequest({ url: 'https://example.com/api?foo=bar' });
+        const view = new Network.RequestPayloadView.RequestPayloadView();
+        view.request = request;
+        renderElementIntoDOM(view, { includeCommonStyles: true });
+        view.wasShown();
+        await view.updateComplete;
+        const tree = view.element.querySelector('devtools-tree');
+        assert.exists(tree);
+        const sectionElement = tree.getInternalTreeOutlineForTest().rootElement().childAt(0);
+        assert.exists(sectionElement);
+        sectionElement.collapse();
+        assert.isFalse(setting.get());
+        sectionElement.expand();
+        assert.isTrue(setting.get());
+    });
+    it('renders query string parameters when expanding a previously collapsed section', async () => {
+        const view = new Network.RequestPayloadView.RequestPayloadView();
+        view.request = createNetworkRequest({ url: 'https://example.com/api?foo=bar' });
+        renderElementIntoDOM(view, { includeCommonStyles: true });
+        view.wasShown();
+        await view.refreshFormDataPromiseForTest;
+        await view.updateComplete;
+        const tree = view.element.querySelector('devtools-tree');
+        assert.exists(tree);
+        const sectionElement = tree.getInternalTreeOutlineForTest().rootElement().childAt(0);
+        assert.exists(sectionElement);
+        assert.strictEqual(sectionElement.childCount(), 1);
+        sectionElement.collapse();
+        view.request = createNetworkRequest({ url: 'https://example.com/api?baz=qux' });
+        await view.refreshFormDataPromiseForTest;
+        await view.updateComplete;
+        sectionElement.expand();
+        await view.updateComplete;
+        assert.strictEqual(sectionElement.childCount(), 1, 'expected section to render children when expanded');
+    });
+    it('renders form data parameters when expanding a previously collapsed section', async () => {
+        const createFormDataRequest = (formData) => {
+            const request = createNetworkRequest({
+                url: 'https://example.com/api',
+                requestHeaders: [{ name: 'Content-Type', value: 'application/x-www-form-urlencoded' }],
+            });
+            sinon.stub(request, 'requestFormData').resolves(formData);
+            return request;
+        };
+        const view = new Network.RequestPayloadView.RequestPayloadView();
+        view.request = createFormDataRequest('foo=bar');
+        renderElementIntoDOM(view, { includeCommonStyles: true });
+        view.wasShown();
+        await view.refreshFormDataPromiseForTest;
+        await view.updateComplete;
+        const tree = view.element.querySelector('devtools-tree');
+        assert.exists(tree);
+        const sectionElement = tree.getInternalTreeOutlineForTest().rootElement().childAt(1);
+        assert.exists(sectionElement);
+        assert.strictEqual(sectionElement.childCount(), 1);
+        sectionElement.collapse();
+        view.request = createFormDataRequest('baz=qux');
+        await view.refreshFormDataPromiseForTest;
+        await view.updateComplete;
+        sectionElement.expand();
+        await view.updateComplete;
+        assert.strictEqual(sectionElement.childCount(), 1, 'expected section to render children when expanded');
+    });
+    it('renders request payload when expanding a previously collapsed section', async () => {
+        const createJsonPayloadRequest = (payload) => {
+            const request = createNetworkRequest({
+                url: 'https://example.com/api',
+                requestHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+            });
+            sinon.stub(request, 'requestFormData').resolves(payload);
+            return request;
+        };
+        const view = new Network.RequestPayloadView.RequestPayloadView();
+        view.request = createJsonPayloadRequest('{"foo": "bar"}');
+        renderElementIntoDOM(view, { includeCommonStyles: true });
+        view.wasShown();
+        await view.refreshFormDataPromiseForTest;
+        await view.updateComplete;
+        const tree = view.element.querySelector('devtools-tree');
+        assert.exists(tree);
+        const sectionElement = tree.getInternalTreeOutlineForTest().rootElement().childAt(2);
+        assert.exists(sectionElement);
+        assert.strictEqual(sectionElement.childCount(), 1);
+        sectionElement.collapse();
+        view.request = createJsonPayloadRequest('{"baz": "qux"}');
+        await view.refreshFormDataPromiseForTest;
+        await view.updateComplete;
+        sectionElement.expand();
+        await view.updateComplete;
+        assert.strictEqual(sectionElement.childCount(), 1, 'expected section to render children when expanded');
     });
 });
 //# sourceMappingURL=RequestPayloadView.test.js.map

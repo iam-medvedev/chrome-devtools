@@ -8,7 +8,8 @@ import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as CrUXManager from '../../models/crux-manager/crux-manager.js';
 import { doubleRaf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as PanelUtils from '../utils/utils.js';
 import * as MobileThrottling from './mobile_throttling.js';
@@ -17,7 +18,9 @@ const optGroupsToObject = (groups) => {
         .map(group => ({ [group.label]: group.querySelectorAll('option').values().map(node => node.textContent).toArray() }))
         .toArray();
 };
-describeWithEnvironment('NetworkThrottlingSelector', () => {
+describe('NetworkThrottlingSelector', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders the global throttling variant', async () => {
         const selectElement = document.createElement('select');
         const widget = new MobileThrottling.NetworkThrottlingSelector.NetworkThrottlingSelect(selectElement);
@@ -109,9 +112,11 @@ describeWithEnvironment('NetworkThrottlingSelector', () => {
         sinon.assert.calledOnceWithExactly(highlightStub, selectElement);
     });
 });
-describeWithEnvironment('createForGlobalConditions CrUX integration', () => {
+describe('createForGlobalConditions CrUX integration', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('shows recommended label when CrUX data provides RTT', async () => {
-        const cruxManager = CrUXManager.CrUXManager.instance({ forceNew: true });
+        const cruxManager = CrUXManager.CrUXManager.instance();
         sinon.stub(cruxManager, 'getSelectedFieldMetricData').returns({
             percentiles: { p75: '150' },
             histogram: [],
@@ -129,7 +134,7 @@ describeWithEnvironment('createForGlobalConditions CrUX integration', () => {
         assert.include(slow4gOption.textContent, 'recommended');
     });
     it('updates recommendation when CrUX field data changes', () => {
-        const cruxManager = CrUXManager.CrUXManager.instance({ forceNew: true });
+        const cruxManager = CrUXManager.CrUXManager.instance();
         const stub = sinon.stub(cruxManager, 'getSelectedFieldMetricData').returns(undefined);
         const container = document.createElement('div');
         renderElementIntoDOM(container);
@@ -145,7 +150,7 @@ describeWithEnvironment('createForGlobalConditions CrUX integration', () => {
         assert.strictEqual(select.recommendedConditions, SDK.NetworkManager.Slow4GConditions);
     });
     it('clears recommendation when CrUX data is removed', () => {
-        const cruxManager = CrUXManager.CrUXManager.instance({ forceNew: true });
+        const cruxManager = CrUXManager.CrUXManager.instance();
         const stub = sinon.stub(cruxManager, 'getSelectedFieldMetricData').returns({
             percentiles: { p75: '150' },
             histogram: [],
@@ -160,15 +165,17 @@ describeWithEnvironment('createForGlobalConditions CrUX integration', () => {
         assert.isNull(select.recommendedConditions);
     });
 });
-describeWithEnvironment('NetworkThrottlingSelect listeners', () => {
+describe('NetworkThrottlingSelect listeners', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const { NetworkThrottlingSelect } = MobileThrottling.NetworkThrottlingSelector;
     let multitargetNetworkManager;
     let cruxManager;
     let getSelectedFieldMetricData;
     beforeEach(() => {
-        multitargetNetworkManager = SDK.NetworkManager.MultitargetNetworkManager.instance({ forceNew: true });
+        multitargetNetworkManager = SDK.NetworkManager.MultitargetNetworkManager.instance();
         MobileThrottling.ThrottlingManager.ThrottlingManager.instance({ forceNew: true });
-        cruxManager = CrUXManager.CrUXManager.instance({ forceNew: true });
+        cruxManager = CrUXManager.CrUXManager.instance();
         getSelectedFieldMetricData = sinon.stub(cruxManager, 'getSelectedFieldMetricData').returns(undefined);
     });
     function listensToCustomConditions(select) {

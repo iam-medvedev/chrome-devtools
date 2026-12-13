@@ -24,7 +24,7 @@ const UIStrings = {
     /**
      * @description Placeholder text for the search input in the filter bar.
      */
-    egSmalldUrlacomb: 'e.g. `/small[\d]+/ url:a.com/b`',
+    egSmalldUrlacomb: 'e.g. `/small[\\d]+/ url:a.com/b`',
     /**
      * @description Tooltip text for the filter buttons in the filter bar.
      * @example {Ctrl + } PH1
@@ -45,8 +45,8 @@ export class FilterBar extends FilterBarBase {
     filters;
     alwaysShowFilters;
     showingWidget;
-    constructor(name, visibleByDefault) {
-        super();
+    constructor(name, visibleByDefault, element) {
+        super(element);
         this.registerRequiredCSS(filterStyles);
         this.enabled = true;
         this.element.classList.add('filter-bar');

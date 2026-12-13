@@ -11,6 +11,7 @@ import * as ThemeSupport from '../../theme_support/theme_support.js';
 import { OverviewGrid } from './OverviewGrid.js';
 import { TimelineOverviewCalculator } from './TimelineOverviewCalculator.js';
 import timelineOverviewInfoStyles from './timelineOverviewInfo.css.js';
+import timelineOverviewPaneStyles from './timelineOverviewPane.css.js';
 const { ref, styleMap } = Directives;
 const BRACKET_TRIANGLE_SIZE = 5;
 function bracketPoints({ left, right }) {
@@ -92,6 +93,7 @@ export const DEFAULT_VIEW = (input, output, target) => {
       <polygon ?hidden=${!highlight?.withBracket} fill=${input.highlightBracketColor}
           points=${highlight?.withBracket ? bracketPoints(highlight) : nothing}></polygon>
     </svg>
+    <style>${timelineOverviewPaneStyles}</style>
   `, target, {
         container: {
             attributes: { id: `${input.prefix}-overview-pane` },
@@ -131,9 +133,9 @@ export class TimelineOverviewPane extends TimelineOverviewPaneBase {
     #onPointerUpBound = this.#onPointerUp.bind(this);
     #onCursorMoveBound = this.#onCursorMove.bind(this);
     #onCursorLeaveBound = this.hideCursor.bind(this);
-    constructor(prefixOrElement = 'timeline', view = DEFAULT_VIEW) {
+    constructor(prefixOrElement = 'timeline', view = DEFAULT_VIEW, explicitPrefix = 'timeline') {
         super(prefixOrElement instanceof HTMLElement ? prefixOrElement : undefined);
-        this.#prefix = typeof prefixOrElement === 'string' ? prefixOrElement : 'timeline';
+        this.#prefix = typeof prefixOrElement === 'string' ? prefixOrElement : explicitPrefix;
         this.#view = view;
         this.overviewCalculator = new TimelineOverviewCalculator();
         this.overviewGrid = new OverviewGrid(this.#prefix, this.overviewCalculator);

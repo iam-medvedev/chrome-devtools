@@ -5,10 +5,13 @@ import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import { doubleRaf, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { html, nothing, render } from '../../ui/lit/lit.js';
 import * as UI from './legacy.js';
-describeWithEnvironment('TabbedPane', () => {
+describe('TabbedPane', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let tabbedPane;
     /**
      * A simple widget class that can receive focus.
@@ -167,7 +170,9 @@ describeWithEnvironment('TabbedPane', () => {
         assert.notStrictEqual(tabbedPane.measuredDropDownButtonWidth, 999);
     });
 });
-describeWithEnvironment('TabbedPaneElement', () => {
+describe('TabbedPaneElement', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('creates tabs from slot elements', async () => {
         const container = document.createElement('div');
         renderElementIntoDOM(container);
@@ -339,6 +344,35 @@ describeWithEnvironment('TabbedPaneElement', () => {
         // The MutationObserver callback runs in a microtask that the mutation above already queued.
         await Promise.resolve();
         assert.isFalse(widget.tabIsEnabled('tab2'));
+    });
+    it('updates tab header close button when closeable attribute changes', async () => {
+        const container = document.createElement('div');
+        renderElementIntoDOM(container);
+        render(html `
+      <devtools-tabbed-pane>
+        <div id="tab1" label="Tab 1">Content 1</div>
+      </devtools-tabbed-pane>
+    `, container);
+        const tabbedPaneElement = container.querySelector('devtools-tabbed-pane');
+        const widget = UI.Widget.Widget.get(tabbedPaneElement);
+        await raf();
+        const tabChild = container.querySelector('#tab1');
+        const headerTab = widget.headerElement().querySelector('#tab-tab1');
+        assert.exists(headerTab);
+        assert.isFalse(headerTab.classList.contains('closeable'));
+        assert.isNull(headerTab.querySelector('.close-button'));
+        tabChild.setAttribute('closeable', '');
+        await raf();
+        await widget.updateComplete;
+        assert.isTrue(widget.tabsById.get('tab1')?.isCloseable());
+        assert.isTrue(headerTab.classList.contains('closeable'));
+        assert.exists(headerTab.querySelector('.close-button'));
+        tabChild.removeAttribute('closeable');
+        await raf();
+        await widget.updateComplete;
+        assert.isFalse(widget.tabsById.get('tab1')?.isCloseable());
+        assert.isFalse(headerTab.classList.contains('closeable'));
+        assert.isNull(headerTab.querySelector('.close-button'));
     });
     it('continues to update tabs when attributes change after being reparented in the DOM', async () => {
         const container = document.createElement('div');
@@ -869,7 +903,9 @@ describeWithEnvironment('TabbedPaneElement', () => {
         });
     });
 });
-describeWithEnvironment('TabbedPane shrinkable tabs', () => {
+describe('TabbedPane shrinkable tabs', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     /**
      * Returns the widths that shrinkable tabs with the given measured widths
      * get in a tabbed pane header of the given width.

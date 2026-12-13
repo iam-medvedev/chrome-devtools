@@ -6,17 +6,16 @@ import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../../core/common/common.js';
 import * as IssuesManager from '../../../models/issues_manager/issues_manager.js';
-import { renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
+import { raf, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
 import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { Icon } from '../../kit/kit.js';
-import * as RenderCoordinator from '../render_coordinator/render_coordinator.js';
 import * as IssueCounter from './issue_counter.js';
 const renderIssueLinkIcon = async (data) => {
     const component = new IssueCounter.IssueLinkIcon.IssueLinkIcon();
     component.data = data;
     renderElementIntoDOM(component);
     assert.isNotNull(component.shadowRoot);
-    await RenderCoordinator.done();
+    await raf();
     return { component, shadowRoot: component.shadowRoot };
 };
 export const extractElements = (shadowRoot) => {
@@ -116,7 +115,7 @@ describe('IssueLinkIcon', () => {
                 issueResolver: resolver,
             });
             resolver.resolve(mockIssue);
-            await RenderCoordinator.done({ waitForWork: true });
+            await raf();
             assert.isTrue(extractElements(shadowRoot).button.classList.contains('link'));
         });
         it('handles multiple data assignments', async () => {
@@ -131,7 +130,7 @@ describe('IssueLinkIcon', () => {
             component.data = {
                 issue: mockIssue2,
             };
-            await RenderCoordinator.done({ waitForWork: true });
+            await raf();
             const { icon } = extractElements(shadowRoot);
             assert.strictEqual(icon.name, 'issue-exclamation-filled');
         });
@@ -165,8 +164,8 @@ describe('IssueLinkIcon', () => {
         const { shadowRoot } = await renderIssueLinkIcon({
             issue: deprecationLikeIssue,
         });
-        if (!extractElements(shadowRoot).button.title.includes('Deprecated feature used')) {
-            await RenderCoordinator.done({ waitForWork: true });
+        while (!extractElements(shadowRoot).button.title.includes('Deprecated feature used')) {
+            await raf();
         }
         const { button } = extractElements(shadowRoot);
         assert.strictEqual(button.title, 'Click to open the Issues tab and show issue: Deprecated feature used');

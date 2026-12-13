@@ -2,9 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import { assertScreenshot, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Search from './search.js';
@@ -87,7 +88,9 @@ function makeOutput() {
         collapseAllResults: () => { },
     };
 }
-describeWithEnvironment('SearchView view function', () => {
+describe('SearchView view function', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('has a standard placeholder when nothing has been searched yet', async () => {
         const input = makeInput('');
         const output = makeOutput();
@@ -105,7 +108,9 @@ describeWithEnvironment('SearchView view function', () => {
         await assertScreenshot('search/no-results.png');
     });
 });
-describeWithEnvironment('SearchView', () => {
+describe('SearchView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('calls the search scope with the search config provided by the user via the UI', async () => {
         const fakeScope = new FakeSearchScope();
         const searchView = new TestSearchView(() => fakeScope);

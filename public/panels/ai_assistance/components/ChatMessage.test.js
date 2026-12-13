@@ -10,11 +10,15 @@ import * as Platform from '../../../core/platform/platform.js';
 import * as SDK from '../../../core/sdk/sdk.js';
 import * as TextUtils from '../../../core/text_utils/text_utils.js';
 import * as AIAssistanceModel from '../../../models/ai_assistance/ai_assistance.js';
+import * as LighthouseModel from '../../../models/lighthouse/lighthouse.js';
 import * as Workspace from '../../../models/workspace/workspace.js';
 import { assertScreenshot, doubleRaf, querySelectorErrorOnMissing, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment, updateHostConfig, waitFor, } from '../../../testing/EnvironmentHelpers.js';
+import { updateHostConfig, waitFor } from '../../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { createNetworkRequest } from '../../../testing/NetworkRequestHelpers.js';
+import { setupRuntimeHooks } from '../../../testing/RuntimeHelpers.js';
 import { TestUniverse } from '../../../testing/TestUniverse.js';
 import { getBaseTraceHandlerData, makeFakeParsedTrace, microsecondsTraceWindow, } from '../../../testing/TraceHelpers.js';
 import { createContentProviderUISourceCode, createContentProviderUISourceCodes, } from '../../../testing/UISourceCodeHelpers.js';
@@ -22,10 +26,12 @@ import { createViewFunctionStub, } from '../../../testing/ViewFunctionHelpers.js
 import * as Snackbars from '../../../ui/components/snackbars/snackbars.js';
 import * as UI from '../../../ui/legacy/legacy.js';
 import * as Lit from '../../../ui/lit/lit.js';
-import * as Lighthouse from '../../lighthouse/lighthouse.js';
 import * as AiAssistance from '../ai_assistance.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('ChatMessage', () => {
+describe('ChatMessage', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     function createComponent(props = {}) {
         const view = createViewFunctionStub(AiAssistance.ChatMessage.ChatMessage);
         const component = new AiAssistance.ChatMessage.ChatMessage(undefined, view);
@@ -1715,7 +1721,7 @@ describeWithEnvironment('ChatMessage', () => {
             revealBtn.click();
             sinon.assert.calledOnce(revealStub);
             const [revealedObject] = revealStub.getCall(0).args;
-            assert.instanceOf(revealedObject, Lighthouse.LighthousePanel.ActiveLighthouseReport);
+            assert.instanceOf(revealedObject, LighthouseModel.ReporterTypes.ActiveLighthouseReport);
             assert.strictEqual(revealedObject.report, mockReport);
         });
         it('does not render empty step-widgets-wrapper when step widgets return nothing', () => {

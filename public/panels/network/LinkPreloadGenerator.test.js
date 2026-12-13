@@ -4,10 +4,9 @@
 import { assert } from 'chai';
 import { describe, it } from 'mocha';
 import * as Common from '../../core/common/common.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
 import * as Network from './network.js';
-describeWithEnvironment('LinkPreloadGenerator', () => {
+describe('LinkPreloadGenerator', () => {
     const { canPreloadRequest, generatePreloadLink } = Network.LinkPreloadGenerator;
     it('generates correct preload element for same-origin script', () => {
         const request = createNetworkRequest({

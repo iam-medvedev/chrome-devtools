@@ -47,8 +47,8 @@ export class ProfileEntry {
     children = [];
     parent = null;
     expanded = false;
-    hasChildrenInternal;
-    savedPosition = null;
+    #hasChildrenInternal;
+    #savedPosition = null;
     constructor(profileNode, owningTree, hasChildren) {
         this.searchMatchedSelfColumn = false;
         this.searchMatchedTotalColumn = false;
@@ -63,7 +63,7 @@ export class ProfileEntry {
         this.deoptReason = profileNode.deoptReason || '';
         this.url = profileNode.url;
         this.populated = false;
-        this.hasChildrenInternal = hasChildren;
+        this.#hasChildrenInternal = hasChildren;
     }
     static merge(container, child, shouldAbsorb) {
         container.self += child.self;
@@ -99,10 +99,10 @@ export class ProfileEntry {
         container.populateChildren();
     }
     hasChildren() {
-        return this.hasChildrenInternal || this.children.length > 0;
+        return this.#hasChildrenInternal || this.children.length > 0;
     }
     setHasChildren(hasChildren) {
-        this.hasChildrenInternal = hasChildren;
+        this.#hasChildrenInternal = hasChildren;
     }
     appendChild(child) {
         this.insertChild(child, this.children.length);
@@ -180,22 +180,22 @@ export class ProfileEntry {
         ProfileEntry.merge(this, child, shouldAbsorb);
     }
     savePosition() {
-        if (this.savedPosition) {
+        if (this.#savedPosition) {
             return;
         }
         if (!this.parent) {
             throw new Error('savePosition: Node must have a parent.');
         }
-        this.savedPosition = { parent: this.parent, index: this.parent.children.indexOf(this) };
+        this.#savedPosition = { parent: this.parent, index: this.parent.children.indexOf(this) };
     }
     restorePosition() {
-        if (!this.savedPosition) {
+        if (!this.#savedPosition) {
             return;
         }
-        if (this.parent !== this.savedPosition.parent) {
-            this.savedPosition.parent.insertChild(this, this.savedPosition.index);
+        if (this.parent !== this.#savedPosition.parent) {
+            this.#savedPosition.parent.insertChild(this, this.#savedPosition.index);
         }
-        this.savedPosition = null;
+        this.#savedPosition = null;
     }
 }
 export class ProfileDataGridTree {

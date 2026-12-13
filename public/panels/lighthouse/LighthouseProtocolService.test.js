@@ -7,10 +7,14 @@ import sinon from 'sinon';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as LiveMetrics from '../../models/live-metrics/live-metrics.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('LighthouseProtocolService', () => {
+describe('LighthouseProtocolService', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     // eslint-disable-next-line @typescript-eslint/naming-convention
     let Lighthouse;
     let primaryTarget;
@@ -157,6 +161,44 @@ describeWithEnvironment('LighthouseProtocolService', () => {
         });
         sinon.assert.notCalled(handleDialogStub);
         sinon.assert.calledWith(consoleWarnStub, sinon.match(/Lighthouse auto-accept for dialog on https:\/\/attacker\.com\/page blocked/));
+    });
+    it('forwards configForTesting to the worker', async () => {
+        const mockWorker = new EventTarget();
+        const workerPostMessage = sinon.stub();
+        mockWorker.postMessage = workerPostMessage;
+        mockWorker.terminate = sinon.stub();
+        sinon.stub(globalThis, 'Worker').returns(mockWorker);
+        connection.setSuccessHandler('Target.attachToTarget', () => ({ sessionId: 'mock-session-id' }));
+        const service = new Lighthouse.LighthouseProtocolService.ProtocolService();
+        const controller = new Lighthouse.LighthouseController.LighthouseController(service);
+        await service.attach(urlString `https://example.com/page`);
+        const customConfig = { extends: 'lighthouse:default', settings: { onlyAudits: ['first-contentful-paint'] } };
+        controller.setConfigForTesting(customConfig);
+        const workerReady = service.ensureWorkerExists();
+        mockWorker.dispatchEvent(new MessageEvent('message', { data: 'workerReady' }));
+        await workerReady;
+        const startPromise = service.startTimespan({
+            inspectedURL: urlString `https://example.com`,
+            categoryIDs: ['performance'],
+            flags: { formFactor: 'mobile', mode: 'timespan' },
+        });
+        await service.ensureWorkerExists();
+        const startMessage = workerPostMessage.lastCall.args[0];
+        assert.strictEqual(startMessage.action, 'startTimespan');
+        assert.deepEqual(startMessage.args.config, customConfig);
+        mockWorker.dispatchEvent(new MessageEvent('message', { data: { id: startMessage.id, result: {} } }));
+        await startPromise;
+        const collectPromise = service.collectLighthouseResults({
+            inspectedURL: urlString `https://example.com`,
+            categoryIDs: ['performance'],
+            flags: { formFactor: 'mobile', mode: 'navigation' },
+        });
+        await service.ensureWorkerExists();
+        const collectMessage = workerPostMessage.lastCall.args[0];
+        assert.strictEqual(collectMessage.action, 'navigation');
+        assert.deepEqual(collectMessage.args.config, customConfig);
+        mockWorker.dispatchEvent(new MessageEvent('message', { data: { id: collectMessage.id, result: {} } }));
+        await collectPromise;
     });
     describe('worker protocol proxying', () => {
         const MAIN_SESSION_ID = 'LH_MAIN_SESSION';

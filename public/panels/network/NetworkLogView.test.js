@@ -13,9 +13,11 @@ import * as HAR from '../../models/har/har.js';
 import * as Logs from '../../models/logs/logs.js';
 import { findMenuItemWithLabel, getContextMenuForElement, getMenu, getMenuItemLabels, } from '../../testing/ContextMenuHelpers.js';
 import { assertScreenshot, dispatchClickEvent, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment, registerActions, registerNoopActions, } from '../../testing/EnvironmentHelpers.js';
+import { createTarget, } from '../../testing/EnvironmentHelpers.js';
 import { expectCalled } from '../../testing/ExpectStubCall.js';
 import { stubFileManager } from '../../testing/FileManagerHelpers.js';
+import { registerActions, registerNoopActions, setupActionRegistry, setupGlobalTestUniverseHooks, } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { dispatchEvent } from '../../testing/MockConnection.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
@@ -26,7 +28,9 @@ import * as UI from '../../ui/legacy/legacy.js';
 import * as Settings from '../../ui/settings/settings.js';
 import * as Network from './network.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('NetworkLogView', () => {
+describe('NetworkLogView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     let tabTarget;
     let connection;
@@ -36,14 +40,6 @@ describeWithEnvironment('NetworkLogView', () => {
         connection = new MockCDPConnection();
         connection.setSuccessHandler('Debugger.enable', () => ({}));
         connection.setSuccessHandler('Storage.getStorageKey', () => ({}));
-        const dummyStorage = new Common.Settings.SettingsStorage({});
-        Common.Settings.Settings.instance({
-            forceNew: true,
-            syncedStorage: dummyStorage,
-            globalStorage: dummyStorage,
-            localStorage: dummyStorage,
-            console: Common.Console.Console.instance(),
-        });
         registerNoopActions(['network.toggle-recording', 'inspector-main.reload']);
         sinon.stub(UI.ShortcutRegistry.ShortcutRegistry, 'instance').returns({
             shortcutTitleForAction: () => { },
@@ -65,7 +61,6 @@ describeWithEnvironment('NetworkLogView', () => {
         await raf();
         await UI.Widget.Widget.allUpdatesComplete;
         await RenderCoordinator.done();
-        Logs.NetworkLog.NetworkLog.removeInstance();
     });
     let nextId = 0;
     function createNetworkRequest(url, options) {
@@ -1059,7 +1054,7 @@ Invoke-WebRequest -UseBasicParsing -Uri "https://url-header-and-content-overridd
     describe('Request blocking and throttling', () => {
         beforeEach(() => {
             Common.Settings.Settings.instance().createSetting('network-blocked-urls', []).set([]);
-            SDK.NetworkManager.MultitargetNetworkManager.instance({ forceNew: true });
+            SDK.NetworkManager.MultitargetNetworkManager.instance();
         });
         async function invokeMenuItem(menu, action) {
             const { networkLogView } = createEnvironment();
@@ -1154,7 +1149,7 @@ Invoke-WebRequest -UseBasicParsing -Uri "https://url-header-and-content-overridd
         connection.setSuccessHandler('Network.setBlockedURLs', () => ({}));
         connection.setSuccessHandler('Network.overrideNetworkState', () => ({}));
         connection.setSuccessHandler('Network.emulateNetworkConditionsByRule', params => params.matchedNetworkConditions.length > 0 ? { ruleIds: [ruleId] } : { ruleIds: [] });
-        SDK.NetworkManager.MultitargetNetworkManager.instance({ forceNew: true });
+        SDK.NetworkManager.MultitargetNetworkManager.instance();
         networkLogView = createNetworkLogView();
         renderElementIntoDOM(networkLogView, { includeCommonStyles: true, width: 400, height: 100 });
         networkLogView.columns().switchViewMode(true);
@@ -1363,7 +1358,9 @@ Invoke-WebRequest -UseBasicParsing -Uri "https://url-header-and-content-overridd
         });
     });
 });
-describeWithEnvironment('Edit and resend as fetch', () => {
+describe('Edit and resend as fetch', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     let networkLogView;
     let connection;
@@ -1371,14 +1368,6 @@ describeWithEnvironment('Edit and resend as fetch', () => {
         connection = new MockCDPConnection();
         connection.setSuccessHandler('Debugger.enable', () => ({}));
         connection.setSuccessHandler('Storage.getStorageKey', () => ({}));
-        const dummyStorage = new Common.Settings.SettingsStorage({});
-        Common.Settings.Settings.instance({
-            forceNew: true,
-            syncedStorage: dummyStorage,
-            globalStorage: dummyStorage,
-            localStorage: dummyStorage,
-            console: Common.Console.Console.instance(),
-        });
         registerNoopActions(['network.toggle-recording', 'inspector-main.reload']);
         sinon.stub(UI.ShortcutRegistry.ShortcutRegistry, 'instance').returns({
             shortcutTitleForAction: () => { },
@@ -1416,7 +1405,7 @@ describeWithEnvironment('Edit and resend as fetch', () => {
     }
     function createNetworkLogViewForTest() {
         const filterBar = new UI.FilterBar.FilterBar('network-test');
-        return new Network.NetworkLogView.NetworkLogView(filterBar, document.createElement('div'), Common.Settings.Settings.instance().createSetting('network-log-large-rows', false));
+        return new Network.NetworkLogView.NetworkLogView(filterBar, () => document.createElement('devtools-progress'), Common.Settings.Settings.instance().createSetting('network-log-large-rows', false));
     }
     it('context menu shows \'Edit and resend as fetch\' for eligible requests', () => {
         networkLogView = createNetworkLogViewForTest();
@@ -1541,7 +1530,9 @@ describeWithEnvironment('Edit and resend as fetch', () => {
         assert.isUndefined(message.stackTrace);
     });
 });
-describeWithEnvironment('NetworkLogView placeholder', () => {
+describe('NetworkLogView placeholder', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const START_RECORDING_ID = 'network.toggle-recording';
     const RELOAD_ID = 'inspector-main.reload';
     beforeEach(() => {
@@ -1598,7 +1589,10 @@ describeWithEnvironment('NetworkLogView placeholder', () => {
         networkLogView.detach();
     });
 });
-describeWithEnvironment('NetworkLogView', () => {
+describe('NetworkLogView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupActionRegistry();
     it('renders when actions aren\'t registered', async () => {
         sinon.stub(UI.ShortcutRegistry.ShortcutRegistry, 'instance').returns({
             shortcutTitleForAction: () => 'Ctrl',
@@ -1618,9 +1612,8 @@ describeWithEnvironment('NetworkLogView', () => {
                 category: "GLOBAL" /* UI.ActionRegistration.ActionCategory.GLOBAL */,
             }]);
         const filterBar = new UI.FilterBar.FilterBar('network-test');
-        const progressBarContainer = document.createElement('div');
         const setting = Common.Settings.Settings.instance().createSetting('network-log-large-rows', false);
-        const networkLogView = new Network.NetworkLogView.NetworkLogView(filterBar, progressBarContainer, setting);
+        const networkLogView = new Network.NetworkLogView.NetworkLogView(filterBar, () => document.createElement('devtools-progress'), setting);
         const request = createNetworkRequest({ url: 'https://www.example.com/script.js' });
         const event = new Event('contextmenu');
         sinon.stub(event, 'target').value(document);
@@ -1632,7 +1625,7 @@ describeWithEnvironment('NetworkLogView', () => {
         assert.strictEqual(UI.Context.Context.instance().flavor(SDK.NetworkRequest.NetworkRequest), request);
     });
     it('configures visual logging for preloaded column in header context menu', () => {
-        SDK.NetworkManager.MultitargetNetworkManager.instance({ forceNew: true });
+        SDK.NetworkManager.MultitargetNetworkManager.instance();
         const networkLogView = createNetworkLogView(new UI.FilterBar.FilterBar('network-test'));
         renderElementIntoDOM(networkLogView);
         const nameHeaderCell = networkLogView.columns().dataGrid().element.querySelector('th.name-column');
@@ -1652,7 +1645,7 @@ describeWithEnvironment('NetworkLogView', () => {
     it('toggles no-node-selected class on container when updateNodeSelectedClass is called', async () => {
         const view = sinon.spy(Network.NetworkLogView.DEFAULT_VIEW);
         const filterBar = new UI.FilterBar.FilterBar('network-test');
-        const networkLogView = new Network.NetworkLogView.NetworkLogView(filterBar, document.createElement('div'), Common.Settings.Settings.instance().createSetting('network-log-large-rows', false), view);
+        const networkLogView = new Network.NetworkLogView.NetworkLogView(filterBar, () => document.createElement('devtools-progress'), Common.Settings.Settings.instance().createSetting('network-log-large-rows', false), view);
         await networkLogView.updateComplete;
         assert.isFalse(view.lastCall.args[0].isNodeSelected);
         assert.isTrue(networkLogView.element.classList.contains('no-node-selected'));
@@ -1666,7 +1659,9 @@ describeWithEnvironment('NetworkLogView', () => {
         assert.isTrue(networkLogView.element.classList.contains('no-node-selected'));
     });
 });
-describeWithEnvironment('MoreFiltersDropDownUI', () => {
+describe('MoreFiltersDropDownUI', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('tracks active state and selected filter labels across settings', () => {
         const view = sinon.spy();
         const moreFilters = new Network.NetworkLogView.MoreFiltersDropDownUI(view);
@@ -1742,6 +1737,6 @@ function createNetworkLogView(filterBar) {
     if (!filterBar) {
         filterBar = { addFilter: () => { }, filterButton: () => ({ addEventListener: () => { } }), addDivider: () => { } };
     }
-    return new Network.NetworkLogView.NetworkLogView(filterBar, document.createElement('div'), Common.Settings.Settings.instance().createSetting('network-log-large-rows', false));
+    return new Network.NetworkLogView.NetworkLogView(filterBar, () => document.createElement('devtools-progress'), Common.Settings.Settings.instance().createSetting('network-log-large-rows', false));
 }
 //# sourceMappingURL=NetworkLogView.test.js.map

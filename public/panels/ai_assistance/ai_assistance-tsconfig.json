@@ -105,6 +105,9 @@
       "path": "../../models/computed_style/bundle-tsconfig.ref.json"
     },
     {
+      "path": "../../models/elements/bundle-tsconfig.ref.json"
+    },
+    {
       "path": "../../models/formatter/bundle-tsconfig.ref.json"
     },
     {
@@ -154,6 +157,9 @@
     },
     {
       "path": "../../ui/components/buttons/bundle-tsconfig.ref.json"
+    },
+    {
+      "path": "../../ui/components/dialogs/bundle-tsconfig.ref.json"
     },
     {
       "path": "../../ui/components/input/bundle-tsconfig.ref.json"

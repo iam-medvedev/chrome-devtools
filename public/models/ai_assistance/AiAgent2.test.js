@@ -63,7 +63,7 @@ describe('AiAgent2', () => {
         assert.strictEqual(agent.userTier, 'TESTERS');
     });
     it('registers all expected skills', () => {
-        assert.deepEqual(Object.keys(SKILLS).sort(), ['styling', 'network', 'performance', 'storage', 'sources', 'lighthouse'].sort());
+        assert.deepEqual(Object.keys(SKILLS).sort(), ['styling', 'network', 'performance', 'storage', 'sources', 'lighthouse', 'webmcp'].sort());
     });
     it('accepts changeManager in options and passes it to tools', async () => {
         const aidaClient = mockAidaClient([
@@ -202,7 +202,8 @@ describe('AiAgent2', () => {
         const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient, originLock: defaultOriginLock });
         // @ts-expect-error
         const result = await agent.learnSkill(['non-existent-skill']);
-        assert.strictEqual(result, `Failed to load skill non-existent-skill. Valid skills are: ${Object.keys(SKILLS).join(', ')}.`);
+        const expectedValidSkills = AiAssistance.SkillRegistry.getAvailableSkills().map(skill => skill.name).join(', ');
+        assert.strictEqual(result, `Failed to load skill non-existent-skill. Valid skills are: ${expectedValidSkills}.`);
     });
     it('can run a conversation flow', async () => {
         const aidaClient = mockAidaClient([[{
@@ -2141,6 +2142,112 @@ describe('AiAgent2', () => {
             assert.include(parts[0].text, 'The user attached a screenshot of the inspected page viewport.');
             assert.include(parts[0].text, '# User request\n\nQUERY: check layout');
             assert.deepEqual(parts[1], { inlineData });
+        });
+    });
+    describe('dynamic skill enabling', () => {
+        let baselineEnabledSkills;
+        beforeEach(() => {
+            baselineEnabledSkills = AiAssistance.SkillRegistry.getAvailableSkills().map(skill => skill.name);
+            sinon.stub(SKILLS, 'styling').value({ ...SKILLS.styling, isEnabled: () => false });
+        });
+        it('omits disabled skills from getAvailableSkills', () => {
+            const availableNames = AiAssistance.SkillRegistry.getAvailableSkills().map(skill => skill.name).sort();
+            const expectedNames = baselineEnabledSkills.filter(name => name !== 'styling').sort();
+            assert.deepEqual(availableNames, expectedNames);
+        });
+        it('includes skills whose isEnabled predicate returns true', () => {
+            sinon.stub(SKILLS, 'network').value({ ...SKILLS.network, isEnabled: () => true });
+            const availableNames = AiAssistance.SkillRegistry.getAvailableSkills().map(skill => skill.name);
+            assert.include(availableNames, 'network');
+            assert.notInclude(availableNames, 'styling');
+        });
+        it('omits disabled skills from the learnSkills manifest', async () => {
+            const aidaClient = mockAidaClient([[{ explanation: 'Done' }]]);
+            const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient, originLock: defaultOriginLock });
+            await Array.fromAsync(agent.run('question', { selected: null }));
+            const learnSkillsDeclaration = getFunctionDeclarations(aidaClient, 0).find(d => d.name === 'learnSkills');
+            assert.exists(learnSkillsDeclaration);
+            assert.notInclude(learnSkillsDeclaration.description, '- styling:');
+            assert.include(learnSkillsDeclaration.description, `- network: ${SKILLS.network.description}`);
+        });
+        it('rejects loading a disabled skill', async () => {
+            const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient: mockAidaClient(), originLock: defaultOriginLock });
+            const result = await agent.learnSkill(['styling']);
+            const expectedValidSkills = baselineEnabledSkills.filter(name => name !== 'styling').join(', ');
+            assert.strictEqual(result, `Failed to load skill styling. Valid skills are: ${expectedValidSkills}.`);
+            assert.isFalse(agent.activeSkills.has('styling'));
+        });
+        it('skips auto-learning a disabled skill in enhanceQuery', async () => {
+            const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient: mockAidaClient(), originLock: defaultOriginLock });
+            const nodeContext = new AiAssistance.DOMNodeContext.DOMNodeContext(sinon.createStubInstance(SDK.DOMModel.DOMNode));
+            sinon.stub(nodeContext, 'getPromptDetails').resolves('# Inspected element\n\nelement-description');
+            const enhancedQuery = await agent.enhanceQuery('q', nodeContext);
+            assert.strictEqual(enhancedQuery, '# Inspected element\n\nelement-description\n\n# User request\n\nQUERY: q');
+            assert.isEmpty(agent.activeSkills);
+        });
+        it('snapshots available skills once at initialization', async () => {
+            // Skill enabling is evaluated once at initialization because we assume
+            // skills are gated by feature flags rather than toggled mid-session.
+            let enabled = false;
+            sinon.stub(SKILLS, 'network').value({ ...SKILLS.network, isEnabled: () => enabled });
+            const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient: mockAidaClient(), originLock: defaultOriginLock });
+            enabled = true;
+            const result = await agent.learnSkill(['network']);
+            assert.include(result, 'Failed to load skill network.');
+            assert.isFalse(agent.activeSkills.has('network'));
+        });
+    });
+    describe('webmcp skill gating', () => {
+        it('omits webmcp from the learnSkills manifest by default', async () => {
+            const aidaClient = mockAidaClient([[{ explanation: 'Done' }]]);
+            const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient, originLock: defaultOriginLock });
+            await Array.fromAsync(agent.run('question', { selected: null }));
+            const learnSkillsDeclaration = getFunctionDeclarations(aidaClient, 0).find(d => d.name === 'learnSkills');
+            assert.exists(learnSkillsDeclaration);
+            assert.notInclude(learnSkillsDeclaration.description, '- webmcp:');
+        });
+        it('rejects loading webmcp by default', async () => {
+            const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient: mockAidaClient(), originLock: defaultOriginLock });
+            const learnResult = await agent.learnSkill(['webmcp']);
+            assert.strictEqual(learnResult, 'Failed to load skill webmcp. Valid skills are: styling, network, performance, storage, sources, lighthouse.');
+            assert.isFalse(agent.activeSkills.has('webmcp'));
+        });
+        it('exposes and loads webmcp when devToolsAiAssistanceWebMcp is enabled', async () => {
+            updateHostConfig({ devToolsAiAssistanceWebMcp: { enabled: true } });
+            const aidaClient = mockAidaClient([
+                [{
+                        explanation: '',
+                        functionCalls: [{ name: 'learnSkills', args: { skills: ['webmcp'] } }],
+                    }],
+                [{
+                        explanation: 'WebMCP skill learned.',
+                    }],
+            ]);
+            const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient, originLock: defaultOriginLock });
+            await Array.fromAsync(agent.run('question', { selected: null }));
+            const learnSkillsDeclaration = getFunctionDeclarations(aidaClient, 0).find(d => d.name === 'learnSkills');
+            assert.exists(learnSkillsDeclaration);
+            assert.include(learnSkillsDeclaration.description, `- webmcp: ${SKILLS.webmcp.description}`);
+            assert.isTrue(agent.activeSkills.has('webmcp'));
+            const postLearnDeclarations = getFunctionDeclarations(aidaClient, 1).map(d => d.name);
+            assert.include(postLearnDeclarations, 'listWebMcpTools');
+        });
+        it('formats learnSkills display title for webmcp', async () => {
+            updateHostConfig({ devToolsAiAssistanceWebMcp: { enabled: true } });
+            const aidaClient = mockAidaClient([
+                [{
+                        explanation: '',
+                        functionCalls: [{ name: 'learnSkills', args: { skills: ['webmcp'] } }],
+                    }],
+                [{
+                        explanation: 'Done.',
+                    }],
+            ]);
+            const agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient, originLock: defaultOriginLock });
+            const responses = await Array.fromAsync(agent.run('question', { selected: null }));
+            const titleResponse = responses.find(r => r.type === "title" /* AiAssistance.AiAgent.ResponseType.TITLE */);
+            assert.isDefined(titleResponse);
+            assert.propertyVal(titleResponse, 'title', 'Learning skill: WebMCP');
         });
     });
 });

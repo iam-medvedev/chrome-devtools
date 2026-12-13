@@ -22,12 +22,12 @@ describe('SettingsStateProvider', () => {
         cacheDisabled.set(false);
         sinon.assert.calledTwice(listener);
         assert.deepEqual(listener.firstCall.args[0].data, {
-            kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */,
+            kind: DevToolsState.State.StateKind.CACHE_DISABLED,
             value: true,
             isDefault: false,
         });
         assert.deepEqual(listener.secondCall.args[0].data, {
-            kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */,
+            kind: DevToolsState.State.StateKind.CACHE_DISABLED,
             value: false,
             isDefault: true,
         });
@@ -45,13 +45,23 @@ describe('SettingsStateProvider', () => {
         const provider = new DevToolsState.SettingsStateProvider.SettingsStateProvider(settings);
         const cacheDisabled = settings.resolve(SDK.SDKSettings.cacheDisabledSettingDescriptor);
         assert.deepEqual(provider.allStates(), [
-            { kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */, value: false, isDefault: true },
-            { kind: "java-script-disabled" /* DevToolsState.State.StateKind.JAVASCRIPT_DISABLED */, value: false, isDefault: true },
+            { kind: DevToolsState.State.StateKind.CACHE_DISABLED, value: false, isDefault: true },
+            { kind: DevToolsState.State.StateKind.JAVASCRIPT_DISABLED, value: false, isDefault: true },
+            { kind: DevToolsState.State.StateKind.AUTO_DARK_MODE, value: false, isDefault: true },
+            { kind: DevToolsState.State.StateKind.PREFERS_COLOR_SCHEME, value: '', isDefault: true },
+            { kind: DevToolsState.State.StateKind.FORCED_COLORS, value: '', isDefault: true },
+            { kind: DevToolsState.State.StateKind.PREFERS_CONTRAST, value: '', isDefault: true },
+            { kind: DevToolsState.State.StateKind.PREFERS_REDUCED_MOTION, value: '', isDefault: true },
         ]);
         cacheDisabled.set(true);
         assert.deepEqual(provider.allStates(), [
-            { kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */, value: true, isDefault: false },
-            { kind: "java-script-disabled" /* DevToolsState.State.StateKind.JAVASCRIPT_DISABLED */, value: false, isDefault: true },
+            { kind: DevToolsState.State.StateKind.CACHE_DISABLED, value: true, isDefault: false },
+            { kind: DevToolsState.State.StateKind.JAVASCRIPT_DISABLED, value: false, isDefault: true },
+            { kind: DevToolsState.State.StateKind.AUTO_DARK_MODE, value: false, isDefault: true },
+            { kind: DevToolsState.State.StateKind.PREFERS_COLOR_SCHEME, value: '', isDefault: true },
+            { kind: DevToolsState.State.StateKind.FORCED_COLORS, value: '', isDefault: true },
+            { kind: DevToolsState.State.StateKind.PREFERS_CONTRAST, value: '', isDefault: true },
+            { kind: DevToolsState.State.StateKind.PREFERS_REDUCED_MOTION, value: '', isDefault: true },
         ]);
     });
     it('resets a single tracked setting', () => {
@@ -61,12 +71,17 @@ describe('SettingsStateProvider', () => {
         const jsDisabled = settings.resolve(SDK.SDKSettings.javaScriptDisabledSettingDescriptor);
         cacheDisabled.set(true);
         jsDisabled.set(true);
-        provider.reset("java-script-disabled" /* DevToolsState.State.StateKind.JAVASCRIPT_DISABLED */);
+        provider.reset(DevToolsState.State.StateKind.JAVASCRIPT_DISABLED);
         assert.isFalse(jsDisabled.get());
         assert.isTrue(cacheDisabled.get());
         assert.deepEqual(provider.allStates(), [
-            { kind: "cache-disabled" /* DevToolsState.State.StateKind.CACHE_DISABLED */, value: true, isDefault: false },
-            { kind: "java-script-disabled" /* DevToolsState.State.StateKind.JAVASCRIPT_DISABLED */, value: false, isDefault: true },
+            { kind: DevToolsState.State.StateKind.CACHE_DISABLED, value: true, isDefault: false },
+            { kind: DevToolsState.State.StateKind.JAVASCRIPT_DISABLED, value: false, isDefault: true },
+            { kind: DevToolsState.State.StateKind.AUTO_DARK_MODE, value: false, isDefault: true },
+            { kind: DevToolsState.State.StateKind.PREFERS_COLOR_SCHEME, value: '', isDefault: true },
+            { kind: DevToolsState.State.StateKind.FORCED_COLORS, value: '', isDefault: true },
+            { kind: DevToolsState.State.StateKind.PREFERS_CONTRAST, value: '', isDefault: true },
+            { kind: DevToolsState.State.StateKind.PREFERS_REDUCED_MOTION, value: '', isDefault: true },
         ]);
     });
     it('skips reset when the setting already has its default value', () => {
@@ -74,7 +89,7 @@ describe('SettingsStateProvider', () => {
         const provider = new DevToolsState.SettingsStateProvider.SettingsStateProvider(settings);
         const listener = sinon.spy();
         provider.addEventListener("StateChanged" /* DevToolsState.State.Events.STATE_CHANGED */, listener);
-        provider.reset("java-script-disabled" /* DevToolsState.State.StateKind.JAVASCRIPT_DISABLED */);
+        provider.reset(DevToolsState.State.StateKind.JAVASCRIPT_DISABLED);
         sinon.assert.notCalled(listener);
     });
     it('stops reporting setting changes after dispose', () => {
@@ -98,9 +113,45 @@ describe('SettingsStateProvider', () => {
                 return { reveal };
             },
         });
-        await provider.reveal("java-script-disabled" /* DevToolsState.State.StateKind.JAVASCRIPT_DISABLED */);
-        await provider.reveal("cpu-throttling" /* DevToolsState.State.StateKind.CPU_THROTTLING */);
+        await provider.reveal(DevToolsState.State.StateKind.JAVASCRIPT_DISABLED);
+        await provider.reveal(DevToolsState.State.StateKind.CPU_THROTTLING);
         sinon.assert.calledOnceWithExactly(reveal, settings.resolve(SDK.SDKSettings.javaScriptDisabledSettingDescriptor), false);
+    });
+    it('reports rendering setting changes', () => {
+        const settings = createSettingsForTest();
+        const provider = new DevToolsState.SettingsStateProvider.SettingsStateProvider(settings);
+        const listener = sinon.spy();
+        provider.addEventListener("StateChanged" /* DevToolsState.State.Events.STATE_CHANGED */, listener);
+        settings.resolve(SDK.SDKSettings.emulatedCSSMediaFeaturePrefersColorSchemeSettingDescriptor).set('dark');
+        sinon.assert.calledOnce(listener);
+        assert.deepEqual(listener.firstCall.args[0].data, {
+            kind: DevToolsState.State.StateKind.PREFERS_COLOR_SCHEME,
+            value: 'dark',
+            isDefault: false,
+        });
+    });
+    it('resets a rendering setting', () => {
+        const settings = createSettingsForTest();
+        const provider = new DevToolsState.SettingsStateProvider.SettingsStateProvider(settings);
+        const forcedColors = settings.resolve(SDK.SDKSettings.emulatedCSSMediaFeatureForcedColorsSettingDescriptor);
+        forcedColors.set('active');
+        provider.reset(DevToolsState.State.StateKind.FORCED_COLORS);
+        assert.strictEqual(forcedColors.get(), '');
+    });
+    it('reveals a rendering setting', async () => {
+        const settings = createSettingsForTest();
+        const provider = new DevToolsState.SettingsStateProvider.SettingsStateProvider(settings);
+        const reveal = sinon.stub().resolves();
+        Common.Revealer.registerRevealer({
+            contextTypes() {
+                return [Common.Settings.Setting];
+            },
+            async loadRevealer() {
+                return { reveal };
+            },
+        });
+        await provider.reveal(DevToolsState.State.StateKind.PREFERS_REDUCED_MOTION);
+        sinon.assert.calledOnceWithExactly(reveal, settings.resolve(SDK.SDKSettings.emulatedCSSMediaFeaturePrefersReducedMotionSettingDescriptor), false);
     });
 });
 //# sourceMappingURL=SettingsStateProvider.test.js.map

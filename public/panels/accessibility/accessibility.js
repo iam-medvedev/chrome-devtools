@@ -8,7 +8,7 @@ var __export = (target, all) => {
 var AccessibilityAnnouncementRecordingListView_exports = {};
 __export(AccessibilityAnnouncementRecordingListView_exports, {
   AccessibilityAnnouncementRecordingListView: () => AccessibilityAnnouncementRecordingListView,
-  DEFAULT_VIEW: () => DEFAULT_VIEW2
+  DEFAULT_VIEW: () => DEFAULT_VIEW3
 });
 import "../../ui/legacy/components/data_grid/data_grid.js";
 import * as Common2 from "../../core/common/common.js";
@@ -62,7 +62,7 @@ __export(AccessibilityAnnouncementRecordingView_exports, {
   AccessibilityAnnouncementRecordingView: () => AccessibilityAnnouncementRecordingView,
   AnnouncementApi: () => AnnouncementApi,
   BINDING_NAME: () => BINDING_NAME,
-  DEFAULT_VIEW: () => DEFAULT_VIEW,
+  DEFAULT_VIEW: () => DEFAULT_VIEW2,
   INJECTED_SCRIPT_SOURCE: () => INJECTED_SCRIPT_SOURCE,
   RecordTypeFilter: () => RecordTypeFilter,
   TEARDOWN_SCRIPT_SOURCE: () => TEARDOWN_SCRIPT_SOURCE,
@@ -187,7 +187,10 @@ var accessibilityAnnouncementRecordingView_css_default = `/*
 // ../../front_end/panels/accessibility/AccessibilitySubPane.ts
 var AccessibilitySubPane_exports = {};
 __export(AccessibilitySubPane_exports, {
-  AccessibilitySubPane: () => AccessibilitySubPane
+  AccessibilitySubPane: () => AccessibilitySubPane,
+  DEFAULT_VIEW: () => DEFAULT_VIEW,
+  renderInfo: () => renderInfo,
+  renderTreeOutline: () => renderTreeOutline
 });
 
 // gen/front_end/ui/legacy/components/object_ui/objectValue.css.js
@@ -201,8 +204,7 @@ var objectValue_css_default = `/*
   background-color: var(--sys-color-state-hover-on-subtle);
 }
 
-.object-value-function-prefix,
-.object-value-boolean {
+.object-value-function-prefix {
   color: var(--sys-color-token-attribute-value);
 }
 
@@ -211,19 +213,13 @@ var objectValue_css_default = `/*
 }
 
 .object-value-function.linkified:hover {
-  --override-linkified-hover-background: rgb(0 0 0 / 10%);
-
-  background-color: var(--override-linkified-hover-background);
+  background-color: var(--app-color-object-function-hover-background);
   cursor: pointer;
 }
 
-.theme-with-dark-background .object-value-function.linkified:hover,
-:host-context(.theme-with-dark-background) .object-value-function.linkified:hover {
-  --override-linkified-hover-background: rgb(230 230 230 / 10%);
-}
-
-.object-value-number {
-  color: var(--sys-color-token-attribute-value);
+.object-value-number,
+.object-value-boolean {
+  color: var(--app-color-object-primitive);
 }
 
 .object-value-bigint {
@@ -263,15 +259,6 @@ var objectValue_css_default = `/*
   flex-direction: column;
 }
 
-.theme-with-dark-background .object-value-number,
-:host-context(.theme-with-dark-background) .object-value-number,
-.theme-with-dark-background .object-value-boolean,
-:host-context(.theme-with-dark-background) .object-value-boolean {
-  --override-primitive-dark-mode-color: hsl(252deg 100% 75%);
-
-  color: var(--override-primitive-dark-mode-color);
-}
-
 .object-properties-section .object-description {
   color: var(--sys-color-token-subtle);
 }
@@ -301,6 +288,7 @@ var objectValue_css_default = `/*
 
 // ../../front_end/panels/accessibility/AccessibilitySubPane.ts
 import * as UI from "../../ui/legacy/legacy.js";
+import { Directives, html, nothing, render } from "../../ui/lit/lit.js";
 
 // gen/front_end/panels/accessibility/accessibilityNode.css.js
 var accessibilityNode_css_default = `/*
@@ -448,16 +436,58 @@ span.ax-internal-role {
 /*# sourceURL=${import.meta.resolve("./accessibilityProperties.css")} */`;
 
 // ../../front_end/panels/accessibility/AccessibilitySubPane.ts
+var { widget } = UI.Widget;
+function renderInfo(textContent, ...classNames) {
+  const classes = { "info-message-overflow": true };
+  for (const className of classNames.length === 0 ? ["gray-info-message"] : classNames) {
+    classes[className] = true;
+  }
+  return html`
+    <devtools-widget
+      ${widget(UI.EmptyWidget.EmptyWidget, { text: textContent })}
+      class=${Directives.classMap(classes)}></devtools-widget>
+  `;
+}
+function renderTreeOutline(items) {
+  return html`
+    <devtools-tree
+      hide-overflow
+      .template=${html`
+        <style>${accessibilityNode_css_default}</style>
+        <style>${accessibilityProperties_css_default}</style>
+        <style>${objectValue_css_default}</style>
+        <ul role="tree">
+          ${items}
+        </ul>
+      `}></devtools-tree>
+  `;
+}
+var DEFAULT_VIEW = (input, _output, target) => {
+  render(
+    html`
+        <style>${accessibilityProperties_css_default}</style>
+        ${input.infoText !== void 0 ? renderInfo(input.infoText, ...input.infoClassNames ?? []) : nothing}
+      `,
+    target
+  );
+};
 var AccessibilitySubPane = class extends UI.View.SimpleView {
   axNodeInternal = null;
   nodeInternal = null;
-  constructor(element, options) {
+  #view;
+  #infoText;
+  #infoClassNames = [];
+  constructor(element, options, view = DEFAULT_VIEW) {
     if (element) {
       super(element, options);
     } else {
       super(options);
     }
-    this.registerRequiredCSS(accessibilityProperties_css_default);
+    this.#view = view;
+  }
+  wasShown() {
+    super.wasShown();
+    this.requestUpdate();
   }
   get axNode() {
     return this.axNodeInternal;
@@ -466,7 +496,11 @@ var AccessibilitySubPane = class extends UI.View.SimpleView {
     this.setAXNode(axNode);
   }
   setAXNode(axNode) {
+    if (this.axNodeInternal === axNode) {
+      return;
+    }
     this.axNodeInternal = axNode;
+    this.requestUpdate();
   }
   get node() {
     return this.nodeInternal;
@@ -475,29 +509,35 @@ var AccessibilitySubPane = class extends UI.View.SimpleView {
     this.setNode(node);
   }
   setNode(node) {
-    this.nodeInternal = node;
-  }
-  createInfo(textContent, ...classNames) {
-    const info = new UI.EmptyWidget.EmptyWidget(textContent);
-    if (classNames.length === 0) {
-      classNames.push("gray-info-message");
+    if (this.nodeInternal === node) {
+      return;
     }
-    info.element.classList.add(...classNames, "info-message-overflow");
-    return info;
+    this.nodeInternal = node;
+    this.requestUpdate();
   }
-  createTreeOutline() {
-    const treeOutline = new UI.TreeOutline.TreeOutlineInShadow();
-    treeOutline.registerRequiredCSS(accessibilityNode_css_default, accessibilityProperties_css_default, objectValue_css_default);
-    treeOutline.element.classList.add("hidden");
-    treeOutline.setHideOverflow(true);
-    this.element.appendChild(treeOutline.element);
-    return treeOutline;
+  setInfo(textContent, ...classNames) {
+    if (this.#infoText === textContent && this.#infoClassNames.length === classNames.length && this.#infoClassNames.every((cls, index) => cls === classNames[index])) {
+      return;
+    }
+    this.#infoText = textContent;
+    this.#infoClassNames = classNames;
+    this.requestUpdate();
+  }
+  performUpdate() {
+    this.#view(
+      {
+        infoText: this.#infoText,
+        infoClassNames: this.#infoClassNames
+      },
+      void 0,
+      this.contentElement
+    );
   }
 };
 
 // ../../front_end/panels/accessibility/AccessibilityAnnouncementRecordingView.ts
-var { html, render } = Lit;
-var { widget } = UI2.Widget;
+var { html: html2, render: render2 } = Lit;
+var { widget: widget2 } = UI2.Widget;
 var UIStrings = {
   /**
    * @description Title for the ARIA-Live and JS announcements recording tool
@@ -650,9 +690,9 @@ var RecordTypeFilter = /* @__PURE__ */ ((RecordTypeFilter2) => {
   RecordTypeFilter2["JS_TRIGGERED"] = "js-triggered";
   return RecordTypeFilter2;
 })(RecordTypeFilter || {});
-var DEFAULT_VIEW = (input, _output, target) => {
-  render(
-    html`
+var DEFAULT_VIEW2 = (input, _output, target) => {
+  render2(
+    html2`
     <style>${accessibilityAnnouncementRecordingView_css_default}</style>
     <div class="accessibility-announcement-recording-view">
       <div class="announcements-toolbar-container">
@@ -711,14 +751,14 @@ var DEFAULT_VIEW = (input, _output, target) => {
           </devtools-toolbar-input>
         </devtools-toolbar>
       </div>
-      ${input.blockedTargets.length > 0 ? html`
+      ${input.blockedTargets.length > 0 ? html2`
         <div class="announcements-blocked-banner" role="alert">
           <div class="blocked-banner-header">
             <devtools-icon name="warning-filled"></devtools-icon>
             <span>${i18nString(UIStrings.recordingBlockedWarning)}</span>
           </div>
           <ul class="blocked-targets-list">
-            ${input.blockedTargets.map((targetInfo) => html`
+            ${input.blockedTargets.map((targetInfo) => html2`
               <li>${i18nString(UIStrings.frameBlockedReason, { PH1: targetInfo.targetName, PH2: targetInfo.reason || i18nString(UIStrings.unknownError) })}</li>
             `)}
           </ul>
@@ -726,7 +766,7 @@ var DEFAULT_VIEW = (input, _output, target) => {
       ` : Lit.nothing}
       <div class="announcements-main-pane">
         <devtools-widget
-          ${widget(AccessibilityAnnouncementRecordingListView, {
+          ${widget2(AccessibilityAnnouncementRecordingListView, {
       items: input.announcements,
       selectedItem: input.selectedAnnouncement
     })}
@@ -1258,7 +1298,7 @@ var AccessibilityAnnouncementRecordingView = class extends AccessibilitySubPane 
   #textFilter = "";
   #regexFilter = null;
   #view;
-  constructor(element, view = DEFAULT_VIEW) {
+  constructor(element, view = DEFAULT_VIEW2) {
     super(element, {
       title: i18nString(UIStrings.ariaLiveRecording),
       viewId: "aria-live-recording"
@@ -1626,7 +1666,7 @@ var AccessibilityAnnouncementRecordingView = class extends AccessibilitySubPane 
 };
 
 // ../../front_end/panels/accessibility/AccessibilityAnnouncementRecordingListView.ts
-var { html: html2, render: render2 } = Lit2;
+var { html: html3, render: render3 } = Lit2;
 var UIStrings2 = {
   /**
    * @description Column header for the announcement timestamp.
@@ -1675,9 +1715,9 @@ var UIStrings2 = {
 };
 var str_2 = i18n3.i18n.registerUIStrings("panels/accessibility/AccessibilityAnnouncementRecordingListView.ts", UIStrings2);
 var i18nString2 = i18n3.i18n.getLocalizedString.bind(void 0, str_2);
-var DEFAULT_VIEW2 = (input, _output, target) => {
-  render2(
-    html2`
+var DEFAULT_VIEW3 = (input, _output, target) => {
+  render3(
+    html3`
     <style>${accessibilityAnnouncementRecordingListView_css_default}</style>
     <devtools-data-grid
       name=${i18nString2(UIStrings2.ariaLiveRecordingList)}
@@ -1702,7 +1742,7 @@ var DEFAULT_VIEW2 = (input, _output, target) => {
         ${input.items.map((item) => {
       const timeString = new Date(item.time).toLocaleTimeString(i18n3.DevToolsLocale.DevToolsLocale.instance().locale);
       const apiDisplay = item.api === "js-triggered" /* JS_TRIGGERED */ ? i18nString2(UIStrings2.jsTriggered) : i18nString2(UIStrings2.ariaLive);
-      return html2`
+      return html3`
             <tr
               ?selected=${item === input.selectedItem}
               @select=${() => input.onSelect(item)}
@@ -1731,7 +1771,7 @@ var AccessibilityAnnouncementRecordingListView = class _AccessibilityAnnouncemen
   #items = [];
   #selectedItem = null;
   #view;
-  constructor(element, view = DEFAULT_VIEW2) {
+  constructor(element, view = DEFAULT_VIEW3) {
     super(element, { useShadowDom: true });
     this.#view = view;
   }
@@ -1817,7 +1857,7 @@ var AccessibilityAnnouncementRecordingListView = class _AccessibilityAnnouncemen
 var AccessibilityNodeView_exports = {};
 __export(AccessibilityNodeView_exports, {
   AXNodeSubPane: () => AXNodeSubPane,
-  DEFAULT_VIEW: () => DEFAULT_VIEW3,
+  DEFAULT_VIEW: () => DEFAULT_VIEW4,
   StringProperties: () => StringProperties,
   TypeStyles: () => TypeStyles
 });
@@ -2359,7 +2399,19 @@ var Audits;
     WebInstallIssueReason2["ManifestMissingNameOrShortName"] = "ManifestMissingNameOrShortName";
     WebInstallIssueReason2["ManifestMissingId"] = "ManifestMissingId";
     WebInstallIssueReason2["NoManifest"] = "NoManifest";
+    WebInstallIssueReason2["ManifestNetworkError"] = "ManifestNetworkError";
+    WebInstallIssueReason2["ManifestParsingError"] = "ManifestParsingError";
+    WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
+    WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let WebMCPToolRejectionReason;
+  ((WebMCPToolRejectionReason2) => {
+    WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
+    WebMCPToolRejectionReason2["Security"] = "Security";
+    WebMCPToolRejectionReason2["Throttling"] = "Throttling";
+    WebMCPToolRejectionReason2["Quality"] = "Quality";
+    WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
+  })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -2394,6 +2446,7 @@ var Audits;
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
+    InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -2422,38 +2475,6 @@ var BackgroundService;
     ServiceName2["PeriodicBackgroundSync"] = "periodicBackgroundSync";
   })(ServiceName = BackgroundService2.ServiceName || (BackgroundService2.ServiceName = {}));
 })(BackgroundService || (BackgroundService = {}));
-var BluetoothEmulation;
-((BluetoothEmulation2) => {
-  let CentralState;
-  ((CentralState2) => {
-    CentralState2["Absent"] = "absent";
-    CentralState2["PoweredOff"] = "powered-off";
-    CentralState2["PoweredOn"] = "powered-on";
-  })(CentralState = BluetoothEmulation2.CentralState || (BluetoothEmulation2.CentralState = {}));
-  let GATTOperationType;
-  ((GATTOperationType2) => {
-    GATTOperationType2["Connection"] = "connection";
-    GATTOperationType2["Discovery"] = "discovery";
-  })(GATTOperationType = BluetoothEmulation2.GATTOperationType || (BluetoothEmulation2.GATTOperationType = {}));
-  let CharacteristicWriteType;
-  ((CharacteristicWriteType2) => {
-    CharacteristicWriteType2["WriteDefaultDeprecated"] = "write-default-deprecated";
-    CharacteristicWriteType2["WriteWithResponse"] = "write-with-response";
-    CharacteristicWriteType2["WriteWithoutResponse"] = "write-without-response";
-  })(CharacteristicWriteType = BluetoothEmulation2.CharacteristicWriteType || (BluetoothEmulation2.CharacteristicWriteType = {}));
-  let CharacteristicOperationType;
-  ((CharacteristicOperationType2) => {
-    CharacteristicOperationType2["Read"] = "read";
-    CharacteristicOperationType2["Write"] = "write";
-    CharacteristicOperationType2["SubscribeToNotifications"] = "subscribe-to-notifications";
-    CharacteristicOperationType2["UnsubscribeFromNotifications"] = "unsubscribe-from-notifications";
-  })(CharacteristicOperationType = BluetoothEmulation2.CharacteristicOperationType || (BluetoothEmulation2.CharacteristicOperationType = {}));
-  let DescriptorOperationType;
-  ((DescriptorOperationType2) => {
-    DescriptorOperationType2["Read"] = "read";
-    DescriptorOperationType2["Write"] = "write";
-  })(DescriptorOperationType = BluetoothEmulation2.DescriptorOperationType || (BluetoothEmulation2.DescriptorOperationType = {}));
-})(BluetoothEmulation || (BluetoothEmulation = {}));
 var Browser;
 ((Browser2) => {
   let WindowState;
@@ -2694,16 +2715,6 @@ var DOMDebugger;
     CSPViolationType2["TrustedtypePolicyViolation"] = "trustedtype-policy-violation";
   })(CSPViolationType = DOMDebugger2.CSPViolationType || (DOMDebugger2.CSPViolationType = {}));
 })(DOMDebugger || (DOMDebugger = {}));
-var DigitalCredentials;
-((DigitalCredentials2) => {
-  let VirtualWalletAction;
-  ((VirtualWalletAction2) => {
-    VirtualWalletAction2["Respond"] = "respond";
-    VirtualWalletAction2["Decline"] = "decline";
-    VirtualWalletAction2["Wait"] = "wait";
-    VirtualWalletAction2["Clear"] = "clear";
-  })(VirtualWalletAction = DigitalCredentials2.VirtualWalletAction || (DigitalCredentials2.VirtualWalletAction = {}));
-})(DigitalCredentials || (DigitalCredentials = {}));
 var Emulation;
 ((Emulation2) => {
   let ScreenOrientationType;
@@ -2807,32 +2818,6 @@ var Extensions;
     StorageArea2["Managed"] = "managed";
   })(StorageArea = Extensions2.StorageArea || (Extensions2.StorageArea = {}));
 })(Extensions || (Extensions = {}));
-var FedCm;
-((FedCm2) => {
-  let LoginState;
-  ((LoginState2) => {
-    LoginState2["SignIn"] = "SignIn";
-    LoginState2["SignUp"] = "SignUp";
-  })(LoginState = FedCm2.LoginState || (FedCm2.LoginState = {}));
-  let DialogType;
-  ((DialogType2) => {
-    DialogType2["AccountChooser"] = "AccountChooser";
-    DialogType2["AutoReauthn"] = "AutoReauthn";
-    DialogType2["ConfirmIdpLogin"] = "ConfirmIdpLogin";
-    DialogType2["Error"] = "Error";
-  })(DialogType = FedCm2.DialogType || (FedCm2.DialogType = {}));
-  let DialogButton;
-  ((DialogButton2) => {
-    DialogButton2["ConfirmIdpLoginContinue"] = "ConfirmIdpLoginContinue";
-    DialogButton2["ErrorGotIt"] = "ErrorGotIt";
-    DialogButton2["ErrorMoreDetails"] = "ErrorMoreDetails";
-  })(DialogButton = FedCm2.DialogButton || (FedCm2.DialogButton = {}));
-  let AccountUrlType;
-  ((AccountUrlType2) => {
-    AccountUrlType2["TermsOfService"] = "TermsOfService";
-    AccountUrlType2["PrivacyPolicy"] = "PrivacyPolicy";
-  })(AccountUrlType = FedCm2.AccountUrlType || (FedCm2.AccountUrlType = {}));
-})(FedCm || (FedCm = {}));
 var Fetch;
 ((Fetch2) => {
   let RequestStage;
@@ -2852,15 +2837,6 @@ var Fetch;
     AuthChallengeResponseResponse2["ProvideCredentials"] = "ProvideCredentials";
   })(AuthChallengeResponseResponse = Fetch2.AuthChallengeResponseResponse || (Fetch2.AuthChallengeResponseResponse = {}));
 })(Fetch || (Fetch = {}));
-var HeadlessExperimental;
-((HeadlessExperimental2) => {
-  let ScreenshotParamsFormat;
-  ((ScreenshotParamsFormat2) => {
-    ScreenshotParamsFormat2["Jpeg"] = "jpeg";
-    ScreenshotParamsFormat2["Png"] = "png";
-    ScreenshotParamsFormat2["Webp"] = "webp";
-  })(ScreenshotParamsFormat = HeadlessExperimental2.ScreenshotParamsFormat || (HeadlessExperimental2.ScreenshotParamsFormat = {}));
-})(HeadlessExperimental || (HeadlessExperimental = {}));
 var IndexedDB;
 ((IndexedDB2) => {
   let KeyType;
@@ -3504,14 +3480,6 @@ var Overlay;
     InspectMode2["None"] = "none";
   })(InspectMode = Overlay2.InspectMode || (Overlay2.InspectMode = {}));
 })(Overlay || (Overlay = {}));
-var PWA;
-((PWA2) => {
-  let DisplayMode;
-  ((DisplayMode2) => {
-    DisplayMode2["Standalone"] = "standalone";
-    DisplayMode2["Browser"] = "browser";
-  })(DisplayMode = PWA2.DisplayMode || (PWA2.DisplayMode = {}));
-})(PWA || (PWA = {}));
 var Page;
 ((Page2) => {
   let AdFrameType;
@@ -3586,6 +3554,7 @@ var Page;
     PermissionsPolicyFeature2["ComputePressure"] = "compute-pressure";
     PermissionsPolicyFeature2["ControlledFrame"] = "controlled-frame";
     PermissionsPolicyFeature2["CrossOriginIsolated"] = "cross-origin-isolated";
+    PermissionsPolicyFeature2["CrossOriginStorage"] = "cross-origin-storage";
     PermissionsPolicyFeature2["DeferredFetch"] = "deferred-fetch";
     PermissionsPolicyFeature2["DeferredFetchMinimal"] = "deferred-fetch-minimal";
     PermissionsPolicyFeature2["DeviceAttributes"] = "device-attributes";
@@ -3960,11 +3929,27 @@ var Page;
     SetRPHRegistrationModeRequestMode2["AutoAccept"] = "autoAccept";
     SetRPHRegistrationModeRequestMode2["AutoReject"] = "autoReject";
   })(SetRPHRegistrationModeRequestMode = Page2.SetRPHRegistrationModeRequestMode || (Page2.SetRPHRegistrationModeRequestMode = {}));
+  let SetInterceptFileChooserDialogRequestMode;
+  ((SetInterceptFileChooserDialogRequestMode2) => {
+    SetInterceptFileChooserDialogRequestMode2["Handle"] = "handle";
+    SetInterceptFileChooserDialogRequestMode2["Cancel"] = "cancel";
+  })(SetInterceptFileChooserDialogRequestMode = Page2.SetInterceptFileChooserDialogRequestMode || (Page2.SetInterceptFileChooserDialogRequestMode = {}));
+  let HandleFileChooserRequestAction;
+  ((HandleFileChooserRequestAction2) => {
+    HandleFileChooserRequestAction2["Accept"] = "accept";
+    HandleFileChooserRequestAction2["Cancel"] = "cancel";
+  })(HandleFileChooserRequestAction = Page2.HandleFileChooserRequestAction || (Page2.HandleFileChooserRequestAction = {}));
   let FileChooserOpenedEventMode;
   ((FileChooserOpenedEventMode2) => {
     FileChooserOpenedEventMode2["SelectSingle"] = "selectSingle";
     FileChooserOpenedEventMode2["SelectMultiple"] = "selectMultiple";
   })(FileChooserOpenedEventMode = Page2.FileChooserOpenedEventMode || (Page2.FileChooserOpenedEventMode = {}));
+  let FileChooserOpenedEventType;
+  ((FileChooserOpenedEventType2) => {
+    FileChooserOpenedEventType2["OpenFile"] = "openFile";
+    FileChooserOpenedEventType2["SaveFile"] = "saveFile";
+    FileChooserOpenedEventType2["Directory"] = "directory";
+  })(FileChooserOpenedEventType = Page2.FileChooserOpenedEventType || (Page2.FileChooserOpenedEventType = {}));
   let FrameDetachedEventReason;
   ((FrameDetachedEventReason2) => {
     FrameDetachedEventReason2["Remove"] = "remove";
@@ -4214,72 +4199,6 @@ var ServiceWorker;
     ServiceWorkerRouterSourceType2["SourceDict"] = "sourceDict";
   })(ServiceWorkerRouterSourceType = ServiceWorker2.ServiceWorkerRouterSourceType || (ServiceWorker2.ServiceWorkerRouterSourceType = {}));
 })(ServiceWorker || (ServiceWorker = {}));
-var SmartCardEmulation;
-((SmartCardEmulation2) => {
-  let ResultCode;
-  ((ResultCode2) => {
-    ResultCode2["Success"] = "success";
-    ResultCode2["RemovedCard"] = "removed-card";
-    ResultCode2["ResetCard"] = "reset-card";
-    ResultCode2["UnpoweredCard"] = "unpowered-card";
-    ResultCode2["UnresponsiveCard"] = "unresponsive-card";
-    ResultCode2["UnsupportedCard"] = "unsupported-card";
-    ResultCode2["ReaderUnavailable"] = "reader-unavailable";
-    ResultCode2["SharingViolation"] = "sharing-violation";
-    ResultCode2["NotTransacted"] = "not-transacted";
-    ResultCode2["NoSmartcard"] = "no-smartcard";
-    ResultCode2["ProtoMismatch"] = "proto-mismatch";
-    ResultCode2["SystemCancelled"] = "system-cancelled";
-    ResultCode2["NotReady"] = "not-ready";
-    ResultCode2["Cancelled"] = "cancelled";
-    ResultCode2["InsufficientBuffer"] = "insufficient-buffer";
-    ResultCode2["InvalidHandle"] = "invalid-handle";
-    ResultCode2["InvalidParameter"] = "invalid-parameter";
-    ResultCode2["InvalidValue"] = "invalid-value";
-    ResultCode2["NoMemory"] = "no-memory";
-    ResultCode2["Timeout"] = "timeout";
-    ResultCode2["UnknownReader"] = "unknown-reader";
-    ResultCode2["UnsupportedFeature"] = "unsupported-feature";
-    ResultCode2["NoReadersAvailable"] = "no-readers-available";
-    ResultCode2["ServiceStopped"] = "service-stopped";
-    ResultCode2["NoService"] = "no-service";
-    ResultCode2["CommError"] = "comm-error";
-    ResultCode2["InternalError"] = "internal-error";
-    ResultCode2["ServerTooBusy"] = "server-too-busy";
-    ResultCode2["Unexpected"] = "unexpected";
-    ResultCode2["Shutdown"] = "shutdown";
-    ResultCode2["UnknownCard"] = "unknown-card";
-    ResultCode2["Unknown"] = "unknown";
-  })(ResultCode = SmartCardEmulation2.ResultCode || (SmartCardEmulation2.ResultCode = {}));
-  let ShareMode;
-  ((ShareMode2) => {
-    ShareMode2["Shared"] = "shared";
-    ShareMode2["Exclusive"] = "exclusive";
-    ShareMode2["Direct"] = "direct";
-  })(ShareMode = SmartCardEmulation2.ShareMode || (SmartCardEmulation2.ShareMode = {}));
-  let Disposition;
-  ((Disposition2) => {
-    Disposition2["LeaveCard"] = "leave-card";
-    Disposition2["ResetCard"] = "reset-card";
-    Disposition2["UnpowerCard"] = "unpower-card";
-    Disposition2["EjectCard"] = "eject-card";
-  })(Disposition = SmartCardEmulation2.Disposition || (SmartCardEmulation2.Disposition = {}));
-  let ConnectionState;
-  ((ConnectionState2) => {
-    ConnectionState2["Absent"] = "absent";
-    ConnectionState2["Present"] = "present";
-    ConnectionState2["Swallowed"] = "swallowed";
-    ConnectionState2["Powered"] = "powered";
-    ConnectionState2["Negotiable"] = "negotiable";
-    ConnectionState2["Specific"] = "specific";
-  })(ConnectionState = SmartCardEmulation2.ConnectionState || (SmartCardEmulation2.ConnectionState = {}));
-  let Protocol;
-  ((Protocol2) => {
-    Protocol2["T0"] = "t0";
-    Protocol2["T1"] = "t1";
-    Protocol2["Raw"] = "raw";
-  })(Protocol = SmartCardEmulation2.Protocol || (SmartCardEmulation2.Protocol = {}));
-})(SmartCardEmulation || (SmartCardEmulation = {}));
 var Storage;
 ((Storage2) => {
   let StorageType;
@@ -4677,7 +4596,7 @@ var Runtime;
 
 // ../../front_end/panels/accessibility/AccessibilityNodeView.ts
 import * as UI4 from "../../ui/legacy/legacy.js";
-import { Directives, html as html3, i18nTemplate, nothing as nothing2, render as render3 } from "../../ui/lit/lit.js";
+import { Directives as Directives2, html as html4, i18nTemplate, nothing as nothing3, render as render4 } from "../../ui/lit/lit.js";
 import * as VisualLogging2 from "../../ui/visual_logging/visual_logging.js";
 import * as PanelsCommon from "../common/common.js";
 
@@ -5362,8 +5281,8 @@ var AXNativeSourceTypes = {
 };
 
 // ../../front_end/panels/accessibility/AccessibilityNodeView.ts
-var { classMap, ifDefined, repeat } = Directives;
-var { widget: widget2 } = UI4.Widget;
+var { classMap, ifDefined, repeat } = Directives2;
+var { widget: widget3 } = UI4.Widget;
 var MAX_CONTENT_LENGTH = 1e4;
 var DOM_NODE_LINK_OPTIONS = {
   preventKeyboardFocus: true
@@ -5481,30 +5400,30 @@ function createSimpleValueElement(type, value) {
     monospace: isMonospace,
     ...typeStyle ? { [typeStyle]: true } : {}
   };
-  return html3`<span class=${classMap(classes)} title=${ifDefined(value || void 0)}>${Platform2.StringUtilities.trimMiddle(valueText || "", MAX_CONTENT_LENGTH)}</span>`;
+  return html4`<span class=${classMap(classes)} title=${ifDefined(value || void 0)}>${Platform2.StringUtilities.trimMiddle(valueText || "", MAX_CONTENT_LENGTH)}</span>`;
 }
 function createExclamationMark(tooltip) {
-  return html3`<devtools-icon name="warning-filled" class="small" title=${tooltip}></devtools-icon>`;
+  return html4`<devtools-icon name="warning-filled" class="small" title=${tooltip}></devtools-icon>`;
 }
 function renderNameElement(name) {
   if (name in AXAttributes) {
     const attribute = AXAttributes[name];
-    return html3`<span class="ax-readable-name" title=${attribute.description()}>${attribute.name()}</span>`;
+    return html4`<span class="ax-readable-name" title=${attribute.description()}>${attribute.name()}</span>`;
   }
-  return html3`<span class="ax-name monospace">${name}</span>`;
+  return html4`<span class="ax-name monospace">${name}</span>`;
 }
 function renderRelatedNode(node, resolvedNodes) {
   if (node.backendDOMNodeId !== void 0) {
     const resolvedNode = resolvedNodes.get(node.backendDOMNodeId);
-    return html3`<span><span>${resolvedNode ? widget2(PanelsCommon.DOMLinkifier.DOMNodeLink, {
+    return html4`<span><span>${resolvedNode ? widget3(PanelsCommon.DOMLinkifier.DOMNodeLink, {
       node: resolvedNode,
       options: DOM_NODE_LINK_OPTIONS
-    }) : nothing2}</span></span>`;
+    }) : nothing3}</span></span>`;
   }
   if (node.idref) {
-    return html3`<span class="invalid">${createExclamationMark(i18nString3(UIStrings4.noNodeWithThisId))}${node.idref}</span>`;
+    return html4`<span class="invalid">${createExclamationMark(i18nString3(UIStrings4.noNodeWithThisId))}${node.idref}</span>`;
   }
-  return html3`<span></span>`;
+  return html4`<span></span>`;
 }
 function createReasonElement(reason, roleName) {
   let content = null;
@@ -5519,12 +5438,12 @@ function createReasonElement(reason, roleName) {
       content = i18nString3(UIStrings4.ancestorChildrenAreAll);
       break;
     case "ariaHiddenElement":
-      content = i18nTemplate(str_4, UIStrings4.elementIsPlaceholder, { PH1: html3`<span class="source-code">aria-hidden</span>` });
+      content = i18nTemplate(str_4, UIStrings4.elementIsPlaceholder, { PH1: html4`<span class="source-code">aria-hidden</span>` });
       break;
     case "ariaHiddenSubtree":
       content = i18nTemplate(str_4, UIStrings4.placeholderIsPlaceholderOnAncestor, {
-        PH1: html3`<span class="source-code">aria-hidden</span>`,
-        PH2: html3`<span class="source-code">true</span>`
+        PH1: html4`<span class="source-code">aria-hidden</span>`,
+        PH2: html4`<span class="source-code">true</span>`
       });
       break;
     case "emptyAlt":
@@ -5558,7 +5477,7 @@ function createReasonElement(reason, roleName) {
       content = i18nTemplate(
         str_4,
         UIStrings4.elementHasPlaceholder,
-        { PH1: html3`<span class="source-code">role=${roleName}</span>` }
+        { PH1: html4`<span class="source-code">role=${roleName}</span>` }
       );
       break;
     case "probablyPresentational":
@@ -5568,7 +5487,7 @@ function createReasonElement(reason, roleName) {
       content = i18nString3(UIStrings4.elementNotInteresting);
       break;
   }
-  return content ? html3`<span class="ax-reason">${content}</span>` : nothing2;
+  return content ? html4`<span class="ax-reason">${content}</span>` : nothing3;
 }
 function renderSourceNameElement(source) {
   const type = source.type;
@@ -5578,15 +5497,15 @@ function renderSourceNameElement(source) {
     case Accessibility.AXValueSourceType.RelatedElement:
       if (source.nativeSource) {
         const nativeSource = source.nativeSource;
-        return html3`<span class="ax-readable-name" title=${AXNativeSourceTypes[nativeSource].description()}>${AXNativeSourceTypes[nativeSource].name()}</span>`;
+        return html4`<span class="ax-readable-name" title=${AXNativeSourceTypes[nativeSource].description()}>${AXNativeSourceTypes[nativeSource].name()}</span>`;
       }
-      return html3`<span class="ax-name monospace">${source.attribute || ""}</span>`;
+      return html4`<span class="ax-name monospace">${source.attribute || ""}</span>`;
     default:
       if (type in AXSourceTypes) {
-        return html3`<span class="ax-readable-name" title=${AXSourceTypes[type].description()}>${AXSourceTypes[type].name()}</span>`;
+        return html4`<span class="ax-readable-name" title=${AXSourceTypes[type].description()}>${AXSourceTypes[type].name()}</span>`;
       }
       console.warn(type, "not in AXSourceTypes");
-      return html3`<span>${type}</span>`;
+      return html4`<span>${type}</span>`;
   }
 }
 function renderRelatedNodeSourceTreeElement(node, value, resolvedNodes, onRevealNode) {
@@ -5595,13 +5514,13 @@ function renderRelatedNodeSourceTreeElement(node, value, resolvedNodes, onReveal
       onRevealNode(node.backendDOMNodeId);
     }
   };
-  return html3`<li role="treeitem" @enter=${onEnter}>${renderRelatedNode(node, resolvedNodes)}${value?.text ? createSimpleValueElement(Accessibility.AXValueType.ComputedString, value.text) : nothing2}</li>`;
+  return html4`<li role="treeitem" @enter=${onEnter}>${renderRelatedNode(node, resolvedNodes)}${value?.text ? createSimpleValueElement(Accessibility.AXValueType.ComputedString, value.text) : nothing3}</li>`;
 }
 function renderIDRefValueElement(value, resolvedNodes, onRevealNode) {
   const relatedNodes = value.relatedNodes || [];
   const expanded = relatedNodes.length <= 3;
   if (value.value === null || value.value === void 0) {
-    return { inline: nothing2, children: [], expanded };
+    return { inline: nothing3, children: [], expanded };
   }
   if (value.value === "") {
     const children2 = relatedNodes.map(
@@ -5612,7 +5531,7 @@ function renderIDRefValueElement(value, resolvedNodes, onRevealNode) {
         onRevealNode
       )
     );
-    return { inline: nothing2, children: children2, expanded };
+    return { inline: nothing3, children: children2, expanded };
   }
   const idrefs = String(value.value).trim().split(/\s+/);
   const inlineParts = [];
@@ -5632,7 +5551,7 @@ function renderIDRefValueElement(value, resolvedNodes, onRevealNode) {
       children.push(renderRelatedNodeSourceTreeElement({ idref }, void 0, resolvedNodes, onRevealNode));
     }
   }
-  return { inline: inlineParts.length > 0 ? html3`${inlineParts}` : nothing2, children, expanded };
+  return { inline: inlineParts.length > 0 ? html4`${inlineParts}` : nothing3, children, expanded };
 }
 function renderRelatedNodeListValueElement(value, isValueSource, resolvedNodes, onRevealNode) {
   if (isValueSource && (value.type === Accessibility.AXValueType.IdrefList || value.type === Accessibility.AXValueType.Idref)) {
@@ -5653,7 +5572,7 @@ function renderRelatedNodeListValueElement(value, isValueSource, resolvedNodes, 
     resolvedNodes,
     onRevealNode
   ));
-  return { inline: nothing2, children, expanded };
+  return { inline: nothing3, children, expanded };
 }
 function renderValueElement(value, isValueSource, resolvedNodes, onRevealNode) {
   if (value.type === Accessibility.AXValueType.Idref || value.type === Accessibility.AXValueType.Node || value.type === Accessibility.AXValueType.IdrefList || value.type === Accessibility.AXValueType.NodeList) {
@@ -5665,7 +5584,7 @@ function renderValueElement(value, isValueSource, resolvedNodes, onRevealNode) {
   return { inline, children, expanded };
 }
 function renderValueSourceTreeElement(source, resolvedNodes, onRevealNode) {
-  let valueInline = nothing2;
+  let valueInline = nothing3;
   let children = [];
   let expanded = false;
   if (source.attributeValue) {
@@ -5676,7 +5595,7 @@ function renderValueSourceTreeElement(source, resolvedNodes, onRevealNode) {
       resolvedNodes,
       onRevealNode
     );
-    valueInline = html3`${res.inline}${"\xA0"}`;
+    valueInline = html4`${res.inline}${"\xA0"}`;
     children = res.children;
     expanded = res.expanded;
   } else if (source.nativeSourceValue) {
@@ -5695,11 +5614,11 @@ function renderValueSourceTreeElement(source, resolvedNodes, onRevealNode) {
         resolvedNodes,
         onRevealNode
       );
-      valueInline = html3`${nativeRes.inline}${"\xA0"}${valRes.inline}`;
+      valueInline = html4`${nativeRes.inline}${"\xA0"}${valRes.inline}`;
       children = [...nativeRes.children, ...valRes.children];
       expanded = valRes.children.length > 0 ? valRes.expanded : nativeRes.expanded;
     } else {
-      valueInline = html3`${nativeRes.inline}${"\xA0"}`;
+      valueInline = html4`${nativeRes.inline}${"\xA0"}`;
       children = nativeRes.children;
       expanded = nativeRes.expanded;
     }
@@ -5723,7 +5642,7 @@ function renderValueSourceTreeElement(source, resolvedNodes, onRevealNode) {
     "ax-value-source-unused": !source.invalid && Boolean(source.superseded) || hasNoValue,
     "ax-value-source-superseded": Boolean(source.value && source.superseded)
   };
-  return html3`<li role="treeitem" class=${classMap(classes)} ?open=${expanded && children.length > 0}>${source.invalid ? createExclamationMark(i18nString3(UIStrings4.invalidSource)) : nothing2}${renderSourceNameElement(source)}<span class="separator">${":\xA0"}</span>${valueInline}${children.length > 0 ? html3`<ul role="group">${children}</ul>` : nothing2}</li>`;
+  return html4`<li role="treeitem" class=${classMap(classes)} ?open=${expanded && children.length > 0}>${source.invalid ? createExclamationMark(i18nString3(UIStrings4.invalidSource)) : nothing3}${renderSourceNameElement(source)}<span class="separator">${":\xA0"}</span>${valueInline}${children.length > 0 ? html4`<ul role="group">${children}</ul>` : nothing3}</li>`;
 }
 function renderPropertyTreeElement(property, index, resolvedNodes, onRevealNode) {
   const { inline, children, expanded } = renderValueElement(
@@ -5733,8 +5652,8 @@ function renderPropertyTreeElement(property, index, resolvedNodes, onRevealNode)
     resolvedNodes,
     onRevealNode
   );
-  return html3`<li role="treeitem" class="property" ?toggle-on-click=${true} ?selected=${index === 0}
-      ?open=${expanded && children.length > 0}>${renderNameElement(property.name)}<span class="separator">${":\xA0"}</span>${inline}${children.length > 0 ? html3`<ul role="group">${children}</ul>` : nothing2}</li>`;
+  return html4`<li role="treeitem" class="property" ?toggle-on-click=${true} ?selected=${index === 0}
+      ?open=${expanded && children.length > 0}>${renderNameElement(property.name)}<span class="separator">${":\xA0"}</span>${inline}${children.length > 0 ? html4`<ul role="group">${children}</ul>` : nothing3}</li>`;
 }
 function renderIgnoredReasonTreeElement(property, roleName, resolvedNodes, onRevealNode) {
   const reasonTemplate = createReasonElement(property.name, roleName);
@@ -5745,31 +5664,18 @@ function renderIgnoredReasonTreeElement(property, roleName, resolvedNodes, onRev
     false,
     resolvedNodes,
     onRevealNode
-  ) : { inline: nothing2, children: [], expanded: false };
-  return html3`<li role="treeitem" ?toggle-on-click=${true} selectable="false"
-      ?open=${expanded && children.length > 0}>${reasonTemplate}${inline}${children.length > 0 ? html3`<ul role="group">${children}</ul>` : nothing2}</li>`;
+  ) : { inline: nothing3, children: [], expanded: false };
+  return html4`<li role="treeitem" ?toggle-on-click=${true} selectable="false"
+      ?open=${expanded && children.length > 0}>${reasonTemplate}${inline}${children.length > 0 ? html4`<ul role="group">${children}</ul>` : nothing3}</li>`;
 }
 function renderViewContent(input) {
   switch (input.state) {
     case "no-node":
-      return html3`
-        <devtools-widget
-          ${widget2(UI4.EmptyWidget.EmptyWidget, { text: i18nString3(UIStrings4.noAccessibilityNode) })}
-          class="gray-info-message info-message-overflow"></devtools-widget>
-      `;
+      return renderInfo(i18nString3(UIStrings4.noAccessibilityNode));
     case "ignored":
-      return html3`
-        <devtools-widget
-          ${widget2(UI4.EmptyWidget.EmptyWidget, { text: i18nString3(UIStrings4.accessibilityNodeNotExposed) })}
-          class="ax-ignored-info info-message-overflow"></devtools-widget>
-        ${input.ignoredReasons.length > 0 ? html3`
-          <devtools-tree
-            hide-overflow
-            .template=${html3`
-              <style>${accessibilityNode_css_default}</style>
-              <style>${accessibilityProperties_css_default}</style>
-              <style>${objectValue_css_default}</style>
-              <ul role="tree">
+      return html4`
+        ${renderInfo(i18nString3(UIStrings4.accessibilityNodeNotExposed), "ax-ignored-info")}
+        ${input.ignoredReasons.length > 0 ? renderTreeOutline(html4`
                 ${repeat(
         input.ignoredReasons,
         (property, index) => `${property.name}:${index}`,
@@ -5780,19 +5686,11 @@ function renderViewContent(input) {
           input.onRevealNode
         )
       )}
-              </ul>
-            `}></devtools-tree>` : nothing2}
+              `) : nothing3}
       `;
     case "exposed":
-      return html3`
-        <devtools-tree
-          hide-overflow
-          .template=${html3`
-            <style>${accessibilityNode_css_default}</style>
-            <style>${accessibilityProperties_css_default}</style>
-            <style>${objectValue_css_default}</style>
-            <ul role="tree">
-              ${repeat(
+      return renderTreeOutline(html4`
+        ${repeat(
         input.properties,
         (property) => property.name,
         (property, index) => renderPropertyTreeElement(
@@ -5802,16 +5700,14 @@ function renderViewContent(input) {
           input.onRevealNode
         )
       )}
-            </ul>
-          `}></devtools-tree>
-      `;
+      `);
     default:
       Platform2.assertNever(input, `Unknown ViewInput state: ${JSON.stringify(input)}`);
   }
 }
-var DEFAULT_VIEW3 = (input, _output, target) => {
-  render3(
-    html3`
+var DEFAULT_VIEW4 = (input, _output, target) => {
+  render4(
+    html4`
         <style>${accessibilityNode_css_default}</style>
         <style>${accessibilityProperties_css_default}</style>
         ${renderViewContent(input)}
@@ -5834,7 +5730,7 @@ var DEFAULT_VIEW3 = (input, _output, target) => {
 var AXNodeSubPane = class extends AccessibilitySubPane {
   #view;
   #resolvedNodes = /* @__PURE__ */ new Map();
-  constructor(element, view = DEFAULT_VIEW3) {
+  constructor(element, view = DEFAULT_VIEW4) {
     super(element, {
       title: i18nString3(UIStrings4.computedProperties),
       viewId: "computed-properties"
@@ -5985,7 +5881,7 @@ var StringProperties = /* @__PURE__ */ new Set([
 var AccessibilitySidebarView_exports = {};
 __export(AccessibilitySidebarView_exports, {
   AccessibilitySidebarView: () => AccessibilitySidebarView,
-  DEFAULT_VIEW: () => DEFAULT_VIEW6
+  DEFAULT_VIEW: () => DEFAULT_VIEW7
 });
 import "../../ui/components/switch/switch.js";
 import * as i18n13 from "../../core/i18n/i18n.js";
@@ -6018,7 +5914,7 @@ var accessibilitySidebarView_css_default = `/*
 var ARIAAttributesView_exports = {};
 __export(ARIAAttributesView_exports, {
   ARIAAttributesPane: () => ARIAAttributesPane,
-  DEFAULT_VIEW: () => DEFAULT_VIEW4
+  DEFAULT_VIEW: () => DEFAULT_VIEW5
 });
 import * as i18n9 from "../../core/i18n/i18n.js";
 import * as Platform3 from "../../core/platform/platform.js";
@@ -8683,33 +8579,33 @@ var config = {
 
 // ../../front_end/panels/accessibility/ARIAMetadata.ts
 var ARIAMetadata = class {
-  attributes;
-  roleNames;
+  #attributes;
+  #roleNames;
   constructor(config2) {
-    this.attributes = /* @__PURE__ */ new Map();
-    this.roleNames = [];
+    this.#attributes = /* @__PURE__ */ new Map();
+    this.#roleNames = [];
     if (config2) {
-      this.initialize(config2);
+      this.#initialize(config2);
     }
   }
-  initialize(config2) {
+  #initialize(config2) {
     const attributes = config2["attributes"];
     const booleanEnum = ["true", "false"];
     for (const attributeConfig of attributes) {
       if (attributeConfig.type === "boolean") {
         attributeConfig.enum = booleanEnum;
       }
-      this.attributes.set(attributeConfig.name, new Attribute(attributeConfig));
+      this.#attributes.set(attributeConfig.name, new Attribute(attributeConfig));
     }
-    this.roleNames = config2["roles"].map((roleConfig) => roleConfig.name);
+    this.#roleNames = config2["roles"].map((roleConfig) => roleConfig.name);
   }
   valuesForProperty(property) {
-    const attribute = this.attributes.get(property);
+    const attribute = this.#attributes.get(property);
     if (attribute) {
       return attribute.getEnum();
     }
     if (property === "role") {
-      return this.roleNames;
+      return this.#roleNames;
     }
     return [];
   }
@@ -8722,15 +8618,15 @@ function ariaMetadata() {
   return instance;
 }
 var Attribute = class {
-  enum;
+  #enumValues;
   constructor(config2) {
-    this.enum = [];
+    this.#enumValues = [];
     if (config2.enum) {
-      this.enum = config2.enum;
+      this.#enumValues = config2.enum;
     }
   }
   getEnum() {
-    return this.enum;
+    return this.#enumValues;
   }
 };
 
@@ -8747,9 +8643,9 @@ var UIStrings5 = {
 };
 var str_5 = i18n9.i18n.registerUIStrings("panels/accessibility/ARIAAttributesView.ts", UIStrings5);
 var i18nString4 = i18n9.i18n.getLocalizedString.bind(void 0, str_5);
-var { render: render4, html: html4 } = Lit3;
-var { widget: widget3 } = UI5.Widget;
-var DEFAULT_VIEW4 = (input, output, target) => {
+var { render: render5, html: html5 } = Lit3;
+var { widget: widget4 } = UI5.Widget;
+var DEFAULT_VIEW5 = (input, output, target) => {
   const MAX_CONTENT_LENGTH2 = 1e4;
   const onStartEditing = (attribute, e) => {
     e.consume(true);
@@ -8760,21 +8656,21 @@ var DEFAULT_VIEW4 = (input, output, target) => {
     if (!values?.length) {
       return Lit3.nothing;
     }
-    return html4`<datalist id=completions>
-      ${values.map((value) => html4`<option>${value}</option>`)}
+    return html5`<datalist id=completions>
+      ${values.map((value) => html5`<option>${value}</option>`)}
     </datalist>`;
   };
-  render4(
+  render5(
     // clang-format off
-    input.attributes.length === 0 ? html4`
+    input.attributes.length === 0 ? html5`
           <style>${accessibilityProperties_css_default}</style>
           <devtools-widget
-            ${widget3(UI5.EmptyWidget.EmptyWidget, { text: i18nString4(UIStrings5.noAriaAttributes) })}
-            class="gray-info-message info-message-overflow"></devtools-widget>` : html4`<devtools-tree
+            ${widget4(UI5.EmptyWidget.EmptyWidget, { text: i18nString4(UIStrings5.noAriaAttributes) })}
+            class="gray-info-message info-message-overflow"></devtools-widget>` : html5`<devtools-tree
            hide-overflow
-           .template=${html4`
+           .template=${html5`
              <ul role="tree">
-              ${input.attributes?.map((attribute) => html4`
+              ${input.attributes?.map((attribute) => html5`
                 <li role="treeitem" jslog=${VisualLogging3.treeItem("aria-attribute")}>
                   <style>${accessibilityProperties_css_default}</style>
                   <span class="ax-name monospace" @mousedown=${onStartEditing.bind(null, attribute)}>
@@ -8812,7 +8708,7 @@ var DEFAULT_VIEW4 = (input, output, target) => {
 var ARIAAttributesPane = class extends AccessibilitySubPane {
   #view;
   #attributeBeingEdited = null;
-  constructor(element, view = DEFAULT_VIEW4) {
+  constructor(element, view = DEFAULT_VIEW5) {
     super(element, {
       title: i18nString4(UIStrings5.ariaAttributes),
       viewId: "aria-attributes",
@@ -8867,7 +8763,7 @@ var ARIAAttributesPane = class extends AccessibilitySubPane {
 // ../../front_end/panels/accessibility/SourceOrderView.ts
 import "../../ui/legacy/legacy.js";
 import * as i18n11 from "../../core/i18n/i18n.js";
-import { html as html5, nothing as nothing4, render as render5 } from "../../ui/lit/lit.js";
+import { html as html6, nothing as nothing5, render as render6 } from "../../ui/lit/lit.js";
 import * as VisualLogging4 from "../../ui/visual_logging/visual_logging.js";
 var UIStrings6 = {
   /**
@@ -8893,24 +8789,25 @@ var UIStrings6 = {
 var str_6 = i18n11.i18n.registerUIStrings("panels/accessibility/SourceOrderView.ts", UIStrings6);
 var i18nString5 = i18n11.i18n.getLocalizedString.bind(void 0, str_6);
 var MAX_CHILD_ELEMENTS_THRESHOLD = 300;
-var DEFAULT_VIEW5 = (input, _output, target) => {
+var DEFAULT_VIEW6 = (input, _output, target) => {
   function onShowSourceOrderChanged(event) {
     const checkbox = event.currentTarget;
     input.onShowSourceOrderChanged(checkbox.checked);
     event.consume();
   }
-  render5(html5`
-    ${input.showSourceOrder === void 0 ? html5`
+  render6(html6`
+    <style>${accessibilityProperties_css_default}</style>
+    ${input.showSourceOrder === void 0 ? html6`
         <div class="gray-info-message info-message-overflow">
           ${i18nString5(UIStrings6.noSourceOrderInformation)}
         </div>
-      ` : html5`
-      ${input.childCount >= MAX_CHILD_ELEMENTS_THRESHOLD ? html5`
+      ` : html6`
+      ${input.childCount >= MAX_CHILD_ELEMENTS_THRESHOLD ? html6`
           <div class="gray-info-message info-message-overflow"
                 id="source-order-warning">
             ${i18nString5(UIStrings6.thereMayBeADelayInDisplaying)}
           </div>
-        ` : nothing4}
+        ` : nothing5}
       <devtools-checkbox class="source-order-checkbox"
                           jslog=${VisualLogging4.toggle().track({ click: true })}
                           .checked=${Boolean(input.showSourceOrder)}
@@ -8924,7 +8821,7 @@ var SourceOrderPane = class extends AccessibilitySubPane {
   #childCount = 0;
   #showSourceOrder = void 0;
   #view;
-  constructor(element, view = DEFAULT_VIEW5) {
+  constructor(element, view = DEFAULT_VIEW6) {
     super(element, {
       title: i18nString5(UIStrings6.sourceOrderViewer),
       viewId: "source-order-viewer",
@@ -8983,8 +8880,8 @@ var SourceOrderPane = class extends AccessibilitySubPane {
 };
 
 // ../../front_end/panels/accessibility/AccessibilitySidebarView.ts
-var { html: html6, nothing: nothing5, render: render6 } = Lit4;
-var { widget: widget4 } = UI6.Widget;
+var { html: html7, nothing: nothing6, render: render7 } = Lit4;
+var { widget: widget5 } = UI6.Widget;
 var UIStrings7 = {
   /**
    * @description Text for a toggle to turn on the accessibility tree view.
@@ -8993,9 +8890,9 @@ var UIStrings7 = {
 };
 var str_7 = i18n13.i18n.registerUIStrings("panels/accessibility/AccessibilitySidebarView.ts", UIStrings7);
 var i18nString6 = i18n13.i18n.getLocalizedString.bind(void 0, str_7);
-var DEFAULT_VIEW6 = (input, _output, target) => {
-  render6(
-    html6`
+var DEFAULT_VIEW7 = (input, _output, target) => {
+  render7(
+    html7`
       <style>${accessibilitySidebarView_css_default}</style>
       <div class="accessibility-toggle-container">
         <div style="display: flex; align-items: center; gap: 8px;">
@@ -9011,14 +8908,14 @@ var DEFAULT_VIEW6 = (input, _output, target) => {
         </div>
       </div>
       <devtools-stack-pane .isVisible=${input.isToggled}>
-        ${input.showAriaSubPane ? html6`
+        ${input.showAriaSubPane ? html7`
           <devtools-widget
-            ${widget4(ARIAAttributesPane, { node: input.node })}></devtools-widget>` : nothing5}
+            ${widget5(ARIAAttributesPane, { node: input.node })}></devtools-widget>` : nothing6}
         <devtools-widget
-          ${widget4(AXNodeSubPane, { node: input.node, axNode: input.axNode })}></devtools-widget>
+          ${widget5(AXNodeSubPane, { node: input.node, axNode: input.axNode })}></devtools-widget>
         <devtools-widget
-          ${widget4(SourceOrderPane, { node: input.node })}></devtools-widget>
-        ${input.showAnnouncementsRecordingSubPane ? html6`<devtools-widget ${widget4(AccessibilityAnnouncementRecordingView)}></devtools-widget>` : nothing5}
+          ${widget5(SourceOrderPane, { node: input.node })}></devtools-widget>
+        ${input.showAnnouncementsRecordingSubPane ? html7`<devtools-widget ${widget5(AccessibilityAnnouncementRecordingView)}></devtools-widget>` : nothing6}
       </devtools-stack-pane>
     `,
     target,
@@ -9031,18 +8928,18 @@ var AccessibilitySidebarView = class _AccessibilitySidebarView extends UI6.Widge
   #node;
   #axNode;
   #showAriaSubPane = true;
-  skipNextPullNode;
-  toggleAction;
-  constructor(view = DEFAULT_VIEW6) {
+  #skipNextPullNode;
+  #toggleAction;
+  constructor(view = DEFAULT_VIEW7) {
     super();
     this.#view = view;
     this.#node = null;
     this.#axNode = null;
-    this.skipNextPullNode = false;
-    this.toggleAction = UI6.ActionRegistry.ActionRegistry.instance().getAction("elements.toggle-a11y-tree");
-    this.toggleAction.addEventListener(UI6.ActionRegistration.Events.TOGGLED, this.requestUpdate, this);
-    UI6.Context.Context.instance().addFlavorChangeListener(SDK4.DOMModel.DOMNode, this.pullNode, this);
-    this.pullNode();
+    this.#skipNextPullNode = false;
+    this.#toggleAction = UI6.ActionRegistry.ActionRegistry.instance().getAction("elements.toggle-a11y-tree");
+    this.#toggleAction.addEventListener(UI6.ActionRegistration.Events.TOGGLED, this.requestUpdate, this);
+    UI6.Context.Context.instance().addFlavorChangeListener(SDK4.DOMModel.DOMNode, this.#pullNode, this);
+    this.#pullNode();
   }
   static instance(opts) {
     if (!accessibilitySidebarViewInstance || opts?.forceNew) {
@@ -9057,7 +8954,7 @@ var AccessibilitySidebarView = class _AccessibilitySidebarView extends UI6.Widge
     return this.#axNode;
   }
   setNode(node, fromAXTree) {
-    this.skipNextPullNode = Boolean(fromAXTree);
+    this.#skipNextPullNode = Boolean(fromAXTree);
     this.#node = node;
     this.requestUpdate();
   }
@@ -9075,8 +8972,8 @@ var AccessibilitySidebarView = class _AccessibilitySidebarView extends UI6.Widge
     void this.#updateSubPanes(this.node());
     this.#view(
       {
-        isToggled: this.toggleAction.toggled(),
-        onToggleChange: this.onToggleChange,
+        isToggled: this.#toggleAction.toggled(),
+        onToggleChange: this.#onToggleChange,
         node: this.node(),
         axNode: this.#axNode,
         showAriaSubPane: this.#showAriaSubPane,
@@ -9103,28 +9000,28 @@ var AccessibilitySidebarView = class _AccessibilitySidebarView extends UI6.Widge
     SDK4.TargetManager.TargetManager.instance().addModelListener(
       SDK4.DOMModel.DOMModel,
       SDK4.DOMModel.Events.AttrModified,
-      this.onNodeChange,
+      this.#onNodeChange,
       this,
       { scoped: true }
     );
     SDK4.TargetManager.TargetManager.instance().addModelListener(
       SDK4.DOMModel.DOMModel,
       SDK4.DOMModel.Events.AttrRemoved,
-      this.onNodeChange,
+      this.#onNodeChange,
       this,
       { scoped: true }
     );
     SDK4.TargetManager.TargetManager.instance().addModelListener(
       SDK4.DOMModel.DOMModel,
       SDK4.DOMModel.Events.CharacterDataModified,
-      this.onNodeChange,
+      this.#onNodeChange,
       this,
       { scoped: true }
     );
     SDK4.TargetManager.TargetManager.instance().addModelListener(
       SDK4.DOMModel.DOMModel,
       SDK4.DOMModel.Events.ChildNodeCountUpdated,
-      this.onNodeChange,
+      this.#onNodeChange,
       this,
       { scoped: true }
     );
@@ -9134,39 +9031,39 @@ var AccessibilitySidebarView = class _AccessibilitySidebarView extends UI6.Widge
     SDK4.TargetManager.TargetManager.instance().removeModelListener(
       SDK4.DOMModel.DOMModel,
       SDK4.DOMModel.Events.AttrModified,
-      this.onNodeChange,
+      this.#onNodeChange,
       this
     );
     SDK4.TargetManager.TargetManager.instance().removeModelListener(
       SDK4.DOMModel.DOMModel,
       SDK4.DOMModel.Events.AttrRemoved,
-      this.onNodeChange,
+      this.#onNodeChange,
       this
     );
     SDK4.TargetManager.TargetManager.instance().removeModelListener(
       SDK4.DOMModel.DOMModel,
       SDK4.DOMModel.Events.CharacterDataModified,
-      this.onNodeChange,
+      this.#onNodeChange,
       this
     );
     SDK4.TargetManager.TargetManager.instance().removeModelListener(
       SDK4.DOMModel.DOMModel,
       SDK4.DOMModel.Events.ChildNodeCountUpdated,
-      this.onNodeChange,
+      this.#onNodeChange,
       this
     );
   }
-  pullNode() {
-    if (this.skipNextPullNode) {
-      this.skipNextPullNode = false;
+  #pullNode() {
+    if (this.#skipNextPullNode) {
+      this.#skipNextPullNode = false;
       return;
     }
     this.setNode(UI6.Context.Context.instance().flavor(SDK4.DOMModel.DOMNode));
   }
-  onToggleChange = (_event) => {
-    void this.toggleAction.execute();
+  #onToggleChange = (_event) => {
+    void this.#toggleAction.execute();
   };
-  onNodeChange(event) {
+  #onNodeChange(event) {
     if (!this.node()) {
       return;
     }

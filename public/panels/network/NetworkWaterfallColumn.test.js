@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, describe, it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
-import * as Common from '../../core/common/common.js';
 import * as NetworkTimeCalculator from '../../models/network_time_calculator/network_time_calculator.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as DataGrid from '../../ui/legacy/components/data_grid/data_grid.js';
@@ -34,17 +34,9 @@ const ALL_REQUEST_TIME_RANGE_NAMES = {
     ["waiting" /* NetworkTimeCalculator.RequestTimeRangeNames.WAITING */]: true,
 };
 const ALL_RANGE_NAMES = Object.keys(ALL_REQUEST_TIME_RANGE_NAMES);
-describeWithEnvironment('NetworkWaterfallColumn', () => {
-    beforeEach(() => {
-        const dummyStorage = new Common.Settings.SettingsStorage({});
-        Common.Settings.Settings.instance({
-            forceNew: true,
-            syncedStorage: dummyStorage,
-            globalStorage: dummyStorage,
-            localStorage: dummyStorage,
-            console: Common.Console.Console.instance(),
-        });
-    });
+describe('NetworkWaterfallColumn', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     function createColumn() {
         const calculator = new NetworkTimeCalculator.NetworkTransferTimeCalculator();
         calculator.setWindow(new NetworkTimeCalculator.NetworkTimeBoundary(0, 100));

@@ -198,7 +198,7 @@ var str_ = i18n.i18n.registerUIStrings("panels/network/network-meta.ts", UIStrin
 var i18nLazyString = i18n.i18n.getLazilyComputedLocalizedString.bind(void 0, str_);
 var i18nString = i18n.i18n.getLocalizedString.bind(void 0, str_);
 var loadedNetworkModule;
-var isNode = Root.Runtime.Runtime.isNode();
+var isNode = Root.Runtime.Runtime.isNodeApp();
 async function loadNetworkModule() {
   if (!loadedNetworkModule) {
     loadedNetworkModule = await import("./network.js");

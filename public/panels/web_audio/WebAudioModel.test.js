@@ -2,11 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as WebAudio from './web_audio.js';
-describeWithEnvironment('WebAudioModel', () => {
+describe('WebAudioModel', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('defers enabling while suspended and enables on resume', async () => {
         const target = createTarget();
         sinon.stub(target, 'suspended').returns(true);

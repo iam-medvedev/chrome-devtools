@@ -11,8 +11,9 @@ import * as AiAssistanceModel from '../../../models/ai_assistance/ai_assistance.
 import * as Logs from '../../../models/logs/logs.js';
 import * as Workspace from '../../../models/workspace/workspace.js';
 import { renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { someMutations } from '../../../testing/MutationHelpers.js';
 import { createNetworkRequest } from '../../../testing/NetworkRequestHelpers.js';
 import * as Marked from '../../../third_party/marked/marked.js';
@@ -21,7 +22,9 @@ import { html } from '../../../ui/lit/lit.js';
 import * as PanelsCommon from '../../common/common.js';
 import * as AiAssistance from '../ai_assistance.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('AIv2MarkdownRenderer', () => {
+describe('AIv2MarkdownRenderer', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
     const renderToElem = (string, options) => {
         const component = new MarkdownView.MarkdownView.MarkdownView();
         renderElementIntoDOM(component, { allowMultipleChildren: true });
@@ -71,7 +74,7 @@ js
                 assert.isNull(link.getAttribute('href'));
             });
             it('works for sources', () => {
-                Workspace.IgnoreListManager.IgnoreListManager.instance({ forceNew: true });
+                void env.universe.ignoreListManager;
                 const workspace = Workspace.Workspace.WorkspaceImpl.instance();
                 const project = {
                     id: () => 'test-project',
@@ -91,7 +94,7 @@ js
                 assert.isNull(link.getAttribute('href'));
             });
             it('falls back to text when origin is missing or does not match', () => {
-                Workspace.IgnoreListManager.IgnoreListManager.instance({ forceNew: true });
+                void env.universe.ignoreListManager;
                 const workspace = Workspace.Workspace.WorkspaceImpl.instance();
                 const project = {
                     id: () => 'test-project',

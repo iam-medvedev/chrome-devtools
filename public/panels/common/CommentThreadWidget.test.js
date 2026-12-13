@@ -2,11 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Host from '../../core/host/host.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as Lit from '../../ui/lit/lit.js';
 import * as PanelCommon from './common.js';
@@ -56,7 +57,9 @@ function renderView(inputOverrides = {}, target) {
     }, undefined, target);
     return target;
 }
-describeWithEnvironment('CommentThreadWidget DEFAULT_VIEW', () => {
+describe('CommentThreadWidget DEFAULT_VIEW', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders the empty draft state', async () => {
         const target = renderView();
         renderElementIntoDOM(target, { includeCommonStyles: true });
@@ -190,7 +193,9 @@ describeWithEnvironment('CommentThreadWidget DEFAULT_VIEW', () => {
         assert.strictEqual(banner.textContent?.trim(), 'The element is no longer available');
     });
 });
-describeWithEnvironment('CommentThreadWidget header status in DEFAULT_VIEW', () => {
+describe('CommentThreadWidget header status in DEFAULT_VIEW', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const comments = [
         { author: 'DEVELOPER', text: 'Queued note', timestamp: 0 },
     ];
@@ -221,7 +226,9 @@ describeWithEnvironment('CommentThreadWidget header status in DEFAULT_VIEW', () 
         assert.isNull(target.querySelector('.delete-button'));
     });
 });
-describeWithEnvironment('CommentThreadWidget queue interactions in DEFAULT_VIEW', () => {
+describe('CommentThreadWidget queue interactions in DEFAULT_VIEW', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders button text as "Send to agent" without the modifier and "Queue comment" with it', () => {
         const target = renderView({ commentText: 'some text', isQueueModifierPressed: false });
         const button = target.querySelector('.footer devtools-button');
@@ -314,7 +321,9 @@ describeWithEnvironment('CommentThreadWidget queue interactions in DEFAULT_VIEW'
         assert.isFalse(onQueueModifierChange.thirdCall.args[0]);
     });
 });
-describeWithEnvironment('CommentThreadWidget edit interactions in DEFAULT_VIEW', () => {
+describe('CommentThreadWidget edit interactions in DEFAULT_VIEW', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const comments = [
         { author: 'DEVELOPER', text: 'Queued note', timestamp: 0 },
     ];
@@ -379,7 +388,9 @@ describeWithEnvironment('CommentThreadWidget edit interactions in DEFAULT_VIEW',
         sinon.assert.notCalled(onQueueComment);
     });
 });
-describeWithEnvironment('CommentThreadWidget presenter', () => {
+describe('CommentThreadWidget presenter', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     async function createShownWidget() {
         const view = createViewFunctionStub(CommentThreadWidget);
         const widget = new CommentThreadWidget(undefined, view);
@@ -563,7 +574,9 @@ describeWithEnvironment('CommentThreadWidget presenter', () => {
         assert.strictEqual(view.input.queueCommentDescription, `Press ${expectedModifier}+Enter to queue the comment`);
     });
 });
-describeWithEnvironment('CommentThreadWidget keyboard editing', () => {
+describe('CommentThreadWidget keyboard editing', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('moves focus to the textarea when editing starts and back to the comment after saving', async () => {
         const widget = new CommentThreadWidget();
         widget.markAsRoot();

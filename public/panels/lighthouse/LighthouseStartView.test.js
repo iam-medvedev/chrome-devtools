@@ -7,33 +7,23 @@ import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
+import * as Lit from '../../ui/lit/lit.js';
 import * as SettingsUI from '../../ui/settings/settings.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('LighthouseStartView', () => {
+describe('LighthouseStartView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let lighthouse;
     beforeEach(async () => {
         lighthouse = await import('./lighthouse.js');
         lighthouse.LighthouseController.clearSettingsCacheForTest();
     });
-    function createController(mode = 'navigation') {
-        const controller = sinon.createStubInstance(lighthouse.LighthouseController.LighthouseController);
-        controller.getFlags.returns({ formFactor: undefined, mode });
-        return controller;
-    }
-    function createPanel() {
-        const panel = sinon.createStubInstance(lighthouse.LighthousePanel.LighthousePanel);
-        panel.handleTimespanStart.resolves();
-        panel.handleCompleteRun.resolves({ status: 'cancelled' });
-        return panel;
-    }
-    function createStartView() {
-        return new lighthouse.LighthouseStartView.StartView(createController(), createPanel());
-    }
     it('renders correctly', async () => {
-        const view = createStartView();
+        const view = new lighthouse.LighthouseStartView.StartView();
         renderElementIntoDOM(view, { includeCommonStyles: true });
         await UI.Widget.Widget.allUpdatesComplete;
         await raf();
@@ -41,7 +31,7 @@ describeWithEnvironment('LighthouseStartView', () => {
         await assertScreenshot('lighthouse/LighthouseStartView.png');
     });
     it('renders the title as a level-1 heading for accessibility', async () => {
-        const view = createStartView();
+        const view = new lighthouse.LighthouseStartView.StartView();
         renderElementIntoDOM(view);
         await view.updateComplete;
         const heading = view.contentElement.querySelector('h1.lighthouse-title');
@@ -51,17 +41,14 @@ describeWithEnvironment('LighthouseStartView', () => {
     describe('presenter', () => {
         async function createPresenter(mode = 'navigation', width) {
             const view = createViewFunctionStub(lighthouse.LighthouseStartView.StartView);
-            const panel = createPanel();
-            const controller = createController(mode);
-            const recomputePageAuditability = controller.recomputePageAuditability;
-            const startView = new lighthouse.LighthouseStartView.StartView(controller, panel, view);
+            const startView = new lighthouse.LighthouseStartView.StartView(undefined, view);
+            startView.mode = mode;
             renderElementIntoDOM(startView, { width });
             const input = await view.nextInput;
-            return { view, input, panel, startView, recomputePageAuditability };
+            return { view, input, startView };
         }
         it('passes the runtime settings and categories for navigation mode', async () => {
-            const { input, recomputePageAuditability } = await createPresenter();
-            sinon.assert.calledOnce(recomputePageAuditability);
+            const { input } = await createPresenter();
             assert.strictEqual(input.startButtonLabel, 'Analyze page load');
             assert.isTrue(input.startButtonEnabled);
             assert.isNull(input.unauditableExplanation);
@@ -93,42 +80,34 @@ describeWithEnvironment('LighthouseStartView', () => {
                 ['agentic-browsing', false],
             ]);
         });
-        it('starts a timespan in timespan mode', async () => {
-            const { input, panel } = await createPresenter('timespan');
-            input.onStart();
-            sinon.assert.calledOnce(panel.handleTimespanStart);
-            sinon.assert.notCalled(panel.handleCompleteRun);
-        });
-        it('starts a complete run in snapshot mode', async () => {
-            const { input, panel } = await createPresenter('snapshot');
+        it('uses the snapshot label in snapshot mode', async () => {
+            const { input } = await createPresenter('snapshot');
             assert.strictEqual(input.startButtonLabel, 'Analyze page state');
-            input.onStart();
-            sinon.assert.calledOnce(panel.handleCompleteRun);
-            sinon.assert.notCalled(panel.handleTimespanStart);
         });
-        it('starts a complete run in navigation mode', async () => {
-            const { input, panel } = await createPresenter('navigation');
+        it('calls onStart when the start button is clicked', async () => {
+            const { input, startView } = await createPresenter();
+            const onStart = sinon.stub();
+            startView.onStart = onStart;
             input.onStart();
-            sinon.assert.calledOnce(panel.handleCompleteRun);
-            sinon.assert.notCalled(panel.handleTimespanStart);
+            sinon.assert.calledOnce(onStart);
         });
         it('passes the start button enabled state', async () => {
             const { view, startView } = await createPresenter();
-            startView.setStartButtonEnabled(false);
+            startView.startButtonEnabled = false;
             assert.isFalse((await view.nextInput).startButtonEnabled);
         });
         it('passes the unauditable explanation', async () => {
             const { view, startView } = await createPresenter();
-            startView.setUnauditableExplanation('Can only audit pages on HTTP or HTTPS.');
+            startView.unauditableExplanation = 'Can only audit pages on HTTP or HTTPS.';
             assert.strictEqual((await view.nextInput).unauditableExplanation, 'Can only audit pages on HTTP or HTTPS.');
         });
         it('passes the warning text', async () => {
             const { view, startView } = await createPresenter();
-            startView.setWarningText('There may be stored data affecting loading performance.');
+            startView.warningText = 'There may be stored data affecting loading performance.';
             assert.strictEqual((await view.nextInput).warningText, 'There may be stored data affecting loading performance.');
         });
         it('focuses the autofocus start button when focus is called after update', async () => {
-            const startView = createStartView();
+            const startView = new lighthouse.LighthouseStartView.StartView();
             renderElementIntoDOM(startView);
             await startView.updateComplete;
             const button = startView.contentElement.querySelector('.lighthouse-start-button-container devtools-button');
@@ -153,23 +132,12 @@ describeWithEnvironment('LighthouseStartView', () => {
             const { input } = await createPresenter('navigation', 900);
             assert.strictEqual(input.layout, "wide" /* lighthouse.LighthouseStartView.Layout.WIDE */);
         });
-        it('re-renders when refreshed', async () => {
+        it('re-renders when the mode changes', async () => {
             const { view, startView } = await createPresenter();
-            startView.refresh();
-            assert.strictEqual((await view.nextInput).startButtonLabel, 'Analyze page load');
-        });
-        it('updates settingsToolbar on throttling changes while shown and stops after detach', async () => {
-            const throttlingSetting = Common.Settings.Settings.instance().resolve(SettingsUI.LighthouseSettings.throttlingSettingDescriptor);
-            throttlingSetting.set('simulate');
-            const { startView } = await createPresenter();
-            const select = startView.settingsToolbar().querySelector('select');
-            assert.instanceOf(select, HTMLSelectElement);
-            assert.strictEqual(select.value, 'simulate');
-            throttlingSetting.set('devtools');
-            assert.strictEqual(select.value, 'devtools');
-            startView.detach();
-            throttlingSetting.set('simulate');
-            assert.strictEqual(select.value, 'devtools');
+            startView.mode = 'timespan';
+            const input = await view.nextInput;
+            assert.strictEqual(input.startButtonLabel, 'Start timespan');
+            assert.isFalse(input.categories.find(category => category.configID === 'seo')?.supported);
         });
     });
     describe('view', () => {
@@ -330,7 +298,7 @@ describeWithEnvironment('LighthouseStartView', () => {
             assert.deepEqual(checkedValues, ['navigation', 'mobile']);
         });
     });
-    describe('renderSettingsToolbarInto', () => {
+    describe('renderSettingsToolbar', () => {
         it('builds checkbox and dropdown inputs from runtime settings', () => {
             const checkboxes = lighthouse.LighthouseStartView.TOOLBAR_CHECKBOX_SETTINGS.map(lighthouse.LighthouseStartView.getToolbarCheckboxInput);
             assert.deepEqual(checkboxes.map(c => c.setting.name), [
@@ -346,27 +314,26 @@ describeWithEnvironment('LighthouseStartView', () => {
         it('renders checkboxes, dropdown options, and learn-more links in a toolbar', () => {
             const settings = Common.Settings.Settings.instance();
             const onChange = sinon.stub();
-            const toolbar = document.createElement('devtools-toolbar');
-            renderElementIntoDOM(toolbar);
-            lighthouse.LighthouseStartView.renderSettingsToolbarInto({
-                checkboxes: [{
-                        setting: settings.createSetting('test-clear-storage', true, "Local" /* Common.Settings.SettingStorageType.LOCAL */),
-                        title: 'Clear storage',
-                        description: 'Clear storage description',
-                    }],
-                dropdowns: [{
-                        name: 'test-throttling',
-                        title: 'Throttling method',
-                        description: 'Throttling description',
-                        options: [
-                            { label: 'Simulated', value: 'simulate' },
-                            { label: 'DevTools', value: 'devtools' },
-                        ],
-                        value: 'devtools',
-                        learnMore: urlString `https://example.com/throttling`,
-                        onChange,
-                    }],
-            }, undefined, toolbar);
+            const container = document.createElement('div');
+            renderElementIntoDOM(container);
+            Lit.render(lighthouse.LighthouseStartView.renderSettingsToolbar([{
+                    setting: settings.createSetting('test-clear-storage', true, "Local" /* Common.Settings.SettingStorageType.LOCAL */),
+                    title: 'Clear storage',
+                    description: 'Clear storage description',
+                }], [{
+                    name: 'test-throttling',
+                    title: 'Throttling method',
+                    description: 'Throttling description',
+                    options: [
+                        { label: 'Simulated', value: 'simulate' },
+                        { label: 'DevTools', value: 'devtools' },
+                    ],
+                    value: 'devtools',
+                    learnMore: urlString `https://example.com/throttling`,
+                    onChange,
+                }]), container);
+            const toolbar = container.querySelector('devtools-toolbar');
+            assert.isOk(toolbar);
             assert.isTrue(toolbar.classList.contains('lighthouse-settings-toolbar'));
             const checkbox = toolbar.querySelector('devtools-checkbox');
             assert.isOk(checkbox);

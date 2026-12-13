@@ -13,12 +13,20 @@ import * as Common from "../common/common.js";
 var registeredModels = /* @__PURE__ */ new Map();
 var SDKModel = class extends Common.ObjectWrapper.ObjectWrapper {
   #target;
+  #disposables = new DisposableStack();
+  #isDisposed = false;
   constructor(target) {
     super();
     this.#target = target;
   }
   target() {
     return this.#target;
+  }
+  registerDisposable(disposable) {
+    return this.#disposables.use(disposable);
+  }
+  registerDeferred(onDispose) {
+    this.#disposables.defer(onDispose);
   }
   /**
    * Override this method to perform tasks that are required to suspend the
@@ -36,7 +44,26 @@ var SDKModel = class extends Common.ObjectWrapper.ObjectWrapper {
    */
   async postResumeModel() {
   }
+  // TODO(crbug.com/542394587): Once all SDKModel subclasses migrate from
+  // overriding `dispose()` to using `registerDisposable()` / `registerDeferred()` / `[Symbol.dispose]()`,
+  // remove `dispose()` (or have it simply delegate to `this[Symbol.dispose]()`).
+  // Until then, `[Symbol.dispose]()` must still invoke `this.dispose()` for
+  // unmigrated subclasses, while `dispose()` disposes `#disposables` directly
+  // so subclasses calling `super.dispose()` do not recurse back into `this.dispose()`.
+  [Symbol.dispose]() {
+    if (this.#isDisposed) {
+      return;
+    }
+    this.#isDisposed = true;
+    try {
+      this.dispose();
+    } finally {
+      this.#disposables.dispose();
+    }
+  }
   dispose() {
+    this.#isDisposed = true;
+    this.#disposables.dispose();
   }
   static register(modelClass, registrationInfo) {
     if (registrationInfo.early && !registrationInfo.autostart) {
@@ -598,7 +625,19 @@ var Audits;
     WebInstallIssueReason2["ManifestMissingNameOrShortName"] = "ManifestMissingNameOrShortName";
     WebInstallIssueReason2["ManifestMissingId"] = "ManifestMissingId";
     WebInstallIssueReason2["NoManifest"] = "NoManifest";
+    WebInstallIssueReason2["ManifestNetworkError"] = "ManifestNetworkError";
+    WebInstallIssueReason2["ManifestParsingError"] = "ManifestParsingError";
+    WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
+    WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let WebMCPToolRejectionReason;
+  ((WebMCPToolRejectionReason2) => {
+    WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
+    WebMCPToolRejectionReason2["Security"] = "Security";
+    WebMCPToolRejectionReason2["Throttling"] = "Throttling";
+    WebMCPToolRejectionReason2["Quality"] = "Quality";
+    WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
+  })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -633,6 +672,7 @@ var Audits;
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
+    InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -661,38 +701,6 @@ var BackgroundService;
     ServiceName2["PeriodicBackgroundSync"] = "periodicBackgroundSync";
   })(ServiceName = BackgroundService2.ServiceName || (BackgroundService2.ServiceName = {}));
 })(BackgroundService || (BackgroundService = {}));
-var BluetoothEmulation;
-((BluetoothEmulation2) => {
-  let CentralState;
-  ((CentralState2) => {
-    CentralState2["Absent"] = "absent";
-    CentralState2["PoweredOff"] = "powered-off";
-    CentralState2["PoweredOn"] = "powered-on";
-  })(CentralState = BluetoothEmulation2.CentralState || (BluetoothEmulation2.CentralState = {}));
-  let GATTOperationType;
-  ((GATTOperationType2) => {
-    GATTOperationType2["Connection"] = "connection";
-    GATTOperationType2["Discovery"] = "discovery";
-  })(GATTOperationType = BluetoothEmulation2.GATTOperationType || (BluetoothEmulation2.GATTOperationType = {}));
-  let CharacteristicWriteType;
-  ((CharacteristicWriteType2) => {
-    CharacteristicWriteType2["WriteDefaultDeprecated"] = "write-default-deprecated";
-    CharacteristicWriteType2["WriteWithResponse"] = "write-with-response";
-    CharacteristicWriteType2["WriteWithoutResponse"] = "write-without-response";
-  })(CharacteristicWriteType = BluetoothEmulation2.CharacteristicWriteType || (BluetoothEmulation2.CharacteristicWriteType = {}));
-  let CharacteristicOperationType;
-  ((CharacteristicOperationType2) => {
-    CharacteristicOperationType2["Read"] = "read";
-    CharacteristicOperationType2["Write"] = "write";
-    CharacteristicOperationType2["SubscribeToNotifications"] = "subscribe-to-notifications";
-    CharacteristicOperationType2["UnsubscribeFromNotifications"] = "unsubscribe-from-notifications";
-  })(CharacteristicOperationType = BluetoothEmulation2.CharacteristicOperationType || (BluetoothEmulation2.CharacteristicOperationType = {}));
-  let DescriptorOperationType;
-  ((DescriptorOperationType2) => {
-    DescriptorOperationType2["Read"] = "read";
-    DescriptorOperationType2["Write"] = "write";
-  })(DescriptorOperationType = BluetoothEmulation2.DescriptorOperationType || (BluetoothEmulation2.DescriptorOperationType = {}));
-})(BluetoothEmulation || (BluetoothEmulation = {}));
 var Browser;
 ((Browser2) => {
   let WindowState;
@@ -933,16 +941,6 @@ var DOMDebugger;
     CSPViolationType2["TrustedtypePolicyViolation"] = "trustedtype-policy-violation";
   })(CSPViolationType = DOMDebugger2.CSPViolationType || (DOMDebugger2.CSPViolationType = {}));
 })(DOMDebugger || (DOMDebugger = {}));
-var DigitalCredentials;
-((DigitalCredentials2) => {
-  let VirtualWalletAction;
-  ((VirtualWalletAction2) => {
-    VirtualWalletAction2["Respond"] = "respond";
-    VirtualWalletAction2["Decline"] = "decline";
-    VirtualWalletAction2["Wait"] = "wait";
-    VirtualWalletAction2["Clear"] = "clear";
-  })(VirtualWalletAction = DigitalCredentials2.VirtualWalletAction || (DigitalCredentials2.VirtualWalletAction = {}));
-})(DigitalCredentials || (DigitalCredentials = {}));
 var Emulation;
 ((Emulation2) => {
   let ScreenOrientationType;
@@ -1046,32 +1044,6 @@ var Extensions;
     StorageArea2["Managed"] = "managed";
   })(StorageArea = Extensions2.StorageArea || (Extensions2.StorageArea = {}));
 })(Extensions || (Extensions = {}));
-var FedCm;
-((FedCm2) => {
-  let LoginState;
-  ((LoginState2) => {
-    LoginState2["SignIn"] = "SignIn";
-    LoginState2["SignUp"] = "SignUp";
-  })(LoginState = FedCm2.LoginState || (FedCm2.LoginState = {}));
-  let DialogType;
-  ((DialogType2) => {
-    DialogType2["AccountChooser"] = "AccountChooser";
-    DialogType2["AutoReauthn"] = "AutoReauthn";
-    DialogType2["ConfirmIdpLogin"] = "ConfirmIdpLogin";
-    DialogType2["Error"] = "Error";
-  })(DialogType = FedCm2.DialogType || (FedCm2.DialogType = {}));
-  let DialogButton;
-  ((DialogButton2) => {
-    DialogButton2["ConfirmIdpLoginContinue"] = "ConfirmIdpLoginContinue";
-    DialogButton2["ErrorGotIt"] = "ErrorGotIt";
-    DialogButton2["ErrorMoreDetails"] = "ErrorMoreDetails";
-  })(DialogButton = FedCm2.DialogButton || (FedCm2.DialogButton = {}));
-  let AccountUrlType;
-  ((AccountUrlType2) => {
-    AccountUrlType2["TermsOfService"] = "TermsOfService";
-    AccountUrlType2["PrivacyPolicy"] = "PrivacyPolicy";
-  })(AccountUrlType = FedCm2.AccountUrlType || (FedCm2.AccountUrlType = {}));
-})(FedCm || (FedCm = {}));
 var Fetch;
 ((Fetch2) => {
   let RequestStage;
@@ -1091,15 +1063,6 @@ var Fetch;
     AuthChallengeResponseResponse2["ProvideCredentials"] = "ProvideCredentials";
   })(AuthChallengeResponseResponse = Fetch2.AuthChallengeResponseResponse || (Fetch2.AuthChallengeResponseResponse = {}));
 })(Fetch || (Fetch = {}));
-var HeadlessExperimental;
-((HeadlessExperimental2) => {
-  let ScreenshotParamsFormat;
-  ((ScreenshotParamsFormat2) => {
-    ScreenshotParamsFormat2["Jpeg"] = "jpeg";
-    ScreenshotParamsFormat2["Png"] = "png";
-    ScreenshotParamsFormat2["Webp"] = "webp";
-  })(ScreenshotParamsFormat = HeadlessExperimental2.ScreenshotParamsFormat || (HeadlessExperimental2.ScreenshotParamsFormat = {}));
-})(HeadlessExperimental || (HeadlessExperimental = {}));
 var IndexedDB;
 ((IndexedDB2) => {
   let KeyType;
@@ -1743,14 +1706,6 @@ var Overlay;
     InspectMode2["None"] = "none";
   })(InspectMode = Overlay2.InspectMode || (Overlay2.InspectMode = {}));
 })(Overlay || (Overlay = {}));
-var PWA;
-((PWA2) => {
-  let DisplayMode;
-  ((DisplayMode2) => {
-    DisplayMode2["Standalone"] = "standalone";
-    DisplayMode2["Browser"] = "browser";
-  })(DisplayMode = PWA2.DisplayMode || (PWA2.DisplayMode = {}));
-})(PWA || (PWA = {}));
 var Page;
 ((Page2) => {
   let AdFrameType;
@@ -1825,6 +1780,7 @@ var Page;
     PermissionsPolicyFeature2["ComputePressure"] = "compute-pressure";
     PermissionsPolicyFeature2["ControlledFrame"] = "controlled-frame";
     PermissionsPolicyFeature2["CrossOriginIsolated"] = "cross-origin-isolated";
+    PermissionsPolicyFeature2["CrossOriginStorage"] = "cross-origin-storage";
     PermissionsPolicyFeature2["DeferredFetch"] = "deferred-fetch";
     PermissionsPolicyFeature2["DeferredFetchMinimal"] = "deferred-fetch-minimal";
     PermissionsPolicyFeature2["DeviceAttributes"] = "device-attributes";
@@ -2199,11 +2155,27 @@ var Page;
     SetRPHRegistrationModeRequestMode2["AutoAccept"] = "autoAccept";
     SetRPHRegistrationModeRequestMode2["AutoReject"] = "autoReject";
   })(SetRPHRegistrationModeRequestMode = Page2.SetRPHRegistrationModeRequestMode || (Page2.SetRPHRegistrationModeRequestMode = {}));
+  let SetInterceptFileChooserDialogRequestMode;
+  ((SetInterceptFileChooserDialogRequestMode2) => {
+    SetInterceptFileChooserDialogRequestMode2["Handle"] = "handle";
+    SetInterceptFileChooserDialogRequestMode2["Cancel"] = "cancel";
+  })(SetInterceptFileChooserDialogRequestMode = Page2.SetInterceptFileChooserDialogRequestMode || (Page2.SetInterceptFileChooserDialogRequestMode = {}));
+  let HandleFileChooserRequestAction;
+  ((HandleFileChooserRequestAction2) => {
+    HandleFileChooserRequestAction2["Accept"] = "accept";
+    HandleFileChooserRequestAction2["Cancel"] = "cancel";
+  })(HandleFileChooserRequestAction = Page2.HandleFileChooserRequestAction || (Page2.HandleFileChooserRequestAction = {}));
   let FileChooserOpenedEventMode;
   ((FileChooserOpenedEventMode2) => {
     FileChooserOpenedEventMode2["SelectSingle"] = "selectSingle";
     FileChooserOpenedEventMode2["SelectMultiple"] = "selectMultiple";
   })(FileChooserOpenedEventMode = Page2.FileChooserOpenedEventMode || (Page2.FileChooserOpenedEventMode = {}));
+  let FileChooserOpenedEventType;
+  ((FileChooserOpenedEventType2) => {
+    FileChooserOpenedEventType2["OpenFile"] = "openFile";
+    FileChooserOpenedEventType2["SaveFile"] = "saveFile";
+    FileChooserOpenedEventType2["Directory"] = "directory";
+  })(FileChooserOpenedEventType = Page2.FileChooserOpenedEventType || (Page2.FileChooserOpenedEventType = {}));
   let FrameDetachedEventReason;
   ((FrameDetachedEventReason2) => {
     FrameDetachedEventReason2["Remove"] = "remove";
@@ -2453,72 +2425,6 @@ var ServiceWorker;
     ServiceWorkerRouterSourceType2["SourceDict"] = "sourceDict";
   })(ServiceWorkerRouterSourceType = ServiceWorker2.ServiceWorkerRouterSourceType || (ServiceWorker2.ServiceWorkerRouterSourceType = {}));
 })(ServiceWorker || (ServiceWorker = {}));
-var SmartCardEmulation;
-((SmartCardEmulation2) => {
-  let ResultCode;
-  ((ResultCode2) => {
-    ResultCode2["Success"] = "success";
-    ResultCode2["RemovedCard"] = "removed-card";
-    ResultCode2["ResetCard"] = "reset-card";
-    ResultCode2["UnpoweredCard"] = "unpowered-card";
-    ResultCode2["UnresponsiveCard"] = "unresponsive-card";
-    ResultCode2["UnsupportedCard"] = "unsupported-card";
-    ResultCode2["ReaderUnavailable"] = "reader-unavailable";
-    ResultCode2["SharingViolation"] = "sharing-violation";
-    ResultCode2["NotTransacted"] = "not-transacted";
-    ResultCode2["NoSmartcard"] = "no-smartcard";
-    ResultCode2["ProtoMismatch"] = "proto-mismatch";
-    ResultCode2["SystemCancelled"] = "system-cancelled";
-    ResultCode2["NotReady"] = "not-ready";
-    ResultCode2["Cancelled"] = "cancelled";
-    ResultCode2["InsufficientBuffer"] = "insufficient-buffer";
-    ResultCode2["InvalidHandle"] = "invalid-handle";
-    ResultCode2["InvalidParameter"] = "invalid-parameter";
-    ResultCode2["InvalidValue"] = "invalid-value";
-    ResultCode2["NoMemory"] = "no-memory";
-    ResultCode2["Timeout"] = "timeout";
-    ResultCode2["UnknownReader"] = "unknown-reader";
-    ResultCode2["UnsupportedFeature"] = "unsupported-feature";
-    ResultCode2["NoReadersAvailable"] = "no-readers-available";
-    ResultCode2["ServiceStopped"] = "service-stopped";
-    ResultCode2["NoService"] = "no-service";
-    ResultCode2["CommError"] = "comm-error";
-    ResultCode2["InternalError"] = "internal-error";
-    ResultCode2["ServerTooBusy"] = "server-too-busy";
-    ResultCode2["Unexpected"] = "unexpected";
-    ResultCode2["Shutdown"] = "shutdown";
-    ResultCode2["UnknownCard"] = "unknown-card";
-    ResultCode2["Unknown"] = "unknown";
-  })(ResultCode = SmartCardEmulation2.ResultCode || (SmartCardEmulation2.ResultCode = {}));
-  let ShareMode;
-  ((ShareMode2) => {
-    ShareMode2["Shared"] = "shared";
-    ShareMode2["Exclusive"] = "exclusive";
-    ShareMode2["Direct"] = "direct";
-  })(ShareMode = SmartCardEmulation2.ShareMode || (SmartCardEmulation2.ShareMode = {}));
-  let Disposition;
-  ((Disposition2) => {
-    Disposition2["LeaveCard"] = "leave-card";
-    Disposition2["ResetCard"] = "reset-card";
-    Disposition2["UnpowerCard"] = "unpower-card";
-    Disposition2["EjectCard"] = "eject-card";
-  })(Disposition = SmartCardEmulation2.Disposition || (SmartCardEmulation2.Disposition = {}));
-  let ConnectionState;
-  ((ConnectionState2) => {
-    ConnectionState2["Absent"] = "absent";
-    ConnectionState2["Present"] = "present";
-    ConnectionState2["Swallowed"] = "swallowed";
-    ConnectionState2["Powered"] = "powered";
-    ConnectionState2["Negotiable"] = "negotiable";
-    ConnectionState2["Specific"] = "specific";
-  })(ConnectionState = SmartCardEmulation2.ConnectionState || (SmartCardEmulation2.ConnectionState = {}));
-  let Protocol;
-  ((Protocol2) => {
-    Protocol2["T0"] = "t0";
-    Protocol2["T1"] = "t1";
-    Protocol2["Raw"] = "raw";
-  })(Protocol = SmartCardEmulation2.Protocol || (SmartCardEmulation2.Protocol = {}));
-})(SmartCardEmulation || (SmartCardEmulation = {}));
 var Storage;
 ((Storage2) => {
   let StorageType;
@@ -14460,7 +14366,7 @@ __export(NetworkRequest_exports, {
   setCookieBlockedReasonToAttribute: () => setCookieBlockedReasonToAttribute,
   setCookieBlockedReasonToUiString: () => setCookieBlockedReasonToUiString
 });
-import * as Common31 from "../common/common.js";
+import * as Common30 from "../common/common.js";
 import * as i18n25 from "../i18n/i18n.js";
 import * as Platform20 from "../platform/platform.js";
 import * as TextUtils24 from "../text_utils/text_utils.js";
@@ -14715,7 +14621,7 @@ __export(CookieModel_exports, {
   CookieModel: () => CookieModel,
   Events: () => Events20
 });
-import * as Common29 from "../common/common.js";
+import * as Common28 from "../common/common.js";
 import * as Platform19 from "../platform/platform.js";
 import * as Root8 from "../root/root.js";
 
@@ -14751,7 +14657,7 @@ __export(NetworkManager_exports, {
   keyIsCustomUser: () => keyIsCustomUser,
   networkConditionsEqual: () => networkConditionsEqual
 });
-import * as Common28 from "../common/common.js";
+import * as Common27 from "../common/common.js";
 import * as Host7 from "../host/host.js";
 import * as i18n19 from "../i18n/i18n.js";
 import * as Platform18 from "../platform/platform.js";
@@ -14767,7 +14673,7 @@ __export(ResourceTreeModel_exports, {
   ResourceTreeFrame: () => ResourceTreeFrame,
   ResourceTreeModel: () => ResourceTreeModel
 });
-import * as Common27 from "../common/common.js";
+import * as Common26 from "../common/common.js";
 import * as i18n17 from "../i18n/i18n.js";
 import * as Platform17 from "../platform/platform.js";
 
@@ -14787,9 +14693,10 @@ __export(DOMModel_exports, {
   DeferredDOMNode: () => DeferredDOMNode,
   Events: () => Events10,
   NodeType: () => NodeType,
+  RevealableMediaNode: () => RevealableMediaNode,
   cssEscape: () => cssEscape
 });
-import * as Common24 from "../common/common.js";
+import * as Common23 from "../common/common.js";
 import * as Platform15 from "../platform/platform.js";
 import * as Root6 from "../root/root.js";
 
@@ -14802,7 +14709,7 @@ __export(ConsoleModel_exports, {
   FrontendMessageType: () => FrontendMessageType,
   MessageSourceDisplayName: () => MessageSourceDisplayName
 });
-import * as Common23 from "../common/common.js";
+import * as Common22 from "../common/common.js";
 import * as Host6 from "../host/host.js";
 import * as i18n15 from "../i18n/i18n.js";
 import * as Platform14 from "../platform/platform.js";
@@ -14844,7 +14751,7 @@ __export(DebuggerModel_exports, {
   skipAllPausesSettingDescriptor: () => skipAllPausesSettingDescriptor,
   sortAndMergeRanges: () => sortAndMergeRanges
 });
-import * as Common22 from "../common/common.js";
+import * as Common21 from "../common/common.js";
 import * as i18n11 from "../i18n/i18n.js";
 import * as Root5 from "../root/root.js";
 
@@ -15796,7 +15703,7 @@ __export(RuntimeModel_exports, {
   ExecutionContext: () => ExecutionContext,
   RuntimeModel: () => RuntimeModel
 });
-import * as Common20 from "../common/common.js";
+import * as Common19 from "../common/common.js";
 import * as Host4 from "../host/host.js";
 
 // ../../front_end/core/sdk/HeapProfilerModel.ts
@@ -16044,6 +15951,7 @@ var Target2 = class extends ProtocolClient.InspectorBackend.TargetBase {
   #parentTarget;
   #id;
   #modelByConstructor = /* @__PURE__ */ new Map();
+  #disposables = new DisposableStack();
   #isSuspended;
   #suspendGeneration = 0;
   /**
@@ -16167,12 +16075,13 @@ var Target2 = class extends ProtocolClient.InspectorBackend.TargetBase {
     } while (currentTarget);
     return lastTarget;
   }
-  dispose(reason) {
-    super.dispose(reason);
+  [Symbol.dispose]() {
+    super.dispose("Target disposed");
     this.#targetManager.removeTarget(this);
-    for (const model of this.#modelByConstructor.values()) {
-      model.dispose();
-    }
+    this.#disposables.dispose();
+  }
+  dispose(_reason) {
+    this[Symbol.dispose]();
   }
   model(modelClass) {
     if (!this.#modelByConstructor.get(modelClass)) {
@@ -16183,8 +16092,13 @@ var Target2 = class extends ProtocolClient.InspectorBackend.TargetBase {
       if ((this.#capabilitiesMask & info.capabilities) === info.capabilities) {
         const model = new modelClass(this);
         this.#modelByConstructor.set(modelClass, model);
-        if (!this.#creatingModels) {
-          this.#targetManager.modelAdded(modelClass, model, this.#targetManager.isInScope(this));
+        if (this.#disposables.disposed) {
+          model[Symbol.dispose]();
+        } else {
+          this.#disposables.use(model);
+          if (!this.#creatingModels) {
+            this.#targetManager.modelAdded(modelClass, model, this.#targetManager.isInScope(this));
+          }
         }
       }
     }
@@ -16636,7 +16550,7 @@ __export(SDKSettings_exports, {
   touchSettingDescriptor: () => touchSettingDescriptor,
   webpFormatDisabledSettingDescriptor: () => webpFormatDisabledSettingDescriptor
 });
-import * as Common19 from "../common/common.js";
+import * as Common18 from "../common/common.js";
 
 // ../../front_end/core/sdk/EmulationModel.ts
 var EmulationModel_exports = {};
@@ -16647,7 +16561,6 @@ __export(EmulationModel_exports, {
   EmulationModelEvents: () => EmulationModelEvents,
   Location: () => Location
 });
-import * as Common18 from "../common/common.js";
 
 // ../../front_end/core/sdk/CSSModel.ts
 var CSSModel_exports = {};
@@ -23186,6 +23099,7 @@ var SourceMap = class _SourceMap {
   #script;
   #scopesInfo = null;
   #debugId;
+  #sourceRoot;
   #scopesFallbackPromise;
   #console;
   #provenance;
@@ -23200,6 +23114,7 @@ var SourceMap = class _SourceMap {
     this.#sourceMappingURL = sourceMappingURL;
     this.#baseURL = Common8.ParsedURL.schemeIs(sourceMappingURL, "data:") ? compiledURL : sourceMappingURL;
     this.#debugId = "debugId" in payload ? payload.debugId : void 0;
+    this.#sourceRoot = "sourceRoot" in payload ? payload.sourceRoot : void 0;
     this.#console = console2;
     this.#provenance = provenance;
     if ("sections" in this.#json) {
@@ -23245,6 +23160,9 @@ var SourceMap = class _SourceMap {
   }
   debugId() {
     return this.#debugId ?? null;
+  }
+  sourceRoot() {
+    return this.#sourceRoot;
   }
   sourceURLForSourceIndex(index) {
     return this.#sourceInfos[index]?.sourceURL;
@@ -23425,6 +23343,41 @@ var SourceMap = class _SourceMap {
     });
   }
   sourceLineMapping(sourceURL, lineNumber, columnNumber) {
+    const fromEntries = this.#sourceLineMappingFromEntries(sourceURL, lineNumber, columnNumber);
+    const fromRangeMappings = this.#sourceLineMappingFromRangeMappings(sourceURL, lineNumber, columnNumber);
+    if (fromEntries === null || fromRangeMappings === null) {
+      return fromEntries ?? fromRangeMappings;
+    }
+    return betterSourceLineCandidate(fromEntries, fromRangeMappings, columnNumber);
+  }
+  /**
+   * @returns the position on the requested original line that the range mappings covering
+   *          that line map, picked by the same rule {@link sourceLineMapping} applies to the
+   *          regular entries.
+   */
+  #sourceLineMappingFromRangeMappings(sourceURL, lineNumber, columnNumber) {
+    this.#ensureSourceMapProcessed();
+    const records = this.#sourceInfoByURL.get(sourceURL)?.rangeMappings;
+    if (!records) {
+      return null;
+    }
+    let index = Platform7.ArrayUtilities.upperBound(records, lineNumber, (line, record) => line - record.startLine);
+    let best = null;
+    while (index > 0) {
+      const record = records[--index];
+      if (comparePositions3(lineNumber, 0, record.maxEndLine, record.maxEndColumn) >= 0) {
+        break;
+      }
+      const column = rangeMappingColumnOnLine(record, lineNumber, columnNumber);
+      if (column === null) {
+        continue;
+      }
+      const candidate = this.#reverseEntryForRangeMapping(record, lineNumber, column);
+      best = best === null ? candidate : betterSourceLineCandidate(candidate, best, columnNumber);
+    }
+    return best;
+  }
+  #sourceLineMappingFromEntries(sourceURL, lineNumber, columnNumber) {
     const mappings = this.mappings();
     const reverseMappings = this.#reversedMappings(sourceURL);
     const first = Platform7.ArrayUtilities.lowerBound(reverseMappings, lineNumber, lineComparator);
@@ -23975,6 +23928,31 @@ var SourceMap = class _SourceMap {
 function comparePositions3(lineA, columnA, lineB, columnB) {
   return lineA - lineB || columnA - columnB;
 }
+function rangeMappingColumnOnLine(record, lineNumber, columnNumber) {
+  if (record.startLine > lineNumber || record.endLine < lineNumber) {
+    return null;
+  }
+  const firstColumn = record.startLine === lineNumber ? record.startColumn : 0;
+  const endColumn = record.endLine === lineNumber ? record.endColumn : UNBOUNDED;
+  if (firstColumn >= endColumn) {
+    return null;
+  }
+  if (columnNumber < firstColumn) {
+    return firstColumn;
+  }
+  return columnNumber < endColumn ? columnNumber : endColumn - 1;
+}
+function betterSourceLineCandidate(a, b, columnNumber) {
+  const aIsAtOrAfter = a.sourceColumnNumber >= columnNumber;
+  const bIsAtOrAfter = b.sourceColumnNumber >= columnNumber;
+  if (aIsAtOrAfter !== bIsAtOrAfter) {
+    return aIsAtOrAfter ? a : b;
+  }
+  if (aIsAtOrAfter) {
+    return a.sourceColumnNumber <= b.sourceColumnNumber ? a : b;
+  }
+  return a.sourceColumnNumber >= b.sourceColumnNumber ? a : b;
+}
 function asRangeMapping(entry) {
   return new SourceMapEntry(
     entry.lineNumber,
@@ -24421,7 +24399,6 @@ var TargetManager = class _TargetManager extends Common11.ObjectWrapper.ObjectWr
   /* eslint-disable @typescript-eslint/no-explicit-any */
   #modelListeners;
   #modelObservers;
-  #scopedObservers;
   /* eslint-enable @typescript-eslint/no-explicit-any */
   #isSuspended;
   #browserTarget;
@@ -24436,13 +24413,12 @@ var TargetManager = class _TargetManager extends Common11.ObjectWrapper.ObjectWr
     super();
     this.context = context;
     this.#targets = /* @__PURE__ */ new Set();
-    this.#observers = /* @__PURE__ */ new Set();
+    this.#observers = /* @__PURE__ */ new Map();
     this.#modelListeners = new Platform8.MapUtilities.Multimap();
     this.#modelObservers = new Platform8.MapUtilities.Multimap();
     this.#isSuspended = false;
     this.#browserTarget = null;
     this.#scopeTarget = null;
-    this.#scopedObservers = /* @__PURE__ */ new WeakSet();
     this.#defaultScopeSet = false;
     this.#scopeChangeListeners = /* @__PURE__ */ new Set();
     this.#overrideAutoStartModels = overrideAutoStartModels;
@@ -24459,8 +24435,7 @@ var TargetManager = class _TargetManager extends Common11.ObjectWrapper.ObjectWr
   static removeInstance() {
     Root2.DevToolsContext.globalInstance().delete(_TargetManager);
   }
-  // TODO(crbug.com/542394587): Should be `Symbol.dispose`
-  dispose() {
+  [Symbol.dispose]() {
     for (const target of this.targets()) {
       target.dispose("TargetManager disposed");
     }
@@ -24474,7 +24449,9 @@ var TargetManager = class _TargetManager extends Common11.ObjectWrapper.ObjectWr
     this.#modelListeners.clear();
     this.#scopeChangeListeners.clear();
     this.#scopeTarget = null;
-    this.#scopedObservers = /* @__PURE__ */ new WeakSet();
+  }
+  dispose() {
+    this[Symbol.dispose]();
   }
   onInspectedURLChange(target) {
     if (target !== this.#scopeTarget) {
@@ -24549,28 +24526,34 @@ var TargetManager = class _TargetManager extends Common11.ObjectWrapper.ObjectWr
   }
   observeModels(modelClass, observer, opts) {
     const models = this.models(modelClass, opts);
-    this.#modelObservers.set(modelClass, observer);
-    if (opts?.scoped) {
-      this.#scopedObservers.add(observer);
-    }
+    const entry = { observer, scoped: Boolean(opts?.scoped) };
+    this.#modelObservers.set(modelClass, entry);
     for (const model of models) {
       observer.modelAdded(model);
     }
+    return {
+      [Symbol.dispose]: () => {
+        this.#modelObservers.delete(modelClass, entry);
+      }
+    };
   }
   unobserveModels(modelClass, observer) {
-    this.#modelObservers.delete(modelClass, observer);
-    this.#scopedObservers.delete(observer);
+    for (const entry of this.#modelObservers.get(modelClass)) {
+      if (entry.observer === observer) {
+        this.#modelObservers.delete(modelClass, entry);
+      }
+    }
   }
   modelAdded(modelClass, model, inScope) {
-    for (const observer of this.#modelObservers.get(modelClass).values()) {
-      if (!this.#scopedObservers.has(observer) || inScope) {
+    for (const { observer, scoped } of this.#modelObservers.get(modelClass).values()) {
+      if (!scoped || inScope) {
         observer.modelAdded(model);
       }
     }
   }
   #modelRemoved(modelClass, model, inScope) {
-    for (const observer of this.#modelObservers.get(modelClass).values()) {
-      if (!this.#scopedObservers.has(observer) || inScope) {
+    for (const { observer, scoped } of this.#modelObservers.get(modelClass).values()) {
+      if (!scoped || inScope) {
         observer.modelRemoved(model);
       }
     }
@@ -24584,7 +24567,18 @@ var TargetManager = class _TargetManager extends Common11.ObjectWrapper.ObjectWr
     for (const model of this.models(modelClass)) {
       model.addEventListener(eventType, wrappedListener);
     }
-    this.#modelListeners.set(eventType, { modelClass, thisObject, listener, wrappedListener });
+    const info = { modelClass, thisObject, listener, wrappedListener };
+    this.#modelListeners.set(eventType, info);
+    return {
+      [Symbol.dispose]: () => {
+        if (!this.#modelListeners.delete(eventType, info)) {
+          return;
+        }
+        for (const model of this.models(modelClass)) {
+          model.removeEventListener(eventType, wrappedListener);
+        }
+      }
+    };
   }
   removeModelListener(modelClass, eventType, listener, thisObject) {
     if (!this.#modelListeners.has(eventType)) {
@@ -24610,19 +24604,23 @@ var TargetManager = class _TargetManager extends Common11.ObjectWrapper.ObjectWr
     if (this.#observers.has(targetObserver)) {
       throw new Error("Observer can only be registered once");
     }
-    if (opts?.scoped) {
-      this.#scopedObservers.add(targetObserver);
-    }
+    const entry = { scoped: Boolean(opts?.scoped) };
     for (const target of this.#targets) {
-      if (!opts?.scoped || this.isInScope(target)) {
+      if (!entry.scoped || this.isInScope(target)) {
         targetObserver.targetAdded(target);
       }
     }
-    this.#observers.add(targetObserver);
+    this.#observers.set(targetObserver, entry);
+    return {
+      [Symbol.dispose]: () => {
+        if (this.#observers.get(targetObserver) === entry) {
+          this.#observers.delete(targetObserver);
+        }
+      }
+    };
   }
   unobserveTargets(targetObserver) {
     this.#observers.delete(targetObserver);
-    this.#scopedObservers.delete(targetObserver);
   }
   /** @returns The set of models we create unconditionally for new targets in the order in which they should be created */
   #autoStartModels() {
@@ -24656,8 +24654,8 @@ var TargetManager = class _TargetManager extends Common11.ObjectWrapper.ObjectWr
     target.createModels(this.#autoStartModels());
     this.#targets.add(target);
     const inScope = this.isInScope(target);
-    for (const observer of [...this.#observers]) {
-      if (!this.#scopedObservers.has(observer) || inScope) {
+    for (const [observer, { scoped }] of [...this.#observers]) {
+      if (!scoped || inScope) {
         observer.targetAdded(target);
       }
     }
@@ -24688,8 +24686,8 @@ var TargetManager = class _TargetManager extends Common11.ObjectWrapper.ObjectWr
       assertNotNullOrUndefined2(model);
       this.#modelRemoved(modelClass, model, inScope);
     }
-    for (const observer of [...this.#observers]) {
-      if (!this.#scopedObservers.has(observer) || inScope) {
+    for (const [observer, { scoped }] of [...this.#observers]) {
+      if (!scoped || inScope) {
         observer.targetRemoved(target);
       }
     }
@@ -24799,12 +24797,14 @@ var TargetManager = class _TargetManager extends Common11.ObjectWrapper.ObjectWr
         if (!model) {
           continue;
         }
-        for (const observer of [...this.#modelObservers.get(modelClass)].filter((o) => this.#scopedObservers.has(o))) {
+        for (const { observer } of [...this.#modelObservers.get(modelClass)].filter((e) => e.scoped)) {
           observer.modelRemoved(model);
         }
       }
-      for (const observer of [...this.#observers].filter((o) => this.#scopedObservers.has(o))) {
-        observer.targetRemoved(target);
+      for (const [observer, { scoped }] of [...this.#observers]) {
+        if (scoped) {
+          observer.targetRemoved(target);
+        }
       }
     }
     this.#scopeTarget = scopeTarget;
@@ -24812,24 +24812,32 @@ var TargetManager = class _TargetManager extends Common11.ObjectWrapper.ObjectWr
       if (!this.isInScope(target)) {
         continue;
       }
-      for (const observer of [...this.#observers].filter((o) => this.#scopedObservers.has(o))) {
-        observer.targetAdded(target);
+      for (const [observer, { scoped }] of [...this.#observers]) {
+        if (scoped) {
+          observer.targetAdded(target);
+        }
       }
       for (const [modelClass, model] of target.models().entries()) {
-        for (const observer of [...this.#modelObservers.get(modelClass)].filter((o) => this.#scopedObservers.has(o))) {
+        for (const { observer } of [...this.#modelObservers.get(modelClass)].filter((e) => e.scoped)) {
           observer.modelAdded(model);
         }
       }
     }
-    for (const scopeChangeListener of this.#scopeChangeListeners) {
-      scopeChangeListener();
+    for (const { listener } of this.#scopeChangeListeners) {
+      listener();
     }
     if (scopeTarget?.inspectedURL()) {
       this.onInspectedURLChange(scopeTarget);
     }
   }
   addScopeChangeListener(listener) {
-    this.#scopeChangeListeners.add(listener);
+    const entry = { listener };
+    this.#scopeChangeListeners.add(entry);
+    return {
+      [Symbol.dispose]: () => {
+        this.#scopeChangeListeners.delete(entry);
+      }
+    };
   }
   scopeTarget() {
     return this.#scopeTarget;
@@ -27942,7 +27950,6 @@ var EmulationModel = class extends SDKModel {
   #screenOrientationLocked;
   #lockedOrientation;
   #dataSaverSetting;
-  #settingListeners = [];
   constructor(target) {
     super(target);
     this.#multitargetNetworkManager = target.targetManager().getNetworkManager();
@@ -27953,25 +27960,25 @@ var EmulationModel = class extends SDKModel {
     this.#cssModel = target.model(CSSModel);
     this.#overlayModel = target.model(OverlayModel);
     if (this.#overlayModel) {
-      this.#overlayModel.addEventListener("InspectModeWillBeToggled" /* INSPECT_MODE_WILL_BE_TOGGLED */, () => {
+      this.registerDisposable(this.#overlayModel.addEventListener("InspectModeWillBeToggled" /* INSPECT_MODE_WILL_BE_TOGGLED */, () => {
         void this.#updateTouch();
-      }, this);
+      }, this));
     }
     const settings = this.target().targetManager().settings;
     const disableJavascriptSetting = settings.resolve(javaScriptDisabledSettingDescriptor);
-    this.#settingListeners.push(disableJavascriptSetting.addChangeListener(
+    this.registerDisposable(disableJavascriptSetting.addChangeListener(
       async () => await this.#emulationAgent.invoke_setScriptExecutionDisabled({ value: disableJavascriptSetting.get() })
     ));
     if (disableJavascriptSetting.get()) {
       void this.#emulationAgent.invoke_setScriptExecutionDisabled({ value: true });
     }
     const touchSetting = settings.resolve(touchSettingDescriptor);
-    this.#settingListeners.push(touchSetting.addChangeListener(() => {
+    this.registerDisposable(touchSetting.addChangeListener(() => {
       const settingValue = touchSetting.get();
       void this.overrideEmulateTouch(settingValue === "force");
     }));
     const idleDetectionSetting = settings.resolve(idleDetectionSettingDescriptor);
-    this.#settingListeners.push(idleDetectionSetting.addChangeListener(async () => {
+    this.registerDisposable(idleDetectionSetting.addChangeListener(async () => {
       const settingValue = idleDetectionSetting.get();
       if (settingValue === "none") {
         await this.clearIdleOverride();
@@ -27981,7 +27988,7 @@ var EmulationModel = class extends SDKModel {
       await this.setIdleOverride(emulationParams);
     }));
     const cpuPressureDetectionSetting = settings.resolve(cpuPressureSettingDescriptor);
-    this.#settingListeners.push(cpuPressureDetectionSetting.addChangeListener(async () => {
+    this.registerDisposable(cpuPressureDetectionSetting.addChangeListener(async () => {
       const settingValue = cpuPressureDetectionSetting.get();
       if (settingValue === "none") {
         await this.setPressureSourceOverrideEnabled(false);
@@ -28012,41 +28019,41 @@ var EmulationModel = class extends SDKModel {
       ["prefers-reduced-motion", mediaFeaturePrefersReducedMotionSetting.get()],
       ["prefers-reduced-transparency", mediaFeaturePrefersReducedTransparencySetting.get()]
     ]);
-    this.#settingListeners.push(mediaTypeSetting.addChangeListener(() => {
+    this.registerDisposable(mediaTypeSetting.addChangeListener(() => {
       this.#mediaConfiguration.set("type", mediaTypeSetting.get());
       void this.#updateCssMedia();
     }));
-    this.#settingListeners.push(mediaFeatureColorGamutSetting.addChangeListener(() => {
+    this.registerDisposable(mediaFeatureColorGamutSetting.addChangeListener(() => {
       this.#mediaConfiguration.set("color-gamut", mediaFeatureColorGamutSetting.get());
       void this.#updateCssMedia();
     }));
-    this.#settingListeners.push(mediaFeaturePrefersColorSchemeSetting.addChangeListener(() => {
+    this.registerDisposable(mediaFeaturePrefersColorSchemeSetting.addChangeListener(() => {
       this.#mediaConfiguration.set("prefers-color-scheme", mediaFeaturePrefersColorSchemeSetting.get());
       void this.#updateCssMedia();
     }));
-    this.#settingListeners.push(mediaFeatureForcedColorsSetting.addChangeListener(() => {
+    this.registerDisposable(mediaFeatureForcedColorsSetting.addChangeListener(() => {
       this.#mediaConfiguration.set("forced-colors", mediaFeatureForcedColorsSetting.get());
       void this.#updateCssMedia();
     }));
-    this.#settingListeners.push(mediaFeaturePrefersContrastSetting.addChangeListener(() => {
+    this.registerDisposable(mediaFeaturePrefersContrastSetting.addChangeListener(() => {
       this.#mediaConfiguration.set("prefers-contrast", mediaFeaturePrefersContrastSetting.get());
       void this.#updateCssMedia();
     }));
-    this.#settingListeners.push(mediaFeaturePrefersReducedDataSetting.addChangeListener(() => {
+    this.registerDisposable(mediaFeaturePrefersReducedDataSetting.addChangeListener(() => {
       this.#mediaConfiguration.set("prefers-reduced-data", mediaFeaturePrefersReducedDataSetting.get());
       void this.#updateCssMedia();
     }));
-    this.#settingListeners.push(mediaFeaturePrefersReducedMotionSetting.addChangeListener(() => {
+    this.registerDisposable(mediaFeaturePrefersReducedMotionSetting.addChangeListener(() => {
       this.#mediaConfiguration.set("prefers-reduced-motion", mediaFeaturePrefersReducedMotionSetting.get());
       void this.#updateCssMedia();
     }));
-    this.#settingListeners.push(mediaFeaturePrefersReducedTransparencySetting.addChangeListener(() => {
+    this.registerDisposable(mediaFeaturePrefersReducedTransparencySetting.addChangeListener(() => {
       this.#mediaConfiguration.set("prefers-reduced-transparency", mediaFeaturePrefersReducedTransparencySetting.get());
       void this.#updateCssMedia();
     }));
     void this.#updateCssMedia();
     const autoDarkModeSetting = settings.resolve(emulateAutoDarkModeSettingDescriptor);
-    this.#settingListeners.push(autoDarkModeSetting.addChangeListener(() => {
+    this.registerDisposable(autoDarkModeSetting.addChangeListener(() => {
       const enabled = autoDarkModeSetting.get();
       mediaFeaturePrefersColorSchemeSetting.set(enabled ? "dark" : "");
       void this.#emulateAutoDarkMode(enabled);
@@ -28056,21 +28063,21 @@ var EmulationModel = class extends SDKModel {
       void this.#emulateAutoDarkMode(true);
     }
     const visionDeficiencySetting = settings.resolve(emulatedVisionDeficiencySettingDescriptor);
-    this.#settingListeners.push(
+    this.registerDisposable(
       visionDeficiencySetting.addChangeListener(() => this.#emulateVisionDeficiency(visionDeficiencySetting.get()))
     );
     if (visionDeficiencySetting.get() && visionDeficiencySetting.get() !== Emulation.SetEmulatedVisionDeficiencyRequestType.None) {
       void this.#emulateVisionDeficiency(visionDeficiencySetting.get());
     }
     const osTextScaleSetting = settings.resolve(emulatedOSTextScaleSettingDescriptor);
-    this.#settingListeners.push(osTextScaleSetting.addChangeListener(() => {
+    this.registerDisposable(osTextScaleSetting.addChangeListener(() => {
       void this.#emulateOSTextScale(parseFloat(osTextScaleSetting.get()) || void 0);
     }));
     if (osTextScaleSetting.get()) {
       void this.#emulateOSTextScale(parseFloat(osTextScaleSetting.get()) || void 0);
     }
     const localFontsDisabledSetting = settings.resolve(localFontsDisabledSettingDescriptor);
-    this.#settingListeners.push(localFontsDisabledSetting.addChangeListener(
+    this.registerDisposable(localFontsDisabledSetting.addChangeListener(
       () => this.#setLocalFontsDisabled(localFontsDisabledSetting.get())
     ));
     if (localFontsDisabledSetting.get()) {
@@ -28092,14 +28099,14 @@ var EmulationModel = class extends SDKModel {
       }
       this.#setDisabledImageTypes(types);
     };
-    this.#settingListeners.push(avifFormatDisabledSetting.addChangeListener(updateDisabledImageFormats));
-    this.#settingListeners.push(jpegXlFormatDisabledSetting.addChangeListener(updateDisabledImageFormats));
-    this.#settingListeners.push(webpFormatDisabledSetting.addChangeListener(updateDisabledImageFormats));
+    this.registerDisposable(avifFormatDisabledSetting.addChangeListener(updateDisabledImageFormats));
+    this.registerDisposable(jpegXlFormatDisabledSetting.addChangeListener(updateDisabledImageFormats));
+    this.registerDisposable(webpFormatDisabledSetting.addChangeListener(updateDisabledImageFormats));
     if (avifFormatDisabledSetting.get() || jpegXlFormatDisabledSetting.get() || webpFormatDisabledSetting.get()) {
       updateDisabledImageFormats();
     }
     this.#dataSaverSetting = settings.resolve(dataSaverSettingDescriptor);
-    this.#settingListeners.push(this.#dataSaverSetting.addChangeListener(() => {
+    this.registerDisposable(this.#dataSaverSetting.addChangeListener(() => {
       void this.setDataSaverOverride(this.#dataSaverSetting.get());
     }));
     if (this.#dataSaverSetting.get() !== "unset" /* UNSET */) {
@@ -28115,10 +28122,6 @@ var EmulationModel = class extends SDKModel {
       configuration: Emulation.SetEmitTouchEventsForMouseRequestConfiguration.Mobile
     };
     target.registerEmulationDispatcher(this);
-  }
-  dispose() {
-    super.dispose();
-    Common18.EventTarget.removeEventListeners(this.#settingListeners);
   }
   setTouchEmulationAllowed(touchEmulationAllowed) {
     this.#touchEmulationAllowed = touchEmulationAllowed;
@@ -28173,7 +28176,7 @@ var EmulationModel = class extends SDKModel {
         )
       ]);
     } else {
-      let processEmulationResult = function(errorType, result) {
+      let processEmulationResult2 = function(errorType, result) {
         const errorMessage = result.getError();
         if (errorMessage) {
           return Promise.reject({
@@ -28183,22 +28186,23 @@ var EmulationModel = class extends SDKModel {
         }
         return Promise.resolve();
       };
+      var processEmulationResult = processEmulationResult2;
       await Promise.all([
         this.#emulationAgent.invoke_setGeolocationOverride({
           latitude: location.latitude,
           longitude: location.longitude,
           accuracy: location.accuracy
-        }).then((result) => processEmulationResult("emulation-set-location", result)),
+        }).then((result) => processEmulationResult2("emulation-set-location", result)),
         this.#emulationAgent.invoke_setTimezoneOverride({
           timezoneId: location.timezoneId
-        }).then((result) => processEmulationResult("emulation-set-timezone", result)),
+        }).then((result) => processEmulationResult2("emulation-set-timezone", result)),
         this.#emulationAgent.invoke_setLocaleOverride({
           locale: location.locale
-        }).then((result) => processEmulationResult("emulation-set-locale", result)),
+        }).then((result) => processEmulationResult2("emulation-set-locale", result)),
         this.#emulationAgent.invoke_setUserAgentOverride({
           userAgent: this.#multitargetNetworkManager.currentUserAgent(),
           acceptLanguage: location.locale
-        }).then((result) => processEmulationResult("emulation-set-user-agent", result))
+        }).then((result) => processEmulationResult2("emulation-set-user-agent", result))
       ]);
     }
   }
@@ -28481,304 +28485,304 @@ SDKModel.register(EmulationModel, { capabilities: 256 /* EMULATION */, autostart
 // ../../front_end/core/sdk/SDKSettings.ts
 var jsSourceMapsEnabledSettingDescriptor = {
   name: "js-source-maps-enabled",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: true,
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var cssSourceMapsEnabledSettingDescriptor = {
   name: "css-source-maps-enabled",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: true,
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var preserveConsoleLogSettingDescriptor = {
   name: "preserve-console-log",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var pauseOnExceptionEnabledSettingDescriptor = {
   name: "pause-on-exception-enabled",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false
 };
 var pauseOnCaughtExceptionSettingDescriptor = {
   name: "pause-on-caught-exception",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false
 };
 var pauseOnUncaughtExceptionSettingDescriptor = {
   name: "pause-on-uncaught-exception",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false
 };
 var javaScriptDisabledSettingDescriptor = {
   name: "java-script-disabled",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var disableAsyncStackTracesSettingDescriptor = {
   name: "disable-async-stack-traces",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false
 };
 var breakpointsActiveSettingDescriptor = {
   name: "breakpoints-active",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: true,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var showMetricsRulersSettingDescriptor = {
   name: "show-metrics-rulers",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var apcaSettingDescriptor = {
   name: "apca",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var showGridAreasSettingDescriptor = {
   name: "show-grid-areas",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var showGridTrackSizesSettingDescriptor = {
   name: "show-grid-track-sizes",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var extendGridLinesSettingDescriptor = {
   name: "extend-grid-lines",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var showGridLineLabelsSettingDescriptor = {
   name: "show-grid-line-labels",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "lineNumbers",
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var showPaintRectsSettingDescriptor = {
   name: "show-paint-rects",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var showLayoutShiftRegionsSettingDescriptor = {
   name: "show-layout-shift-regions",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var showAdHighlightsSettingDescriptor = {
   name: "show-ad-highlights",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var showDebugBordersSettingDescriptor = {
   name: "show-debug-borders",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var showFPSCounterSettingDescriptor = {
   name: "show-fps-counter",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var showScrollBottleneckRectsSettingDescriptor = {
   name: "show-scroll-bottleneck-rects",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var emulatePageFocusSettingDescriptor = {
   name: "emulate-page-focus",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.LOCAL
+  storageType: Common18.Settings.SettingStorageType.LOCAL
 };
 var emulatedCSSMediaSettingDescriptor = {
   name: "emulated-css-media",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "",
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var cpuPressureSettingDescriptor = {
   name: "emulation.cpu-pressure",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "none"
 };
 var cpuPerformanceSettingDescriptor = {
   name: "emulation.cpu-performance",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "no-override"
 };
 var touchSettingDescriptor = {
   name: "emulation.touch",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "none"
 };
 var idleDetectionSettingDescriptor = {
   name: "emulation.idle-detection",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "none"
 };
 var emulatedCSSMediaFeaturePrefersColorSchemeSettingDescriptor = {
   name: "emulated-css-media-feature-prefers-color-scheme",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "",
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var emulatedCSSMediaFeatureForcedColorsSettingDescriptor = {
   name: "emulated-css-media-feature-forced-colors",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "",
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var emulatedCSSMediaFeaturePrefersReducedMotionSettingDescriptor = {
   name: "emulated-css-media-feature-prefers-reduced-motion",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "",
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var emulatedCSSMediaFeaturePrefersContrastSettingDescriptor = {
   name: "emulated-css-media-feature-prefers-contrast",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "",
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var emulatedCSSMediaFeaturePrefersReducedDataSettingDescriptor = {
   name: "emulated-css-media-feature-prefers-reduced-data",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "",
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var dataSaverSettingDescriptor = {
   name: "emulation.data-saver",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "unset" /* UNSET */,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var emulatedCSSMediaFeaturePrefersReducedTransparencySettingDescriptor = {
   name: "emulated-css-media-feature-prefers-reduced-transparency",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "",
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var emulatedCSSMediaFeatureColorGamutSettingDescriptor = {
   name: "emulated-css-media-feature-color-gamut",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "",
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var emulatedVisionDeficiencySettingDescriptor = {
   name: "emulated-vision-deficiency",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "none",
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var emulatedOSTextScaleSettingDescriptor = {
   name: "emulated-os-text-scale",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "",
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var localFontsDisabledSettingDescriptor = {
   name: "local-fonts-disabled",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var avifFormatDisabledSettingDescriptor = {
   name: "avif-format-disabled",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var jpegXlFormatDisabledSettingDescriptor = {
   name: "jpeg-xl-format-disabled",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var webpFormatDisabledSettingDescriptor = {
   name: "webp-format-disabled",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var customFormattersSettingDescriptor = {
   name: "custom-formatters",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false
 };
 var requestBlockingEnabledSettingDescriptor = {
   name: "request-blocking-enabled",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.LOCAL
+  storageType: Common18.Settings.SettingStorageType.LOCAL
 };
 var cacheDisabledSettingDescriptor = {
   name: "cache-disabled",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false
 };
 var emulateAutoDarkModeSettingDescriptor = {
   name: "emulate-auto-dark-mode",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SESSION
+  storageType: Common18.Settings.SettingStorageType.SESSION
 };
 var enableRemoteFileLoadingSettingDescriptor = {
   name: "network.enable-remote-file-loading",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var consoleUserActivationEvalSettingDescriptor = {
   name: "console-user-activation-eval",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: true,
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var monitoringXHREnabledSettingDescriptor = {
   name: "monitoring-xhr-enabled",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var disablePausedStateOverlaySettingDescriptor = {
   name: "disable-paused-state-overlay",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false,
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var preserveNetworkLogSettingDescriptor = {
   name: "network-log.preserve-log",
-  type: Common19.Settings.SettingType.BOOLEAN,
+  type: Common18.Settings.SettingType.BOOLEAN,
   defaultValue: false
 };
 var textEditorIndentSettingDescriptor = {
   name: "text-editor-indent",
-  type: Common19.Settings.SettingType.ENUM,
+  type: Common18.Settings.SettingType.ENUM,
   defaultValue: "    ",
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 var customNetworkConditionsSettingDescriptor = {
   name: "custom-network-conditions",
-  type: Common19.Settings.SettingType.ARRAY,
+  type: Common18.Settings.SettingType.ARRAY,
   defaultValue: [],
-  storageType: Common19.Settings.SettingStorageType.SYNCED
+  storageType: Common18.Settings.SettingStorageType.SYNCED
 };
 
 // ../../front_end/core/sdk/RuntimeModel.ts
@@ -28786,20 +28790,16 @@ var RuntimeModel = class extends SDKModel {
   agent;
   #executionContextById = /* @__PURE__ */ new Map();
   #executionContextComparator = ExecutionContext.comparator;
-  #customFormattersSetting;
   constructor(target) {
     super(target);
     this.agent = target.runtimeAgent();
     this.target().registerRuntimeDispatcher(new RuntimeDispatcher(this));
     void this.agent.invoke_enable();
-    this.#customFormattersSetting = this.target().targetManager().context.get(Common20.Settings.Settings).resolve(customFormattersSettingDescriptor);
-    if (this.#customFormattersSetting.get()) {
+    const customFormattersSetting = this.target().targetManager().context.get(Common19.Settings.Settings).resolve(customFormattersSettingDescriptor);
+    if (customFormattersSetting.get()) {
       void this.agent.invoke_setCustomObjectFormatterEnabled({ enabled: true });
     }
-    this.#customFormattersSetting.addChangeListener(this.#customFormattersStateChanged, this);
-  }
-  dispose() {
-    this.#customFormattersSetting.removeChangeListener(this.#customFormattersStateChanged, this);
+    this.registerDisposable(customFormattersSetting.addChangeListener(this.#customFormattersStateChanged, this));
   }
   static isSideEffectFailure(response) {
     const exceptionDetails = "exceptionDetails" in response && response.exceptionDetails;
@@ -29003,7 +29003,7 @@ var RuntimeModel = class extends SDKModel {
     }
     if (object.isNode()) {
       const omitFocus = hints !== null && typeof hints === "object" && "omitFocus" in hints && Boolean(hints.omitFocus);
-      void Common20.Revealer.reveal(object, omitFocus).then(object.release.bind(object));
+      void Common19.Revealer.reveal(object, omitFocus).then(object.release.bind(object));
       return;
     }
     if (object.type === "function") {
@@ -29015,7 +29015,7 @@ var RuntimeModel = class extends SDKModel {
       if (!response?.location) {
         return;
       }
-      void Common20.Revealer.reveal(response.location);
+      void Common19.Revealer.reveal(response.location);
     }
     object.release();
   }
@@ -29035,7 +29035,7 @@ var RuntimeModel = class extends SDKModel {
       );
       return;
     }
-    const indent = this.target().targetManager().context.get(Common20.Settings.Settings).resolve(textEditorIndentSettingDescriptor).get();
+    const indent = this.target().targetManager().context.get(Common19.Settings.Settings).resolve(textEditorIndentSettingDescriptor).get();
     void object.callFunctionJSON(toStringForClipboard, [{
       value: {
         subtype: object.subtype,
@@ -29316,7 +29316,7 @@ var ExecutionContext = class {
       this.#label = this.name;
       return;
     }
-    const parsedUrl = Common20.ParsedURL.ParsedURL.fromString(this.origin);
+    const parsedUrl = Common19.ParsedURL.ParsedURL.fromString(this.origin);
     this.#label = parsedUrl ? parsedUrl.lastPathComponentWithFragment() : "";
   }
 };
@@ -29330,7 +29330,7 @@ __export(Script_exports, {
   sourceURLRegex: () => sourceURLRegex
 });
 import * as Platform13 from "../platform/platform.js";
-import * as Common21 from "../common/common.js";
+import * as Common20 from "../common/common.js";
 import * as i18n9 from "../i18n/i18n.js";
 import * as TextUtils17 from "../text_utils/text_utils.js";
 var UIStrings5 = {
@@ -29460,7 +29460,7 @@ var Script = class _Script {
     return this.sourceURL;
   }
   contentType() {
-    return Common21.ResourceType.resourceTypes.Script;
+    return Common20.ResourceType.resourceTypes.Script;
   }
   async #loadTextContent() {
     const result = await this.debuggerModel.target().debuggerAgent().invoke_getScriptSource({ scriptId: this.scriptId });
@@ -29477,7 +29477,7 @@ var Script = class _Script {
       );
     }
     let content = scriptSource || "";
-    if (this.hasSourceURL && Common21.ParsedURL.schemeIs(this.sourceURL, "snippet:")) {
+    if (this.hasSourceURL && Common20.ParsedURL.schemeIs(this.sourceURL, "snippet:")) {
       content = _Script.#trimSourceURLComment(content);
     }
     return new TextUtils17.ContentData.ContentData(
@@ -29824,7 +29824,7 @@ var WASM_SYMBOLS_PRIORITY = [
 ];
 var skipAllPausesSettingDescriptor = {
   name: "skip-all-pauses",
-  type: Common22.Settings.SettingType.BOOLEAN,
+  type: Common21.Settings.SettingType.BOOLEAN,
   defaultValue: false
 };
 var DebuggerModel = class _DebuggerModel extends SDKModel {
@@ -29853,7 +29853,7 @@ var DebuggerModel = class _DebuggerModel extends SDKModel {
   #synchronizeBreakpointsCallback = null;
   // We need to be able to register listeners for individual breakpoints. As such, we dispatch
   // on breakpoint ids, which are not statically known. The event #payload will always be a `Location`.
-  #breakpointResolvedEventTarget = new Common22.ObjectWrapper.ObjectWrapper();
+  #breakpointResolvedEventTarget = new Common21.ObjectWrapper.ObjectWrapper();
   #stepContext = null;
   #isPausing = false;
   constructor(target) {
@@ -30298,10 +30298,6 @@ var DebuggerModel = class _DebuggerModel extends SDKModel {
         await this.#synchronizeBreakpointsCallback(script);
       }
       this.#resumeBackend();
-      return;
-    }
-    if (this.#skipAllPausesSetting.get()) {
-      this.resume();
       return;
     }
     const pausedDetails = new DebuggerPausedDetails(this, callFrames, reason, auxData, breakpointIds, asyncStackTrace, asyncStackTraceId);
@@ -31308,7 +31304,7 @@ var ConsoleModel = class _ConsoleModel extends SDKModel {
       return;
     }
     const eventListener = resourceTreeModel.addEventListener("CachedResourcesLoaded" /* CachedResourcesLoaded */, () => {
-      Common23.EventTarget.removeEventListeners([eventListener]);
+      Common22.EventTarget.removeEventListeners([eventListener]);
       this.#initTarget(target);
     });
   }
@@ -31366,7 +31362,7 @@ var ConsoleModel = class _ConsoleModel extends SDKModel {
     if (runtimeModel) {
       this.#messageByExceptionId.delete(runtimeModel);
     }
-    Common23.EventTarget.removeEventListeners(this.#targetListeners.get(target) || []);
+    Common22.EventTarget.removeEventListeners(this.#targetListeners.get(target) || []);
   }
   async evaluateCommandInConsole(executionContext, originatingMessage, expression, useCommandLineAPI) {
     const result = await executionContext.evaluateWithSelectedFrameFallback(
@@ -31412,7 +31408,7 @@ var ConsoleModel = class _ConsoleModel extends SDKModel {
   }
   addMessage(msg) {
     msg.setPageLoadSequenceNumber(this.#pageLoadSequenceNumber);
-    if (msg.source === Common23.Console.FrontendMessageSource.ConsoleAPI && msg.type === Runtime.ConsoleAPICalledEventType.Clear) {
+    if (msg.source === Common22.Console.FrontendMessageSource.ConsoleAPI && msg.type === Runtime.ConsoleAPICalledEventType.Clear) {
       this.#clearIfNecessary();
     }
     this.#messages.push(msg);
@@ -31487,7 +31483,7 @@ var ConsoleModel = class _ConsoleModel extends SDKModel {
       executionContextId: call.executionContextId,
       context: call.context
     };
-    const consoleMessage = new ConsoleMessage(runtimeModel, Common23.Console.FrontendMessageSource.ConsoleAPI, level, message, details);
+    const consoleMessage = new ConsoleMessage(runtimeModel, Common22.Console.FrontendMessageSource.ConsoleAPI, level, message, details);
     for (const msg of this.#messagesByTimestamp.get(consoleMessage.timestamp).values()) {
       if (consoleMessage.isEqual(msg)) {
         return;
@@ -31504,7 +31500,7 @@ var ConsoleModel = class _ConsoleModel extends SDKModel {
     };
     const consoleMessage = new ConsoleMessage(
       runtimeModel,
-      Common23.Console.FrontendMessageSource.ConsoleAPI,
+      Common22.Console.FrontendMessageSource.ConsoleAPI,
       Log.LogEntryLevel.Info,
       "",
       details
@@ -31558,7 +31554,7 @@ var ConsoleModel = class _ConsoleModel extends SDKModel {
     }];
     this.addMessage(new ConsoleMessage(
       cpuProfilerModel.runtimeModel(),
-      Common23.Console.FrontendMessageSource.ConsoleAPI,
+      Common22.Console.FrontendMessageSource.ConsoleAPI,
       Log.LogEntryLevel.Info,
       messageText,
       { type, stackTrace: { callFrames } }
@@ -31843,7 +31839,7 @@ var ConsoleMessage = class _ConsoleMessage {
   }
   isGroupable() {
     const isUngroupableError = this.level === Log.LogEntryLevel.Error && (this.source === Log.LogEntrySource.Javascript || this.source === Log.LogEntrySource.Network);
-    return this.source !== Common23.Console.FrontendMessageSource.ConsoleAPI && this.type !== "command" /* Command */ && this.type !== "result" /* Result */ && this.type !== "system" /* System */ && !isUngroupableError;
+    return this.source !== Common22.Console.FrontendMessageSource.ConsoleAPI && this.type !== "command" /* Command */ && this.type !== "result" /* Result */ && this.type !== "system" /* System */ && !isUngroupableError;
   }
   groupCategoryKey() {
     return [this.source, this.level, this.type, this.#pageLoadSequenceNumber].join(":");
@@ -31896,11 +31892,11 @@ var MessageSourceDisplayName = /* @__PURE__ */ new Map([
   [Log.LogEntrySource.XML, "xml"],
   [Log.LogEntrySource.Javascript, "javascript"],
   [Log.LogEntrySource.Network, "network"],
-  [Common23.Console.FrontendMessageSource.ConsoleAPI, "console-api"],
+  [Common22.Console.FrontendMessageSource.ConsoleAPI, "console-api"],
   [Log.LogEntrySource.Storage, "storage"],
   [Log.LogEntrySource.Appcache, "appcache"],
   [Log.LogEntrySource.Rendering, "rendering"],
-  [Common23.Console.FrontendMessageSource.CSS, "css"],
+  [Common22.Console.FrontendMessageSource.CSS, "css"],
   [Log.LogEntrySource.Security, "security"],
   [Log.LogEntrySource.Deprecation, "deprecation"],
   [Log.LogEntrySource.Worker, "worker"],
@@ -31908,7 +31904,7 @@ var MessageSourceDisplayName = /* @__PURE__ */ new Map([
   [Log.LogEntrySource.Intervention, "intervention"],
   [Log.LogEntrySource.Recommendation, "recommendation"],
   [Log.LogEntrySource.Other, "other"],
-  [Common23.Console.FrontendMessageSource.ISSUE_PANEL, "issue-panel"]
+  [Common22.Console.FrontendMessageSource.ISSUE_PANEL, "issue-panel"]
 ]);
 
 // ../../front_end/core/sdk/DOMModel.ts
@@ -32020,7 +32016,7 @@ function cssEscape(value) {
   }
   return result;
 }
-var DOMNode = class _DOMNode extends Common24.ObjectWrapper.ObjectWrapper {
+var DOMNode = class _DOMNode extends Common23.ObjectWrapper.ObjectWrapper {
   #domModel;
   #frameManager;
   #agent;
@@ -32887,7 +32883,7 @@ var DOMNode = class _DOMNode extends Common24.ObjectWrapper.ObjectWrapper {
     }
     for (let frameOwnerCandidate = this; frameOwnerCandidate; frameOwnerCandidate = frameOwnerCandidate.parentNode) {
       if (frameOwnerCandidate instanceof DOMDocument && frameOwnerCandidate.baseURL) {
-        return Common24.ParsedURL.ParsedURL.completeURL(frameOwnerCandidate.baseURL, url);
+        return Common23.ParsedURL.ParsedURL.completeURL(frameOwnerCandidate.baseURL, url);
       }
     }
     return null;
@@ -33188,6 +33184,12 @@ var DOMNodeShortcut = class {
     this.childShortcuts = childShortcuts;
   }
 };
+var RevealableMediaNode = class {
+  node;
+  constructor(node) {
+    this.node = node;
+  }
+};
 var DOMDocument = class extends DOMNode {
   body;
   documentElement;
@@ -33263,7 +33265,7 @@ var DOMModel = class _DOMModel extends SDKModel {
   #frameOwnerNode;
   #loadNodeAttributesTimeout;
   #searchId;
-  #topLayerThrottler = new Common24.Throttler.Throttler(100);
+  #topLayerThrottler = new Common23.Throttler.Throttler(100);
   #topLayerNodes = [];
   #resourceTreeModel = null;
   constructor(target) {
@@ -34041,7 +34043,7 @@ var Resource_exports = {};
 __export(Resource_exports, {
   Resource: () => Resource
 });
-import * as Common25 from "../common/common.js";
+import * as Common24 from "../common/common.js";
 import * as Platform16 from "../platform/platform.js";
 import * as TextUtils19 from "../text_utils/text_utils.js";
 var Resource = class {
@@ -34070,7 +34072,7 @@ var Resource = class {
     this.#documentURL = documentURL;
     this.#frameId = frameId;
     this.#loaderId = loaderId;
-    this.#type = type || Common25.ResourceType.resourceTypes.Other;
+    this.#type = type || Common24.ResourceType.resourceTypes.Other;
     this.#mimeType = mimeType;
     this.#isGenerated = false;
     this.#lastModified = lastModified && Platform16.DateUtilities.isValid(lastModified) ? lastModified : null;
@@ -34099,7 +34101,7 @@ var Resource = class {
   }
   set url(x) {
     this.#url = x;
-    this.#parsedURL = new Common25.ParsedURL.ParsedURL(x);
+    this.#parsedURL = new Common24.ParsedURL.ParsedURL(x);
   }
   get parsedURL() {
     return this.#parsedURL;
@@ -34138,8 +34140,8 @@ var Resource = class {
     return this.#url;
   }
   contentType() {
-    if (this.resourceType() === Common25.ResourceType.resourceTypes.Document && this.mimeType.indexOf("javascript") !== -1) {
-      return Common25.ResourceType.resourceTypes.Script;
+    if (this.resourceType() === Common24.ResourceType.resourceTypes.Document && this.mimeType.indexOf("javascript") !== -1) {
+      return Common24.ResourceType.resourceTypes.Script;
     }
     return this.resourceType();
   }
@@ -34265,7 +34267,7 @@ __export(StorageKeyManager_exports, {
   StorageKeyManager: () => StorageKeyManager,
   parseStorageKey: () => parseStorageKey
 });
-import * as Common26 from "../common/common.js";
+import * as Common25 from "../common/common.js";
 var StorageKeyManager = class extends SDKModel {
   #mainStorageKey;
   #storageKeys;
@@ -34303,7 +34305,7 @@ var StorageKeyManager = class extends SDKModel {
 };
 function parseStorageKey(storageKeyString) {
   const components = storageKeyString.split("^");
-  const origin = Common26.ParsedURL.ParsedURL.extractOrigin(components[0]);
+  const origin = Common25.ParsedURL.ParsedURL.extractOrigin(components[0]);
   const storageKey = {
     // For file:// URLs, extracting the origin collapses it to "file://".
     // Node.js uses the full file URL as the StorageKey, so keep the original URL here.
@@ -34531,7 +34533,7 @@ var ResourceTreeModel = class _ResourceTreeModel extends SDKModel {
       const frameResource = this.#createResourceFromFramePayload(
         framePayload,
         framePayload.url,
-        Common27.ResourceType.resourceTypes.Document,
+        Common26.ResourceType.resourceTypes.Document,
         framePayload.mimeType,
         null,
         null
@@ -34643,7 +34645,7 @@ var ResourceTreeModel = class _ResourceTreeModel extends SDKModel {
       frame.url,
       frameId,
       data.loaderId,
-      Common27.ResourceType.resourceTypes[data.resourceType],
+      Common26.ResourceType.resourceTypes[data.resourceType],
       data.mimeType,
       data.lastModified,
       null
@@ -34680,7 +34682,7 @@ var ResourceTreeModel = class _ResourceTreeModel extends SDKModel {
       const resource = this.#createResourceFromFramePayload(
         framePayload,
         subresource.url,
-        Common27.ResourceType.resourceTypes[subresource.type],
+        Common26.ResourceType.resourceTypes[subresource.type],
         subresource.mimeType,
         subresource.lastModified || null,
         subresource.contentSize || null
@@ -34691,7 +34693,7 @@ var ResourceTreeModel = class _ResourceTreeModel extends SDKModel {
       const frameResource = this.#createResourceFromFramePayload(
         framePayload,
         framePayload.url,
-        Common27.ResourceType.resourceTypes.Document,
+        Common26.ResourceType.resourceTypes.Document,
         framePayload.mimeType,
         null,
         null
@@ -35226,7 +35228,7 @@ var ResourceTreeFrame = class {
     if (this.isOutermostFrame()) {
       return i18n17.i18n.lockedString("top");
     }
-    const subtitle = new Common27.ParsedURL.ParsedURL(this.#url).displayName;
+    const subtitle = new Common26.ParsedURL.ParsedURL(this.#url).displayName;
     if (subtitle) {
       if (!this.#name) {
         return subtitle;
@@ -35468,24 +35470,35 @@ var i18nLazyString = i18n19.i18n.getLazilyComputedLocalizedString.bind(void 0, s
 var requestToManagerMap = /* @__PURE__ */ new WeakMap();
 var requestToExecutionContextMap = /* @__PURE__ */ new WeakMap();
 var requestToExtraHTTPHeaderNamesMap = /* @__PURE__ */ new WeakMap();
+var fetchOrXHRRequests = /* @__PURE__ */ new WeakSet();
 var FULL_FIDELITY_RESEND_TYPES = /* @__PURE__ */ new Set([
-  Common28.ResourceType.resourceTypes.XHR,
-  Common28.ResourceType.resourceTypes.Fetch,
-  Common28.ResourceType.resourceTypes.Script,
-  Common28.ResourceType.resourceTypes.Stylesheet,
-  Common28.ResourceType.resourceTypes.Image,
-  Common28.ResourceType.resourceTypes.Media,
-  Common28.ResourceType.resourceTypes.Font,
-  Common28.ResourceType.resourceTypes.Wasm,
-  Common28.ResourceType.resourceTypes.Manifest,
-  Common28.ResourceType.resourceTypes.TextTrack,
-  Common28.ResourceType.resourceTypes.SourceMapScript,
-  Common28.ResourceType.resourceTypes.SourceMapStyleSheet
+  Common27.ResourceType.resourceTypes.XHR,
+  Common27.ResourceType.resourceTypes.Fetch,
+  Common27.ResourceType.resourceTypes.Script,
+  Common27.ResourceType.resourceTypes.Stylesheet,
+  Common27.ResourceType.resourceTypes.Image,
+  Common27.ResourceType.resourceTypes.Media,
+  Common27.ResourceType.resourceTypes.Font,
+  Common27.ResourceType.resourceTypes.Wasm,
+  Common27.ResourceType.resourceTypes.Manifest,
+  Common27.ResourceType.resourceTypes.TextTrack,
+  Common27.ResourceType.resourceTypes.SourceMapScript,
+  Common27.ResourceType.resourceTypes.SourceMapStyleSheet
 ]);
 var PARTIAL_FIDELITY_RESEND_TYPES = /* @__PURE__ */ new Set([
-  Common28.ResourceType.resourceTypes.Document,
-  Common28.ResourceType.resourceTypes.Prefetch,
-  Common28.ResourceType.resourceTypes.Ping
+  Common27.ResourceType.resourceTypes.Document,
+  Common27.ResourceType.resourceTypes.Prefetch,
+  Common27.ResourceType.resourceTypes.Ping
+]);
+var RESEND_EXCLUDED_HEADERS = /* @__PURE__ */ new Set([
+  "host",
+  "connection",
+  "content-length",
+  "cookie",
+  "origin",
+  "referer",
+  "proxy-authorization",
+  "x-client-data"
 ]);
 var CONNECTION_TYPES = /* @__PURE__ */ new Map([
   ["2g", Network.ConnectionType.Cellular2g],
@@ -35509,7 +35522,7 @@ var NetworkManager = class _NetworkManager extends SDKModel {
   activeNetworkThrottlingKey;
   constructor(target) {
     super(target);
-    this.dispatcher = new NetworkDispatcher(this);
+    this.dispatcher = this.registerDisposable(new NetworkDispatcher(this));
     this.fetchDispatcher = new FetchDispatcher(target.fetchAgent(), this);
     this.#networkAgent = target.networkAgent();
     target.registerNetworkDispatcher(this.dispatcher);
@@ -35527,15 +35540,17 @@ var NetworkManager = class _NetworkManager extends SDKModel {
     if (Root7.Runtime.hostConfig.devToolsEnableDurableMessages?.enabled) {
       const preserveLogSetting = settings.resolve(preserveNetworkLogSettingDescriptor);
       this.#updateDurableMessages(preserveLogSetting.get());
-      preserveLogSetting.addChangeListener(this.preserveLogChanged, this);
+      this.registerDisposable(preserveLogSetting.addChangeListener(this.preserveLogChanged, this));
     }
     void this.#networkAgent.invoke_setAttachDebugStack({ enabled: true });
     this.#bypassServiceWorkerSetting = settings.createSetting("bypass-service-worker", false);
     if (this.#bypassServiceWorkerSetting.get()) {
       this.bypassServiceWorkerChanged();
     }
-    this.#bypassServiceWorkerSetting.addChangeListener(this.bypassServiceWorkerChanged, this);
-    settings.resolve(cacheDisabledSettingDescriptor).addChangeListener(this.cacheDisabledSettingChanged, this);
+    this.registerDisposable(this.#bypassServiceWorkerSetting.addChangeListener(this.bypassServiceWorkerChanged, this));
+    this.registerDisposable(
+      settings.resolve(cacheDisabledSettingDescriptor).addChangeListener(this.cacheDisabledSettingChanged, this)
+    );
   }
   static forRequest(request) {
     return requestToManagerMap.get(request) || null;
@@ -35563,7 +35578,7 @@ var NetworkManager = class _NetworkManager extends SDKModel {
       return;
     }
     Host7.userMetrics.resendRequest(Host7.UserMetrics.resendRequestType(request.resourceType()));
-    if (request.resourceType() === Common28.ResourceType.resourceTypes.XHR) {
+    if (request.resourceType() === Common27.ResourceType.resourceTypes.XHR) {
       void manager.#networkAgent.invoke_replayXHR({ requestId });
       return;
     }
@@ -35598,12 +35613,13 @@ var NetworkManager = class _NetworkManager extends SDKModel {
     for (const name of Object.keys(target.targetManager().getNetworkManager().extraHTTPHeaders())) {
       extraHeaderNames.add(name.toLowerCase());
     }
+    const canHavePageAuth = fetchOrXHRRequests.has(request);
     for (const { name, value } of request.provisionalRequestHeaders()) {
       if (name.startsWith(":")) {
         continue;
       }
       const lower = name.toLowerCase();
-      if (lower === "host" || lower === "connection" || lower === "content-length" || lower === "cookie" || lower === "origin" || lower === "referer" || extraHeaderNames.has(lower)) {
+      if (RESEND_EXCLUDED_HEADERS.has(lower) || lower === "authorization" && !canHavePageAuth || extraHeaderNames.has(lower)) {
         continue;
       }
       headers.push([name, value]);
@@ -35647,7 +35663,7 @@ var NetworkManager = class _NetworkManager extends SDKModel {
     return TextUtils21.TextUtils.performSearchInSearchMatches(response.result || [], query, caseSensitive, isRegex);
   }
   static async requestContentData(request) {
-    if (request.resourceType() === Common28.ResourceType.resourceTypes.WebSocket) {
+    if (request.resourceType() === Common27.ResourceType.resourceTypes.WebSocket) {
       return { error: i18nString9(UIStrings9.noContentForWebSocket) };
     }
     if (!request.finished) {
@@ -35794,11 +35810,11 @@ var NetworkManager = class _NetworkManager extends SDKModel {
    */
   static async #tryDecompressBody(buffer, encoding, charset) {
     try {
-      if (encoding.includes("gzip") && Common28.Gzip.isGzip(buffer)) {
-        return await Common28.Gzip.decompress(buffer, charset);
+      if (encoding.includes("gzip") && Common27.Gzip.isGzip(buffer)) {
+        return await Common27.Gzip.decompress(buffer, charset);
       }
       if (encoding.includes("deflate")) {
-        return await Common28.Gzip.decompressDeflate(buffer, charset);
+        return await Common27.Gzip.decompressDeflate(buffer, charset);
       }
     } catch (e) {
       console.warn("Failed to decompress request body:", e);
@@ -35854,12 +35870,6 @@ var NetworkManager = class _NetworkManager extends SDKModel {
     } else {
       void this.#networkAgent.invoke_configureDurableMessages({});
     }
-  }
-  dispose() {
-    const settings = this.target().targetManager().settings;
-    settings.resolve(cacheDisabledSettingDescriptor).removeChangeListener(this.cacheDisabledSettingChanged, this);
-    settings.resolve(preserveNetworkLogSettingDescriptor).removeChangeListener(this.preserveLogChanged, this);
-    this.#bypassServiceWorkerSetting.removeChangeListener(this.bypassServiceWorkerChanged, this);
   }
   bypassServiceWorkerChanged() {
     void this.#networkAgent.invoke_setBypassServiceWorker({ bypass: this.#bypassServiceWorkerSetting.get() });
@@ -36003,6 +36013,7 @@ function multicastMembership(event) {
 var NetworkDispatcher = class {
   #manager;
   #multitargetNetworkManager;
+  #disposables = new DisposableStack();
   #requestsById = /* @__PURE__ */ new Map();
   #requestsByURL = /* @__PURE__ */ new Map();
   #requestsByLoaderId = /* @__PURE__ */ new Map();
@@ -36019,10 +36030,14 @@ var NetworkDispatcher = class {
   constructor(manager) {
     this.#manager = manager;
     this.#multitargetNetworkManager = this.#manager.target().targetManager().getNetworkManager();
-    this.#multitargetNetworkManager.addEventListener(
+    this.#disposables.use(this.#multitargetNetworkManager.addEventListener(
       MultitargetNetworkManager.Events.REQUEST_INTERCEPTED,
-      this.#markAsIntercepted.bind(this)
-    );
+      this.#markAsIntercepted,
+      this
+    ));
+  }
+  [Symbol.dispose]() {
+    this.#disposables.dispose();
   }
   #markAsIntercepted(event) {
     const request = this.requestForId(event.data);
@@ -36119,7 +36134,7 @@ var NetworkDispatcher = class {
     if (response.securityDetails) {
       networkRequest.setSecurityDetails(response.securityDetails);
     }
-    const newResourceType = Common28.ResourceType.ResourceType.fromMimeTypeOverride(networkRequest.mimeType);
+    const newResourceType = Common27.ResourceType.ResourceType.fromMimeTypeOverride(networkRequest.mimeType);
     if (newResourceType) {
       networkRequest.setResourceType(newResourceType);
     }
@@ -36136,10 +36151,10 @@ var NetworkDispatcher = class {
     return this.#requestsByURL.get(url) || null;
   }
   requestsForURL(url) {
-    const urlWithoutHash = Common28.ParsedURL.ParsedURL.urlWithoutHash(url);
+    const urlWithoutHash = Common27.ParsedURL.ParsedURL.urlWithoutHash(url);
     const result = [];
     for (const request of this.#requestsById.values()) {
-      if (Common28.ParsedURL.ParsedURL.urlWithoutHash(request.url()) === urlWithoutHash) {
+      if (Common27.ParsedURL.ParsedURL.urlWithoutHash(request.url()) === urlWithoutHash) {
         result.push(request);
       }
     }
@@ -36165,7 +36180,7 @@ var NetworkDispatcher = class {
       requestId = backendRequestId;
     }
     networkRequest.setSignedExchangeInfo(info);
-    networkRequest.setResourceType(Common28.ResourceType.resourceTypes.SignedExchange);
+    networkRequest.setResourceType(Common27.ResourceType.resourceTypes.SignedExchange);
     this.updateNetworkRequestWithResponse(networkRequest, info.outerResponse);
     this.updateNetworkRequest(networkRequest);
     this.getExtraInfoBuilder(requestId).addHasExtraInfo(info.hasExtraInfo);
@@ -36231,8 +36246,11 @@ var NetworkDispatcher = class {
     this.updateNetworkRequestWithRequest(networkRequest, request);
     networkRequest.setIssueTime(timestamp, wallTime);
     networkRequest.setResourceType(
-      type ? Common28.ResourceType.resourceTypes[type] : Common28.ResourceType.resourceTypes.Other
+      type ? Common27.ResourceType.resourceTypes[type] : Common27.ResourceType.resourceTypes.Other
     );
+    if (type === Network.ResourceType.Fetch || type === Network.ResourceType.XHR) {
+      fetchOrXHRRequests.add(networkRequest);
+    }
     if (request.trustTokenParams) {
       networkRequest.setTrustTokenParams(request.trustTokenParams);
     }
@@ -36268,7 +36286,7 @@ var NetworkDispatcher = class {
       return;
     }
     networkRequest.responseReceivedTime = timestamp;
-    networkRequest.setResourceType(Common28.ResourceType.resourceTypes[type]);
+    networkRequest.setResourceType(Common27.ResourceType.resourceTypes[type]);
     this.updateNetworkRequestWithResponse(networkRequest, response);
     this.updateNetworkRequest(networkRequest);
     this.getExtraInfoBuilder(requestId).addHasExtraInfo(hasExtraInfo);
@@ -36311,7 +36329,7 @@ var NetworkDispatcher = class {
       return;
     }
     networkRequest.failed = true;
-    networkRequest.setResourceType(Common28.ResourceType.resourceTypes[resourceType]);
+    networkRequest.setResourceType(Common27.ResourceType.resourceTypes[resourceType]);
     networkRequest.canceled = Boolean(canceled);
     if (blockedReason) {
       networkRequest.setBlockedReason(blockedReason);
@@ -36335,7 +36353,7 @@ var NetworkDispatcher = class {
       this.#manager.target().targetManager().getConsole()
     );
     requestToManagerMap.set(networkRequest, this.#manager);
-    networkRequest.setResourceType(Common28.ResourceType.resourceTypes.WebSocket);
+    networkRequest.setResourceType(Common27.ResourceType.resourceTypes.WebSocket);
     this.startNetworkRequest(networkRequest, null);
   }
   webSocketWillSendHandshakeRequest({ requestId, timestamp: time, wallTime, request }) {
@@ -36612,7 +36630,7 @@ var NetworkDispatcher = class {
     this.#manager.dispatchEventToListeners("RequestFinished" /* RequestFinished */, networkRequest);
     this.#multitargetNetworkManager.inflightMainResourceRequests.delete(networkRequest.requestId());
     const settings = this.#manager.target().targetManager().settings;
-    if (settings.resolve(monitoringXHREnabledSettingDescriptor).get() && networkRequest.resourceType().category() === Common28.ResourceType.resourceCategories.XHR) {
+    if (settings.resolve(monitoringXHREnabledSettingDescriptor).get() && networkRequest.resourceType().category() === Common27.ResourceType.resourceCategories.XHR) {
       let message;
       const failedToLoad = networkRequest.failed || networkRequest.hasErrorStatusCode();
       if (failedToLoad) {
@@ -36663,7 +36681,7 @@ var NetworkDispatcher = class {
     );
     networkRequest.hasNetworkData = true;
     requestToManagerMap.set(networkRequest, this.#manager);
-    networkRequest.setResourceType(Common28.ResourceType.resourceTypes.WebTransport);
+    networkRequest.setResourceType(Common27.ResourceType.resourceTypes.WebTransport);
     networkRequest.setIssueTime(time, 0);
     this.startNetworkRequest(networkRequest, null);
   }
@@ -36709,7 +36727,7 @@ var NetworkDispatcher = class {
         dnsQueryType: event.options.dnsQueryType
       }
     };
-    networkRequest.setResourceType(Common28.ResourceType.resourceTypes.DirectSocket);
+    networkRequest.setResourceType(Common27.ResourceType.resourceTypes.DirectSocket);
     networkRequest.setIssueTime(event.timestamp, event.timestamp);
     requestToManagerMap.set(networkRequest, this.#manager);
     this.startNetworkRequest(networkRequest, null);
@@ -36820,7 +36838,7 @@ var NetworkDispatcher = class {
       },
       joinedMulticastGroups: /* @__PURE__ */ new Set()
     };
-    networkRequest.setResourceType(Common28.ResourceType.resourceTypes.DirectSocket);
+    networkRequest.setResourceType(Common27.ResourceType.resourceTypes.DirectSocket);
     networkRequest.setIssueTime(event.timestamp, event.timestamp);
     requestToManagerMap.set(networkRequest, this.#manager);
     this.startNetworkRequest(networkRequest, null);
@@ -37020,7 +37038,7 @@ var RequestURLPattern = class _RequestURLPattern {
     tryCreate(`*://${pattern}*`);
   }
 };
-var RequestCondition = class _RequestCondition extends Common28.ObjectWrapper.ObjectWrapper {
+var RequestCondition = class _RequestCondition extends Common27.ObjectWrapper.ObjectWrapper {
   #pattern;
   #enabled;
   #conditions;
@@ -37108,10 +37126,12 @@ var RequestCondition = class _RequestCondition extends Common28.ObjectWrapper.Ob
     Events37["REQUEST_CONDITION_CHANGED"] = "request-condition-changed";
   })(Events36 = RequestCondition2.Events || (RequestCondition2.Events = {}));
 })(RequestCondition || (RequestCondition = {}));
-var RequestConditions = class _RequestConditions extends Common28.ObjectWrapper.ObjectWrapper {
+var RequestConditions = class _RequestConditions extends Common27.ObjectWrapper.ObjectWrapper {
   #setting;
   #conditionsEnabledSetting;
   #conditions = [];
+  #conditionListeners = /* @__PURE__ */ new Map();
+  #disposables = new DisposableStack();
   #requestConditionsById = /* @__PURE__ */ new Map();
   #conditionsAppliedForTestPromise = Promise.resolve();
   constructor(settings) {
@@ -37126,11 +37146,21 @@ var RequestConditions = class _RequestConditions extends Common28.ObjectWrapper.
       }
     }
     for (const condition of this.#conditions) {
-      condition.addEventListener("request-condition-changed" /* REQUEST_CONDITION_CHANGED */, this.#conditionsChanged, this);
+      this.#conditionListeners.set(
+        condition,
+        condition.addEventListener("request-condition-changed" /* REQUEST_CONDITION_CHANGED */, this.#conditionsChanged, this)
+      );
     }
-    this.#conditionsEnabledSetting.addChangeListener(
+    this.#disposables.use(this.#conditionsEnabledSetting.addChangeListener(
       () => this.dispatchEventToListeners(_RequestConditions.Events.REQUEST_CONDITIONS_CHANGED)
-    );
+    ));
+  }
+  [Symbol.dispose]() {
+    for (const listener of this.#conditionListeners.values()) {
+      listener[Symbol.dispose]();
+    }
+    this.#conditionListeners.clear();
+    this.#disposables.dispose();
   }
   get count() {
     return this.#conditions.length;
@@ -37153,7 +37183,10 @@ var RequestConditions = class _RequestConditions extends Common28.ObjectWrapper.
   add(...conditions) {
     this.#conditions.push(...conditions);
     for (const condition of conditions) {
-      condition.addEventListener("request-condition-changed" /* REQUEST_CONDITION_CHANGED */, this.#conditionsChanged, this);
+      this.#conditionListeners.set(
+        condition,
+        condition.addEventListener("request-condition-changed" /* REQUEST_CONDITION_CHANGED */, this.#conditionsChanged, this)
+      );
     }
     this.#conditionsChanged();
   }
@@ -37178,16 +37211,18 @@ var RequestConditions = class _RequestConditions extends Common28.ObjectWrapper.
     if (index < 0) {
       return;
     }
-    condition.removeEventListener("request-condition-changed" /* REQUEST_CONDITION_CHANGED */, this.#conditionsChanged, this);
+    this.#conditionListeners.get(condition)?.[Symbol.dispose]();
+    this.#conditionListeners.delete(condition);
     this.#conditions.splice(index, 1);
     this.#conditionsChanged();
   }
   clear() {
+    for (const listener of this.#conditionListeners.values()) {
+      listener[Symbol.dispose]();
+    }
+    this.#conditionListeners.clear();
     this.#conditions.splice(0);
     this.#conditionsChanged();
-    for (const condition of this.#conditions) {
-      condition.removeEventListener("request-condition-changed" /* REQUEST_CONDITION_CHANGED */, this.#conditionsChanged, this);
-    }
   }
   #conditionsChanged() {
     this.#setting.set(this.#conditions.map((condition) => condition.toSetting()));
@@ -37290,8 +37325,9 @@ var AppliedNetworkConditions = class {
   appliedNetworkConditionsId;
   urlPattern;
 };
-var MultitargetNetworkManager = class _MultitargetNetworkManager extends Common28.ObjectWrapper.ObjectWrapper {
+var MultitargetNetworkManager = class _MultitargetNetworkManager extends Common27.ObjectWrapper.ObjectWrapper {
   #targetManager;
+  #disposables = new DisposableStack();
   #userAgentOverride = "";
   #userAgentMetadataOverride = null;
   #networkAgents = /* @__PURE__ */ new Set();
@@ -37308,17 +37344,24 @@ var MultitargetNetworkManager = class _MultitargetNetworkManager extends Common2
     super();
     this.#targetManager = targetManager;
     const settings = targetManager.settings;
-    this.#requestConditions = new RequestConditions(settings);
+    this.#requestConditions = this.#disposables.use(new RequestConditions(settings));
     const blockedPatternChanged = () => {
       this.updateBlockedPatterns();
       this.dispatchEventToListeners(_MultitargetNetworkManager.Events.BLOCKED_PATTERNS_CHANGED);
     };
-    this.#requestConditions.addEventListener(
+    this.#disposables.use(this.#requestConditions.addEventListener(
       "request-conditions-changed" /* REQUEST_CONDITIONS_CHANGED */,
       blockedPatternChanged
-    );
+    ));
     this.updateBlockedPatterns();
-    this.#targetManager.observeModels(NetworkManager, this);
+    this.#disposables.use(this.#targetManager.observeModels(NetworkManager, this));
+  }
+  [Symbol.dispose]() {
+    this.#disposables.dispose();
+    this.#networkAgents.clear();
+    this.#fetchAgents.clear();
+    this.inflightMainResourceRequests.clear();
+    this.#urlsForRequestInterceptor.clear();
   }
   static instance(opts = { forceNew: null }) {
     const { forceNew, targetManager } = opts;
@@ -37527,11 +37570,14 @@ var MultitargetNetworkManager = class _MultitargetNetworkManager extends Common2
     return this.#updatingInterceptionPatternsPromise;
   }
   async updateInterceptionPatterns() {
+    this.#updatingInterceptionPatternsPromise = null;
+    if (this.#disposables.disposed) {
+      return;
+    }
     const settings = this.#targetManager.settings;
-    if (!settings.resolve(cacheDisabledSettingDescriptor).get()) {
+    if (this.isIntercepting() && !settings.resolve(cacheDisabledSettingDescriptor).get()) {
       settings.resolve(cacheDisabledSettingDescriptor).set(true);
     }
-    this.#updatingInterceptionPatternsPromise = null;
     const promises = [];
     for (const agent of this.#fetchAgents) {
       promises.push(agent.invoke_enable({ patterns: this.#urlsForRequestInterceptor.valuesArray() }));
@@ -37666,7 +37712,7 @@ var InterceptedRequest = class _InterceptedRequest {
   }
   async continueRequestWithContent(contentBlob, encoded, responseHeaders, isBodyOverridden) {
     this.#hasResponded = true;
-    const body = encoded ? await contentBlob.text() : await Common28.Base64.encode(contentBlob).catch((err) => {
+    const body = encoded ? await contentBlob.text() : await Common27.Base64.encode(contentBlob).catch((err) => {
       console.error(err);
       return "";
     });
@@ -37897,7 +37943,7 @@ function getRecommendedNetworkPreset(rtt) {
 var CookieModel = class extends SDKModel {
   #blockedCookies = /* @__PURE__ */ new Map();
   #cookieToBlockedReasons = /* @__PURE__ */ new Map();
-  #refreshThrottler = new Common29.Throttler.Throttler(300);
+  #refreshThrottler = new Common28.Throttler.Throttler(300);
   #cookies = /* @__PURE__ */ new Map();
   constructor(target) {
     super(target);
@@ -38046,7 +38092,7 @@ var CookieModel = class extends SDKModel {
   #refresh() {
     const resourceURLs = new Platform19.MapUtilities.Multimap();
     function populateResourceURLs(resource) {
-      const documentURL = Common29.ParsedURL.ParsedURL.fromString(resource.documentURL);
+      const documentURL = Common28.ParsedURL.ParsedURL.fromString(resource.documentURL);
       if (documentURL) {
         resourceURLs.set(documentURL.securityOrigin(), resource.url);
       }
@@ -38056,7 +38102,7 @@ var CookieModel = class extends SDKModel {
     if (resourceTreeModel) {
       const unreachableUrl = resourceTreeModel.mainFrame?.unreachableUrl();
       if (unreachableUrl) {
-        const documentURL = Common29.ParsedURL.ParsedURL.fromString(unreachableUrl);
+        const documentURL = Common28.ParsedURL.ParsedURL.fromString(unreachableUrl);
         if (documentURL) {
           resourceURLs.set(documentURL.securityOrigin(), unreachableUrl);
         }
@@ -38465,7 +38511,7 @@ __export(ServerTiming_exports, {
   cloudflarePrefix: () => cloudflarePrefix,
   cloudinaryPrefix: () => cloudinaryPrefix
 });
-import * as Common30 from "../common/common.js";
+import * as Common29 from "../common/common.js";
 import * as i18n23 from "../i18n/i18n.js";
 var UIStrings10 = {
   /**
@@ -38526,7 +38572,7 @@ var ServerTiming = class _ServerTiming {
     }, []);
     return serverTimings;
   }
-  static createFromHeaderValue(valueString, devToolsConsole = new Common30.Console.Console()) {
+  static createFromHeaderValue(valueString, devToolsConsole = new Common29.Console.Console()) {
     function trimLeadingWhiteSpace() {
       valueString = valueString.replace(/^\s*/, "");
     }
@@ -38635,7 +38681,7 @@ var ServerTiming = class _ServerTiming {
   static #getParserForParameter(paramName, devToolsConsole) {
     switch (paramName) {
       case "dur": {
-        let durParser = function(entry, paramValue) {
+        let durParser2 = function(entry, paramValue) {
           entry.dur = 0;
           if (paramValue !== null) {
             const duration = parseFloat(paramValue);
@@ -38649,13 +38695,15 @@ var ServerTiming = class _ServerTiming {
             entry.dur = duration;
           }
         };
-        return durParser;
+        var durParser = durParser2;
+        return durParser2;
       }
       case "desc": {
-        let descParser = function(entry, paramValue) {
+        let descParser2 = function(entry, paramValue) {
           entry.desc = paramValue || "";
         };
-        return descParser;
+        var descParser = descParser2;
+        return descParser2;
       }
       default: {
         return null;
@@ -38802,7 +38850,7 @@ var UIStrings11 = {
 };
 var str_11 = i18n25.i18n.registerUIStrings("core/sdk/NetworkRequest.ts", UIStrings11);
 var i18nString11 = i18n25.i18n.getLocalizedString.bind(void 0, str_11);
-var NetworkRequest = class _NetworkRequest extends Common31.ObjectWrapper.ObjectWrapper {
+var NetworkRequest = class _NetworkRequest extends Common30.ObjectWrapper.ObjectWrapper {
   #requestId;
   #backendRequestId;
   #documentURL;
@@ -38833,7 +38881,7 @@ var NetworkRequest = class _NetworkRequest extends Common31.ObjectWrapper.Object
   #initialPriority = null;
   #currentPriority = null;
   #signedExchangeInfo = null;
-  #resourceType = Common31.ResourceType.resourceTypes.Other;
+  #resourceType = Common30.ResourceType.resourceTypes.Other;
   #contentData = null;
   #streamingContentData = null;
   #resolvedStreamingContentData = null;
@@ -38925,7 +38973,7 @@ var NetworkRequest = class _NetworkRequest extends Common31.ObjectWrapper.Object
   #isLinkPreload;
   #appliedNetworkConditionsId;
   #console;
-  constructor(requestId, backendRequestId, url, documentURL, frameId, loaderId, initiator, hasUserGesture, console2 = Common31.Console.Console.instance(), isImportedHar = false) {
+  constructor(requestId, backendRequestId, url, documentURL, frameId, loaderId, initiator, hasUserGesture, console2 = Common30.Console.Console.instance(), isImportedHar = false) {
     super();
     this.#requestId = requestId;
     this.#backendRequestId = backendRequestId;
@@ -39068,7 +39116,7 @@ var NetworkRequest = class _NetworkRequest extends Common31.ObjectWrapper.Object
   }
   #resolveSecurityOrigin(url) {
     if (this.#isImportedHar) {
-      const parsed = Common31.ParsedURL.ParsedURL.fromString(url);
+      const parsed = Common30.ParsedURL.ParsedURL.fromString(url);
       if (!parsed || !parsed.host) {
         return SecurityOrigin.createUniqueOpaque();
       }
@@ -39081,14 +39129,14 @@ var NetworkRequest = class _NetworkRequest extends Common31.ObjectWrapper.Object
     return this.#url;
   }
   isBlobRequest() {
-    return Common31.ParsedURL.schemeIs(this.#url, "blob:");
+    return Common30.ParsedURL.schemeIs(this.#url, "blob:");
   }
   setUrl(x) {
     if (this.#url === x) {
       return;
     }
     this.#url = x;
-    this.#parsedURL = new Common31.ParsedURL.ParsedURL(x);
+    this.#parsedURL = new Common30.ParsedURL.ParsedURL(x);
     this.#queryString = void 0;
     this.#parsedQueryParameters = void 0;
     this.#name = void 0;
@@ -39371,7 +39419,7 @@ var NetworkRequest = class _NetworkRequest extends Common31.ObjectWrapper.Object
   set mimeType(x) {
     this.#mimeType = x;
     if (x === Platform20.MimeType.MimeType.EVENTSTREAM && !this.#serverSentEvents) {
-      const parseFromStreamedData = this.resourceType() !== Common31.ResourceType.resourceTypes.EventSource;
+      const parseFromStreamedData = this.resourceType() !== Common30.ResourceType.resourceTypes.EventSource;
       this.#serverSentEvents = new ServerSentEvents(
         this,
         parseFromStreamedData
@@ -39408,7 +39456,7 @@ var NetworkRequest = class _NetworkRequest extends Common31.ObjectWrapper.Object
     } else {
       this.#path = this.#parsedURL.host + this.#parsedURL.folderPathComponents;
       const networkManager = NetworkManager.forRequest(this);
-      const inspectedURL = networkManager ? Common31.ParsedURL.ParsedURL.fromString(
+      const inspectedURL = networkManager ? Common30.ParsedURL.ParsedURL.fromString(
         networkManager.target().inspectedURL()
       ) : null;
       this.#path = Platform20.StringUtilities.trimURL(
@@ -40929,7 +40977,7 @@ __export(AnimationModel_exports, {
   KeyframeStyle: () => KeyframeStyle,
   KeyframesRule: () => KeyframesRule
 });
-import * as Common32 from "../common/common.js";
+import * as Common31 from "../common/common.js";
 var DEVTOOLS_ANIMATIONS_WORLD_NAME = "devtools_animations";
 var REPORT_SCROLL_POSITION_BINDING_NAME = "__devtools_report_scroll_position__";
 var getScrollListenerNameInPage = (id) => `__devtools_scroll_listener_${id}__`;
@@ -41080,7 +41128,7 @@ var AnimationModel = class extends SDKModel {
     }
     const resourceTreeModel = target.model(ResourceTreeModel);
     resourceTreeModel.addEventListener("PrimaryPageChanged" /* PrimaryPageChanged */, this.#reset, this);
-    this.#flushPendingAnimations = Common32.Debouncer.debounce(() => {
+    this.#flushPendingAnimations = Common31.Debouncer.debounce(() => {
       while (this.#pendingAnimations.size) {
         this.#matchExistingGroups(this.#createGroupFromPendingAnimations());
       }
@@ -41894,7 +41942,7 @@ __export(ChildTargetManager_exports, {
   Events: () => Events24
 });
 import * as i18n27 from "../i18n/i18n.js";
-import * as Common33 from "../common/common.js";
+import * as Common32 from "../common/common.js";
 import * as Host9 from "../host/host.js";
 var UIStrings12 = {
   /**
@@ -42026,7 +42074,7 @@ var ChildTargetManager = class _ChildTargetManager extends SDKModel {
       if (KNOWN_FRAME_PATTERNS.some((p) => targetInfo.url.match(p))) {
         type = "frame" /* FRAME */;
       } else {
-        const parsedURL = Common33.ParsedURL.ParsedURL.fromString(targetInfo.url);
+        const parsedURL = Common32.ParsedURL.ParsedURL.fromString(targetInfo.url);
         targetName = parsedURL ? parsedURL.lastPathComponentWithFragment() : "#" + ++_ChildTargetManager.#lastAnonymousTargetId;
       }
     }
@@ -42180,7 +42228,7 @@ __export(Connections_exports, {
   initMainConnection: () => initMainConnection
 });
 import * as i18n33 from "../i18n/i18n.js";
-import * as Common37 from "../common/common.js";
+import * as Common36 from "../common/common.js";
 import * as Host10 from "../host/host.js";
 import * as ProtocolClient3 from "../protocol_client/protocol_client.js";
 import * as Root10 from "../root/root.js";
@@ -42193,7 +42241,7 @@ __export(RehydratingConnection_exports, {
   RehydratingSession: () => RehydratingSession,
   isTraceUrlAllowed: () => isTraceUrlAllowed
 });
-import * as Common36 from "../common/common.js";
+import * as Common35 from "../common/common.js";
 import * as i18n31 from "../i18n/i18n.js";
 import * as ProtocolClient2 from "../protocol_client/protocol_client.js";
 import * as Root9 from "../root/root.js";
@@ -42203,7 +42251,7 @@ var EnhancedTracesParser_exports = {};
 __export(EnhancedTracesParser_exports, {
   EnhancedTracesParser: () => EnhancedTracesParser
 });
-import * as Common34 from "../common/common.js";
+import * as Common33 from "../common/common.js";
 import { UserVisibleError } from "../platform/platform.js";
 var EnhancedTracesParser = class {
   #trace;
@@ -42405,9 +42453,9 @@ var EnhancedTracesParser = class {
     let resolvedSourceUrl = url;
     if (hasSourceURL && sourceURL) {
       const targetUrl = target.url;
-      resolvedSourceUrl = Common34.ParsedURL.ParsedURL.completeURL(targetUrl, sourceURL) ?? sourceURL;
+      resolvedSourceUrl = Common33.ParsedURL.ParsedURL.completeURL(targetUrl, sourceURL) ?? sourceURL;
     }
-    const resolvedSourceMapUrl = Common34.ParsedURL.ParsedURL.completeURL(resolvedSourceUrl, sourceMapURL);
+    const resolvedSourceMapUrl = Common33.ParsedURL.ParsedURL.completeURL(resolvedSourceUrl, sourceMapURL);
     if (!resolvedSourceMapUrl) {
       return;
     }
@@ -42536,7 +42584,7 @@ __export(TraceObject_exports, {
   RevealableNetworkRequest: () => RevealableNetworkRequest,
   TraceObject: () => TraceObject
 });
-import * as Common35 from "../common/common.js";
+import * as Common34 from "../common/common.js";
 var TraceObject = class {
   traceEvents;
   metadata;
@@ -42567,7 +42615,7 @@ var RevealableNetworkRequest = class _RevealableNetworkRequest {
   static create(targetManager, event) {
     const syntheticNetworkRequest = event;
     const url = syntheticNetworkRequest.args.data.url;
-    const urlWithoutHash = Common35.ParsedURL.ParsedURL.urlWithoutHash(url);
+    const urlWithoutHash = Common34.ParsedURL.ParsedURL.urlWithoutHash(url);
     const resource = ResourceTreeModel.resourceForURL(targetManager, url) ?? ResourceTreeModel.resourceForURL(targetManager, urlWithoutHash);
     const sdkNetworkRequest = resource?.request;
     return sdkNetworkRequest ? new _RevealableNetworkRequest(sdkNetworkRequest) : null;
@@ -42656,7 +42704,7 @@ var RehydratingConnectionTransport = class {
         this.#onConnectionLost(i18nString14(UIStrings14.errorLoadingLog));
         return true;
       }
-      this.fetchPromiseForTest = fetch(traceUrl).then((r) => r.arrayBuffer()).then((b) => Common36.Gzip.arrayBufferToString(b)).then(async (traceJson) => {
+      this.fetchPromiseForTest = fetch(traceUrl).then((r) => r.arrayBuffer()).then((b) => Common35.Gzip.arrayBufferToString(b)).then(async (traceJson) => {
         const trace = new TraceObject(JSON.parse(traceJson));
         await this.startHydration(trace);
       }).catch(() => {
@@ -42761,7 +42809,7 @@ var RehydratingConnectionTransport = class {
     const trace = this.trace;
     this.trace = null;
     this.rehydratingConnectionState = 3 /* REHYDRATED */;
-    await Common36.Revealer.reveal(trace);
+    await Common35.Revealer.reveal(trace);
   }
   setOnMessage(onMessage) {
     this.onMessage = onMessage;
@@ -43094,7 +43142,7 @@ var MainConnection = class {
   }
   async disconnect() {
     const onDisconnect = this.#onDisconnect;
-    Common37.EventTarget.removeEventListeners(this.#eventListeners);
+    Common36.EventTarget.removeEventListeners(this.#eventListeners);
     this.#onDisconnect = null;
     this.onMessage = null;
     if (onDisconnect) {
@@ -43247,7 +43295,7 @@ __export(CPUThrottlingManager_exports, {
   numberToTier: () => numberToTier,
   tierToNumber: () => tierToNumber
 });
-import * as Common38 from "../common/common.js";
+import * as Common37 from "../common/common.js";
 import * as Root11 from "../root/root.js";
 var CalibrationError = /* @__PURE__ */ ((CalibrationError2) => {
   CalibrationError2["DEVICE_TOO_WEAK"] = "DEVICE_TOO_WEAK";
@@ -43282,7 +43330,7 @@ function tierToNumber(tier) {
       return 4;
   }
 }
-var CPUThrottlingManager = class _CPUThrottlingManager extends Common38.ObjectWrapper.ObjectWrapper {
+var CPUThrottlingManager = class _CPUThrottlingManager extends Common37.ObjectWrapper.ObjectWrapper {
   #calibratedCpuThrottlingSetting;
   #cpuPerformanceSetting;
   #targetManager;
@@ -43298,7 +43346,7 @@ var CPUThrottlingManager = class _CPUThrottlingManager extends Common38.ObjectWr
     this.#calibratedCpuThrottlingSetting = settings.createSetting(
       "calibrated-cpu-throttling",
       {},
-      Common38.Settings.SettingStorageType.GLOBAL
+      Common37.Settings.SettingStorageType.GLOBAL
     );
     this.#cpuPerformanceSetting = settings.resolve(cpuPerformanceSettingDescriptor);
   }
@@ -43312,7 +43360,7 @@ var CPUThrottlingManager = class _CPUThrottlingManager extends Common38.ObjectWr
     const { forceNew } = opts;
     if (!Root11.DevToolsContext.globalInstance().has(_CPUThrottlingManager) || forceNew) {
       const manager = new _CPUThrottlingManager(
-        opts.settings ?? Common38.Settings.Settings.instance(),
+        opts.settings ?? Common37.Settings.Settings.instance(),
         opts.targetManager ?? TargetManager.instance()
       );
       manager.initialize();
@@ -43860,14 +43908,15 @@ var EventListener = class _EventListener {
       return Promise.resolve(void 0);
     }
     if (this.#origin !== _EventListener.Origin.FRAMEWORK_USER) {
-      let removeListener = function(type, listener, useCapture) {
+      let removeListener2 = function(type, listener, useCapture) {
         this.removeEventListener(type, listener, useCapture);
         if (this["on" + type]) {
           this["on" + type] = void 0;
         }
       };
+      var removeListener = removeListener2;
       return this.#eventTarget.callFunction(
-        removeListener,
+        removeListener2,
         [
           RemoteObject.toCallArgument(this.#type),
           RemoteObject.toCallArgument(this.#originalHandler),
@@ -43876,11 +43925,12 @@ var EventListener = class _EventListener {
       ).then(() => void 0);
     }
     if (this.#customRemoveFunction) {
-      let callCustomRemove = function(type, listener, useCapture, passive) {
+      let callCustomRemove2 = function(type, listener, useCapture, passive) {
         this.call(null, type, listener, useCapture, passive);
       };
+      var callCustomRemove = callCustomRemove2;
       return this.#customRemoveFunction.callFunction(
-        callCustomRemove,
+        callCustomRemove2,
         [
           RemoteObject.toCallArgument(this.#type),
           RemoteObject.toCallArgument(this.#originalHandler),
@@ -44258,8 +44308,8 @@ __export(DOMStorageModel_exports, {
   DOMStorageModel: () => DOMStorageModel,
   Events: () => Events27
 });
-import * as Common39 from "../common/common.js";
-var DOMStorage = class _DOMStorage extends Common39.ObjectWrapper.ObjectWrapper {
+import * as Common38 from "../common/common.js";
+var DOMStorage = class _DOMStorage extends Common38.ObjectWrapper.ObjectWrapper {
   #model;
   #storageKey;
   #isLocalStorage;
@@ -44625,9 +44675,9 @@ __export(IsolateManager_exports, {
   MemoryTrend: () => MemoryTrend,
   MemoryTrendWindowMs: () => MemoryTrendWindowMs
 });
-import * as Common40 from "../common/common.js";
+import * as Common39 from "../common/common.js";
 import * as Root14 from "../root/root.js";
-var IsolateManager = class _IsolateManager extends Common40.ObjectWrapper.ObjectWrapper {
+var IsolateManager = class _IsolateManager extends Common39.ObjectWrapper.ObjectWrapper {
   #isolates = /* @__PURE__ */ new Map();
   /**
    * Contains null while the isolateId is being retrieved.
@@ -44636,8 +44686,7 @@ var IsolateManager = class _IsolateManager extends Common40.ObjectWrapper.Object
   #observers = /* @__PURE__ */ new Set();
   #pollId = 0;
   #targetManager;
-  // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-  constructor(targetManager = TargetManager.instance()) {
+  constructor(targetManager) {
     super();
     this.#targetManager = targetManager;
     this.#targetManager.observeModels(RuntimeModel, this);
@@ -44645,7 +44694,11 @@ var IsolateManager = class _IsolateManager extends Common40.ObjectWrapper.Object
   static instance(opts = { forceNew: false }) {
     const { forceNew, targetManager } = opts;
     if (!Root14.DevToolsContext.globalInstance().has(_IsolateManager) || forceNew) {
-      Root14.DevToolsContext.globalInstance().set(_IsolateManager, new _IsolateManager(targetManager));
+      Root14.DevToolsContext.globalInstance().set(
+        _IsolateManager,
+        // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
+        new _IsolateManager(targetManager ?? TargetManager.instance())
+      );
     }
     return Root14.DevToolsContext.globalInstance().get(_IsolateManager);
   }
@@ -45247,7 +45300,7 @@ __export(PreloadingModel_exports, {
   PreloadingModel: () => PreloadingModel,
   PreloadingStatus: () => PreloadingStatus
 });
-import * as Common41 from "../common/common.js";
+import * as Common40 from "../common/common.js";
 import { assertNotNullOrUndefined as assertNotNullOrUndefined3 } from "../platform/platform.js";
 var PreloadingModel = class _PreloadingModel extends SDKModel {
   #agent;
@@ -45686,7 +45739,7 @@ var PreloadPipeline = class _PreloadPipeline {
 };
 var PreloadingAttemptRegistry = class {
   #map = /* @__PURE__ */ new Map();
-  #pipelines = new Common41.MapWithDefault.MapWithDefault();
+  #pipelines = new Common40.MapWithDefault.MapWithDefault();
   #enrich(attempt, source) {
     let ruleSetIds = [];
     let nodeIds = [];
@@ -46042,7 +46095,7 @@ __export(ServiceWorkerCacheModel_exports, {
   Events: () => Events33,
   ServiceWorkerCacheModel: () => ServiceWorkerCacheModel
 });
-import * as Common42 from "../common/common.js";
+import * as Common41 from "../common/common.js";
 import * as i18n35 from "../i18n/i18n.js";
 
 // ../../front_end/core/sdk/StorageBucketsModel.ts
@@ -46190,7 +46243,7 @@ var ServiceWorkerCacheModel = class extends SDKModel {
   #caches = /* @__PURE__ */ new Map();
   #storageKeysTracked = /* @__PURE__ */ new Set();
   #storageBucketsUpdated = /* @__PURE__ */ new Set();
-  #throttler = new Common42.Throttler.Throttler(2e3);
+  #throttler = new Common41.Throttler.Throttler(2e3);
   #enabled = false;
   // Used by tests to remove the Throttler timeout.
   #scheduleAsSoonAsPossible = false;
@@ -46383,7 +46436,7 @@ var ServiceWorkerCacheModel = class extends SDKModel {
           this.#storageBucketsUpdated.clear();
           return Promise.all(promises);
         },
-        this.#scheduleAsSoonAsPossible ? Common42.Throttler.Scheduling.AS_SOON_AS_POSSIBLE : Common42.Throttler.Scheduling.DEFAULT
+        this.#scheduleAsSoonAsPossible ? Common41.Throttler.Scheduling.AS_SOON_AS_POSSIBLE : Common41.Throttler.Scheduling.DEFAULT
       );
     }
   }
@@ -46447,7 +46500,7 @@ __export(ServiceWorkerManager_exports, {
   ServiceWorkerVersion: () => ServiceWorkerVersion,
   ServiceWorkerVersionState: () => ServiceWorkerVersionState
 });
-import * as Common43 from "../common/common.js";
+import * as Common42 from "../common/common.js";
 import * as i18n37 from "../i18n/i18n.js";
 var UIStrings17 = {
   /**
@@ -46588,7 +46641,7 @@ var ServiceWorkerManager = class extends SDKModel {
     if (!registration) {
       return;
     }
-    const origin = Common43.ParsedURL.ParsedURL.extractOrigin(registration.scopeURL);
+    const origin = Common42.ParsedURL.ParsedURL.extractOrigin(registration.scopeURL);
     await this.#agent.invoke_deliverPushMessage({ origin, registrationId, data });
   }
   async dispatchSyncEvent(registrationId, tag, lastChance) {
@@ -46596,7 +46649,7 @@ var ServiceWorkerManager = class extends SDKModel {
     if (!registration) {
       return;
     }
-    const origin = Common43.ParsedURL.ParsedURL.extractOrigin(registration.scopeURL);
+    const origin = Common42.ParsedURL.ParsedURL.extractOrigin(registration.scopeURL);
     await this.#agent.invoke_dispatchSyncEvent({ origin, registrationId, tag, lastChance });
   }
   async dispatchPeriodicSyncEvent(registrationId, tag) {
@@ -46604,7 +46657,7 @@ var ServiceWorkerManager = class extends SDKModel {
     if (!registration) {
       return;
     }
-    const origin = Common43.ParsedURL.ParsedURL.extractOrigin(registration.scopeURL);
+    const origin = Common42.ParsedURL.ParsedURL.extractOrigin(registration.scopeURL);
     await this.#agent.invoke_dispatchPeriodicSyncEvent({ origin, registrationId, tag });
   }
   async #unregister(scopeURL) {
@@ -46731,7 +46784,7 @@ var ServiceWorkerVersion = class _ServiceWorkerVersion {
   update(payload) {
     this.id = payload.versionId;
     this.scriptURL = payload.scriptURL;
-    const parsedURL = new Common43.ParsedURL.ParsedURL(payload.scriptURL);
+    const parsedURL = new Common42.ParsedURL.ParsedURL(payload.scriptURL);
     this.securityOrigin = parsedURL.securityOrigin();
     this.currentState = new ServiceWorkerVersionState(payload.runningStatus, payload.status, this.currentState, Date.now());
     this.scriptLastModified = payload.scriptLastModified;
@@ -46936,7 +46989,7 @@ var ServiceWorkerRegistration = class {
     this.#fingerprint = /* @__PURE__ */ Symbol("fingerprint");
     this.id = payload.registrationId;
     this.scopeURL = payload.scopeURL;
-    const parsedURL = new Common43.ParsedURL.ParsedURL(payload.scopeURL);
+    const parsedURL = new Common42.ParsedURL.ParsedURL(payload.scopeURL);
     this.securityOrigin = parsedURL.securityOrigin();
     this.isDeleted = payload.isDeleted;
   }
@@ -47037,7 +47090,7 @@ var ServiceWorkerContextNamer = class {
       context.setLabel("");
       return;
     }
-    const parsedUrl = Common43.ParsedURL.ParsedURL.fromString(context.origin);
+    const parsedUrl = Common42.ParsedURL.ParsedURL.fromString(context.origin);
     const label = parsedUrl ? parsedUrl.lastPathComponentWithFragment() : context.name;
     const localizedStatus = ServiceWorkerVersion.Status[version.status];
     context.setLabel(i18nString17(UIStrings17.sSS, { PH1: label, PH2: version.id, PH3: localizedStatus() }));

@@ -1,5 +1,6 @@
-import '../../ui/legacy/legacy.js';
 import '../../ui/components/tooltips/tooltips.js';
+import '../../ui/kit/kit.js';
+import '../../ui/legacy/legacy.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
 import * as Protocol from '../../generated/protocol.js';
@@ -35,8 +36,6 @@ export interface SelectorData {
     specificity?: Protocol.CSS.Specificity;
     tooltipId?: string;
 }
-export declare const renderSelectors: (selectors: SelectorData[]) => LitTemplate;
-export declare const renderSpecificityTooltips: (selectors: SelectorData[]) => LitTemplate;
 export interface AncestorQuery {
     type: 'query';
     data: ElementsComponents.CSSQuery.CSSQueryData;
@@ -68,6 +67,66 @@ export interface QueryContainerItem {
     data: ElementsComponents.QueryContainer.QueryContainerData;
     onQueriedSizeRequested: (updateDetails: (details: SDK.CSSContainerQuery.ContainerQueriedSizeDetails) => void) => void;
 }
+export type SectionClickTarget = {
+    type: 'header';
+} | {
+    type: 'after-property';
+    propertyIndex: number;
+} | {
+    type: 'before-properties';
+} | {
+    type: 'empty-space';
+};
+export interface ViewInput {
+    ariaLabel: string;
+    navigable: boolean;
+    editable: boolean;
+    inactive: boolean;
+    hovered: boolean;
+    collapsible: boolean;
+    collapsed: boolean;
+    visible: boolean;
+    blank: boolean;
+    onKeyDown: (key: string, shiftKey: boolean, onSection: boolean) => boolean;
+    onCopySelector: () => void;
+    onCopyRule: () => void;
+    onCopyAllDeclarations: () => void;
+    onMouseDown: () => void;
+    onSectionClick: (target: SectionClickTarget) => 'none' | 'consume' | 'consume-prevent-default';
+    onMouseMove: (hasCtrlOrMeta: boolean, pageX: number, pageY: number) => void;
+    onMouseLeave: () => void;
+    ruleOrigin: LitTemplate;
+    /** Changes when the ancestor rules are rebuilt, so that their widgets are recreated. */
+    ancestorRulesKey: number;
+    queryContainers: QueryContainerItem[];
+    ancestorRules: AncestorRule[];
+    indent: string;
+    nestingLevel: number;
+    hasHeaderText: boolean;
+    hasRule: boolean;
+    /** Whether the rule is a nested rule without a selector, whose header is shown in the ancestor rules. */
+    isImplicitNestedRule: boolean;
+    selectorClass: string;
+    /** Changes when the selector stops being edited, so that the edited element is recreated. */
+    selectorKey: number;
+    selectorText: string;
+    selectors: SelectorData[] | null;
+    propertiesId: string;
+    noAffect: boolean;
+    showAllText: string | null;
+    showNewRuleButton: boolean;
+    onToggleCollapsed: () => void;
+    onSelectorMouseEnter: () => void;
+    onSelectorMouseLeave: () => void;
+    onSelectorClick: (navigateSelectorIndex?: number) => boolean;
+    onShowAll: () => void;
+    onNewRule: () => void;
+}
+export interface ViewOutput {
+    createPropertiesTreeOutline?: () => UI.TreeOutline.TreeOutlineInShadow;
+}
+export declare const DEFAULT_VIEW: (input: ViewInput, output: ViewOutput, target: HTMLElement) => void;
+export type View = typeof DEFAULT_VIEW;
 export interface FunctionConditionViewInput {
     condition: AncestorQuery | null;
     indent: string;
@@ -93,14 +152,9 @@ export declare class StylePropertiesSection {
     private forceShowAll;
     private readonly originalPropertiesCount;
     element: HTMLDivElement;
-    private readonly titleElement;
     propertiesTreeOutline: UI.TreeOutline.TreeOutlineInShadow;
-    private showAllButton;
-    protected selectorElement: HTMLSpanElement;
-    private readonly newStyleRuleToolbar;
     private selectedSinceMouseDown;
     navigable: boolean | null | undefined;
-    protected readonly selectorRefElement: HTMLElement;
     private hoverableSelectorsMode;
     protected customPopulateCallback: () => void;
     nestingLevel: number;
@@ -108,7 +162,14 @@ export declare class StylePropertiesSection {
     private sectionIdx;
     readonly sectionTooltipIdFactory: Tooltips.Tooltip.IdFactory;
     private ghostStyleTreeElements;
-    constructor(stylesContainer: StylesContainer, matchedStyles: SDK.CSSMatchedStyles.CSSMatchedStyles, style: SDK.CSSStyleDeclaration.CSSStyleDeclaration, sectionIdx: number, computedStyles: Map<string, string> | null, parentsComputedStyles: Map<string, string> | null, computedStyleExtraFields: Protocol.CSS.ComputedStyleExtraFields | null, customHeaderText?: string);
+    constructor(stylesContainer: StylesContainer, matchedStyles: SDK.CSSMatchedStyles.CSSMatchedStyles, style: SDK.CSSStyleDeclaration.CSSStyleDeclaration, sectionIdx: number, computedStyles: Map<string, string> | null, parentsComputedStyles: Map<string, string> | null, computedStyleExtraFields: Protocol.CSS.ComputedStyleExtraFields | null, customHeaderText?: string, view?: View);
+    protected get selectorElement(): HTMLElement;
+    get showAllButton(): HTMLElement | undefined;
+    protected selectorClassName(): string;
+    protected isBlankSection(): boolean;
+    setVisible(visible: boolean): void;
+    protected setRuleOrigin(ruleOrigin: LitTemplate): void;
+    protected setNoAffect(noAffect: boolean): void;
     setComputedStyles(computedStyles: Map<string, string> | null): void;
     setParentsComputedStyles(parentsComputedStyles: Map<string, string> | null): void;
     setComputedStyleExtraFields(computedStyleExtraFields: Protocol.CSS.ComputedStyleExtraFields | null): void;
@@ -128,6 +189,10 @@ export declare class StylePropertiesSection {
     private static getCSSSelectorLocation;
     private getFocused;
     private focusNext;
+    /**
+     * Moves focus between focusable elements inside this rule and returns true
+     * when the key event was handled and should be consumed.
+     */
     private ruleNavigation;
     private onKeyDown;
     private setSectionHovered;
@@ -154,7 +219,6 @@ export declare class StylePropertiesSection {
     set activeAiSuggestion(activeAiSuggestion: ActiveAiSuggestion | undefined);
     get activeAiSuggestion(): ActiveAiSuggestion | undefined;
     commitActiveAiSuggestion(): Promise<void>;
-    private onNewRuleClick;
     styleSheetEdited(edit: SDK.CSSModel.Edit): void;
     protected createAncestorRules(rule: SDK.CSSRule.CSSStyleRule): void;
     protected createAtRuleAncestor(rule: SDK.CSSRule.CSSAtRule): void;
@@ -196,7 +260,7 @@ export declare class StylePropertiesSection {
     markSelectorHighlights(): void;
     addNewBlankProperty(index?: number | undefined): StylePropertyTreeElement;
     private handleEmptySpaceMouseDown;
-    private handleEmptySpaceClick;
+    private handleSectionClick;
     private handleQueryRuleClick;
     private editingMediaFinished;
     private editingMediaCancelled;
@@ -212,7 +276,6 @@ export declare class StylePropertiesSection {
     setQueryText(query: SDK.CSSQuery.CSSQuery, newContent: string): Promise<boolean>;
     private editingMediaTextCommittedForTest;
     private handleSelectorClick;
-    private handleContextMenuEvent;
     formatLeadingProperties(): {
         allDeclarationText: string;
         ruleText: string;
@@ -245,18 +308,21 @@ export declare class BlankStylePropertiesSection extends StylePropertiesSection 
     private actualRuleLocation;
     private rulePrefix;
     get isBlank(): boolean;
+    protected isBlankSection(): boolean;
     editingSelectorCommitted(element: Element, newContent: string, oldContent: string, context: Context | undefined, moveDirection: string): void;
     editingSelectorCancelled(): void;
     private makeNormal;
 }
 export declare class RegisteredPropertiesSection extends StylePropertiesSection {
     constructor(stylesContainer: StylesContainer, matchedStyles: SDK.CSSMatchedStyles.CSSMatchedStyles, style: SDK.CSSStyleDeclaration.CSSStyleDeclaration, sectionIdx: number, propertyName: string, expandedByDefault: boolean);
+    protected selectorClassName(): string;
     setHeaderText(rule: SDK.CSSRule.CSSRule, newContent: string): Promise<void>;
     createRuleOriginNode(matchedStyles: SDK.CSSMatchedStyles.CSSMatchedStyles, linkifier: Components.Linkifier.Linkifier, rule: SDK.CSSRule.CSSRule | null): LitTemplate;
 }
 export declare class FunctionRuleSection extends StylePropertiesSection {
     #private;
     constructor(stylesContainer: StylesContainer, matchedStyles: SDK.CSSMatchedStyles.CSSMatchedStyles, style: SDK.CSSStyleDeclaration.CSSStyleDeclaration, children: SDK.CSSRule.CSSNestedStyle[], sectionIdx: number, functionName: string, expandedByDefault: boolean, conditionView?: FunctionConditionView);
+    protected selectorClassName(): string;
     isHeaderEditable(): boolean;
     moveEditorFromSelector(moveDirection: string): void;
     createConditionQuery(condition: SDK.CSSRule.CSSNestedStyleCondition): AncestorQuery | undefined;
@@ -264,20 +330,22 @@ export declare class FunctionRuleSection extends StylePropertiesSection {
 }
 export declare class AtRuleSection extends StylePropertiesSection {
     constructor(stylesContainer: StylesContainer, matchedStyles: SDK.CSSMatchedStyles.CSSMatchedStyles, style: SDK.CSSStyleDeclaration.CSSStyleDeclaration, sectionIdx: number, expandedByDefault: boolean);
+    protected selectorClassName(): string;
     isHeaderEditable(): boolean;
 }
 export declare class PositionTryRuleSection extends StylePropertiesSection {
     constructor(stylesContainer: StylesContainer, matchedStyles: SDK.CSSMatchedStyles.CSSMatchedStyles, style: SDK.CSSStyleDeclaration.CSSStyleDeclaration, sectionIdx: number, active: boolean);
+    protected selectorClassName(): string;
     isHeaderEditable(): boolean;
 }
 export declare class KeyframePropertiesSection extends StylePropertiesSection {
     constructor(stylesContainer: StylesContainer, matchedStyles: SDK.CSSMatchedStyles.CSSMatchedStyles, style: SDK.CSSStyleDeclaration.CSSStyleDeclaration, sectionIdx: number);
+    protected selectorClassName(): string;
     headerText(): string;
     setHeaderText(rule: SDK.CSSRule.CSSRule, newContent: string): Promise<void>;
     isPropertyInherited(_propertyName: string): boolean;
     isPropertyOverloaded(_property: SDK.CSSProperty.CSSProperty): boolean;
     markSelectorHighlights(): void;
-    markSelectorMatches(): void;
     highlight(): void;
 }
 export declare class HighlightPseudoStylePropertiesSection extends StylePropertiesSection {

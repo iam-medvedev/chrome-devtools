@@ -2,12 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, beforeEach, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
 import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { dispatchClickEvent, doubleRaf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment, } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as Network from './network.js';
 const { urlString } = Platform.DevToolsPath;
 function createNetworkRequest(type) {
@@ -41,7 +42,9 @@ function createNetworkRequest(type) {
     networkRequest.setIssueTime(Date.now(), Date.now());
     return networkRequest;
 }
-describeWithEnvironment('ResourceDirectSocketChunkView', () => {
+describe('ResourceDirectSocketChunkView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let chunkView;
     beforeEach(() => {
         Common.Settings.Settings.instance().clearAll();

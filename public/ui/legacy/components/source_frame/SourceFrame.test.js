@@ -11,8 +11,11 @@ import * as Root from '../../../../core/root/root.js';
 import * as SDK from '../../../../core/sdk/sdk.js';
 import * as TextUtils from '../../../../core/text_utils/text_utils.js';
 import { dispatchInputEvent, dispatchPasteEvent, renderElementIntoDOM, } from '../../../../testing/DOMHelpers.js';
-import { describeWithEnvironment, expectConsoleLogs, updateHostConfig } from '../../../../testing/EnvironmentHelpers.js';
+import { expectConsoleLogs, updateHostConfig } from '../../../../testing/EnvironmentHelpers.js';
 import { expectCall, spyCall } from '../../../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
+import { setupRuntimeHooks } from '../../../../testing/RuntimeHelpers.js';
 import { createViewFunctionStub } from '../../../../testing/ViewFunctionHelpers.js';
 import * as Buttons from '../../../components/buttons/buttons.js';
 import * as TextEditor from '../../../components/text_editor/text_editor.js';
@@ -20,7 +23,10 @@ import { render } from '../../../lit/lit.js';
 import * as UI from '../../legacy.js';
 import * as SourceFrame from './source_frame.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('SourceFrame', () => {
+describe('SourceFrame', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     expectConsoleLogs({ warn: ['Measure loop restarted more than 5 times'] });
     let setting;
     beforeEach(() => {

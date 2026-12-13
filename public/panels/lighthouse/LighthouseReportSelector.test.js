@@ -27,6 +27,9 @@ describe('LighthouseReportSelector', () => {
         const item = new lighthouse.LighthouseReportSelector.Item(report, renderReport, showLanding);
         return { item, report, renderReport, showLanding };
     }
+    function createSelector(renderNewLighthouseView = sinon.stub()) {
+        return new lighthouse.LighthouseReportSelector.ReportSelector(renderNewLighthouseView);
+    }
     describe('Item', () => {
         it('uses the time and the domain of the report as its label', () => {
             const { item } = createItem('https://example.com/page');
@@ -37,69 +40,69 @@ describe('LighthouseReportSelector', () => {
         });
     });
     describe('ReportSelector', () => {
-        function createSelector(renderNewLighthouseView = sinon.stub()) {
-            let lastInput;
-            const view = {
-                get input() {
-                    return lastInput;
-                },
-            };
-            const selector = new lighthouse.LighthouseReportSelector.ReportSelector(renderNewLighthouseView, input => {
-                lastInput = input;
-            });
-            return { selector, view, renderNewLighthouseView };
-        }
-        it('prepends items in newest-first order and selects the prepended item', () => {
-            const { selector, view } = createSelector();
-            const first = createItem('https://first.example/');
-            const second = createItem('https://second.example/');
+        it('has no items and selects the new report initially', () => {
+            const selector = createSelector();
+            assert.isFalse(selector.hasItems());
+            assert.deepEqual(selector.items(), []);
+            assert.isNull(selector.selectedItem());
+        });
+        it('selects and shows a prepended report, and keeps the newest report first', () => {
+            const selector = createSelector();
+            const first = createItem();
+            const second = createItem();
             selector.prepend(first.item);
             selector.prepend(second.item);
             assert.isTrue(selector.hasItems());
-            assert.deepEqual(view.input.items.map(i => i.id), [second.item.id, first.item.id]);
-            assert.strictEqual(view.input.selectedId, second.item.id);
+            assert.deepEqual(selector.items(), [second.item, first.item]);
+            assert.strictEqual(selector.selectedItem(), second.item);
             sinon.assert.calledOnce(first.renderReport);
             sinon.assert.calledOnce(second.renderReport);
         });
-        it('invokes item.select or renderNewLighthouseView via onSelect', () => {
-            const { selector, view, renderNewLighthouseView } = createSelector();
+        it('shows the start view when selecting the new report', () => {
+            const renderNewLighthouseView = sinon.stub();
+            const selector = createSelector(renderNewLighthouseView);
+            selector.prepend(createItem().item);
+            selector.select(null);
+            assert.isNull(selector.selectedItem());
+            sinon.assert.calledOnce(renderNewLighthouseView);
+        });
+        it('shows the report with the selected id', () => {
+            const selector = createSelector();
             const { item, renderReport } = createItem();
             selector.prepend(item);
+            selector.selectNewReport();
             renderReport.resetHistory();
-            view.input.onSelect(null);
-            assert.isNull(view.input.selectedId);
-            sinon.assert.calledOnce(renderNewLighthouseView);
-            view.input.onSelect(item.id);
-            assert.strictEqual(view.input.selectedId, item.id);
+            selector.select(item.id);
+            assert.strictEqual(selector.selectedItem(), item);
             sinon.assert.calledOnce(renderReport);
         });
-        it('selects new report without invoking renderNewLighthouseView', () => {
-            const { selector, view, renderNewLighthouseView } = createSelector();
+        it('selects the new report without showing the start view', () => {
+            const renderNewLighthouseView = sinon.stub();
+            const selector = createSelector(renderNewLighthouseView);
             selector.prepend(createItem().item);
             selector.selectNewReport();
-            assert.isNull(view.input.selectedId);
+            assert.isNull(selector.selectedItem());
             sinon.assert.notCalled(renderNewLighthouseView);
         });
-        it('selects a matching report via selectReport', () => {
-            const { selector, view } = createSelector();
+        it('selects and shows the item of a given report', () => {
+            const selector = createSelector();
             const first = createItem();
             selector.prepend(first.item);
             selector.prepend(createItem().item);
             first.renderReport.resetHistory();
             selector.selectReport(first.report);
-            assert.strictEqual(view.input.selectedId, first.item.id);
+            assert.strictEqual(selector.selectedItem(), first.item);
             sinon.assert.calledOnce(first.renderReport);
         });
-        it('clears all items without invoking per-item landing callbacks in a loop on clearAll', () => {
-            const { selector, view } = createSelector();
+        it('deletes all items when cleared without invoking per-item landing callbacks in a loop', () => {
+            const selector = createSelector();
             const first = createItem();
             const second = createItem();
             selector.prepend(first.item);
             selector.prepend(second.item);
             selector.clearAll();
             assert.isFalse(selector.hasItems());
-            assert.isEmpty(view.input.items);
-            assert.isNull(view.input.selectedId);
+            assert.isNull(selector.selectedItem());
             sinon.assert.notCalled(first.showLanding);
             sinon.assert.notCalled(second.showLanding);
         });

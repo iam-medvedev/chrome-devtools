@@ -5,7 +5,7 @@ import { assert } from 'chai';
 import { after, afterEach, before, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { SnapshotTester } from '../../testing/SnapshotTester.js';
 import { TraceLoader } from '../../testing/TraceLoader.js';
@@ -170,7 +170,9 @@ describe('RehydratingSession', () => {
         assert.strictEqual(scriptSourceTextMessage.result.scriptSource, mockScript1.sourceText);
     });
 });
-describeWithEnvironment('RehydratingConnection emittance', function () {
+describe('RehydratingConnection emittance', function () {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const snapshotTester = new SnapshotTester(this, import.meta);
     before(async () => {
         // Create fake popup opener as rehydrating connection needs it.
@@ -418,7 +420,9 @@ describe('RehydratingConnection postMessage loading', () => {
 // `trace_app` reads the `?traceURL` query parameter and fetches it. Because the response is replayed
 // into the trusted front-end as synthetic CDP events, only trusted origins may be fetched, and fetch
 // failures must be handled rather than left as unhandled rejections.
-describeWithEnvironment('RehydratingConnection ?traceURL loading', () => {
+describe('RehydratingConnection ?traceURL loading', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     // A remote host that is neither same-origin, devtools:, nor loopback.
     const DISALLOWED_URL = 'https://evil.example.com/trace.json';
     // A fully controlled string that would otherwise end up as a synthetic target's url/title.

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, beforeEach, describe, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
@@ -10,19 +10,21 @@ import * as Platform from '../../core/platform/platform.js';
 import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
-import { createWorkspaceProject, setUpEnvironment } from '../../testing/OverridesHelpers.js';
+import { createWorkspaceProject } from '../../testing/OverridesHelpers.js';
 import { getMainFrame } from '../../testing/ResourceTreeHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
-import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
 import { createTarget } from '../../testing/TargetHelpers.js';
+import { beforeEachWithTeardown } from '../../testing/TestTeardown.js';
+import { TestUniverse } from '../../testing/TestUniverse.js';
 import { createFileSystemUISourceCode } from '../../testing/UISourceCodeHelpers.js';
 import * as Bindings from '../bindings/bindings.js';
 import * as Formatter from '../formatter/formatter.js';
 import * as Persistence from '../persistence/persistence.js';
 import * as Workspace from '../workspace/workspace.js';
+let universe;
 const { urlString } = Platform.DevToolsPath;
 const setUpEnvironmentWithUISourceCode = (url, resourceType, project) => {
-    const { workspace, networkPersistenceManager } = setUpEnvironment();
+    const { workspace, networkPersistenceManager } = universe;
     if (!project) {
         project = {
             id: () => url,
@@ -39,31 +41,26 @@ const setUpEnvironmentWithUISourceCode = (url, resourceType, project) => {
 };
 function setupEnvironmentHooks() {
     setupLocaleHooks();
-    setupSettingsHooks();
     setupRuntimeHooks();
-    beforeEach(() => {
-        // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-        Common.Settings.Settings.instance()
+    beforeEachWithTeardown(() => {
+        universe = new TestUniverse();
+        Root.DevToolsContext.setGlobalInstance(universe.globalContextForTest);
+        universe.settings
             .resolve(Persistence.NetworkPersistenceManager.persistenceNetworkOverridesEnabledSettingDescriptor)
             .set(true);
-    });
-    afterEach(() => {
-        // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-        for (const target of SDK.TargetManager.TargetManager.instance().targets()) {
-            target.dispose('afterEach');
+    }, () => {
+        try {
+            universe.dispose();
         }
-        SDK.TargetManager.TargetManager.removeInstance();
-        Workspace.Workspace.WorkspaceImpl.removeInstance();
-        Persistence.IsolatedFileSystemManager.IsolatedFileSystemManager.removeInstance();
-        Persistence.NetworkPersistenceManager.NetworkPersistenceManager.removeInstance();
-        Root.DevToolsContext.setGlobalInstance(null);
-        Formatter.FormatterWorkerPool.FormatterWorkerPool.removeInstance();
+        finally {
+            Root.DevToolsContext.setGlobalInstance(null);
+            Formatter.FormatterWorkerPool.FormatterWorkerPool.removeInstance();
+        }
     });
 }
 describe('NetworkPersistenceManager', () => {
     setupEnvironmentHooks();
     beforeEach(async () => {
-        SDK.NetworkManager.MultitargetNetworkManager.dispose();
         const target = createTarget();
         sinon.stub(target.fetchAgent(), 'invoke_enable');
     });
@@ -137,7 +134,7 @@ describe('NetworkPersistenceManager', () => {
     });
     it('does not allow overrides for cross-origin resources fetched via a service worker', async () => {
         const url = urlString `https://victim.example/static/main.js`;
-        const { workspace, networkPersistenceManager } = setUpEnvironment();
+        const { workspace, networkPersistenceManager } = universe;
         await createWorkspaceProject(urlString `file:///path/to/overrides`, []);
         const targetManager = Root.DevToolsContext.globalInstance().get(SDK.TargetManager.TargetManager);
         const target = targetManager.primaryPageTarget();
@@ -160,7 +157,7 @@ describe('NetworkPersistenceManager', () => {
     });
     it('allows overrides for same-origin resources fetched via a service worker', async () => {
         const url = urlString `https://app.example/static/main.js`;
-        const { workspace, networkPersistenceManager } = setUpEnvironment();
+        const { workspace, networkPersistenceManager } = universe;
         await createWorkspaceProject(urlString `file:///path/to/overrides`, []);
         const targetManager = Root.DevToolsContext.globalInstance().get(SDK.TargetManager.TargetManager);
         const target = targetManager.primaryPageTarget();
@@ -217,7 +214,7 @@ describe('NetworkPersistenceManager', () => {
     }
     it('does not allow overrides when a cross-origin service worker request is followed by a non-service-worker request', async () => {
         const url = urlString `https://victim.example/static/main.js`;
-        const { workspace, networkPersistenceManager } = setUpEnvironment();
+        const { workspace, networkPersistenceManager } = universe;
         await createWorkspaceProject(urlString `file:///path/to/overrides`, []);
         const targetManager = Root.DevToolsContext.globalInstance().get(SDK.TargetManager.TargetManager);
         const target = targetManager.primaryPageTarget();
@@ -302,7 +299,7 @@ describe('NetworkPersistenceManager', () => {
         const networkPersistenceManager = await createWorkspaceProject(urlString `file:///path/to/overrides`, [
             { name: 'script.js', path: 'victim.com/', content: 'console.log("original");' },
         ]);
-        const { workspace } = setUpEnvironment();
+        const { workspace } = universe;
         const networkProject = {
             id: () => 'networkProject',
             type: () => Workspace.Workspace.projectTypes.Network,
@@ -318,7 +315,6 @@ describe('NetworkPersistenceManager', () => {
 describe('NetworkPersistenceManager', () => {
     setupEnvironmentHooks();
     it('does not create interception patterns for forbidden URLs', async () => {
-        SDK.NetworkManager.MultitargetNetworkManager.dispose();
         const target = createTarget();
         const networkPersistenceManager = await createWorkspaceProject(urlString `file:///path/to/overrides`, [
             { name: 'helloWorld.html', path: 'www.example.com/', content: 'Hello World!' },
@@ -352,7 +348,6 @@ describe('NetworkPersistenceManager', () => {
         assert.strictEqual(manager.rawPathFromUrl(urlString `https://example.com/folder/%2Fclient.js`), 'example.com/folder/%252Fclient.js');
     });
     it('preserves repeated slashes in interception patterns', async () => {
-        SDK.NetworkManager.MultitargetNetworkManager.dispose();
         const target = createTarget();
         const manager = await createWorkspaceProject(urlString `file:///path/to/overrides`, [
             { name: 'client.js', path: 'www.example.com//', content: 'override' },
@@ -437,7 +432,6 @@ describe('NetworkPersistenceManager', () => {
     setupEnvironmentHooks();
     let networkPersistenceManager;
     beforeEach(async () => {
-        SDK.NetworkManager.MultitargetNetworkManager.dispose();
         const target = createTarget();
         networkPersistenceManager = await createWorkspaceProject(urlString `file:///path/to/overrides`, [
             {
@@ -1031,11 +1025,8 @@ describe('NetworkPersistenceManager', () => {
 });
 describe('NetworkPersistenceManager', () => {
     setupEnvironmentHooks();
-    beforeEach(() => {
-        SDK.NetworkManager.MultitargetNetworkManager.dispose();
-    });
     it('updates active state when target detach and attach', async () => {
-        const { networkPersistenceManager } = setUpEnvironment();
+        const { networkPersistenceManager } = universe;
         const { project } = createFileSystemUISourceCode({ url: urlString `file:///tmp`, mimeType: 'text/plain' });
         await networkPersistenceManager.setProject(project);
         // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
@@ -1073,7 +1064,7 @@ describe('NetworkPersistenceManager', () => {
         assert.deepEqual(Persistence.NetworkPersistenceManager.extractDirectoryIndex('a/*'), { head: 'a/*' });
     });
     it('merges headers which do not overlap', () => {
-        const { networkPersistenceManager } = setUpEnvironment();
+        const { networkPersistenceManager } = universe;
         const baseHeaders = [{
                 name: 'age',
                 value: '0',
@@ -1089,7 +1080,7 @@ describe('NetworkPersistenceManager', () => {
         assert.deepEqual(networkPersistenceManager.mergeHeaders(baseHeaders, overrideHeaders), merged);
     });
     it('merges headers which overlap', () => {
-        const { networkPersistenceManager } = setUpEnvironment();
+        const { networkPersistenceManager } = universe;
         const baseHeaders = [{
                 name: 'age',
                 value: '0',
@@ -1105,7 +1096,7 @@ describe('NetworkPersistenceManager', () => {
         assert.deepEqual(networkPersistenceManager.mergeHeaders(baseHeaders, overrideHeaders), merged);
     });
     it('generates header patterns', async () => {
-        const { networkPersistenceManager } = setUpEnvironment();
+        const { networkPersistenceManager } = universe;
         const headers = `[
       {
         "applyTo": "*",
@@ -1186,7 +1177,7 @@ describe('NetworkPersistenceManager', () => {
         assert.deepEqual(actualMapping, expectedMapping);
     });
     it('generates header patterns for global header overrides', async () => {
-        const { networkPersistenceManager } = setUpEnvironment();
+        const { networkPersistenceManager } = universe;
         const headers = `[
       {
         "applyTo": "*",
@@ -1206,7 +1197,7 @@ describe('NetworkPersistenceManager', () => {
         assert.deepEqual(Array.from(headerPatterns), ['http?://*', 'file:///*']);
     });
     it('generates header patterns for long URLs', async () => {
-        const { networkPersistenceManager } = setUpEnvironment();
+        const { networkPersistenceManager } = universe;
         const headers = `[
       {
         "applyTo": "index.html-5b9f4873.html",
@@ -1235,7 +1226,7 @@ describe('NetworkPersistenceManager', () => {
         assert.deepEqual(actualMapping, expectedMapping);
     });
     it('updates interception patterns upon edit of .headers file', async () => {
-        const { networkPersistenceManager } = setUpEnvironment();
+        const { networkPersistenceManager } = universe;
         const headers = `[
       {
         "applyTo": "index.html",

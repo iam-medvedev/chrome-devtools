@@ -2,12 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import * as Platform from '../../../../core/platform/platform.js';
 import * as SDK from '../../../../core/sdk/sdk.js';
 import { assertGridContents, getCellByIndexes, } from '../../../../testing/DataGridHelpers.js';
 import { raf, renderElementIntoDOM, } from '../../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
 import * as PreloadingComponents from './components.js';
 const { urlString } = Platform.DevToolsPath;
 const zip2 = (xs, ys) => {
@@ -38,7 +39,9 @@ function assertDiff(gridComponent, cellIndex, spansExpected) {
 }
 const FG_GREEN = 'color:var(--sys-color-green);text-decoration:line-through';
 const FG_RED = 'color:var(--sys-color-error);';
-describeWithEnvironment('MismatchedPreloadingGrid', () => {
+describe('MismatchedPreloadingGrid', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renderes no diff in URL', async function () {
         const data = {
             pageURL: urlString `https://example.com/prefetched.html`,

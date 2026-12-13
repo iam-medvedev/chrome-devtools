@@ -6,7 +6,7 @@ import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as IssuesManager from '../../models/issues_manager/issues_manager.js';
 import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as Issues from './issues.js';
 const { AffectedDescendantsWithinSelectElementView, DEFAULT_VIEW } = Issues.AffectedDescendantsWithinSelectElementView;
@@ -56,8 +56,9 @@ describe('AffectedDescendantsWithinSelectElementView', () => {
             assert.strictEqual(rows[0].cells[0].textContent, 'replaced');
         });
     });
-    describeWithEnvironment('presenter', () => {
+    describe('presenter', () => {
         setupLocaleHooks();
+        setupGlobalTestUniverseHooks();
         function createPresenter(issueDetailsList) {
             const aggregationKey = 'key';
             const aggregatedIssue = new IssuesManager.IssueAggregator.AggregatedIssue("ElementAccessibilityIssue" /* Protocol.Audits.InspectorIssueCode.ElementAccessibilityIssue */, aggregationKey);

@@ -9,7 +9,6 @@ var PanelIntroductionSteps_exports = {};
 __export(PanelIntroductionSteps_exports, {
   PanelIntroductionSteps: () => PanelIntroductionSteps
 });
-import * as ComponentHelpers from "../helpers/helpers.js";
 import { html, render } from "../../lit/lit.js";
 
 // gen/front_end/ui/components/panel_introduction_steps/panelIntroductionSteps.css.js
@@ -78,12 +77,9 @@ h1 {
 var PanelIntroductionSteps = class extends HTMLElement {
   #shadow = this.attachShadow({ mode: "open" });
   connectedCallback() {
-    void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+    this.#render();
   }
   #render() {
-    if (!ComponentHelpers.ScheduledRender.isScheduledRender(this)) {
-      throw new Error("FeedbackButton render was not scheduled");
-    }
     render(html`
       <style>${panelIntroductionSteps_css_default}</style>
       <h1><slot name="title">slot: title</slot></h1>

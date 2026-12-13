@@ -20,6 +20,7 @@ import { createTarget, deinitializeGlobalVars, initializeGlobalVars, registerNoo
 import { stubFileManager } from '../../testing/FileManagerHelpers.js';
 import { makeCompleteEvent } from '../../testing/TraceHelpers.js';
 import { TraceLoader } from '../../testing/TraceLoader.js';
+import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as SettingsUI from '../../ui/settings/settings.js';
@@ -55,6 +56,9 @@ describe('TimelinePanel', function () {
             SettingsUI.TimelineSettings.timelineCaptureLayersAndPicturesSettingDescriptor,
             SettingsUI.TimelineSettings.timelineDisableJsSamplingSettingDescriptor,
             SettingsUI.TimelineSettings.timelineScreenshotCaptureModeSettingDescriptor,
+            SettingsUI.TimelineSettings.timelineShowScreenshotsSettingDescriptor,
+            SettingsUI.TimelineSettings.timelineShowMemorySettingDescriptor,
+            SettingsUI.TimelineSettings.timelineDimThirdPartiesSettingDescriptor,
             SettingsUI.TimelineSettings.timelineShowExtensionDataSettingDescriptor,
         ]) {
             SettingsUI.SettingUIRegistration.register(descriptor, {});
@@ -188,10 +192,31 @@ describe('TimelinePanel', function () {
         const context = UI.Context.Context.instance();
         const mockParsedTrace = { insights: new Map() };
         context.setFlavor(AIAssistance.AIContext.AgentFocus, AIAssistance.AIContext.AgentFocus.fromParsedTrace(mockParsedTrace));
-        const clearButton = timeline.element.querySelector('[aria-label="Clear"]');
+        const clearButton = timeline.element.querySelector('[title="Clear"]');
         assert.isOk(clearButton);
         dispatchClickEvent(clearButton);
         assert.isNull(context.flavor(AIAssistance.AIContext.AgentFocus));
+    });
+    it('resets the active SyntheticEventsManager when the user presses "Clear"', () => {
+        Trace.Helpers.SyntheticEvents.SyntheticEventsManager.createAndActivate([]);
+        assert.isOk(Trace.Helpers.SyntheticEvents.SyntheticEventsManager.getActiveManager());
+        const clearButton = timeline.element.querySelector('[title="Clear"]');
+        assert.isOk(clearButton);
+        dispatchClickEvent(clearButton);
+        assert.throws(() => Trace.Helpers.SyntheticEvents.SyntheticEventsManager.getActiveManager());
+    });
+    it('clears the active selection without an ARIA alert when the user presses "Clear"', () => {
+        const ariaAlertStub = sinon.stub(UI.ARIAUtils.LiveAnnouncer, 'alert');
+        timeline.select(Timeline.TimelineSelection.selectionFromEvent(makeCompleteEvent('RunTask', 100, 50)));
+        ariaAlertStub.resetHistory();
+        const clearButton = timeline.element.querySelector('[title="Clear"]');
+        assert.isOk(clearButton);
+        dispatchClickEvent(clearButton);
+        sinon.assert.notCalled(ariaAlertStub);
+        // Calling select(null) afterwards must not fire a "selection cleared" alert,
+        // confirming that selection was already cleared without going through select().
+        timeline.select(null);
+        sinon.assert.notCalled(ariaAlertStub);
     });
     it('includes the trace metadata when saving to a file', async function () {
         const events = await TraceLoader.rawEvents(this, 'web-dev-with-commit.json.gz');
@@ -896,9 +921,422 @@ describe('TimelinePanel', function () {
             radios[1].dispatchEvent(new Event('change'));
             sinon.assert.calledOnceWithExactly(onNavRadioChange, 'classic');
         });
+        it('renders clear, load, and export controls in DEFAULT_MAIN_TOOLBAR_VIEW', () => {
+            const host = new UI.Widget.Widget();
+            host.markAsRoot();
+            renderElementIntoDOM(host, { allowMultipleChildren: true });
+            const s = Common.Settings.Settings.instance().createSetting('timeline-show-screenshots', false);
+            const onClearClick = sinon.spy();
+            const onToggleSidebar = sinon.spy();
+            const onHistoryClick = sinon.spy();
+            const noop = () => { };
+            Timeline.TimelinePanel.DEFAULT_MAIN_TOOLBAR_VIEW({
+                isNode: false,
+                canRecord: true,
+                isIdle: true,
+                isLoading: false,
+                isViewingTrace: true,
+                showSidebarToggleButton: true,
+                sidebarShown: false,
+                onToggleSidebar,
+                historyButton: {
+                    title: 'Live metrics',
+                    ariaLabel: 'Show recent timeline sessions',
+                    tooltip: 'Show recent timeline sessions',
+                    enabled: true,
+                },
+                onHistoryClick,
+                isolateSelector: null,
+                uiControlsEnabled: true,
+                showScreenshotsSetting: s,
+                showScreenshotsTitle: 'Screenshots',
+                showMemorySetting: s,
+                showMemoryTitle: 'Memory',
+                dimThirdPartiesSetting: s,
+                dimThirdPartiesTitle: '3rd parties',
+                thirdPartyCheckboxDisabled: false,
+                thirdPartyCheckboxIndeterminate: false,
+                annotationsExist: true,
+                onClearClick,
+                onLoadClick: noop,
+                onSaveToFile: async () => { },
+                onHomeClick: noop,
+            }, undefined, host.contentElement);
+            host.contentElement.querySelector('[title="Clear"]')?.click();
+            sinon.assert.calledOnce(onClearClick);
+            const exportOptions = [...host.contentElement.querySelectorAll('devtools-widget')]
+                .map(el => UI.Widget.Widget.get(el))
+                .find(w => w instanceof TimelineComponents.ExportTraceOptions.ExportTraceOptions);
+            assert.exists(exportOptions);
+            assert.isTrue(exportOptions.annotationsExist);
+            assert.isTrue(exportOptions.buttonEnabled);
+            const sidebarToggle = host.contentElement.querySelector('[accessiblelabel="Show sidebar"]');
+            assert.exists(sidebarToggle);
+            sidebarToggle.click();
+            sinon.assert.calledOnce(onToggleSidebar);
+            const historyButton = host.contentElement.querySelector('.history-dropdown-button');
+            assert.exists(historyButton);
+            assert.strictEqual(historyButton.innerText, 'Live metrics');
+            historyButton.click();
+            sinon.assert.calledOnce(onHistoryClick);
+            assert.isNull(host.contentElement.querySelector('select'));
+            host.detach();
+        });
+        it('renders the isolate selector for Node.js in DEFAULT_MAIN_TOOLBAR_VIEW', () => {
+            const target = document.createElement('div');
+            renderElementIntoDOM(target, { allowMultipleChildren: true });
+            const s = Common.Settings.Settings.instance().createSetting('timeline-show-screenshots', false);
+            const onSelect = sinon.spy();
+            const noop = () => { };
+            Timeline.TimelinePanel.DEFAULT_MAIN_TOOLBAR_VIEW({
+                isNode: true,
+                canRecord: false,
+                isIdle: true,
+                isLoading: false,
+                isViewingTrace: false,
+                showSidebarToggleButton: false,
+                sidebarShown: false,
+                onToggleSidebar: noop,
+                historyButton: { title: 'Node', ariaLabel: 'Node', tooltip: 'Node', enabled: false },
+                onHistoryClick: noop,
+                isolateSelector: {
+                    title: 'Select JavaScript VM instance',
+                    options: [{ id: 'isolate-1', title: 'a.com' }, { id: 'isolate-2', title: 'b.com' }],
+                    selectedId: 'isolate-2',
+                    onSelect,
+                },
+                uiControlsEnabled: true,
+                showScreenshotsSetting: s,
+                showScreenshotsTitle: 'Screenshots',
+                showMemorySetting: s,
+                showMemoryTitle: 'Memory',
+                dimThirdPartiesSetting: null,
+                thirdPartyCheckboxDisabled: false,
+                thirdPartyCheckboxIndeterminate: false,
+                annotationsExist: false,
+                onClearClick: noop,
+                onLoadClick: noop,
+                onSaveToFile: async () => { },
+                onHomeClick: noop,
+            }, undefined, target);
+            assert.isNull(target.querySelector('[accessiblelabel="Show sidebar"]'));
+            const select = target.querySelector('select');
+            assert.exists(select);
+            assert.strictEqual(select.value, 'isolate-2');
+            assert.deepEqual([...select.options].map(option => option.text), ['Select JavaScript VM instance', 'a.com', 'b.com']);
+            select.value = 'isolate-1';
+            select.dispatchEvent(new Event('change'));
+            sinon.assert.calledOnceWithExactly(onSelect, 'isolate-1');
+        });
+        function renderMainToolbar(overrides = {}, target = document.createElement('div')) {
+            const s = Common.Settings.Settings.instance().createSetting('main-toolbar-view-test', false);
+            const noop = () => { };
+            Timeline.TimelinePanel.DEFAULT_MAIN_TOOLBAR_VIEW({
+                isNode: false,
+                canRecord: true,
+                isIdle: true,
+                isLoading: false,
+                isViewingTrace: false,
+                showSidebarToggleButton: false,
+                sidebarShown: false,
+                onToggleSidebar: noop,
+                historyButton: { title: 'Trace', ariaLabel: 'Trace', tooltip: 'Trace', enabled: false },
+                onHistoryClick: noop,
+                isolateSelector: null,
+                uiControlsEnabled: true,
+                showScreenshotsSetting: s,
+                showScreenshotsTitle: 'Screenshots',
+                showMemorySetting: s,
+                showMemoryTitle: 'Memory',
+                dimThirdPartiesSetting: s,
+                dimThirdPartiesTitle: 'Dim 3rd parties',
+                thirdPartyCheckboxDisabled: false,
+                thirdPartyCheckboxIndeterminate: false,
+                annotationsExist: false,
+                onClearClick: noop,
+                onLoadClick: noop,
+                onSaveToFile: async () => { },
+                onHomeClick: noop,
+                ...overrides,
+            }, undefined, target);
+            return target;
+        }
+        it('disables setting checkboxes and collect garbage button while loading in DEFAULT_MAIN_TOOLBAR_VIEW', () => {
+            const gcAction = UI.ActionRegistry.ActionRegistry.instance().getAction('components.collect-garbage');
+            gcAction.setEnabled(true);
+            const target = renderMainToolbar({ isLoading: true, isIdle: false, uiControlsEnabled: true });
+            const checkboxes = target.querySelectorAll('devtools-checkbox');
+            assert.lengthOf(checkboxes, 3);
+            for (const checkbox of checkboxes) {
+                assert.isTrue(checkbox.disabled);
+            }
+            const collectGarbageButton = [...target.querySelectorAll('devtools-button')].find(b => b.jslogContext === 'components.collect-garbage');
+            assert.exists(collectGarbageButton);
+            assert.isTrue(collectGarbageButton.disabled);
+            renderMainToolbar({ isLoading: false, isIdle: true, uiControlsEnabled: true }, target);
+            assert.isFalse(collectGarbageButton.disabled);
+            for (const checkbox of checkboxes) {
+                assert.isFalse(checkbox.disabled);
+            }
+        });
+        it('preserves host jslog without jslogContext on toggle-recording button across re-renders', () => {
+            const target = renderMainToolbar({ isLoading: true, isIdle: false });
+            const recordButton = target.querySelector('devtools-button');
+            assert.exists(recordButton);
+            assert.isUndefined(recordButton.jslogContext);
+            const jslogBefore = recordButton.getAttribute('jslog');
+            assert.include(jslogBefore, 'timeline.toggle-recording');
+            renderMainToolbar({ isLoading: false, isIdle: true }, target);
+            assert.isUndefined(recordButton.jslogContext);
+            assert.strictEqual(recordButton.getAttribute('jslog'), jslogBefore);
+        });
+        it('renders split view and child widgets in DEFAULT_SPLIT_PANE_VIEW', () => {
+            const host = new UI.Widget.Widget();
+            renderElementIntoDOM(host, { allowMultipleChildren: true });
+            const noop = () => { };
+            Timeline.TimelinePanel.DEFAULT_SPLIT_PANE_VIEW({
+                flameChartDelegate: timeline,
+                commentManager: new CommentManager.CommentManager.CommentManager(),
+                showMemoryGraph: true,
+                minimapData: null,
+                parsedTrace: null,
+                annotationsData: { annotations: [], annotationEntryToColorMap: new Map() },
+                showLandingPage: true,
+                statusDialog: null,
+                onOverviewMouseMove: noop,
+                onOverviewMouseLeave: noop,
+                onMainEntryHovered: noop,
+                onEntryLabelAnnotationClicked: noop,
+                onTimeRangeBoundsHovered: noop,
+                onInsightDeactivated: noop,
+                onInsightActivated: noop,
+                onInsightProvideOverlays: noop,
+                onEventReferenceClick: noop,
+                onRemoveAnnotation: noop,
+                onRevealAnnotation: noop,
+                onHoverAnnotation: noop,
+                onAnnotationHoverOut: noop,
+                onInsightSetHovered: noop,
+                onInsightSetZoom: noop,
+                onSidebarShowModeChanged: noop,
+            }, undefined, host.contentElement);
+            const splitView = host.contentElement.querySelector('devtools-split-view');
+            assert.instanceOf(splitView?.getWidget(), UI.SplitWidget.SplitWidget);
+            const searchableEl = host.contentElement.querySelector('devtools-widget.searchable-view');
+            assert.instanceOf(searchableEl?.getWidget(), UI.SearchableView.SearchableView);
+            assert.isNotNull(host.contentElement.querySelector('.timeline-landing-page'));
+            host.detach();
+        });
+        it('renders panel layout and child widgets in DEFAULT_VIEW', () => {
+            const host = new UI.Widget.Widget();
+            renderElementIntoDOM(host, { allowMultipleChildren: true });
+            const output = {};
+            const boolSetting = Common.Settings.Settings.instance().createSetting('timeline-show-screenshots', true);
+            const noop = () => { };
+            Timeline.TimelinePanel.DEFAULT_VIEW({
+                isNode: false,
+                canRecord: true,
+                isIdle: true,
+                isLoading: false,
+                isViewingTrace: false,
+                showSidebarToggleButton: false,
+                sidebarShown: false,
+                onToggleSidebar: noop,
+                historyButton: { title: 'Live metrics', ariaLabel: 'History', tooltip: 'History', enabled: false },
+                onHistoryClick: noop,
+                isolateSelector: null,
+                uiControlsEnabled: true,
+                showScreenshotsSetting: boolSetting,
+                showScreenshotsTitle: 'Screenshots',
+                showMemorySetting: boolSetting,
+                showMemoryTitle: 'Memory',
+                dimThirdPartiesSetting: boolSetting,
+                thirdPartyCheckboxDisabled: false,
+                thirdPartyCheckboxIndeterminate: false,
+                annotationsExist: false,
+                settingsToggle: { toggled: false, checked: false, title: 'Capture settings', onToggle: () => { } },
+                navigationSettingInitialized: true,
+                isNavClassic: false,
+                shortcutsDialogTitle: 'Shortcuts',
+                shortcuts: [],
+                shortcutsDialogOpen: false,
+                showSettingsPane: true,
+                showScreenshots: true,
+                captureSelectorStatsSetting: boolSetting,
+                captureSelectorStatsTitle: 'Enable CSS selector stats (slow)',
+                captureLayersAndPicturesSetting: boolSetting,
+                captureLayersAndPicturesTitle: 'Enable advanced paint instrumentation (slow)',
+                disableCaptureJSProfileSetting: boolSetting,
+                disableCaptureJSProfileTitle: 'Disable JavaScript samples',
+                screenshotCaptureModeTitle: 'Screenshot resolution',
+                selectedScreenshotCaptureMode: 'auto',
+                thirdPartyTracksSetting: boolSetting,
+                thirdPartyTracksTitle: 'Show custom tracks',
+                flameChartDelegate: timeline,
+                commentManager: new CommentManager.CommentManager.CommentManager(),
+                showMemoryGraph: true,
+                minimapData: null,
+                parsedTrace: null,
+                annotationsData: { annotations: [], annotationEntryToColorMap: new Map() },
+                showLandingPage: true,
+                statusDialog: null,
+                onOverviewMouseMove: noop,
+                onOverviewMouseLeave: noop,
+                onMainEntryHovered: noop,
+                onEntryLabelAnnotationClicked: noop,
+                onTimeRangeBoundsHovered: noop,
+                onInsightDeactivated: noop,
+                onInsightActivated: noop,
+                onInsightProvideOverlays: noop,
+                onEventReferenceClick: noop,
+                onRemoveAnnotation: noop,
+                onRevealAnnotation: noop,
+                onHoverAnnotation: noop,
+                onAnnotationHoverOut: noop,
+                onInsightSetHovered: noop,
+                onInsightSetZoom: noop,
+                onSidebarShowModeChanged: noop,
+                canOpenContextMenu: true,
+                isFlameChartEntryAt: () => false,
+                onPopulateContextMenu: noop,
+                onTogglePopover: noop,
+                onClearClick: noop,
+                onLoadClick: noop,
+                onSaveToFile: async () => { },
+                onHomeClick: noop,
+                onNavRadioChange: noop,
+                onScreenshotPresetChange: noop,
+                onLoadFromFile: noop,
+            }, output, host.contentElement);
+            assert.isNotNull(host.contentElement.querySelector('.timeline-toolbar-container'));
+            const settingsPane = host.contentElement.querySelector('.timeline-settings-pane');
+            assert.isNotNull(settingsPane);
+            assert.isFalse(settingsPane.hidden);
+            const splitView = host.contentElement.querySelector('devtools-split-view');
+            assert.instanceOf(splitView?.getWidget(), UI.SplitWidget.SplitWidget);
+            assert.isFunction(output.openFileSelector);
+            host.detach();
+        });
+    });
+    it('reads export trace settings in handleSaveToFileAction', async () => {
+        const exportSettings = TimelineComponents.ExportTraceOptions.getExportTraceSettings();
+        const previous = {
+            includeResourceContent: exportSettings.includeResourceContent.get(),
+            includeSourceMaps: exportSettings.includeSourceMaps.get(),
+            includeAnnotations: exportSettings.includeAnnotations.get(),
+            shouldCompress: exportSettings.shouldCompress.get(),
+        };
+        registerTestTeardown(() => {
+            exportSettings.includeResourceContent.set(previous.includeResourceContent);
+            exportSettings.includeSourceMaps.set(previous.includeSourceMaps);
+            exportSettings.includeAnnotations.set(previous.includeAnnotations);
+            exportSettings.shouldCompress.set(previous.shouldCompress);
+        });
+        exportSettings.includeResourceContent.set(true);
+        exportSettings.includeSourceMaps.set(true);
+        exportSettings.includeAnnotations.set(false);
+        exportSettings.shouldCompress.set(false);
+        const saveToFileStub = sinon.stub(timeline, 'saveToFile').resolves();
+        await timeline.handleSaveToFileAction();
+        sinon.assert.calledOnceWithExactly(saveToFileStub, {
+            includeResourceContent: true,
+            includeSourceMaps: true,
+            addModifications: false,
+            shouldCompress: false,
+        });
+    });
+    describe('presenter', () => {
+        let panel;
+        afterEach(() => {
+            panel?.detach();
+            panel = undefined;
+        });
+        function createPanelWithStub() {
+            timeline.detach(/* overrideHideOnDetach= */ true);
+            const view = createViewFunctionStub(Timeline.TimelinePanel.TimelinePanel);
+            panel = new Timeline.TimelinePanel.TimelinePanel(resourceLoader, targetManager, isolateManager, new CommentManager.CommentManager.CommentManager(), traceModel, view);
+            renderElementIntoDOM(panel);
+            return { panel, view };
+        }
+        it('projects initial idle state to the view', () => {
+            const { view } = createPanelWithStub();
+            assert.isTrue(view.input.isIdle);
+            assert.isFalse(view.input.isLoading);
+            assert.isFalse(view.input.isViewingTrace);
+            assert.isFalse(view.input.showSidebarToggleButton);
+            assert.isFalse(view.input.thirdPartyCheckboxDisabled);
+        });
+        it('updates thirdPartyCheckboxDisabled asynchronously via set3PCheckboxDisabled', async () => {
+            const { panel, view } = createPanelWithStub();
+            await view.nextInput;
+            panel.set3PCheckboxDisabled(true);
+            assert.isTrue((await view.nextInput).thirdPartyCheckboxDisabled);
+        });
+        it('updates trace viewing state on loadingComplete', async function () {
+            const { panel, view } = createPanelWithStub();
+            await view.nextInput;
+            const events = await TraceLoader.rawEvents(this, 'web-dev.json.gz');
+            await panel.loadingComplete(events, null, null);
+            const loadedInput = await view.nextInput;
+            assert.isTrue(loadedInput.isViewingTrace);
+            assert.isTrue(loadedInput.showSidebarToggleButton);
+            assert.isTrue(loadedInput.navigationSettingInitialized);
+            assert.isNotNull(loadedInput.parsedTrace);
+            assert.isFalse(loadedInput.showLandingPage);
+        });
+        it('resets trace viewing state on onClearClick', async function () {
+            const { panel, view } = createPanelWithStub();
+            await view.nextInput;
+            const events = await TraceLoader.rawEvents(this, 'web-dev.json.gz');
+            await panel.loadingComplete(events, null, null);
+            await view.nextInput;
+            view.input.onClearClick();
+            const clearedInput = await view.nextInput;
+            assert.isFalse(clearedInput.isViewingTrace);
+            assert.isFalse(clearedInput.showSidebarToggleButton);
+            assert.isNull(clearedInput.parsedTrace);
+            assert.isTrue(clearedInput.showLandingPage);
+        });
+        it('projects statusDialog config when loading starts', async () => {
+            const { panel, view } = createPanelWithStub();
+            await view.nextInput;
+            await panel.loadingStarted();
+            const loadingInput = await view.nextInput;
+            assert.isFalse(loadingInput.showLandingPage);
+            assert.isNotNull(loadingInput.statusDialog);
+            assert.strictEqual(loadingInput.statusDialog?.progressPercent, 0);
+        });
+        it('updates showSettingsPane when timeline-show-settings-toolbar toggles', async () => {
+            const { view } = createPanelWithStub();
+            const setting = Common.Settings.Settings.instance().createSetting('timeline-show-settings-toolbar', false);
+            try {
+                await view.nextInput;
+                setting.set(true);
+                assert.isTrue((await view.nextInput).showSettingsPane);
+                setting.set(false);
+                assert.isFalse((await view.nextInput).showSettingsPane);
+            }
+            finally {
+                setting.set(false);
+            }
+        });
+        it('persists navigation radio selection from onNavRadioChange', async () => {
+            const { view } = createPanelWithStub();
+            const navSetting = Common.Settings.Settings.instance().resolve(SettingsUI.TimelineSettings.flamechartSelectedNavigationSettingDescriptor);
+            try {
+                await view.nextInput;
+                view.input.onNavRadioChange('classic');
+                assert.isTrue((await view.nextInput).isNavClassic);
+                view.input.onNavRadioChange('modern');
+                assert.isFalse((await view.nextInput).isNavClassic);
+            }
+            finally {
+                navSetting.set('classic');
+            }
+        });
     });
     it('renders and updates the Node.js isolate selector in the main toolbar', async () => {
-        sinon.stub(Root.Runtime.Runtime, 'isNode').returns(true);
+        sinon.stub(Root.Runtime.Runtime, 'isNodeApp').returns(true);
         let observer;
         let fakeIsolate = null;
         const fakeIsolateManager = sinon.createStubInstance(SDK.IsolateManager.IsolateManager);
@@ -967,6 +1405,23 @@ describe('TimelinePanel', function () {
             target.dispose('test');
             secondTarget.dispose('test');
         }
+    });
+    it('wraps the main toolbar at narrow widths without overflowing the container', async () => {
+        await timeline.updateComplete;
+        timeline.element.style.width = '200px';
+        timeline.element.style.height = '400px';
+        const container = timeline.element.querySelector('.timeline-toolbar-container');
+        const mainToolbar = timeline.element.querySelector('.timeline-main-toolbar');
+        const rightToolbar = timeline.element.querySelector('.timeline-right-toolbar');
+        assert.exists(container);
+        assert.exists(mainToolbar);
+        assert.exists(rightToolbar);
+        const containerRect = container.getBoundingClientRect();
+        const mainRect = mainToolbar.getBoundingClientRect();
+        const rightRect = rightToolbar.getBoundingClientRect();
+        assert.isAtMost(mainRect.right, containerRect.right);
+        assert.isAtMost(rightRect.right, containerRect.right);
+        assert.isAbove(mainRect.height, 40);
     });
 });
 //# sourceMappingURL=TimelinePanel.test.js.map

@@ -11,6 +11,7 @@ __export(ApplicationPanelSidebar_exports, {
   ApplicationPanelSidebar: () => ApplicationPanelSidebar,
   BackgroundServiceTreeElement: () => BackgroundServiceTreeElement,
   CookieTreeElement: () => CookieTreeElement,
+  DEFAULT_VIEW: () => DEFAULT_VIEW17,
   DOMStorageTreeElement: () => DOMStorageTreeElement,
   ExtensionStorageTreeElement: () => ExtensionStorageTreeElement,
   ExtensionStorageTreeParentElement: () => ExtensionStorageTreeParentElement,
@@ -564,7 +565,19 @@ var Audits;
     WebInstallIssueReason2["ManifestMissingNameOrShortName"] = "ManifestMissingNameOrShortName";
     WebInstallIssueReason2["ManifestMissingId"] = "ManifestMissingId";
     WebInstallIssueReason2["NoManifest"] = "NoManifest";
+    WebInstallIssueReason2["ManifestNetworkError"] = "ManifestNetworkError";
+    WebInstallIssueReason2["ManifestParsingError"] = "ManifestParsingError";
+    WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
+    WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let WebMCPToolRejectionReason;
+  ((WebMCPToolRejectionReason2) => {
+    WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
+    WebMCPToolRejectionReason2["Security"] = "Security";
+    WebMCPToolRejectionReason2["Throttling"] = "Throttling";
+    WebMCPToolRejectionReason2["Quality"] = "Quality";
+    WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
+  })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -599,6 +612,7 @@ var Audits;
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
+    InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -627,38 +641,6 @@ var BackgroundService;
     ServiceName2["PeriodicBackgroundSync"] = "periodicBackgroundSync";
   })(ServiceName = BackgroundService2.ServiceName || (BackgroundService2.ServiceName = {}));
 })(BackgroundService || (BackgroundService = {}));
-var BluetoothEmulation;
-((BluetoothEmulation2) => {
-  let CentralState;
-  ((CentralState2) => {
-    CentralState2["Absent"] = "absent";
-    CentralState2["PoweredOff"] = "powered-off";
-    CentralState2["PoweredOn"] = "powered-on";
-  })(CentralState = BluetoothEmulation2.CentralState || (BluetoothEmulation2.CentralState = {}));
-  let GATTOperationType;
-  ((GATTOperationType2) => {
-    GATTOperationType2["Connection"] = "connection";
-    GATTOperationType2["Discovery"] = "discovery";
-  })(GATTOperationType = BluetoothEmulation2.GATTOperationType || (BluetoothEmulation2.GATTOperationType = {}));
-  let CharacteristicWriteType;
-  ((CharacteristicWriteType2) => {
-    CharacteristicWriteType2["WriteDefaultDeprecated"] = "write-default-deprecated";
-    CharacteristicWriteType2["WriteWithResponse"] = "write-with-response";
-    CharacteristicWriteType2["WriteWithoutResponse"] = "write-without-response";
-  })(CharacteristicWriteType = BluetoothEmulation2.CharacteristicWriteType || (BluetoothEmulation2.CharacteristicWriteType = {}));
-  let CharacteristicOperationType;
-  ((CharacteristicOperationType2) => {
-    CharacteristicOperationType2["Read"] = "read";
-    CharacteristicOperationType2["Write"] = "write";
-    CharacteristicOperationType2["SubscribeToNotifications"] = "subscribe-to-notifications";
-    CharacteristicOperationType2["UnsubscribeFromNotifications"] = "unsubscribe-from-notifications";
-  })(CharacteristicOperationType = BluetoothEmulation2.CharacteristicOperationType || (BluetoothEmulation2.CharacteristicOperationType = {}));
-  let DescriptorOperationType;
-  ((DescriptorOperationType2) => {
-    DescriptorOperationType2["Read"] = "read";
-    DescriptorOperationType2["Write"] = "write";
-  })(DescriptorOperationType = BluetoothEmulation2.DescriptorOperationType || (BluetoothEmulation2.DescriptorOperationType = {}));
-})(BluetoothEmulation || (BluetoothEmulation = {}));
 var Browser;
 ((Browser2) => {
   let WindowState;
@@ -899,16 +881,6 @@ var DOMDebugger;
     CSPViolationType2["TrustedtypePolicyViolation"] = "trustedtype-policy-violation";
   })(CSPViolationType = DOMDebugger2.CSPViolationType || (DOMDebugger2.CSPViolationType = {}));
 })(DOMDebugger || (DOMDebugger = {}));
-var DigitalCredentials;
-((DigitalCredentials2) => {
-  let VirtualWalletAction;
-  ((VirtualWalletAction2) => {
-    VirtualWalletAction2["Respond"] = "respond";
-    VirtualWalletAction2["Decline"] = "decline";
-    VirtualWalletAction2["Wait"] = "wait";
-    VirtualWalletAction2["Clear"] = "clear";
-  })(VirtualWalletAction = DigitalCredentials2.VirtualWalletAction || (DigitalCredentials2.VirtualWalletAction = {}));
-})(DigitalCredentials || (DigitalCredentials = {}));
 var Emulation;
 ((Emulation2) => {
   let ScreenOrientationType;
@@ -1012,32 +984,6 @@ var Extensions;
     StorageArea2["Managed"] = "managed";
   })(StorageArea = Extensions2.StorageArea || (Extensions2.StorageArea = {}));
 })(Extensions || (Extensions = {}));
-var FedCm;
-((FedCm2) => {
-  let LoginState;
-  ((LoginState2) => {
-    LoginState2["SignIn"] = "SignIn";
-    LoginState2["SignUp"] = "SignUp";
-  })(LoginState = FedCm2.LoginState || (FedCm2.LoginState = {}));
-  let DialogType;
-  ((DialogType2) => {
-    DialogType2["AccountChooser"] = "AccountChooser";
-    DialogType2["AutoReauthn"] = "AutoReauthn";
-    DialogType2["ConfirmIdpLogin"] = "ConfirmIdpLogin";
-    DialogType2["Error"] = "Error";
-  })(DialogType = FedCm2.DialogType || (FedCm2.DialogType = {}));
-  let DialogButton;
-  ((DialogButton2) => {
-    DialogButton2["ConfirmIdpLoginContinue"] = "ConfirmIdpLoginContinue";
-    DialogButton2["ErrorGotIt"] = "ErrorGotIt";
-    DialogButton2["ErrorMoreDetails"] = "ErrorMoreDetails";
-  })(DialogButton = FedCm2.DialogButton || (FedCm2.DialogButton = {}));
-  let AccountUrlType;
-  ((AccountUrlType2) => {
-    AccountUrlType2["TermsOfService"] = "TermsOfService";
-    AccountUrlType2["PrivacyPolicy"] = "PrivacyPolicy";
-  })(AccountUrlType = FedCm2.AccountUrlType || (FedCm2.AccountUrlType = {}));
-})(FedCm || (FedCm = {}));
 var Fetch;
 ((Fetch2) => {
   let RequestStage;
@@ -1057,15 +1003,6 @@ var Fetch;
     AuthChallengeResponseResponse2["ProvideCredentials"] = "ProvideCredentials";
   })(AuthChallengeResponseResponse = Fetch2.AuthChallengeResponseResponse || (Fetch2.AuthChallengeResponseResponse = {}));
 })(Fetch || (Fetch = {}));
-var HeadlessExperimental;
-((HeadlessExperimental2) => {
-  let ScreenshotParamsFormat;
-  ((ScreenshotParamsFormat2) => {
-    ScreenshotParamsFormat2["Jpeg"] = "jpeg";
-    ScreenshotParamsFormat2["Png"] = "png";
-    ScreenshotParamsFormat2["Webp"] = "webp";
-  })(ScreenshotParamsFormat = HeadlessExperimental2.ScreenshotParamsFormat || (HeadlessExperimental2.ScreenshotParamsFormat = {}));
-})(HeadlessExperimental || (HeadlessExperimental = {}));
 var IndexedDB;
 ((IndexedDB2) => {
   let KeyType;
@@ -1709,14 +1646,6 @@ var Overlay;
     InspectMode2["None"] = "none";
   })(InspectMode = Overlay2.InspectMode || (Overlay2.InspectMode = {}));
 })(Overlay || (Overlay = {}));
-var PWA;
-((PWA2) => {
-  let DisplayMode;
-  ((DisplayMode2) => {
-    DisplayMode2["Standalone"] = "standalone";
-    DisplayMode2["Browser"] = "browser";
-  })(DisplayMode = PWA2.DisplayMode || (PWA2.DisplayMode = {}));
-})(PWA || (PWA = {}));
 var Page;
 ((Page2) => {
   let AdFrameType;
@@ -1791,6 +1720,7 @@ var Page;
     PermissionsPolicyFeature2["ComputePressure"] = "compute-pressure";
     PermissionsPolicyFeature2["ControlledFrame"] = "controlled-frame";
     PermissionsPolicyFeature2["CrossOriginIsolated"] = "cross-origin-isolated";
+    PermissionsPolicyFeature2["CrossOriginStorage"] = "cross-origin-storage";
     PermissionsPolicyFeature2["DeferredFetch"] = "deferred-fetch";
     PermissionsPolicyFeature2["DeferredFetchMinimal"] = "deferred-fetch-minimal";
     PermissionsPolicyFeature2["DeviceAttributes"] = "device-attributes";
@@ -2165,11 +2095,27 @@ var Page;
     SetRPHRegistrationModeRequestMode2["AutoAccept"] = "autoAccept";
     SetRPHRegistrationModeRequestMode2["AutoReject"] = "autoReject";
   })(SetRPHRegistrationModeRequestMode = Page2.SetRPHRegistrationModeRequestMode || (Page2.SetRPHRegistrationModeRequestMode = {}));
+  let SetInterceptFileChooserDialogRequestMode;
+  ((SetInterceptFileChooserDialogRequestMode2) => {
+    SetInterceptFileChooserDialogRequestMode2["Handle"] = "handle";
+    SetInterceptFileChooserDialogRequestMode2["Cancel"] = "cancel";
+  })(SetInterceptFileChooserDialogRequestMode = Page2.SetInterceptFileChooserDialogRequestMode || (Page2.SetInterceptFileChooserDialogRequestMode = {}));
+  let HandleFileChooserRequestAction;
+  ((HandleFileChooserRequestAction2) => {
+    HandleFileChooserRequestAction2["Accept"] = "accept";
+    HandleFileChooserRequestAction2["Cancel"] = "cancel";
+  })(HandleFileChooserRequestAction = Page2.HandleFileChooserRequestAction || (Page2.HandleFileChooserRequestAction = {}));
   let FileChooserOpenedEventMode;
   ((FileChooserOpenedEventMode2) => {
     FileChooserOpenedEventMode2["SelectSingle"] = "selectSingle";
     FileChooserOpenedEventMode2["SelectMultiple"] = "selectMultiple";
   })(FileChooserOpenedEventMode = Page2.FileChooserOpenedEventMode || (Page2.FileChooserOpenedEventMode = {}));
+  let FileChooserOpenedEventType;
+  ((FileChooserOpenedEventType2) => {
+    FileChooserOpenedEventType2["OpenFile"] = "openFile";
+    FileChooserOpenedEventType2["SaveFile"] = "saveFile";
+    FileChooserOpenedEventType2["Directory"] = "directory";
+  })(FileChooserOpenedEventType = Page2.FileChooserOpenedEventType || (Page2.FileChooserOpenedEventType = {}));
   let FrameDetachedEventReason;
   ((FrameDetachedEventReason2) => {
     FrameDetachedEventReason2["Remove"] = "remove";
@@ -2419,72 +2365,6 @@ var ServiceWorker;
     ServiceWorkerRouterSourceType2["SourceDict"] = "sourceDict";
   })(ServiceWorkerRouterSourceType = ServiceWorker2.ServiceWorkerRouterSourceType || (ServiceWorker2.ServiceWorkerRouterSourceType = {}));
 })(ServiceWorker || (ServiceWorker = {}));
-var SmartCardEmulation;
-((SmartCardEmulation2) => {
-  let ResultCode;
-  ((ResultCode2) => {
-    ResultCode2["Success"] = "success";
-    ResultCode2["RemovedCard"] = "removed-card";
-    ResultCode2["ResetCard"] = "reset-card";
-    ResultCode2["UnpoweredCard"] = "unpowered-card";
-    ResultCode2["UnresponsiveCard"] = "unresponsive-card";
-    ResultCode2["UnsupportedCard"] = "unsupported-card";
-    ResultCode2["ReaderUnavailable"] = "reader-unavailable";
-    ResultCode2["SharingViolation"] = "sharing-violation";
-    ResultCode2["NotTransacted"] = "not-transacted";
-    ResultCode2["NoSmartcard"] = "no-smartcard";
-    ResultCode2["ProtoMismatch"] = "proto-mismatch";
-    ResultCode2["SystemCancelled"] = "system-cancelled";
-    ResultCode2["NotReady"] = "not-ready";
-    ResultCode2["Cancelled"] = "cancelled";
-    ResultCode2["InsufficientBuffer"] = "insufficient-buffer";
-    ResultCode2["InvalidHandle"] = "invalid-handle";
-    ResultCode2["InvalidParameter"] = "invalid-parameter";
-    ResultCode2["InvalidValue"] = "invalid-value";
-    ResultCode2["NoMemory"] = "no-memory";
-    ResultCode2["Timeout"] = "timeout";
-    ResultCode2["UnknownReader"] = "unknown-reader";
-    ResultCode2["UnsupportedFeature"] = "unsupported-feature";
-    ResultCode2["NoReadersAvailable"] = "no-readers-available";
-    ResultCode2["ServiceStopped"] = "service-stopped";
-    ResultCode2["NoService"] = "no-service";
-    ResultCode2["CommError"] = "comm-error";
-    ResultCode2["InternalError"] = "internal-error";
-    ResultCode2["ServerTooBusy"] = "server-too-busy";
-    ResultCode2["Unexpected"] = "unexpected";
-    ResultCode2["Shutdown"] = "shutdown";
-    ResultCode2["UnknownCard"] = "unknown-card";
-    ResultCode2["Unknown"] = "unknown";
-  })(ResultCode = SmartCardEmulation2.ResultCode || (SmartCardEmulation2.ResultCode = {}));
-  let ShareMode;
-  ((ShareMode2) => {
-    ShareMode2["Shared"] = "shared";
-    ShareMode2["Exclusive"] = "exclusive";
-    ShareMode2["Direct"] = "direct";
-  })(ShareMode = SmartCardEmulation2.ShareMode || (SmartCardEmulation2.ShareMode = {}));
-  let Disposition;
-  ((Disposition2) => {
-    Disposition2["LeaveCard"] = "leave-card";
-    Disposition2["ResetCard"] = "reset-card";
-    Disposition2["UnpowerCard"] = "unpower-card";
-    Disposition2["EjectCard"] = "eject-card";
-  })(Disposition = SmartCardEmulation2.Disposition || (SmartCardEmulation2.Disposition = {}));
-  let ConnectionState;
-  ((ConnectionState2) => {
-    ConnectionState2["Absent"] = "absent";
-    ConnectionState2["Present"] = "present";
-    ConnectionState2["Swallowed"] = "swallowed";
-    ConnectionState2["Powered"] = "powered";
-    ConnectionState2["Negotiable"] = "negotiable";
-    ConnectionState2["Specific"] = "specific";
-  })(ConnectionState = SmartCardEmulation2.ConnectionState || (SmartCardEmulation2.ConnectionState = {}));
-  let Protocol;
-  ((Protocol2) => {
-    Protocol2["T0"] = "t0";
-    Protocol2["T1"] = "t1";
-    Protocol2["Raw"] = "raw";
-  })(Protocol = SmartCardEmulation2.Protocol || (SmartCardEmulation2.Protocol = {}));
-})(SmartCardEmulation || (SmartCardEmulation = {}));
 var Storage;
 ((Storage2) => {
   let StorageType;
@@ -4086,35 +3966,35 @@ var AppManifestViewBase = Common2.ObjectWrapper.eventMixin(
   UI2.Widget.VBox
 );
 var AppManifestView = class extends AppManifestViewBase {
-  registeredListeners;
-  target;
-  resourceTreeModel;
-  serviceWorkerManager;
-  overlayModel;
-  manifestUrl;
-  manifestData;
-  manifestErrors;
-  installabilityErrors;
-  appIdResponse;
-  wcoToolbarEnabled = false;
-  maskedIcons = false;
-  view;
-  output = { scrollToSection: /* @__PURE__ */ new Map(), focusOnSection: /* @__PURE__ */ new Map() };
+  #registeredListeners;
+  #target;
+  #resourceTreeModel;
+  #serviceWorkerManager;
+  #overlayModel;
+  #manifestUrl;
+  #manifestData;
+  #manifestErrors;
+  #installabilityErrors;
+  #appIdResponse;
+  #wcoToolbarEnabled = false;
+  #maskedIcons = false;
+  #view;
+  #output = { scrollToSection: /* @__PURE__ */ new Map(), focusOnSection: /* @__PURE__ */ new Map() };
   constructor(view = DEFAULT_VIEW) {
     super({
       useShadowDom: true
     });
-    this.view = view;
+    this.#view = view;
     SDK2.TargetManager.TargetManager.instance().observeTargets(this);
-    this.registeredListeners = [];
-    this.manifestUrl = Platform.DevToolsPath.EmptyUrlString;
-    this.manifestData = null;
-    this.manifestErrors = [];
-    this.installabilityErrors = [];
-    this.appIdResponse = null;
+    this.#registeredListeners = [];
+    this.#manifestUrl = Platform.DevToolsPath.EmptyUrlString;
+    this.#manifestData = null;
+    this.#manifestErrors = [];
+    this.#installabilityErrors = [];
+    this.#appIdResponse = null;
   }
   scrollToSection(sectionTitle) {
-    const handler = this.output.scrollToSection.get(sectionTitle);
+    const handler = this.#output.scrollToSection.get(sectionTitle);
     if (!handler) {
       return;
     }
@@ -4122,7 +4002,7 @@ var AppManifestView = class extends AppManifestViewBase {
     UI2.ARIAUtils.LiveAnnouncer.alert(i18nString(UIStrings.onInvokeAlert, { PH1: sectionTitle }));
   }
   focusOnSection(sectionTitle) {
-    const handler = this.output.focusOnSection.get(sectionTitle);
+    const handler = this.#output.focusOnSection.get(sectionTitle);
     if (!handler) {
       return false;
     }
@@ -4145,55 +4025,55 @@ var AppManifestView = class extends AppManifestViewBase {
     if (target !== SDK2.TargetManager.TargetManager.instance().primaryPageTarget()) {
       return;
     }
-    this.target = target;
-    this.resourceTreeModel = target.model(SDK2.ResourceTreeModel.ResourceTreeModel);
-    this.serviceWorkerManager = target.model(SDK2.ServiceWorkerManager.ServiceWorkerManager);
-    this.overlayModel = target.model(SDK2.OverlayModel.OverlayModel);
-    if (!this.resourceTreeModel || !this.serviceWorkerManager || !this.overlayModel) {
+    this.#target = target;
+    this.#resourceTreeModel = target.model(SDK2.ResourceTreeModel.ResourceTreeModel);
+    this.#serviceWorkerManager = target.model(SDK2.ServiceWorkerManager.ServiceWorkerManager);
+    this.#overlayModel = target.model(SDK2.OverlayModel.OverlayModel);
+    if (!this.#resourceTreeModel || !this.#serviceWorkerManager || !this.#overlayModel) {
       return;
     }
-    void this.updateManifest(true);
-    this.registeredListeners = [
-      this.resourceTreeModel.addEventListener(
+    void this.#updateManifest(true);
+    this.#registeredListeners = [
+      this.#resourceTreeModel.addEventListener(
         SDK2.ResourceTreeModel.Events.DOMContentLoaded,
         () => {
-          void this.updateManifest(true);
+          void this.#updateManifest(true);
         }
       ),
-      this.serviceWorkerManager.addEventListener(
+      this.#serviceWorkerManager.addEventListener(
         SDK2.ServiceWorkerManager.Events.REGISTRATION_UPDATED,
         () => {
-          void this.updateManifest(false);
+          void this.#updateManifest(false);
         }
       )
     ];
   }
   targetRemoved(target) {
-    if (this.target !== target) {
+    if (this.#target !== target) {
       return;
     }
-    if (!this.resourceTreeModel || !this.serviceWorkerManager || !this.overlayModel) {
+    if (!this.#resourceTreeModel || !this.#serviceWorkerManager || !this.#overlayModel) {
       return;
     }
-    delete this.resourceTreeModel;
-    delete this.serviceWorkerManager;
-    delete this.overlayModel;
-    Common2.EventTarget.removeEventListeners(this.registeredListeners);
+    this.#resourceTreeModel = void 0;
+    this.#serviceWorkerManager = void 0;
+    this.#overlayModel = void 0;
+    Common2.EventTarget.removeEventListeners(this.#registeredListeners);
   }
-  async updateManifest(immediately) {
-    if (!this.resourceTreeModel) {
+  async #updateManifest(immediately) {
+    if (!this.#resourceTreeModel) {
       return;
     }
     const [{ url, data, errors }, installabilityErrors, appId] = await Promise.all([
-      this.resourceTreeModel.fetchAppManifest(),
-      this.resourceTreeModel.getInstallabilityErrors(),
-      this.resourceTreeModel.getAppId()
+      this.#resourceTreeModel.fetchAppManifest(),
+      this.#resourceTreeModel.getInstallabilityErrors(),
+      this.#resourceTreeModel.getAppId()
     ]);
-    this.manifestUrl = url;
-    this.manifestData = data;
-    this.manifestErrors = errors;
-    this.installabilityErrors = installabilityErrors;
-    this.appIdResponse = appId;
+    this.#manifestUrl = url;
+    this.#manifestData = data;
+    this.#manifestErrors = errors;
+    this.#installabilityErrors = installabilityErrors;
+    this.#appIdResponse = appId;
     if (immediately) {
       await this.performUpdate();
     } else {
@@ -4201,35 +4081,35 @@ var AppManifestView = class extends AppManifestViewBase {
     }
   }
   async performUpdate() {
-    const url = this.manifestUrl;
-    let data = this.manifestData;
-    const errors = this.manifestErrors;
-    const installabilityErrors = this.installabilityErrors;
-    const appIdResponse = this.appIdResponse;
+    const url = this.#manifestUrl;
+    let data = this.#manifestData;
+    const errors = this.#manifestErrors;
+    const installabilityErrors = this.#installabilityErrors;
+    const appIdResponse = this.#appIdResponse;
     const appId = appIdResponse?.appId || null;
     const recommendedId = appIdResponse?.recommendedId || null;
     const bundleId = appIdResponse?.bundleId || null;
     const parentAppName = appIdResponse?.parentAppName || null;
     if ((!data || data === "{}") && !errors.length) {
-      this.view({ isEmpty: true }, this.output, this.contentElement);
+      this.#view({ isEmpty: true }, this.#output, this.contentElement);
       this.dispatchEventToListeners("ManifestDetected" /* MANIFEST_DETECTED */, false);
       return;
     }
     this.dispatchEventToListeners("ManifestDetected" /* MANIFEST_DETECTED */, true);
     if (!data) {
-      this.view({ url, errors }, this.output, this.contentElement);
+      this.#view({ url, errors }, this.#output, this.contentElement);
       return;
     }
     if (data.charCodeAt(0) === 65279) {
       data = data.slice(1);
     }
     const parsedManifest = JSON.parse(data);
-    const identityData = this.processIdentity(parsedManifest, appId, recommendedId, bundleId, parentAppName);
-    const presentationData = this.processPresentation(parsedManifest, url);
-    const protocolHandlersData = this.processProtocolHandlers(parsedManifest, url);
-    const iconsData = await this.processIcons(parsedManifest, url);
-    const shortcutsData = await this.processShortcuts(parsedManifest, url);
-    const screenshotsData = await this.processScreenshots(parsedManifest, url);
+    const identityData = this.#processIdentity(parsedManifest, appId, recommendedId, bundleId, parentAppName);
+    const presentationData = this.#processPresentation(parsedManifest, url);
+    const protocolHandlersData = this.#processProtocolHandlers(parsedManifest, url);
+    const iconsData = await this.#processIcons(parsedManifest, url);
+    const shortcutsData = await this.#processShortcuts(parsedManifest, url);
+    const screenshotsData = await this.#processScreenshots(parsedManifest, url);
     const warnings = [
       ...identityData.warnings,
       ...shortcutsData.warnings,
@@ -4240,21 +4120,21 @@ var AppManifestView = class extends AppManifestViewBase {
       ...shortcutsData.imageResourceErrors,
       ...screenshotsData.imageResourceErrors
     ];
-    const windowControlsData = await this.processWindowControls(parsedManifest, url);
-    const selectedPlatform = this.overlayModel?.getWindowControlsConfig().selectedPlatform;
-    const onSelectOs = this.overlayModel ? (selectedOS) => this.onSelectOs(selectedOS, windowControlsData.themeColor) : void 0;
-    const onToggleWcoToolbar = this.overlayModel ? (enabled) => this.onToggleWcoToolbar(enabled) : void 0;
+    const windowControlsData = await this.#processWindowControls(parsedManifest, url);
+    const selectedPlatform = this.#overlayModel?.getWindowControlsConfig().selectedPlatform;
+    const onSelectOs = this.#overlayModel ? (selectedOS) => this.#onSelectOs(selectedOS, windowControlsData.themeColor) : void 0;
+    const onToggleWcoToolbar = this.#overlayModel ? (enabled) => this.#onToggleWcoToolbar(enabled) : void 0;
     const onCopyId = recommendedId ? () => {
       UI2.ARIAUtils.LiveAnnouncer.alert(i18nString(UIStrings.copiedToClipboard, { PH1: recommendedId }));
       Host.InspectorFrontendHost.InspectorFrontendHostInstance.copyText(recommendedId);
     } : void 0;
     const onToggleIconMasked = (masked) => {
-      this.maskedIcons = masked;
+      this.#maskedIcons = masked;
       this.requestUpdate();
     };
-    this.view(
+    this.#view(
       {
-        maskedIcons: this.maskedIcons,
+        maskedIcons: this.#maskedIcons,
         parsedManifest,
         url,
         identityData,
@@ -4274,20 +4154,20 @@ var AppManifestView = class extends AppManifestViewBase {
         onCopyId,
         onToggleIconMasked
       },
-      this.output,
+      this.#output,
       this.contentElement
     );
   }
-  stringProperty(parsedManifest, name) {
+  #stringProperty(parsedManifest, name) {
     const value = parsedManifest[name];
     if (typeof value !== "string") {
       return "";
     }
     return value;
   }
-  async loadImage(url) {
-    const frameId = this.resourceTreeModel?.mainFrame?.id;
-    if (!this.target) {
+  async #loadImage(url) {
+    const frameId = this.#resourceTreeModel?.mainFrame?.id;
+    if (!this.#target) {
       throw new Error("no target");
     }
     if (!frameId) {
@@ -4298,9 +4178,9 @@ var AppManifestView = class extends AppManifestViewBase {
       const response = await SDK2.PageResourceLoader.PageResourceLoader.instance().loadResource(
         url,
         {
-          target: this.target,
+          target: this.#target,
           frameId,
-          initiatorUrl: this.target.inspectedURL()
+          initiatorUrl: this.#target.inspectedURL()
         },
         /* isBinary=*/
         true
@@ -4382,7 +4262,7 @@ var AppManifestView = class extends AppManifestViewBase {
     }
     return { hasSquareSize };
   }
-  async processImageResource(baseUrl, imageResource, isScreenshot) {
+  async #processImageResource(baseUrl, imageResource, isScreenshot) {
     const imageResourceErrors = [];
     const resourceName = isScreenshot ? i18nString(UIStrings.screenshot) : i18nString(UIStrings.icon);
     if (!imageResource.src) {
@@ -4396,7 +4276,7 @@ var AppManifestView = class extends AppManifestViewBase {
       );
       return { imageResourceErrors, imageUrl: imageResource["src"] };
     }
-    const result = await this.loadImage(imageUrl);
+    const result = await this.#loadImage(imageUrl);
     if (!result) {
       imageResourceErrors.push(i18nString(UIStrings.sSFailedToLoad, { PH1: resourceName, PH2: imageUrl }));
       return { imageResourceErrors, imageUrl };
@@ -4453,44 +4333,44 @@ var AppManifestView = class extends AppManifestViewBase {
       imageUrl
     };
   }
-  async onToggleWcoToolbar(enabled) {
-    this.wcoToolbarEnabled = enabled;
-    if (this.overlayModel) {
-      await this.overlayModel.toggleWindowControlsToolbar(this.wcoToolbarEnabled);
+  async #onToggleWcoToolbar(enabled) {
+    this.#wcoToolbarEnabled = enabled;
+    if (this.#overlayModel) {
+      await this.#overlayModel.toggleWindowControlsToolbar(this.#wcoToolbarEnabled);
     }
   }
-  async onSelectOs(selectedOS, themeColor) {
-    if (this.overlayModel) {
-      this.overlayModel.setWindowControlsPlatform(selectedOS);
-      this.overlayModel.setWindowControlsThemeColor(themeColor);
-      await this.overlayModel.toggleWindowControlsToolbar(this.wcoToolbarEnabled);
+  async #onSelectOs(selectedOS, themeColor) {
+    if (this.#overlayModel) {
+      this.#overlayModel.setWindowControlsPlatform(selectedOS);
+      this.#overlayModel.setWindowControlsThemeColor(themeColor);
+      await this.#overlayModel.toggleWindowControlsToolbar(this.#wcoToolbarEnabled);
     }
   }
-  processIdentity(parsedManifest, appId, recommendedId, bundleId, parentAppName) {
-    const description = this.stringProperty(parsedManifest, "description");
+  #processIdentity(parsedManifest, appId, recommendedId, bundleId, parentAppName) {
+    const description = this.#stringProperty(parsedManifest, "description");
     const warnings = [];
     if (description.length > 300) {
       warnings.push(i18nString(UIStrings.descriptionMayBeTruncated));
     }
     return {
-      name: this.stringProperty(parsedManifest, "name"),
-      shortName: this.stringProperty(parsedManifest, "short_name"),
-      description: this.stringProperty(parsedManifest, "description"),
+      name: this.#stringProperty(parsedManifest, "name"),
+      shortName: this.#stringProperty(parsedManifest, "short_name"),
+      description: this.#stringProperty(parsedManifest, "description"),
       appId,
       recommendedId,
       bundleId,
       parentAppName,
-      hasId: Boolean(this.stringProperty(parsedManifest, "id")),
+      hasId: Boolean(this.#stringProperty(parsedManifest, "id")),
       warnings
     };
   }
-  async processIcons(parsedManifest, url) {
+  async #processIcons(parsedManifest, url) {
     const icons = parsedManifest["icons"] || [];
     const imageErrors = [];
     const processedIcons = [];
     let squareSizedIconAvailable = false;
     for (const icon of icons) {
-      const result = await this.processImageResource(
+      const result = await this.#processImageResource(
         url,
         icon,
         /** isScreenshot= */
@@ -4511,7 +4391,7 @@ var AppManifestView = class extends AppManifestViewBase {
     }
     return { icons: processedIconsByTitle, imageResourceErrors: imageErrors };
   }
-  async processShortcuts(parsedManifest, url) {
+  async #processShortcuts(parsedManifest, url) {
     const shortcuts = parsedManifest["shortcuts"] || [];
     const processedShortcuts = [];
     const warnings = [];
@@ -4526,7 +4406,7 @@ var AppManifestView = class extends AppManifestViewBase {
       const processedIcons = [];
       let hasShortcutIconLargeEnough = false;
       for (const shortcutIcon of shortcutIcons) {
-        const result = await this.processImageResource(
+        const result = await this.#processImageResource(
           url,
           shortcutIcon,
           /** isScreenshot= */
@@ -4560,7 +4440,7 @@ var AppManifestView = class extends AppManifestViewBase {
     }
     return { shortcuts: processedShortcuts, warnings, imageResourceErrors: imageErrors };
   }
-  async processScreenshots(parsedManifest, url) {
+  async #processScreenshots(parsedManifest, url) {
     const screenshots = parsedManifest["screenshots"] || [];
     const processedScreenshots = [];
     const warnings = [];
@@ -4568,7 +4448,7 @@ var AppManifestView = class extends AppManifestViewBase {
     let haveScreenshotsDifferentAspectRatio = false;
     const formFactorScreenshotDimensions = /* @__PURE__ */ new Map();
     for (const screenshot of screenshots) {
-      const result = await this.processImageResource(
+      const result = await this.#processImageResource(
         url,
         screenshot,
         /** isScreenshot= */
@@ -4605,13 +4485,13 @@ var AppManifestView = class extends AppManifestViewBase {
     }
     return { screenshots: processedScreenshots, warnings, imageResourceErrors: imageErrors };
   }
-  async processWindowControls(parsedManifest, url) {
+  async #processWindowControls(parsedManifest, url) {
     const displayOverride = parsedManifest["display_override"] || [];
     const hasWco = displayOverride.includes("window-controls-overlay");
-    const themeColor = this.stringProperty(parsedManifest, "theme_color");
+    const themeColor = this.#stringProperty(parsedManifest, "theme_color");
     let wcoStyleSheetText = false;
-    if (this.overlayModel) {
-      wcoStyleSheetText = await this.overlayModel.hasStyleSheetText(url);
+    if (this.#overlayModel) {
+      wcoStyleSheetText = await this.#overlayModel.hasStyleSheetText(url);
     }
     return {
       hasWco,
@@ -4620,12 +4500,12 @@ var AppManifestView = class extends AppManifestViewBase {
       url
     };
   }
-  processPresentation(parsedManifest, url) {
-    const startURL = this.stringProperty(parsedManifest, "start_url");
+  #processPresentation(parsedManifest, url) {
+    const startURL = this.#stringProperty(parsedManifest, "start_url");
     const completeURL = startURL ? Common2.ParsedURL.ParsedURL.completeURL(url, startURL) : null;
-    const themeColorString = this.stringProperty(parsedManifest, "theme_color");
+    const themeColorString = this.#stringProperty(parsedManifest, "theme_color");
     const themeColor = themeColorString ? Common2.Color.parse(themeColorString) ?? Common2.Color.parse("white") : null;
-    const backgroundColorString = this.stringProperty(parsedManifest, "background_color");
+    const backgroundColorString = this.#stringProperty(parsedManifest, "background_color");
     const backgroundColor = backgroundColorString ? Common2.Color.parse(backgroundColorString) ?? Common2.Color.parse("white") : null;
     const noteTaking = parsedManifest["note_taking"] || {};
     const newNoteUrl = noteTaking["new_note_url"];
@@ -4636,14 +4516,14 @@ var AppManifestView = class extends AppManifestViewBase {
       completeStartUrl: completeURL,
       themeColor,
       backgroundColor,
-      orientation: this.stringProperty(parsedManifest, "orientation"),
-      display: this.stringProperty(parsedManifest, "display"),
+      orientation: this.#stringProperty(parsedManifest, "orientation"),
+      display: this.#stringProperty(parsedManifest, "display"),
       newNoteUrl,
       hasNewNoteUrl,
       completeNewNoteUrl
     };
   }
-  processProtocolHandlers(parsedManifest, url) {
+  #processProtocolHandlers(parsedManifest, url) {
     return {
       protocolHandlers: parsedManifest["protocol_handlers"] || [],
       manifestLink: url
@@ -4669,7 +4549,7 @@ var UIStrings2 = {
 var str_2 = i18n3.i18n.registerUIStrings("panels/application/BackForwardCacheTreeElement.ts", UIStrings2);
 var i18nString2 = i18n3.i18n.getLocalizedString.bind(void 0, str_2);
 var BackForwardCacheTreeElement = class extends ApplicationPanelTreeElement {
-  view;
+  #view;
   constructor(resourcesPanel) {
     super(resourcesPanel, i18nString2(UIStrings2.backForwardCache), false, "bfcache");
     const icon = createIcon("database");
@@ -4680,10 +4560,10 @@ var BackForwardCacheTreeElement = class extends ApplicationPanelTreeElement {
   }
   onselect(selectedByUser) {
     super.onselect(selectedByUser);
-    if (!this.view) {
-      this.view = new ApplicationComponents2.BackForwardCacheView.BackForwardCacheView();
+    if (!this.#view) {
+      this.#view = new ApplicationComponents2.BackForwardCacheView.BackForwardCacheView();
     }
-    this.showView(this.view);
+    this.showView(this.#view);
     UI3.UIUserMetrics.UIUserMetrics.instance().panelShown("back-forward-cache");
     return false;
   }
@@ -4698,33 +4578,33 @@ __export(BackgroundServiceModel_exports, {
 import * as Platform2 from "../../core/platform/platform.js";
 import * as SDK3 from "../../core/sdk/sdk.js";
 var BackgroundServiceModel = class extends SDK3.SDKModel.SDKModel {
-  backgroundServiceAgent;
-  events;
+  #backgroundServiceAgent;
+  #events;
   constructor(target) {
     super(target);
-    this.backgroundServiceAgent = target.backgroundServiceAgent();
+    this.#backgroundServiceAgent = target.backgroundServiceAgent();
     target.registerBackgroundServiceDispatcher(this);
-    this.events = /* @__PURE__ */ new Map();
+    this.#events = /* @__PURE__ */ new Map();
   }
   enable(service) {
-    this.events.set(service, []);
-    void this.backgroundServiceAgent.invoke_startObserving({ service });
+    this.#events.set(service, []);
+    void this.#backgroundServiceAgent.invoke_startObserving({ service });
   }
   setRecording(shouldRecord, service) {
-    void this.backgroundServiceAgent.invoke_setRecording({ shouldRecord, service });
+    void this.#backgroundServiceAgent.invoke_setRecording({ shouldRecord, service });
   }
   clearEvents(service) {
-    this.events.set(service, []);
-    void this.backgroundServiceAgent.invoke_clearEvents({ service });
+    this.#events.set(service, []);
+    void this.#backgroundServiceAgent.invoke_clearEvents({ service });
   }
   getEvents(service) {
-    return this.events.get(service) || [];
+    return this.#events.get(service) || [];
   }
   recordingStateChanged({ isRecording, service }) {
     this.dispatchEventToListeners("RecordingStateChanged" /* RecordingStateChanged */, { isRecording, serviceName: service });
   }
   backgroundServiceEventReceived({ backgroundServiceEvent }) {
-    const events = this.events.get(backgroundServiceEvent.service);
+    const events = this.#events.get(backgroundServiceEvent.service);
     Platform2.assertNotNullOrUndefined(events);
     events.push(backgroundServiceEvent);
     this.dispatchEventToListeners("BackgroundServiceEventReceived" /* BackgroundServiceEventReceived */, backgroundServiceEvent);
@@ -5136,22 +5016,22 @@ var BackgroundServiceView = class _BackgroundServiceView extends UI4.Widget.Widg
       return;
     }
     if (this.#model) {
-      this.#model.removeEventListener("RecordingStateChanged" /* RecordingStateChanged */, this.onRecordingStateChanged, this);
-      this.#model.removeEventListener("BackgroundServiceEventReceived" /* BackgroundServiceEventReceived */, this.onEventReceived, this);
+      this.#model.removeEventListener("RecordingStateChanged" /* RecordingStateChanged */, this.#onRecordingStateChanged, this);
+      this.#model.removeEventListener("BackgroundServiceEventReceived" /* BackgroundServiceEventReceived */, this.#onEventReceived, this);
     }
     this.#securityOriginManager?.removeEventListener(
       SDK4.SecurityOriginManager.Events.MainSecurityOriginChanged,
-      this.onOriginChanged,
+      this.#onOriginChanged,
       this
     );
     this.#storageKeyManager?.removeEventListener(
       SDK4.StorageKeyManager.Events.MAIN_STORAGE_KEY_CHANGED,
-      this.onStorageKeyChanged,
+      this.#onStorageKeyChanged,
       this
     );
     this.#model = model;
-    this.#model.addEventListener("RecordingStateChanged" /* RecordingStateChanged */, this.onRecordingStateChanged, this);
-    this.#model.addEventListener("BackgroundServiceEventReceived" /* BackgroundServiceEventReceived */, this.onEventReceived, this);
+    this.#model.addEventListener("RecordingStateChanged" /* RecordingStateChanged */, this.#onRecordingStateChanged, this);
+    this.#model.addEventListener("BackgroundServiceEventReceived" /* BackgroundServiceEventReceived */, this.#onEventReceived, this);
     if (this.#serviceName) {
       this.#model.enable(this.#serviceName);
     }
@@ -5159,13 +5039,13 @@ var BackgroundServiceView = class _BackgroundServiceView extends UI4.Widget.Widg
     this.#securityOriginManager = this.#model.target().model(SDK4.SecurityOriginManager.SecurityOriginManager) ?? void 0;
     this.#securityOriginManager?.addEventListener(
       SDK4.SecurityOriginManager.Events.MainSecurityOriginChanged,
-      this.onOriginChanged,
+      this.#onOriginChanged,
       this
     );
     this.#storageKeyManager = this.#model.target().model(SDK4.StorageKeyManager.StorageKeyManager) ?? void 0;
     this.#storageKeyManager?.addEventListener(
       SDK4.StorageKeyManager.Events.MAIN_STORAGE_KEY_CHANGED,
-      this.onStorageKeyChanged,
+      this.#onStorageKeyChanged,
       this
     );
     this.requestUpdate();
@@ -5177,20 +5057,20 @@ var BackgroundServiceView = class _BackgroundServiceView extends UI4.Widget.Widg
   /**
    * Displays all available events in the grid.
    */
-  refreshView() {
-    this.clearView();
+  #refreshView() {
+    this.#clearView();
     if (!this.#model || !this.#serviceName) {
       return;
     }
-    const events = this.#model.getEvents(this.#serviceName).filter((event) => this.acceptEvent(event));
+    const events = this.#model.getEvents(this.#serviceName).filter((event) => this.#acceptEvent(event));
     for (const event of events) {
-      this.addEvent(event);
+      this.#addEvent(event);
     }
   }
   /**
    * Clears the grid and panel.
    */
-  clearView() {
+  #clearView() {
     this.#selectedEvent = null;
     this.#events = [];
     this.requestUpdate();
@@ -5214,13 +5094,13 @@ var BackgroundServiceView = class _BackgroundServiceView extends UI4.Widget.Widg
   /**
    * Called when the `Clear` button is clicked.
    */
-  clearEvents() {
+  #clearEvents() {
     if (this.#model && this.#serviceName) {
       this.#model.clearEvents(this.#serviceName);
     }
-    this.clearView();
+    this.#clearView();
   }
-  onRecordingStateChanged({ data: state }) {
+  #onRecordingStateChanged({ data: state }) {
     if (state.serviceName !== this.#serviceName) {
       return;
     }
@@ -5230,35 +5110,35 @@ var BackgroundServiceView = class _BackgroundServiceView extends UI4.Widget.Widg
     this.#isRecording = state.isRecording;
     this.requestUpdate();
   }
-  onEventReceived({
+  #onEventReceived({
     data: serviceEvent
   }) {
-    if (!this.acceptEvent(serviceEvent)) {
+    if (!this.#acceptEvent(serviceEvent)) {
       return;
     }
-    this.addEvent(serviceEvent);
+    this.#addEvent(serviceEvent);
   }
-  onOriginChanged() {
+  #onOriginChanged() {
     if (this.#isOriginCheckboxChecked) {
       return;
     }
-    this.refreshView();
+    this.#refreshView();
   }
-  onStorageKeyChanged() {
+  #onStorageKeyChanged() {
     if (this.#isStorageKeyCheckboxChecked) {
       return;
     }
-    this.refreshView();
+    this.#refreshView();
   }
-  addEvent(serviceEvent) {
-    const data = this.createEventData(serviceEvent);
+  #addEvent(serviceEvent) {
+    const data = this.#createEventData(serviceEvent);
     this.#events.push(data);
     this.requestUpdate();
   }
   /**
    * Creates the data object to pass to the DataGrid Node.
    */
-  createEventData(serviceEvent) {
+  #createEventData(serviceEvent) {
     let swScope = "";
     const registration = this.#serviceWorkerManager ? this.#serviceWorkerManager.registrations().get(serviceEvent.serviceWorkerRegistrationId) : void 0;
     if (registration) {
@@ -5282,7 +5162,7 @@ var BackgroundServiceView = class _BackgroundServiceView extends UI4.Widget.Widg
   /**
    * Filtration function to know whether event should be shown or not.
    */
-  acceptEvent(event) {
+  #acceptEvent(event) {
     if (event.service !== this.#serviceName) {
       return false;
     }
@@ -5293,7 +5173,7 @@ var BackgroundServiceView = class _BackgroundServiceView extends UI4.Widget.Widg
     const storageKey = event.storageKey;
     return Boolean(this.#securityOriginManager?.securityOrigins().includes(origin) || this.#storageKeyManager?.storageKeys().includes(storageKey));
   }
-  createLearnMoreLink() {
+  #createLearnMoreLink() {
     let url = "https://developer.chrome.com/docs/devtools/javascript/background-services/";
     switch (this.#serviceName) {
       case BackgroundService.ServiceName.BackgroundFetch:
@@ -5322,31 +5202,31 @@ var BackgroundServiceView = class _BackgroundServiceView extends UI4.Widget.Widg
       isRecording: this.#isRecording,
       selectedEvent: this.#selectedEvent,
       events: this.#events,
-      onClear: () => this.clearEvents(),
-      onSave: () => void this.saveToFile(),
+      onClear: () => this.#clearEvents(),
+      onSave: () => void this.#saveToFile(),
       onSelectEvent: (event) => {
         this.#selectedEvent = event;
         this.requestUpdate();
       },
       onOriginCheckboxChanged: (checked) => {
         this.#isOriginCheckboxChecked = checked;
-        this.refreshView();
+        this.#refreshView();
       },
       onStorageKeyCheckboxChanged: (checked) => {
         this.#isStorageKeyCheckboxChecked = checked;
-        this.refreshView();
+        this.#refreshView();
       },
       isOriginCheckboxChecked: this.#isOriginCheckboxChecked,
       isStorageKeyCheckboxChecked: this.#isStorageKeyCheckboxChecked,
       toggleRecording: () => this.toggleRecording(),
-      createLearnMoreLink: () => this.createLearnMoreLink()
+      createLearnMoreLink: () => this.#createLearnMoreLink()
     };
     this.#view(viewInput, void 0, this.contentElement);
   }
   /**
    * Saves all currently displayed events in a file (JSON format).
    */
-  async saveToFile() {
+  async #saveToFile() {
     if (!this.#serviceName || !this.#model) {
       return;
     }
@@ -5356,7 +5236,7 @@ var BackgroundServiceView = class _BackgroundServiceView extends UI4.Widget.Widg
     if (!accepted) {
       return;
     }
-    const events = this.#model.getEvents(this.#serviceName).filter((event) => this.acceptEvent(event));
+    const events = this.#model.getEvents(this.#serviceName).filter((event) => this.#acceptEvent(event));
     await stream.write(JSON.stringify(events, void 0, 2));
     void stream.close();
   }
@@ -5396,7 +5276,7 @@ var UIStrings4 = {
 var str_4 = i18n7.i18n.registerUIStrings("panels/application/BounceTrackingMitigationsTreeElement.ts", UIStrings4);
 var i18nString4 = i18n7.i18n.getLocalizedString.bind(void 0, str_4);
 var BounceTrackingMitigationsTreeElement = class extends ApplicationPanelTreeElement {
-  view;
+  #view;
   constructor(resourcesPanel) {
     super(resourcesPanel, i18nString4(UIStrings4.bounceTrackingMitigations), false, "bounce-tracking-mitigations");
     const icon = createIcon2("database");
@@ -5407,10 +5287,10 @@ var BounceTrackingMitigationsTreeElement = class extends ApplicationPanelTreeEle
   }
   onselect(selectedByUser) {
     super.onselect(selectedByUser);
-    if (!this.view) {
-      this.view = new ApplicationComponents3.BounceTrackingMitigationsView.BounceTrackingMitigationsView();
+    if (!this.#view) {
+      this.#view = new ApplicationComponents3.BounceTrackingMitigationsView.BounceTrackingMitigationsView();
     }
-    this.showView(this.view);
+    this.showView(this.#view);
     UI5.UIUserMetrics.UIUserMetrics.instance().panelShown("bounce-tracking-mitigations");
     return false;
   }
@@ -7201,7 +7081,7 @@ function renderSharedArrayBufferAvailability(frame) {
   if (frame) {
     const features = frame.getGatedAPIFeatures();
     if (features) {
-      let renderHint = function(frame2) {
+      let renderHint2 = function(frame2) {
         switch (frame2.getCrossOriginIsolatedContextType()) {
           case Page.CrossOriginIsolatedContextType.Isolated:
             return nothing3;
@@ -7225,6 +7105,7 @@ function renderSharedArrayBufferAvailability(frame) {
         }
         return nothing3;
       };
+      var renderHint = renderHint2;
       const sabAvailable = features.includes(Page.GatedAPIFeatures.SharedArrayBuffers);
       const sabTransferAvailable = sabAvailable && features.includes(Page.GatedAPIFeatures.SharedArrayBuffersTransferAllowed);
       const availabilityText = sabTransferAvailable ? i18nString7(UIStrings7.availableTransferable) : sabAvailable ? i18nString7(UIStrings7.availableNotTransferable) : i18nString7(UIStrings7.unavailable);
@@ -7232,7 +7113,7 @@ function renderSharedArrayBufferAvailability(frame) {
       return html5`
           <devtools-report-key>SharedArrayBuffers</devtools-report-key>
           <devtools-report-value title=${tooltipText}>
-            ${availabilityText}\xA0${renderHint(frame)}
+            ${availabilityText}\xA0${renderHint2(frame)}
           </devtools-report-value>
         `;
     }
@@ -8350,13 +8231,13 @@ var IDB_DATA_VIEW_DEFAULT_VIEW = (input, _output, target) => {
   });
 };
 var IDBDataView = class extends UI9.View.SimpleView {
-  model;
-  databaseId;
-  isIndex;
-  refreshObjectStoreCallback;
-  clearingObjectStore;
-  pageSize;
-  skipCount;
+  #model;
+  #databaseId;
+  #isIndex;
+  #refreshObjectStoreCallback;
+  #clearingObjectStore;
+  #pageSize;
+  #skipCount;
   // Used in Web Tests
   entries;
   #hasMore = false;
@@ -8365,11 +8246,11 @@ var IDBDataView = class extends UI9.View.SimpleView {
   #clearButtonEnabled = true;
   #metadata = null;
   #keyFilter = "";
-  objectStore;
-  index;
-  lastPageSize;
-  lastSkipCount;
-  lastKey;
+  #objectStore;
+  #index;
+  #lastPageSize;
+  #lastSkipCount;
+  #lastKey;
   #view;
   constructor(model, databaseId, objectStore, index, refreshObjectStoreCallback, view = IDB_DATA_VIEW_DEFAULT_VIEW) {
     super({
@@ -8377,39 +8258,39 @@ var IDBDataView = class extends UI9.View.SimpleView {
       viewId: "idb"
     });
     this.#view = view;
-    this.model = model;
-    this.databaseId = databaseId;
-    this.isIndex = Boolean(index);
-    this.refreshObjectStoreCallback = refreshObjectStoreCallback;
-    this.clearingObjectStore = false;
-    this.pageSize = 50;
-    this.skipCount = 0;
+    this.#model = model;
+    this.#databaseId = databaseId;
+    this.#isIndex = Boolean(index);
+    this.#refreshObjectStoreCallback = refreshObjectStoreCallback;
+    this.#clearingObjectStore = false;
+    this.#pageSize = 50;
+    this.#skipCount = 0;
     this.entries = [];
     this.update(objectStore, index);
   }
-  pageBackButtonClicked() {
-    this.skipCount = Math.max(0, this.skipCount - this.pageSize);
-    this.updateData(false);
+  #pageBackButtonClicked() {
+    this.#skipCount = Math.max(0, this.#skipCount - this.#pageSize);
+    this.#updateData(false);
   }
-  pageForwardButtonClicked() {
-    this.skipCount = this.skipCount + this.pageSize;
-    this.updateData(false);
+  #pageForwardButtonClicked() {
+    this.#skipCount = this.#skipCount + this.#pageSize;
+    this.#updateData(false);
   }
   refreshData() {
-    this.updateData(true);
+    this.#updateData(true);
   }
   update(objectStore = null, index = null) {
     if (!objectStore) {
       return;
     }
-    this.objectStore = objectStore;
-    this.index = index;
+    this.#objectStore = objectStore;
+    this.#index = index;
     this.#selectedRowNumber = -1;
-    this.skipCount = 0;
-    this.updateData(true);
+    this.#skipCount = 0;
+    this.#updateData(true);
     this.performUpdate();
   }
-  parseKey(keyString) {
+  #parseKey(keyString) {
     let result;
     try {
       result = JSON.parse(keyString);
@@ -8418,22 +8299,22 @@ var IDBDataView = class extends UI9.View.SimpleView {
     }
     return result;
   }
-  updateData(force) {
-    const key = this.parseKey(this.#keyFilter);
-    const pageSize = this.pageSize;
-    let skipCount = this.skipCount;
+  #updateData(force) {
+    const key = this.#parseKey(this.#keyFilter);
+    const pageSize = this.#pageSize;
+    let skipCount = this.#skipCount;
     const selected = this.#selectedRowNumber !== -1 ? this.#selectedRowNumber : 0;
-    this.#selectedRowNumber = Math.max(selected, this.skipCount);
-    if (!force && this.lastKey === key && this.lastPageSize === pageSize && this.lastSkipCount === skipCount) {
+    this.#selectedRowNumber = Math.max(selected, this.#skipCount);
+    if (!force && this.#lastKey === key && this.#lastPageSize === pageSize && this.#lastSkipCount === skipCount) {
       return;
     }
-    if (this.lastKey !== key || this.lastPageSize !== pageSize) {
+    if (this.#lastKey !== key || this.#lastPageSize !== pageSize) {
       skipCount = 0;
-      this.skipCount = 0;
+      this.#skipCount = 0;
     }
-    this.lastKey = key;
-    this.lastPageSize = pageSize;
-    this.lastSkipCount = skipCount;
+    this.#lastKey = key;
+    this.#lastPageSize = pageSize;
+    this.#lastSkipCount = skipCount;
     function callback(entries, hasMore) {
       this.entries = entries;
       this.#hasMore = hasMore;
@@ -8441,8 +8322,8 @@ var IDBDataView = class extends UI9.View.SimpleView {
       if (this.entries.length === 0) {
         this.#selectedRowNumber = -1;
       } else {
-        this.#selectedRowNumber = Math.min(this.#selectedRowNumber, this.skipCount + this.entries.length - 1);
-        if (this.#selectedRowNumber < this.skipCount) {
+        this.#selectedRowNumber = Math.min(this.#selectedRowNumber, this.#skipCount + this.entries.length - 1);
+        if (this.#selectedRowNumber < this.#skipCount) {
           this.#selectedRowNumber = -1;
         }
       }
@@ -8450,62 +8331,62 @@ var IDBDataView = class extends UI9.View.SimpleView {
       this.updatedDataForTests();
     }
     const idbKeyRange = key ? window.IDBKeyRange.lowerBound(key) : null;
-    if (this.isIndex && this.index) {
-      this.model.loadIndexData(
-        this.databaseId,
-        this.objectStore.name,
-        this.index.name,
+    if (this.#isIndex && this.#index) {
+      this.#model.loadIndexData(
+        this.#databaseId,
+        this.#objectStore.name,
+        this.#index.name,
         idbKeyRange,
         skipCount,
         pageSize,
         callback.bind(this)
       );
     } else {
-      this.model.loadObjectStoreData(
-        this.databaseId,
-        this.objectStore.name,
+      this.#model.loadObjectStoreData(
+        this.#databaseId,
+        this.#objectStore.name,
         idbKeyRange,
         skipCount,
         pageSize,
         callback.bind(this)
       );
     }
-    void this.model.getMetadata(this.databaseId, this.objectStore).then((metadata) => {
+    void this.#model.getMetadata(this.#databaseId, this.#objectStore).then((metadata) => {
       this.#metadata = metadata;
       this.performUpdate();
     });
   }
   updatedDataForTests() {
   }
-  refreshButtonClicked() {
-    this.updateData(true);
+  #refreshButtonClicked() {
+    this.#updateData(true);
   }
-  async clearButtonClicked() {
+  async #clearButtonClicked() {
     const ok = await UI9.UIUtils.ConfirmDialog.show(
       i18nString8(UIStrings8.objectStoreWillBeCleared),
-      i18nString8(UIStrings8.confirmClearObjectStore, { PH1: this.objectStore.name }),
+      i18nString8(UIStrings8.confirmClearObjectStore, { PH1: this.#objectStore.name }),
       this,
       { jslogContext: "clear-object-store-confirmation" }
     );
     if (ok) {
       this.#clearButtonEnabled = false;
       this.performUpdate();
-      this.clearingObjectStore = true;
-      await this.model.clearObjectStore(this.databaseId, this.objectStore.name);
-      this.clearingObjectStore = false;
+      this.#clearingObjectStore = true;
+      await this.#model.clearObjectStore(this.#databaseId, this.#objectStore.name);
+      this.#clearingObjectStore = false;
       this.#clearButtonEnabled = true;
       this.performUpdate();
-      this.updateData(true);
+      this.#updateData(true);
     }
   }
   markNeedsRefresh() {
-    if (this.clearingObjectStore) {
+    if (this.#clearingObjectStore) {
       return;
     }
     this.#needsRefreshVisible = true;
     this.performUpdate();
   }
-  async resolveArrayKey(key) {
+  async #resolveArrayKey(key) {
     const { properties } = await key.getOwnProperties(
       false
       /* generatePreview */
@@ -8521,7 +8402,7 @@ var IDBDataView = class extends UI9.View.SimpleView {
       }
       let propertyValue;
       if (value.subtype === "array") {
-        propertyValue = await this.resolveArrayKey(value);
+        propertyValue = await this.#resolveArrayKey(value);
       } else {
         propertyValue = value.value;
       }
@@ -8530,55 +8411,55 @@ var IDBDataView = class extends UI9.View.SimpleView {
     await Promise.all(propertyPromises);
     return result;
   }
-  async deleteButtonClicked() {
+  async #deleteButtonClicked() {
     if (this.#selectedRowNumber < 0) {
       return;
     }
-    const entry = this.entries[this.#selectedRowNumber - this.skipCount];
+    const entry = this.entries[this.#selectedRowNumber - this.#skipCount];
     if (entry) {
-      await this.deleteEntry(entry);
+      await this.#deleteEntry(entry);
     }
   }
-  async deleteEntry(entry) {
-    const key = this.isIndex ? entry.primaryKey : entry.key;
-    const keyValue = key.subtype === "array" ? await this.resolveArrayKey(key) : key.value;
-    await this.model.deleteEntries(this.databaseId, this.objectStore.name, window.IDBKeyRange.only(keyValue));
-    this.refreshObjectStoreCallback();
+  async #deleteEntry(entry) {
+    const key = this.#isIndex ? entry.primaryKey : entry.key;
+    const keyValue = key.subtype === "array" ? await this.#resolveArrayKey(key) : key.value;
+    await this.#model.deleteEntries(this.#databaseId, this.#objectStore.name, window.IDBKeyRange.only(keyValue));
+    this.#refreshObjectStoreCallback();
   }
   clear() {
     this.entries = [];
     this.#selectedRowNumber = -1;
     this.performUpdate();
   }
-  onRowSelected(rowNumber) {
+  #onRowSelected(rowNumber) {
     this.#selectedRowNumber = rowNumber;
     this.performUpdate();
   }
   performUpdate() {
     this.#view(
       {
-        isIndex: this.isIndex,
-        index: this.index,
-        objectStore: this.objectStore,
+        isIndex: this.#isIndex,
+        index: this.#index,
+        objectStore: this.#objectStore,
         entries: this.entries,
-        skipCount: this.skipCount,
+        skipCount: this.#skipCount,
         selectedRowNumber: this.#selectedRowNumber,
         clearButtonEnabled: this.#clearButtonEnabled,
         hasMore: this.#hasMore,
         keyFilter: this.#keyFilter,
         needsRefreshVisible: this.#needsRefreshVisible,
         metadata: this.#metadata,
-        refreshButtonClicked: this.refreshButtonClicked.bind(this),
-        clearButtonClicked: this.clearButtonClicked.bind(this),
-        deleteButtonClicked: this.deleteButtonClicked.bind(this),
-        pageBackButtonClicked: this.pageBackButtonClicked.bind(this),
-        pageForwardButtonClicked: this.pageForwardButtonClicked.bind(this),
+        refreshButtonClicked: this.#refreshButtonClicked.bind(this),
+        clearButtonClicked: this.#clearButtonClicked.bind(this),
+        deleteButtonClicked: this.#deleteButtonClicked.bind(this),
+        pageBackButtonClicked: this.#pageBackButtonClicked.bind(this),
+        pageForwardButtonClicked: this.#pageForwardButtonClicked.bind(this),
         onKeyFilterChange: (value) => {
           this.#keyFilter = value;
-          this.updateData(false);
+          this.#updateData(false);
         },
-        onRowSelected: this.onRowSelected.bind(this),
-        deleteEntry: this.deleteEntry.bind(this)
+        onRowSelected: this.#onRowSelected.bind(this),
+        deleteEntry: this.#deleteEntry.bind(this)
       },
       void 0,
       this.element
@@ -8853,13 +8734,13 @@ var DEFAULT_OPENED_WINDOW_VIEW = (input, _output, target) => {
   `, target);
 };
 var OpenedWindowDetailsView = class extends UI10.Widget.VBox {
-  targetInfo;
-  isWindowClosed;
+  #targetInfo;
+  #isWindowClosed;
   #view;
   constructor(targetInfo, isWindowClosed, view = DEFAULT_OPENED_WINDOW_VIEW) {
     super(void 0, { useShadowDom: true });
-    this.targetInfo = targetInfo;
-    this.isWindowClosed = isWindowClosed;
+    this.#targetInfo = targetInfo;
+    this.#isWindowClosed = isWindowClosed;
     this.#view = view;
   }
   wasShown() {
@@ -8867,37 +8748,37 @@ var OpenedWindowDetailsView = class extends UI10.Widget.VBox {
     this.requestUpdate();
   }
   async performUpdate(signal) {
-    const openerElement = await this.maybeDisplayOpenerFrame();
+    const openerElement = await this.#maybeDisplayOpenerFrame();
     if (signal?.aborted) {
       return;
     }
     this.#view(
       {
         title: this.buildTitle(),
-        url: this.targetInfo.url,
+        url: this.#targetInfo.url,
         openerElement,
-        canAccessOpener: this.targetInfo.canAccessOpener
+        canAccessOpener: this.#targetInfo.canAccessOpener
       },
       void 0,
       this.contentElement
     );
   }
-  async maybeDisplayOpenerFrame() {
-    return await maybeCreateLinkToElementsPanel(this.targetInfo.openerFrameId);
+  async #maybeDisplayOpenerFrame() {
+    return await maybeCreateLinkToElementsPanel(this.#targetInfo.openerFrameId);
   }
   buildTitle() {
-    let title = this.targetInfo.title || i18nString9(UIStrings9.windowWithoutTitle);
-    if (this.isWindowClosed) {
+    let title = this.#targetInfo.title || i18nString9(UIStrings9.windowWithoutTitle);
+    if (this.#isWindowClosed) {
       title += ` (${i18nString9(UIStrings9.closed)})`;
     }
     return title;
   }
   setIsWindowClosed(isWindowClosed) {
-    this.isWindowClosed = isWindowClosed;
+    this.#isWindowClosed = isWindowClosed;
     this.requestUpdate();
   }
   setTargetInfo(targetInfo) {
-    this.targetInfo = targetInfo;
+    this.#targetInfo = targetInfo;
     this.requestUpdate();
   }
 };
@@ -8933,11 +8814,11 @@ var DEFAULT_WORKER_VIEW = (input, _output, target) => {
   `, target);
 };
 var WorkerDetailsView = class extends UI10.Widget.VBox {
-  targetInfo;
+  #targetInfo;
   #view;
   constructor(targetInfo, view = DEFAULT_WORKER_VIEW) {
     super(void 0, { useShadowDom: true });
-    this.targetInfo = targetInfo;
+    this.#targetInfo = targetInfo;
     this.#view = view;
   }
   wasShown() {
@@ -8953,8 +8834,8 @@ var WorkerDetailsView = class extends UI10.Widget.VBox {
     }
     return i18nString9(UIStrings9.unknown);
   }
-  async updateCoopCoepStatus() {
-    const target = SDK10.TargetManager.TargetManager.instance().targetById(this.targetInfo.targetId);
+  async #updateCoopCoepStatus() {
+    const target = SDK10.TargetManager.TargetManager.instance().targetById(this.#targetInfo.targetId);
     if (!target) {
       return null;
     }
@@ -8966,15 +8847,15 @@ var WorkerDetailsView = class extends UI10.Widget.VBox {
     return info.coep;
   }
   async performUpdate(signal) {
-    const coepPolicy = await this.updateCoopCoepStatus();
+    const coepPolicy = await this.#updateCoopCoepStatus();
     if (signal?.aborted) {
       return;
     }
     this.#view(
       {
-        title: this.targetInfo.title || this.targetInfo.url || i18nString9(UIStrings9.worker),
-        url: this.targetInfo.url,
-        workerType: this.workerTypeToString(this.targetInfo.type),
+        title: this.#targetInfo.title || this.#targetInfo.url || i18nString9(UIStrings9.worker),
+        url: this.#targetInfo.url,
+        workerType: this.workerTypeToString(this.#targetInfo.type),
         coepPolicy
       },
       void 0,
@@ -9323,17 +9204,17 @@ var RULE_SET_DEFAULT_VIEW = (input, _output, target) => {
   );
 };
 var PreloadingRuleSetView = class extends UI11.Widget.VBox {
-  model;
-  focusedRuleSetId = null;
+  #model;
+  #focusedRuleSetId = null;
   #view;
   #warnings;
-  shouldPrettyPrint = Common8.Settings.Settings.instance().resolve(SettingsUI.SourcesSettings.autoPrettyPrintMinifiedSettingDescriptor).get();
+  #shouldPrettyPrint = Common8.Settings.Settings.instance().resolve(SettingsUI.SourcesSettings.autoPrettyPrintMinifiedSettingDescriptor).get();
   #onRuleSetSelected = (id) => {
-    this.focusedRuleSetId = id;
+    this.#focusedRuleSetId = id;
     this.requestUpdate();
   };
   #onPrettyPrintToggle = () => {
-    this.shouldPrettyPrint = !this.shouldPrettyPrint;
+    this.#shouldPrettyPrint = !this.#shouldPrettyPrint;
     this.requestUpdate();
   };
   #onWarningsUpdated = (event) => {
@@ -9343,7 +9224,7 @@ var PreloadingRuleSetView = class extends UI11.Widget.VBox {
   constructor(model, view = RULE_SET_DEFAULT_VIEW) {
     super({ useShadowDom: true });
     this.#view = view;
-    this.model = model;
+    this.#model = model;
     SDK11.TargetManager.TargetManager.instance().addScopeChangeListener(this.onScopeChange.bind(this));
   }
   wasShown() {
@@ -9382,20 +9263,20 @@ var PreloadingRuleSetView = class extends UI11.Widget.VBox {
   onScopeChange() {
     const model = SDK11.TargetManager.TargetManager.instance().scopeTarget()?.model(SDK11.PreloadingModel.PreloadingModel);
     assertNotNullOrUndefined2(model);
-    this.model = model;
+    this.#model = model;
     this.requestUpdate();
   }
   revealRuleSet(revealInfo) {
-    this.focusedRuleSetId = revealInfo.ruleSetId;
+    this.#focusedRuleSetId = revealInfo.ruleSetId;
     this.requestUpdate();
   }
-  getRuleSet() {
-    const id = this.focusedRuleSetId;
-    return id === null ? null : this.model.getRuleSetById(id);
+  #getRuleSet() {
+    const id = this.#focusedRuleSetId;
+    return id === null ? null : this.#model.getRuleSetById(id);
   }
   performUpdate() {
-    const countsByRuleSetId = this.model.getPreloadCountsByRuleSetId();
-    const rows = this.model.getAllRuleSets().map(({ id, value }) => {
+    const countsByRuleSetId = this.#model.getPreloadCountsByRuleSetId();
+    const rows = this.#model.getAllRuleSets().map(({ id, value }) => {
       const countsByStatus = countsByRuleSetId.get(id) || /* @__PURE__ */ new Map();
       return {
         ruleSet: value,
@@ -9406,8 +9287,8 @@ var PreloadingRuleSetView = class extends UI11.Widget.VBox {
       warnings: this.#warnings,
       rows,
       pageURL: pageURL(),
-      ruleSet: this.getRuleSet(),
-      shouldPrettyPrint: this.shouldPrettyPrint,
+      ruleSet: this.#getRuleSet(),
+      shouldPrettyPrint: this.#shouldPrettyPrint,
       onRuleSetSelected: this.#onRuleSetSelected,
       onPrettyPrintToggle: this.#onPrettyPrintToggle
     };
@@ -9532,10 +9413,10 @@ var ATTEMPT_DEFAULT_VIEW = (input, output, target) => {
   );
 };
 var PreloadingAttemptView = class extends UI11.Widget.VBox {
-  model;
+  #model;
   // Note that we use id of (representative) preloading attempt while we show pipelines in grid.
   // This is because `NOT_TRIGGERED` preloading attempts don't have pipeline id and we can use it.
-  focusedPreloadingAttemptId = null;
+  #focusedPreloadingAttemptId = null;
   #view;
   #viewOutput = {};
   #ruleSetSelector;
@@ -9556,7 +9437,7 @@ var PreloadingAttemptView = class extends UI11.Widget.VBox {
     this.requestUpdate();
   };
   #onAttemptSelected = ({ rowId }) => {
-    this.focusedPreloadingAttemptId = rowId;
+    this.#focusedPreloadingAttemptId = rowId;
     this.requestUpdate();
   };
   #onWarningsUpdated = (event) => {
@@ -9568,7 +9449,7 @@ var PreloadingAttemptView = class extends UI11.Widget.VBox {
       useShadowDom: true
     });
     this.#view = view;
-    this.model = model;
+    this.#model = model;
     SDK11.TargetManager.TargetManager.instance().addScopeChangeListener(this.onScopeChange.bind(this));
     this.#ruleSetSelector = new PreloadingRuleSetSelector(() => this.requestUpdate());
   }
@@ -9608,26 +9489,26 @@ var PreloadingAttemptView = class extends UI11.Widget.VBox {
   onScopeChange() {
     const model = SDK11.TargetManager.TargetManager.instance().scopeTarget()?.model(SDK11.PreloadingModel.PreloadingModel);
     assertNotNullOrUndefined2(model);
-    this.model = model;
+    this.#model = model;
     this.requestUpdate();
   }
   setFilter(filter) {
     let id = filter.ruleSetId;
-    if (id !== null && this.model.getRuleSetById(id) === void 0) {
+    if (id !== null && this.#model.getRuleSetById(id) === void 0) {
       id = null;
     }
     this.#ruleSetSelector.select(id);
     this.#filterText = "";
     this.requestUpdate();
   }
-  getPreloadingDetailsData() {
-    const id = this.focusedPreloadingAttemptId;
-    const preloadingAttempt = id === null ? null : this.model.getPreloadingAttemptById(id);
+  #getPreloadingDetailsData() {
+    const id = this.#focusedPreloadingAttemptId;
+    const preloadingAttempt = id === null ? null : this.#model.getPreloadingAttemptById(id);
     if (preloadingAttempt === null) {
       return null;
     }
-    const pipeline = this.model.getPipeline(preloadingAttempt);
-    const ruleSets = preloadingAttempt.ruleSetIds.map((id2) => this.model.getRuleSetById(id2)).filter((x) => x !== null);
+    const pipeline = this.#model.getPipeline(preloadingAttempt);
+    const ruleSets = preloadingAttempt.ruleSetIds.map((id2) => this.#model.getRuleSetById(id2)).filter((x) => x !== null);
     return {
       pipeline,
       ruleSets,
@@ -9636,11 +9517,11 @@ var PreloadingAttemptView = class extends UI11.Widget.VBox {
   }
   performUpdate() {
     const filteringRuleSetId = this.#ruleSetSelector.getSelected();
-    const rows = this.model.getRepresentativePreloadingAttempts(filteringRuleSetId).map(({ id, value }) => {
+    const rows = this.#model.getRepresentativePreloadingAttempts(filteringRuleSetId).map(({ id, value }) => {
       const attempt = value;
-      const pipeline = this.model.getPipeline(attempt);
+      const pipeline = this.#model.getPipeline(attempt);
       const ruleSets = attempt.ruleSetIds.flatMap((id2) => {
-        const ruleSet = this.model.getRuleSetById(id2);
+        const ruleSet = this.#model.getRuleSetById(id2);
         return ruleSet === null ? [] : [ruleSet];
       });
       const statusCode = PreloadingHelper.PreloadingForward.preloadStatusCode(attempt);
@@ -9657,7 +9538,7 @@ var PreloadingAttemptView = class extends UI11.Widget.VBox {
       rows: applyFilterText(this.#filterText, rows),
       isEmpty,
       pageURL: pageURL(),
-      details: this.getPreloadingDetailsData(),
+      details: this.#getPreloadingDetailsData(),
       ruleSetSelectorToolbarItem: this.#ruleSetSelector.item(),
       filterText: this.#filterText,
       onFilterChanged: this.#onFilterChanged,
@@ -9687,7 +9568,7 @@ var SUMMARY_DEFAULT_VIEW = (input, _output, target) => {
   );
 };
 var PreloadingSummaryView = class extends UI11.Widget.VBox {
-  model;
+  #model;
   #view;
   #warnings;
   #onWarningsUpdated = (event) => {
@@ -9699,7 +9580,7 @@ var PreloadingSummaryView = class extends UI11.Widget.VBox {
       useShadowDom: true
     });
     this.#view = view;
-    this.model = model;
+    this.#model = model;
     SDK11.TargetManager.TargetManager.instance().addScopeChangeListener(this.onScopeChange.bind(this));
   }
   wasShown() {
@@ -9738,7 +9619,7 @@ var PreloadingSummaryView = class extends UI11.Widget.VBox {
   onScopeChange() {
     const model = SDK11.TargetManager.TargetManager.instance().scopeTarget()?.model(SDK11.PreloadingModel.PreloadingModel);
     assertNotNullOrUndefined2(model);
-    this.model = model;
+    this.#model = model;
     this.requestUpdate();
   }
   performUpdate() {
@@ -9746,8 +9627,8 @@ var PreloadingSummaryView = class extends UI11.Widget.VBox {
       warnings: this.#warnings,
       usedPreloading: {
         pageURL: pageURL(),
-        previousAttempts: this.model.getRepresentativePreloadingAttemptsOfPreviousPage().map(({ value }) => value),
-        currentAttempts: this.model.getRepresentativePreloadingAttempts(null).map(({ value }) => value)
+        previousAttempts: this.#model.getRepresentativePreloadingAttemptsOfPreviousPage().map(({ value }) => value),
+        currentAttempts: this.#model.getRepresentativePreloadingAttempts(null).map(({ value }) => value)
       }
     };
     this.#view(
@@ -9759,90 +9640,90 @@ var PreloadingSummaryView = class extends UI11.Widget.VBox {
   }
 };
 var PreloadingRuleSetSelector = class {
-  model;
-  onSelectionChanged = () => {
+  #model;
+  #onSelectionChanged = () => {
   };
-  toolbarItem;
-  listModel;
-  dropDown;
+  #toolbarItem;
+  #listModel;
+  #dropDown;
   constructor(onSelectionChanged) {
     const model = SDK11.TargetManager.TargetManager.instance().scopeTarget()?.model(SDK11.PreloadingModel.PreloadingModel);
     assertNotNullOrUndefined2(model);
-    this.model = model;
-    SDK11.TargetManager.TargetManager.instance().addScopeChangeListener(this.onScopeChange.bind(this));
+    this.#model = model;
+    SDK11.TargetManager.TargetManager.instance().addScopeChangeListener(this.#onScopeChange.bind(this));
     SDK11.TargetManager.TargetManager.instance().addModelListener(
       SDK11.PreloadingModel.PreloadingModel,
       SDK11.PreloadingModel.Events.MODEL_UPDATED,
-      this.onModelUpdated,
+      this.#onModelUpdated,
       this,
       { scoped: true }
     );
-    this.listModel = new UI11.ListModel.ListModel();
-    this.dropDown = new UI11.SoftDropDown.SoftDropDown(this.listModel, this);
-    this.dropDown.setRowHeight(36);
-    this.dropDown.setPlaceholderText(i18nString10(UIStrings10.filterAllPreloads));
-    this.toolbarItem = new UI11.Toolbar.ToolbarItem(this.dropDown.element);
-    this.toolbarItem.setTitle(i18nString10(UIStrings10.filterFilterByRuleSet));
-    this.toolbarItem.element.classList.add("toolbar-has-dropdown");
-    this.toolbarItem.element.setAttribute(
+    this.#listModel = new UI11.ListModel.ListModel();
+    this.#dropDown = new UI11.SoftDropDown.SoftDropDown(this.#listModel, this);
+    this.#dropDown.setRowHeight(36);
+    this.#dropDown.setPlaceholderText(i18nString10(UIStrings10.filterAllPreloads));
+    this.#toolbarItem = new UI11.Toolbar.ToolbarItem(this.#dropDown.element);
+    this.#toolbarItem.setTitle(i18nString10(UIStrings10.filterFilterByRuleSet));
+    this.#toolbarItem.element.classList.add("toolbar-has-dropdown");
+    this.#toolbarItem.element.setAttribute(
       "jslog",
       `${VisualLogging5.action("filter-by-rule-set").track({ click: true })}`
     );
-    this.onModelUpdated();
-    this.onSelectionChanged = onSelectionChanged;
+    this.#onModelUpdated();
+    this.#onSelectionChanged = onSelectionChanged;
   }
-  onScopeChange() {
+  #onScopeChange() {
     const model = SDK11.TargetManager.TargetManager.instance().scopeTarget()?.model(SDK11.PreloadingModel.PreloadingModel);
     assertNotNullOrUndefined2(model);
-    this.model = model;
-    this.onModelUpdated();
+    this.#model = model;
+    this.#onModelUpdated();
   }
-  onModelUpdated() {
-    const ids = this.model.getAllRuleSets().map(({ id }) => id);
+  #onModelUpdated() {
+    const ids = this.#model.getAllRuleSets().map(({ id }) => id);
     const items = [AllRuleSetRootId, ...ids];
-    const selected = this.dropDown.getSelectedItem();
+    const selected = this.#dropDown.getSelectedItem();
     const newSelected = selected === null || !items.includes(selected) ? AllRuleSetRootId : selected;
-    this.listModel.replaceAll(items);
-    this.dropDown.selectItem(newSelected);
-    this.updateWidth(items);
+    this.#listModel.replaceAll(items);
+    this.#dropDown.selectItem(newSelected);
+    this.#updateWidth(items);
   }
   // Updates the width for the DropDown element.
-  updateWidth(items) {
+  #updateWidth(items) {
     const DEFAULT_WIDTH = 315;
     const urlLengths = items.map((x) => this.titleFor(x).length);
     const maxLength = Math.max(...urlLengths);
     const width = Math.min(maxLength * 6 + 16, DEFAULT_WIDTH);
-    this.dropDown.setWidth(width);
+    this.#dropDown.setWidth(width);
   }
   // AllRuleSetRootId is used within the selector to indicate the root item. When interacting with PreloadingModel,
   // it should be translated to null.
-  translateItemIdToRuleSetId(id) {
+  #translateItemIdToRuleSetId(id) {
     if (id === AllRuleSetRootId) {
       return null;
     }
     return id;
   }
   getSelected() {
-    const selectItem = this.dropDown.getSelectedItem();
+    const selectItem = this.#dropDown.getSelectedItem();
     if (selectItem === null) {
       return null;
     }
-    return this.translateItemIdToRuleSetId(selectItem);
+    return this.#translateItemIdToRuleSetId(selectItem);
   }
   select(id) {
-    this.dropDown.selectItem(id);
+    this.#dropDown.selectItem(id);
   }
   // Method for UI.Toolbar.Provider
   item() {
-    return this.toolbarItem;
+    return this.#toolbarItem;
   }
   // Method for UI.SoftDropDown.Delegate<Protocol.Preload.RuleSetId|typeof AllRuleSetRootId>
   titleFor(id) {
-    const convertedId = this.translateItemIdToRuleSetId(id);
+    const convertedId = this.#translateItemIdToRuleSetId(id);
     if (convertedId === null) {
       return i18nString10(UIStrings10.filterAllPreloads);
     }
-    const ruleSet = this.model.getRuleSetById(convertedId);
+    const ruleSet = this.#model.getRuleSetById(convertedId);
     if (ruleSet === null) {
       return i18n19.i18n.lockedString("Internal error");
     }
@@ -9852,8 +9733,8 @@ var PreloadingRuleSetSelector = class {
     );
   }
   subtitleFor(id) {
-    const convertedId = this.translateItemIdToRuleSetId(id);
-    const countsByStatus = this.model.getPreloadCountsByRuleSetId().get(convertedId) || /* @__PURE__ */ new Map();
+    const convertedId = this.#translateItemIdToRuleSetId(id);
+    const countsByStatus = this.#model.getPreloadCountsByRuleSetId().get(convertedId) || /* @__PURE__ */ new Map();
     return PreloadingUIUtils.preloadsStatusSummary(countsByStatus) || `(${i18nString10(UIStrings10.noRuleSets)})`;
   }
   // Method for UI.SoftDropDown.Delegate<Protocol.Preload.RuleSetId|typeof AllRuleSetRootId>
@@ -9867,7 +9748,7 @@ var PreloadingRuleSetSelector = class {
   }
   // Method for UI.SoftDropDown.Delegate<Protocol.Preload.RuleSetId|typeof AllRuleSetRootId>
   itemSelected(_id) {
-    this.onSelectionChanged();
+    this.#onSelectionChanged();
   }
   // Method for UI.SoftDropDown.Delegate<Protocol.Preload.RuleSetId|typeof AllRuleSetRootId>
   highlightedItemChanged(_from, _to, _fromElement, _toElement) {
@@ -10585,7 +10466,7 @@ var DEFAULT_VIEW6 = (input, _output, target) => {
   );
 };
 var CrashReportContextView = class extends UI13.Widget.VBox {
-  selectedKey = null;
+  #selectedKey = null;
   #view;
   #filters = [];
   constructor(view = DEFAULT_VIEW6) {
@@ -10600,10 +10481,10 @@ var CrashReportContextView = class extends UI13.Widget.VBox {
     this.#view(
       {
         frames: frameData,
-        selectedKey: this.selectedKey,
+        selectedKey: this.#selectedKey,
         filters: this.#filters,
         onRowSelected: (key) => {
-          this.selectedKey = key;
+          this.#selectedKey = key;
           this.requestUpdate();
         },
         onRefresh: () => {
@@ -10839,7 +10720,7 @@ var UIStrings15 = {
 var str_15 = i18n29.i18n.registerUIStrings("panels/application/ReportingApiTreeElement.ts", UIStrings15);
 var i18nString15 = i18n29.i18n.getLocalizedString.bind(void 0, str_15);
 var ReportingApiTreeElement = class extends ApplicationPanelTreeElement {
-  view;
+  #view;
   constructor(storagePanel) {
     super(storagePanel, i18nString15(UIStrings15.reportingApi), true, "reporting-api");
     const icon = createIcon5("document");
@@ -10851,16 +10732,16 @@ var ReportingApiTreeElement = class extends ApplicationPanelTreeElement {
   }
   onselect(selectedByUser) {
     super.onselect(selectedByUser);
-    if (!this.view) {
-      this.view = new ReportingApiView();
+    if (!this.#view) {
+      this.#view = new ReportingApiView();
     }
-    this.showView(this.view);
+    this.showView(this.#view);
     UI15.UIUserMetrics.UIUserMetrics.instance().panelShown("reporting-api");
     return false;
   }
 };
 var CrashReportContextTreeElement = class extends ApplicationPanelTreeElement {
-  view;
+  #view;
   constructor(storagePanel) {
     super(storagePanel, i18nString15(UIStrings15.crashReportContext), false, "crash-report-context");
     const icon = createIcon5("table");
@@ -10871,11 +10752,11 @@ var CrashReportContextTreeElement = class extends ApplicationPanelTreeElement {
   }
   onselect(selectedByUser) {
     super.onselect(selectedByUser);
-    if (!this.view) {
-      this.view = new CrashReportContextView();
+    if (!this.#view) {
+      this.#view = new CrashReportContextView();
     }
-    this.view.requestUpdate();
-    this.showView(this.view);
+    this.#view.requestUpdate();
+    this.showView(this.#view);
     UI15.UIUserMetrics.UIUserMetrics.instance().panelShown("crash-report-context");
     return false;
   }
@@ -11008,64 +10889,30 @@ var serviceWorkerCacheViews_css_default = `/*
  * found in the LICENSE file.
  */
 
-.service-worker-cache-data-view .data-view-toolbar {
-  position: relative;
-  background-color: var(--sys-color-cdt-base-container);
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-  padding-right: 10px;
-}
+@scope to (devtools-widget > *) {
+  :scope.service-worker-cache-data-view .data-view-toolbar {
+    position: relative;
+    background-color: var(--sys-color-cdt-base-container);
+    border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
+    padding-right: 10px;
+  }
 
-.service-worker-cache-data-view .data-grid {
-  flex: auto;
-}
+  .cache-preview-panel-resizer {
+    background-color: var(--sys-color-surface1);
+    height: var(--sys-size-3);
+    border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
+  }
 
-.service-worker-cache-data-view .data-grid .data-container tr:nth-last-child(1) td {
-  border: 0;
-}
-
-.service-worker-cache-data-view .data-grid .data-container tr:nth-last-child(2) td {
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-}
-
-.service-worker-cache-data-view .data-grid .data-container tr.selected {
-  background-color: var(--sys-color-neutral-container);
-  color: inherit;
-}
-
-.service-worker-cache-data-view .data-grid:focus .data-container tr.selected {
-  background-color: var(--sys-color-tonal-container);
-  color: var(--sys-color-on-tonal-container);
-}
-
-.service-worker-cache-data-view .section,
-.service-worker-cache-data-view .section > .header,
-.service-worker-cache-data-view .section > .header .title {
-  margin: 0;
-  min-height: inherit;
-  line-height: inherit;
-}
-
-.service-worker-cache-data-view .data-grid .data-container td .section .header .title {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-
-.cache-preview-panel-resizer {
-  background-color: var(--sys-color-surface1);
-  height: var(--sys-size-3);
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-}
-
-.cache-storage-summary-bar {
-  flex: 0 0 27px;
-  line-height: 27px;
-  padding-left: 5px;
-  background-color: var(--sys-color-cdt-base-container);
-  border-top: var(--sys-size-1) solid var(--sys-color-divider);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
+  .cache-storage-summary-bar {
+    flex: 0 0 27px;
+    line-height: 27px;
+    padding-left: 5px;
+    background-color: var(--sys-color-cdt-base-container);
+    border-top: var(--sys-size-1) solid var(--sys-color-divider);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
 }
 
 /*# sourceURL=${import.meta.resolve("./serviceWorkerCacheViews.css")} */`;
@@ -11213,13 +11060,13 @@ var DEFAULT_VIEW8 = (input, _output, target) => {
           </table>
         </devtools-data-grid>
       </devtools-widget>
-      <devtools-widget slot="main" ${widget7(UI16.Widget.VBox)}>
+      <div slot="main" class="vbox flex-auto" ${widget7(UI16.Widget.VBox)}>
         <div class="cache-preview-panel-resizer"></div>
         ${input.selectedRequest ? widget7(RequestView, { request: input.selectedRequest }) : widget7(UI16.EmptyWidget.EmptyWidget, {
     header: i18nString16(UIStrings16.noCacheEntrySelected),
     text: i18nString16(UIStrings16.selectACacheEntryAboveToPreview)
   })}
-      </devtools-widget>
+      </div>
     </devtools-split-view>
     ${input.returnCount !== null ? html12`
       <div class="cache-storage-summary-bar">
@@ -12137,15 +11984,15 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
 };
 var ServiceWorkerUpdateCycleView = class extends UI18.Widget.Widget {
   #registration;
-  rows;
-  selectedRowIndex;
-  expandedRows = /* @__PURE__ */ new Set();
+  #rows;
+  #selectedRowIndex;
+  #expandedRows = /* @__PURE__ */ new Set();
   #view;
   constructor(element, view = DEFAULT_VIEW9) {
     super(element);
     this.#view = view;
-    this.rows = [];
-    this.selectedRowIndex = -1;
+    this.#rows = [];
+    this.#selectedRowIndex = -1;
   }
   set registration(registration) {
     this.#registration = registration;
@@ -12241,26 +12088,26 @@ var ServiceWorkerUpdateCycleView = class extends UI18.Widget.Widget {
     const timeRanges = this.calculateServiceWorkerUpdateRanges();
     const input = {
       timeRanges,
-      expandedRows: this.expandedRows,
-      onFocus: this.onFocus.bind(this),
-      onKeydown: this.onKeydown.bind(this),
-      onClick: this.onClick.bind(this)
+      expandedRows: this.#expandedRows,
+      onFocus: this.#onFocus.bind(this),
+      onKeydown: this.#onKeydown.bind(this),
+      onClick: this.#onClick.bind(this)
     };
     this.#view(input, this, this.contentElement);
-    this.rows = Array.from(this.contentElement.querySelectorAll(".service-worker-update-timeline"));
-    if (this.selectedRowIndex >= this.rows.length) {
-      this.selectedRowIndex = -1;
+    this.#rows = Array.from(this.contentElement.querySelectorAll(".service-worker-update-timeline"));
+    if (this.#selectedRowIndex >= this.#rows.length) {
+      this.#selectedRowIndex = -1;
     }
   }
-  toggle(key, expanded) {
+  #toggle(key, expanded) {
     if (expanded) {
-      this.expandedRows.delete(key);
+      this.#expandedRows.delete(key);
     } else {
-      this.expandedRows.add(key);
+      this.#expandedRows.add(key);
     }
     this.requestUpdate();
   }
-  onFocus(event) {
+  #onFocus(event) {
     const target = event.target;
     if (!target) {
       return;
@@ -12269,88 +12116,88 @@ var ServiceWorkerUpdateCycleView = class extends UI18.Widget.Widget {
     if (!tr) {
       return;
     }
-    this.selectedRowIndex = this.rows.indexOf(tr);
+    this.#selectedRowIndex = this.#rows.indexOf(tr);
   }
-  onKeydown(event, key) {
+  #onKeydown(event, key) {
     if (!event.target) {
       return;
     }
     const keyboardEvent = event;
-    const expanded = this.expandedRows.has(key);
+    const expanded = this.#expandedRows.has(key);
     if (keyboardEvent.key === "Enter" || keyboardEvent.key === " ") {
-      this.toggle(key, expanded);
+      this.#toggle(key, expanded);
       event.preventDefault();
       return;
     }
     if (!expanded && keyboardEvent.key === "ArrowRight" || expanded && keyboardEvent.key === "ArrowLeft") {
-      this.toggle(key, expanded);
+      this.#toggle(key, expanded);
       event.preventDefault();
       return;
     }
     if (keyboardEvent.key === "ArrowDown") {
-      if (this.selectedRowIndex >= 0) {
-        this.selectNextRow();
+      if (this.#selectedRowIndex >= 0) {
+        this.#selectNextRow();
       } else {
-        this.selectFirstRow();
+        this.#selectFirstRow();
       }
       event.preventDefault();
     }
     if (keyboardEvent.key === "ArrowUp") {
-      if (this.selectedRowIndex >= 0) {
-        this.selectPreviousRow();
+      if (this.#selectedRowIndex >= 0) {
+        this.#selectPreviousRow();
       } else {
-        this.selectLastRow();
+        this.#selectLastRow();
       }
       event.preventDefault();
     }
   }
-  focusRow(row) {
+  #focusRow(row) {
     row.cells[0].focus();
   }
-  blurRow(row) {
+  #blurRow(row) {
     row.cells[0].blur();
   }
-  selectFirstRow() {
-    if (this.rows.length === 0) {
+  #selectFirstRow() {
+    if (this.#rows.length === 0) {
       return;
     }
-    this.selectedRowIndex = 0;
-    this.focusRow(this.rows[0]);
+    this.#selectedRowIndex = 0;
+    this.#focusRow(this.#rows[0]);
   }
-  selectLastRow() {
-    if (this.rows.length === 0) {
+  #selectLastRow() {
+    if (this.#rows.length === 0) {
       return;
     }
-    this.selectedRowIndex = this.rows.length - 1;
-    this.focusRow(this.rows[this.selectedRowIndex]);
+    this.#selectedRowIndex = this.#rows.length - 1;
+    this.#focusRow(this.#rows[this.#selectedRowIndex]);
   }
-  selectNextRow() {
-    if (this.rows.length === 0) {
+  #selectNextRow() {
+    if (this.#rows.length === 0) {
       return;
     }
-    const previousRowIndex = this.selectedRowIndex;
-    this.selectedRowIndex++;
-    if (this.selectedRowIndex >= this.rows.length) {
-      this.selectedRowIndex = 0;
+    const previousRowIndex = this.#selectedRowIndex;
+    this.#selectedRowIndex++;
+    if (this.#selectedRowIndex >= this.#rows.length) {
+      this.#selectedRowIndex = 0;
     }
-    this.blurRow(this.rows[previousRowIndex]);
-    this.focusRow(this.rows[this.selectedRowIndex]);
+    this.#blurRow(this.#rows[previousRowIndex]);
+    this.#focusRow(this.#rows[this.#selectedRowIndex]);
   }
-  selectPreviousRow() {
-    if (this.rows.length === 0) {
+  #selectPreviousRow() {
+    if (this.#rows.length === 0) {
       return;
     }
-    const previousRowIndex = this.selectedRowIndex;
-    this.selectedRowIndex--;
-    if (this.selectedRowIndex < 0) {
-      this.selectedRowIndex = this.rows.length - 1;
+    const previousRowIndex = this.#selectedRowIndex;
+    this.#selectedRowIndex--;
+    if (this.#selectedRowIndex < 0) {
+      this.#selectedRowIndex = this.#rows.length - 1;
     }
-    this.blurRow(this.rows[previousRowIndex]);
-    this.focusRow(this.rows[this.selectedRowIndex]);
+    this.#blurRow(this.#rows[previousRowIndex]);
+    this.#focusRow(this.#rows[this.#selectedRowIndex]);
   }
-  onClick(event, key) {
-    const expanded = this.expandedRows.has(key);
-    this.toggle(key, expanded);
+  #onClick(event, key) {
+    const expanded = this.#expandedRows.has(key);
+    this.#toggle(key, expanded);
     event.preventDefault();
   }
 };
@@ -12606,10 +12453,10 @@ var setThrottleDisabledForDebugging = (enable) => {
   throttleDisabledForDebugging = enable;
 };
 var ServiceWorkersView = class extends UI19.Widget.VBox {
-  sections;
-  manager;
-  securityOriginManager;
-  eventListeners;
+  #sections;
+  #manager;
+  #securityOriginManager;
+  #eventListeners;
   #output = void 0;
   #view;
   constructor(view = DEFAULT_VIEW10) {
@@ -12617,10 +12464,10 @@ var ServiceWorkersView = class extends UI19.Widget.VBox {
       useShadowDom: true
     });
     this.#view = view;
-    this.sections = /* @__PURE__ */ new Map();
-    this.manager = null;
-    this.securityOriginManager = null;
-    this.eventListeners = /* @__PURE__ */ new Map();
+    this.#sections = /* @__PURE__ */ new Map();
+    this.#manager = null;
+    this.#securityOriginManager = null;
+    this.#eventListeners = /* @__PURE__ */ new Map();
     SDK18.TargetManager.TargetManager.instance().observeModels(SDK18.ServiceWorkerManager.ServiceWorkerManager, this);
   }
   wasShown() {
@@ -12628,19 +12475,19 @@ var ServiceWorkersView = class extends UI19.Widget.VBox {
     this.requestUpdate();
   }
   async performUpdate() {
-    if (this.manager) {
-      for (const registration of this.manager.registrations().values()) {
-        const isCurrent = this.isOriginCurrent(registration.securityOrigin);
-        if (isCurrent && !this.sections.has(registration)) {
-          this.sections.set(registration, { manager: this.manager, registration });
-        } else if (!isCurrent && this.sections.has(registration)) {
-          this.sections.delete(registration);
+    if (this.#manager) {
+      for (const registration of this.#manager.registrations().values()) {
+        const isCurrent = this.#isOriginCurrent(registration.securityOrigin);
+        if (isCurrent && !this.#sections.has(registration)) {
+          this.#sections.set(registration, { manager: this.#manager, registration });
+        } else if (!isCurrent && this.#sections.has(registration)) {
+          this.#sections.delete(registration);
         }
       }
     }
     const input = {
-      canManageServiceWorkers: this.manager !== null,
-      sections: Array.from(this.sections.values()).map((data) => ({ ...data }))
+      canManageServiceWorkers: this.#manager !== null,
+      sections: Array.from(this.#sections.values()).map((data) => ({ ...data }))
     };
     this.#view(input, this.#output, this.contentElement);
   }
@@ -12648,28 +12495,28 @@ var ServiceWorkersView = class extends UI19.Widget.VBox {
     if (serviceWorkerManager.target() !== SDK18.TargetManager.TargetManager.instance().primaryPageTarget()) {
       return;
     }
-    this.manager = serviceWorkerManager;
-    this.securityOriginManager = serviceWorkerManager.target().model(SDK18.SecurityOriginManager.SecurityOriginManager);
-    for (const registration of this.manager.registrations().values()) {
-      this.updateRegistration(registration);
+    this.#manager = serviceWorkerManager;
+    this.#securityOriginManager = serviceWorkerManager.target().model(SDK18.SecurityOriginManager.SecurityOriginManager);
+    for (const registration of this.#manager.registrations().values()) {
+      this.#updateRegistration(registration);
     }
-    this.eventListeners.set(serviceWorkerManager, [
-      this.manager.addEventListener(
+    this.#eventListeners.set(serviceWorkerManager, [
+      this.#manager.addEventListener(
         SDK18.ServiceWorkerManager.Events.REGISTRATION_UPDATED,
-        this.registrationUpdated,
+        this.#registrationUpdated,
         this
       ),
-      this.manager.addEventListener(
+      this.#manager.addEventListener(
         SDK18.ServiceWorkerManager.Events.REGISTRATION_DELETED,
-        this.registrationDeleted,
+        this.#registrationDeleted,
         this
       ),
-      this.securityOriginManager.addEventListener(
+      this.#securityOriginManager.addEventListener(
         SDK18.SecurityOriginManager.Events.SecurityOriginAdded,
         this.requestUpdate,
         this
       ),
-      this.securityOriginManager.addEventListener(
+      this.#securityOriginManager.addEventListener(
         SDK18.SecurityOriginManager.Events.SecurityOriginRemoved,
         this.requestUpdate,
         this
@@ -12677,26 +12524,26 @@ var ServiceWorkersView = class extends UI19.Widget.VBox {
     ]);
   }
   modelRemoved(serviceWorkerManager) {
-    if (!this.manager || this.manager !== serviceWorkerManager) {
+    if (!this.#manager || this.#manager !== serviceWorkerManager) {
       return;
     }
-    Common11.EventTarget.removeEventListeners(this.eventListeners.get(serviceWorkerManager) || []);
-    this.eventListeners.delete(serviceWorkerManager);
-    this.manager = null;
-    this.securityOriginManager = null;
+    Common11.EventTarget.removeEventListeners(this.#eventListeners.get(serviceWorkerManager) || []);
+    this.#eventListeners.delete(serviceWorkerManager);
+    this.#manager = null;
+    this.#securityOriginManager = null;
   }
-  registrationUpdated(event) {
-    this.updateRegistration(event.data);
-    this.gcRegistrations();
+  #registrationUpdated(event) {
+    this.#updateRegistration(event.data);
+    this.#gcRegistrations();
   }
-  gcRegistrations() {
-    if (!this.manager || !this.securityOriginManager) {
+  #gcRegistrations() {
+    if (!this.#manager || !this.#securityOriginManager) {
       return;
     }
     let hasNonDeletedRegistrations = false;
-    const securityOrigins = new Set(this.securityOriginManager.securityOrigins());
-    for (const registration of this.manager.registrations().values()) {
-      if (!securityOrigins.has(registration.securityOrigin) && !this.isRegistrationVisible(registration)) {
+    const securityOrigins = new Set(this.#securityOriginManager.securityOrigins());
+    for (const registration of this.#manager.registrations().values()) {
+      if (!securityOrigins.has(registration.securityOrigin) && !this.#isRegistrationVisible(registration)) {
         continue;
       }
       if (!registration.canBeRemoved()) {
@@ -12707,46 +12554,46 @@ var ServiceWorkersView = class extends UI19.Widget.VBox {
     if (!hasNonDeletedRegistrations) {
       return;
     }
-    for (const registration of this.manager.registrations().values()) {
-      const visible = securityOrigins.has(registration.securityOrigin) || this.isRegistrationVisible(registration);
+    for (const registration of this.#manager.registrations().values()) {
+      const visible = securityOrigins.has(registration.securityOrigin) || this.#isRegistrationVisible(registration);
       if (!visible && registration.canBeRemoved()) {
-        this.removeRegistrationFromList(registration);
+        this.#removeRegistrationFromList(registration);
       }
     }
   }
-  isOriginCurrent(origin) {
-    if (this.securityOriginManager && (this.securityOriginManager.securityOrigins().includes(origin) || this.securityOriginManager.unreachableMainSecurityOrigin() === origin)) {
+  #isOriginCurrent(origin) {
+    if (this.#securityOriginManager && (this.#securityOriginManager.securityOrigins().includes(origin) || this.#securityOriginManager.unreachableMainSecurityOrigin() === origin)) {
       return true;
     }
     return false;
   }
-  updateRegistration(registration, skipUpdate) {
-    if (!this.manager) {
+  #updateRegistration(registration, skipUpdate) {
+    if (!this.#manager) {
       return;
     }
-    let sectionData = this.sections.get(registration);
+    let sectionData = this.#sections.get(registration);
     if (!sectionData) {
-      if (!this.isOriginCurrent(registration.securityOrigin)) {
+      if (!this.#isOriginCurrent(registration.securityOrigin)) {
         return;
       }
-      sectionData = { manager: this.manager, registration };
-      this.sections.set(registration, sectionData);
+      sectionData = { manager: this.#manager, registration };
+      this.#sections.set(registration, sectionData);
     }
     if (skipUpdate) {
       return;
     }
     this.requestUpdate();
   }
-  registrationDeleted(event) {
-    this.removeRegistrationFromList(event.data);
+  #registrationDeleted(event) {
+    this.#removeRegistrationFromList(event.data);
   }
-  removeRegistrationFromList(registration, skipVisibilityUpdate = false) {
-    this.sections.delete(registration);
+  #removeRegistrationFromList(registration, skipVisibilityUpdate = false) {
+    this.#sections.delete(registration);
     if (!skipVisibilityUpdate) {
       this.requestUpdate();
     }
   }
-  isRegistrationVisible(registration) {
+  #isRegistrationVisible(registration) {
     if (!registration.scopeURL) {
       return true;
     }
@@ -12995,42 +12842,42 @@ var DEFAULT_SECTION_VIEW = (input, _output, target) => {
   `, target);
 };
 var Section = class extends UI19.Widget.VBox {
-  manager;
+  #manager;
   registration;
-  sectionInternal;
-  fingerprint;
-  pushNotificationDataSetting;
-  syncTagNameSetting;
-  periodicSyncTagNameSetting;
-  clientInfoCache;
-  throttler;
+  #sectionInternal;
+  #fingerprint;
+  #pushNotificationDataSetting;
+  #syncTagNameSetting;
+  #periodicSyncTagNameSetting;
+  #clientInfoCache;
+  #throttler;
   #view;
   constructor(element, view = DEFAULT_SECTION_VIEW) {
     super(element);
-    this.fingerprint = null;
-    this.clientInfoCache = /* @__PURE__ */ new Map();
-    this.throttler = new Common11.Throttler.Throttler(500);
+    this.#fingerprint = null;
+    this.#clientInfoCache = /* @__PURE__ */ new Map();
+    this.#throttler = new Common11.Throttler.Throttler(500);
     this.#view = view;
   }
   set section(data) {
     const registrationChanged = !this.registration || this.registration !== data.registration;
-    this.sectionInternal = data;
-    this.manager = data.manager;
+    this.#sectionInternal = data;
+    this.#manager = data.manager;
     this.registration = data.registration;
-    if (!this.pushNotificationDataSetting) {
-      this.pushNotificationDataSetting = Common11.Settings.Settings.instance().createLocalSetting(
+    if (!this.#pushNotificationDataSetting) {
+      this.#pushNotificationDataSetting = Common11.Settings.Settings.instance().createLocalSetting(
         "push-data",
         i18nString19(UIStrings19.testPushMessageFromDevtools)
       );
-      this.syncTagNameSetting = Common11.Settings.Settings.instance().createLocalSetting("sync-tag-name", "test-tag-from-devtools");
-      this.periodicSyncTagNameSetting = Common11.Settings.Settings.instance().createLocalSetting("periodic-sync-tag-name", "test-tag-from-devtools");
+      this.#syncTagNameSetting = Common11.Settings.Settings.instance().createLocalSetting("sync-tag-name", "test-tag-from-devtools");
+      this.#periodicSyncTagNameSetting = Common11.Settings.Settings.instance().createLocalSetting("periodic-sync-tag-name", "test-tag-from-devtools");
     }
     if (registrationChanged) {
-      this.clientInfoCache.clear();
+      this.#clientInfoCache.clear();
     }
   }
   get section() {
-    return this.sectionInternal;
+    return this.#sectionInternal;
   }
   getTitle() {
     const scopeURL = this.registration.scopeURL;
@@ -13041,17 +12888,17 @@ var Section = class extends UI19.Widget.VBox {
       super.requestUpdate();
       return;
     }
-    void this.throttler.schedule(() => {
+    void this.#throttler.schedule(() => {
       super.requestUpdate();
       return Promise.resolve();
     });
   }
   performUpdate() {
     const fingerprint = this.registration.fingerprint();
-    if (fingerprint === this.fingerprint) {
+    if (fingerprint === this.#fingerprint) {
       return Promise.resolve();
     }
-    this.fingerprint = fingerprint;
+    this.#fingerprint = fingerprint;
     const versions = this.registration.versionsByMode();
     const active = versions.get(SDK18.ServiceWorkerManager.ServiceWorkerVersion.Modes.ACTIVE);
     const waiting = versions.get(SDK18.ServiceWorkerManager.ServiceWorkerVersion.Modes.WAITING);
@@ -13062,35 +12909,35 @@ var Section = class extends UI19.Widget.VBox {
       title,
       isDeleted: this.registration.isDeleted,
       errorsLength: this.registration.errors?.length ?? 0,
-      pushData: this.pushNotificationDataSetting.get(),
-      syncTag: this.syncTagNameSetting.get(),
-      periodicSyncTag: this.periodicSyncTagNameSetting.get(),
+      pushData: this.#pushNotificationDataSetting.get(),
+      syncTag: this.#syncTagNameSetting.get(),
+      periodicSyncTag: this.#periodicSyncTagNameSetting.get(),
       registration: this.registration,
       activeVersion: active,
       waitingVersion: waiting,
       installingVersion: installing,
       redundantVersion: redundant,
-      renderClientInfo: this.renderClientInfo.bind(this),
-      onNetworkRequests: this.networkRequestsClicked.bind(this),
-      onUpdate: this.updateButtonClicked.bind(this),
-      onUnregister: this.unregisterButtonClicked.bind(this),
-      onPush: this.push.bind(this),
-      onSync: this.sync.bind(this),
-      onPeriodicSync: this.periodicSync.bind(this),
-      onStop: this.stopButtonClicked.bind(this),
-      onStart: this.startButtonClicked.bind(this),
-      onSkipWaiting: this.skipButtonClicked.bind(this)
+      renderClientInfo: this.#renderClientInfo.bind(this),
+      onNetworkRequests: this.#networkRequestsClicked.bind(this),
+      onUpdate: this.#updateButtonClicked.bind(this),
+      onUnregister: this.#unregisterButtonClicked.bind(this),
+      onPush: this.#push.bind(this),
+      onSync: this.#sync.bind(this),
+      onPeriodicSync: this.#periodicSync.bind(this),
+      onStop: this.#stopButtonClicked.bind(this),
+      onStart: this.#startButtonClicked.bind(this),
+      onSkipWaiting: this.#skipButtonClicked.bind(this)
     };
     this.#view(input, void 0, this.contentElement);
     return Promise.resolve();
   }
-  unregisterButtonClicked() {
-    this.manager.deleteRegistration(this.registration.id);
+  #unregisterButtonClicked() {
+    this.#manager.deleteRegistration(this.registration.id);
   }
-  updateButtonClicked() {
-    void this.manager.updateRegistration(this.registration.id);
+  #updateButtonClicked() {
+    void this.#manager.updateRegistration(this.registration.id);
   }
-  networkRequestsClicked() {
+  #networkRequestsClicked() {
     void Common11.Revealer.reveal(NetworkForward2.UIFilter.UIRequestFilter.filters([
       {
         filterType: NetworkForward2.UIFilter.FilterType.Is,
@@ -13099,27 +12946,27 @@ var Section = class extends UI19.Widget.VBox {
     ]));
     Host2.userMetrics.actionTaken(Host2.UserMetrics.Action.ServiceWorkerNetworkRequestClicked);
   }
-  push(data) {
-    this.pushNotificationDataSetting.set(data);
-    void this.manager.deliverPushMessage(this.registration.id, data);
+  #push(data) {
+    this.#pushNotificationDataSetting.set(data);
+    void this.#manager.deliverPushMessage(this.registration.id, data);
   }
-  sync(tag) {
-    this.syncTagNameSetting.set(tag);
-    void this.manager.dispatchSyncEvent(this.registration.id, tag, true);
+  #sync(tag) {
+    this.#syncTagNameSetting.set(tag);
+    void this.#manager.dispatchSyncEvent(this.registration.id, tag, true);
   }
-  periodicSync(tag) {
-    this.periodicSyncTagNameSetting.set(tag);
-    void this.manager.dispatchPeriodicSyncEvent(this.registration.id, tag);
+  #periodicSync(tag) {
+    this.#periodicSyncTagNameSetting.set(tag);
+    void this.#manager.dispatchPeriodicSyncEvent(this.registration.id, tag);
   }
-  async renderClientInfo(clientId) {
-    let targetInfo = this.clientInfoCache.get(clientId);
+  async #renderClientInfo(clientId) {
+    let targetInfo = this.#clientInfoCache.get(clientId);
     if (!targetInfo) {
-      const response = await this.manager.target().targetAgent().invoke_getTargetInfo({ targetId: clientId });
+      const response = await this.#manager.target().targetAgent().invoke_getTargetInfo({ targetId: clientId });
       if (!response.targetInfo) {
         return nothing8;
       }
       targetInfo = response.targetInfo;
-      this.clientInfoCache.set(clientId, targetInfo);
+      this.#clientInfoCache.set(clientId, targetInfo);
     }
     if (targetInfo.type !== "page" && targetInfo.type !== "iframe") {
       return html14`<span class="service-worker-client-string">
@@ -13137,20 +12984,20 @@ var Section = class extends UI19.Widget.VBox {
       jslogContext: "client-focus"
     }}
         class="service-worker-client-focus-link"
-        @click=${this.activateTarget.bind(this, targetInfo.targetId)}
+        @click=${this.#activateTarget.bind(this, targetInfo.targetId)}
       ></devtools-button>`;
   }
-  activateTarget(targetId) {
-    void this.manager.target().targetAgent().invoke_activateTarget({ targetId });
+  #activateTarget(targetId) {
+    void this.#manager.target().targetAgent().invoke_activateTarget({ targetId });
   }
-  startButtonClicked() {
-    void this.manager.startWorker(this.registration.scopeURL);
+  #startButtonClicked() {
+    void this.#manager.startWorker(this.registration.scopeURL);
   }
-  skipButtonClicked() {
-    void this.manager.skipWaiting(this.registration.scopeURL);
+  #skipButtonClicked() {
+    void this.#manager.skipWaiting(this.registration.scopeURL);
   }
-  stopButtonClicked(versionId) {
-    void this.manager.stopWorker(versionId);
+  #stopButtonClicked(versionId) {
+    void this.#manager.stopWorker(versionId);
   }
 };
 
@@ -13182,7 +13029,7 @@ var UIStrings20 = {
 var str_20 = i18n39.i18n.registerUIStrings("panels/application/StorageBucketsTreeElement.ts", UIStrings20);
 var i18nString20 = i18n39.i18n.getLocalizedString.bind(void 0, str_20);
 var StorageBucketsTreeParentElement = class extends ExpandableApplicationPanelTreeElement {
-  bucketTreeElements = /* @__PURE__ */ new Set();
+  #bucketTreeElements = /* @__PURE__ */ new Set();
   constructor(storagePanel) {
     super(
       storagePanel,
@@ -13199,19 +13046,19 @@ var StorageBucketsTreeParentElement = class extends ExpandableApplicationPanelTr
     SDK19.TargetManager.TargetManager.instance().addModelListener(
       SDK19.StorageBucketsModel.StorageBucketsModel,
       SDK19.StorageBucketsModel.Events.BUCKET_ADDED,
-      this.bucketAdded,
+      this.#bucketAdded,
       this
     );
     SDK19.TargetManager.TargetManager.instance().addModelListener(
       SDK19.StorageBucketsModel.StorageBucketsModel,
       SDK19.StorageBucketsModel.Events.BUCKET_REMOVED,
-      this.bucketRemoved,
+      this.#bucketRemoved,
       this
     );
     SDK19.TargetManager.TargetManager.instance().addModelListener(
       SDK19.StorageBucketsModel.StorageBucketsModel,
       SDK19.StorageBucketsModel.Events.BUCKET_CHANGED,
-      this.bucketChanged,
+      this.#bucketChanged,
       this
     );
     for (const bucketsModel of SDK19.TargetManager.TargetManager.instance().models(
@@ -13219,47 +13066,47 @@ var StorageBucketsTreeParentElement = class extends ExpandableApplicationPanelTr
     )) {
       const buckets = bucketsModel.getBuckets();
       for (const bucket of buckets) {
-        this.addBucketTreeElement(bucketsModel, bucket);
+        this.#addBucketTreeElement(bucketsModel, bucket);
       }
     }
   }
   removeBucketsForModel(model) {
-    for (const bucketTreeElement of this.bucketTreeElements) {
+    for (const bucketTreeElement of this.#bucketTreeElements) {
       if (bucketTreeElement.model === model) {
-        this.removeBucketTreeElement(bucketTreeElement);
+        this.#removeBucketTreeElement(bucketTreeElement);
       }
     }
   }
-  bucketAdded({ data: { model, bucketInfo } }) {
-    this.addBucketTreeElement(model, bucketInfo);
+  #bucketAdded({ data: { model, bucketInfo } }) {
+    this.#addBucketTreeElement(model, bucketInfo);
   }
-  bucketRemoved({ data: { model, bucketInfo } }) {
+  #bucketRemoved({ data: { model, bucketInfo } }) {
     const idbDatabaseTreeElement = this.getBucketTreeElement(model, bucketInfo);
     if (!idbDatabaseTreeElement) {
       return;
     }
-    this.removeBucketTreeElement(idbDatabaseTreeElement);
+    this.#removeBucketTreeElement(idbDatabaseTreeElement);
   }
-  bucketChanged({ data: { model, bucketInfo } }) {
+  #bucketChanged({ data: { model, bucketInfo } }) {
     const idbDatabaseTreeElement = this.getBucketTreeElement(model, bucketInfo);
     if (!idbDatabaseTreeElement) {
       return;
     }
     idbDatabaseTreeElement.bucketInfo = bucketInfo;
   }
-  addBucketTreeElement(model, bucketInfo) {
+  #addBucketTreeElement(model, bucketInfo) {
     if (bucketInfo.bucket.name === void 0) {
       return;
     }
     const singleBucketTreeElement = new StorageBucketsTreeElement(this.resourcesPanel, model, bucketInfo);
-    this.bucketTreeElements.add(singleBucketTreeElement);
+    this.#bucketTreeElements.add(singleBucketTreeElement);
     this.appendChild(singleBucketTreeElement);
     singleBucketTreeElement.initialize();
   }
-  removeBucketTreeElement(bucketTreeElement) {
+  #removeBucketTreeElement(bucketTreeElement) {
     this.removeChild(bucketTreeElement);
-    this.bucketTreeElements.delete(bucketTreeElement);
-    this.setExpandable(this.bucketTreeElements.size > 0);
+    this.#bucketTreeElements.delete(bucketTreeElement);
+    this.setExpandable(this.#bucketTreeElements.size > 0);
   }
   get itemURL() {
     return "storage-buckets-group://";
@@ -13267,7 +13114,7 @@ var StorageBucketsTreeParentElement = class extends ExpandableApplicationPanelTr
   getBucketTreeElement(model, {
     bucket: { storageKey, name }
   }) {
-    for (const bucketTreeElement of this.bucketTreeElements) {
+    for (const bucketTreeElement of this.#bucketTreeElements) {
       if (bucketTreeElement.model === model && bucketTreeElement.bucketInfo.bucket.storageKey === storageKey && bucketTreeElement.bucketInfo.bucket.name === name) {
         return bucketTreeElement;
       }
@@ -13276,15 +13123,15 @@ var StorageBucketsTreeParentElement = class extends ExpandableApplicationPanelTr
   }
 };
 var StorageBucketsTreeElement = class extends ExpandableApplicationPanelTreeElement {
-  storageBucketInfo;
-  bucketModel;
-  view;
+  #storageBucketInfo;
+  #bucketModel;
+  #view;
   constructor(resourcesPanel, model, bucketInfo) {
     const { bucket } = bucketInfo;
     const { origin } = SDK19.StorageKeyManager.parseStorageKey(bucketInfo.bucket.storageKey);
     super(resourcesPanel, `${bucket.name} - ${origin}`, "", "", "storage-bucket");
-    this.bucketModel = model;
-    this.storageBucketInfo = bucketInfo;
+    this.#bucketModel = model;
+    this.#storageBucketInfo = bucketInfo;
     const icon = createIcon7("database");
     this.setLeadingIcons([icon]);
   }
@@ -13301,25 +13148,25 @@ var StorageBucketsTreeElement = class extends ExpandableApplicationPanelTreeElem
     return `storage-buckets-group://${bucket.name}/${bucket.storageKey}`;
   }
   get model() {
-    return this.bucketModel;
+    return this.#bucketModel;
   }
   get bucketInfo() {
-    return this.storageBucketInfo;
+    return this.#storageBucketInfo;
   }
   set bucketInfo(bucketInfo) {
-    this.storageBucketInfo = bucketInfo;
-    if (this.view) {
-      this.view.storageBucket = this.storageBucketInfo;
+    this.#storageBucketInfo = bucketInfo;
+    if (this.#view) {
+      this.#view.storageBucket = this.#storageBucketInfo;
     }
   }
   onselect(selectedByUser) {
     super.onselect(selectedByUser);
-    if (!this.view) {
-      this.view = new StorageMetadataView3.StorageMetadataView();
-      this.view.enableStorageBucketControls(this.model);
-      this.view.storageBucket = this.storageBucketInfo;
+    if (!this.#view) {
+      this.#view = new StorageMetadataView3.StorageMetadataView();
+      this.#view.enableStorageBucketControls(this.model);
+      this.#view.storageBucket = this.#storageBucketInfo;
     }
-    this.showView(this.view);
+    this.showView(this.#view);
     return false;
   }
 };
@@ -13675,15 +13522,15 @@ var DEFAULT_COOKIE_PREVIEW_WIDGET_VIEW = (input, output, target) => {
   );
 };
 var CookiePreviewWidget = class extends UI21.Widget.VBox {
-  view;
+  #view;
   #cookie;
-  showDecodedSetting;
+  #showDecodedSetting;
   constructor(element, view = DEFAULT_COOKIE_PREVIEW_WIDGET_VIEW) {
     super(element);
-    this.view = view;
+    this.#view = view;
     this.setMinimumSize(230, 45);
     this.#cookie = null;
-    this.showDecodedSetting = Common13.Settings.Settings.instance().createSetting("cookie-view-show-decoded", false);
+    this.#showDecodedSetting = Common13.Settings.Settings.instance().createSetting("cookie-view-show-decoded", false);
     this.requestUpdate();
   }
   set cookie(cookie) {
@@ -13693,13 +13540,13 @@ var CookiePreviewWidget = class extends UI21.Widget.VBox {
   performUpdate() {
     const input = {
       cookie: this.#cookie,
-      showDecoded: this.showDecodedSetting.get(),
+      showDecoded: this.#showDecodedSetting.get(),
       onShowDecodedChanged: (showDecoded) => {
-        this.showDecodedSetting.set(showDecoded);
+        this.#showDecodedSetting.set(showDecoded);
         this.requestUpdate();
       }
     };
-    this.view(input, void 0, this.contentElement);
+    this.#view(input, void 0, this.contentElement);
   }
 };
 var DEFAULT_VIEW12 = (input, output, target) => {
@@ -13749,39 +13596,39 @@ var DEFAULT_VIEW12 = (input, output, target) => {
   );
 };
 var CookieItemsView = class extends UI21.Widget.VBox {
-  view;
-  model;
-  cookieDomain;
-  onlyIssuesFilterUI;
-  allCookies;
-  shownCookies;
-  selectedCookie;
+  #view;
+  #model;
+  #cookieDomain;
+  #onlyIssuesFilterUI;
+  #allCookies;
+  #shownCookies;
+  #selectedCookie;
   #toolbar;
   constructor(model, cookieDomain, view = DEFAULT_VIEW12) {
     super();
-    this.view = view;
-    this.model = model;
-    this.cookieDomain = cookieDomain;
-    this.onlyIssuesFilterUI = new UI21.Toolbar.ToolbarCheckbox(
+    this.#view = view;
+    this.#model = model;
+    this.#cookieDomain = cookieDomain;
+    this.#onlyIssuesFilterUI = new UI21.Toolbar.ToolbarCheckbox(
       i18nString22(UIStrings22.onlyShowCookiesWithAnIssue),
       i18nString22(UIStrings22.onlyShowCookiesWhichHaveAn),
       () => {
-        this.updateWithCookies(this.allCookies);
+        this.#updateWithCookies(this.#allCookies);
       },
       "only-show-cookies-with-issues"
     );
-    this.allCookies = [];
-    this.shownCookies = [];
-    this.selectedCookie = null;
+    this.#allCookies = [];
+    this.#shownCookies = [];
+    this.#selectedCookie = null;
     this.setCookiesDomain(model, cookieDomain);
     this.requestUpdate();
   }
   setCookiesDomain(model, domain) {
-    this.model.removeEventListener(SDK20.CookieModel.Events.COOKIE_LIST_UPDATED, this.onCookieListUpdate, this);
-    this.model = model;
-    this.cookieDomain = domain;
+    this.#model.removeEventListener(SDK20.CookieModel.Events.COOKIE_LIST_UPDATED, this.#onCookieListUpdate, this);
+    this.#model = model;
+    this.#cookieDomain = domain;
     this.refreshItems();
-    this.model.addEventListener(SDK20.CookieModel.Events.COOKIE_LIST_UPDATED, this.onCookieListUpdate, this);
+    this.#model.addEventListener(SDK20.CookieModel.Events.COOKIE_LIST_UPDATED, this.#onCookieListUpdate, this);
   }
   performUpdate() {
     const that = this;
@@ -13791,43 +13638,43 @@ var CookieItemsView = class extends UI21.Widget.VBox {
           return;
         }
         that.#toolbar = toolbar9;
-        that.#toolbar.appendToolbarItem(that.onlyIssuesFilterUI);
-        that.updateWithCookies(that.allCookies);
+        that.#toolbar.appendToolbarItem(that.#onlyIssuesFilterUI);
+        that.#updateWithCookies(that.#allCookies);
       }
     };
     const cookiesData = {
-      cookies: this.shownCookies,
-      cookieToBlockedReasons: this.model.getCookieToBlockedReasonsMap()
+      cookies: this.#shownCookies,
+      cookieToBlockedReasons: this.#model.getCookieToBlockedReasonsMap()
     };
-    const parsedURL = Common13.ParsedURL.ParsedURL.fromString(this.cookieDomain);
+    const parsedURL = Common13.ParsedURL.ParsedURL.fromString(this.#cookieDomain);
     const host = parsedURL ? parsedURL.host : "";
     const input = {
       cookieDomain: host,
       cookiesData,
-      onSaveCookie: this.saveCookie.bind(this),
+      onSaveCookie: this.#saveCookie.bind(this),
       onRefresh: this.refreshItems.bind(this),
-      onSelect: this.handleCookieSelected.bind(this),
-      onDelete: this.deleteCookie.bind(this),
+      onSelect: this.#handleCookieSelected.bind(this),
+      onDelete: this.#deleteCookie.bind(this),
       onDeleteSelectedItems: this.deleteSelectedItem.bind(this),
       onDeleteAllItems: this.deleteAllItems.bind(this),
       onRefreshItems: this.refreshItems.bind(this),
-      selectedCookie: this.selectedCookie,
-      aiButtonIsEnabled: this.isAiButtonEnabled(),
+      selectedCookie: this.#selectedCookie,
+      aiButtonIsEnabled: this.#isAiButtonEnabled(),
       onPopulateAiContextMenu: this.#onPopulateAiContextMenu.bind(this),
       onAiButtonClick: this.#onAiButtonClick.bind(this),
-      aiButtonTitle: this.isAiButtonEnabled() ? UI21.ActionRegistry.ActionRegistry.instance().getAction("ai-assistance.storage-floating-button").title() : void 0
+      aiButtonTitle: this.#isAiButtonEnabled() ? UI21.ActionRegistry.ActionRegistry.instance().getAction("ai-assistance.storage-floating-button").title() : void 0
     };
-    this.view(input, output, this.contentElement);
+    this.#view(input, output, this.contentElement);
   }
   wasShown() {
     super.wasShown();
     this.refreshItems();
   }
-  showPreview(cookie) {
-    if (cookie === this.selectedCookie) {
+  #showPreview(cookie) {
+    if (cookie === this.#selectedCookie) {
       return;
     }
-    this.selectedCookie = cookie;
+    this.#selectedCookie = cookie;
     this.requestUpdate();
   }
   #updateAiAssistanceContext(cookie) {
@@ -13841,32 +13688,32 @@ var CookieItemsView = class extends UI21.Widget.VBox {
       UI21.Context.Context.instance().setFlavor(AiAssistanceModel.StorageItem.StorageItem, null);
       return;
     }
-    const storageItem = new AiAssistanceModel.StorageItem.CookieItem(mainPageOrigin, this.cookieDomain, cookie?.name());
+    const storageItem = new AiAssistanceModel.StorageItem.CookieItem(mainPageOrigin, this.#cookieDomain, cookie?.name());
     UI21.Context.Context.instance().setFlavor(AiAssistanceModel.StorageItem.StorageItem, storageItem);
   }
-  handleCookieSelected(selectedCookie) {
+  #handleCookieSelected(selectedCookie) {
     if (!this.#toolbar) {
       return;
     }
     this.#toolbar.setCanDeleteSelected(Boolean(selectedCookie));
-    this.showPreview(selectedCookie);
+    this.#showPreview(selectedCookie);
     this.#updateAiAssistanceContext(selectedCookie);
   }
-  async saveCookie(newCookie, oldCookie) {
+  async #saveCookie(newCookie, oldCookie) {
     if (oldCookie && newCookie.key() !== oldCookie.key()) {
-      await this.model.deleteCookie(oldCookie);
+      await this.#model.deleteCookie(oldCookie);
     }
-    return await this.model.saveCookie(newCookie);
+    return await this.#model.saveCookie(newCookie);
   }
-  deleteCookie(cookie, callback) {
-    void this.model.deleteCookie(cookie).then(callback);
+  #deleteCookie(cookie, callback) {
+    void this.#model.deleteCookie(cookie).then(callback);
   }
-  updateWithCookies(allCookies) {
+  #updateWithCookies(allCookies) {
     if (!this.#toolbar) {
       return;
     }
-    this.allCookies = allCookies;
-    this.shownCookies = this.filter(allCookies, (cookie) => `${cookie.name()} ${cookie.value()} ${cookie.domain()}`);
+    this.#allCookies = allCookies;
+    this.#shownCookies = this.filter(allCookies, (cookie) => `${cookie.name()} ${cookie.value()} ${cookie.domain()}`);
     if (this.#toolbar.hasFilter()) {
       this.#toolbar.setDeleteAllTitle(i18nString22(UIStrings22.clearFilteredCookies));
       this.#toolbar.setDeleteAllGlyph("filter-clear");
@@ -13875,16 +13722,16 @@ var CookieItemsView = class extends UI21.Widget.VBox {
       this.#toolbar.setDeleteAllGlyph("clear-list");
     }
     UI21.ARIAUtils.LiveAnnouncer.alert(
-      i18nString22(UIStrings22.numberOfCookiesShownInTableS, { PH1: this.shownCookies.length })
+      i18nString22(UIStrings22.numberOfCookiesShownInTableS, { PH1: this.#shownCookies.length })
     );
     this.#toolbar.setCanFilter(true);
-    this.#toolbar.setCanDeleteAll(this.shownCookies.length > 0);
-    this.#toolbar.setCanDeleteSelected(Boolean(this.selectedCookie));
+    this.#toolbar.setCanDeleteAll(this.#shownCookies.length > 0);
+    this.#toolbar.setCanDeleteSelected(Boolean(this.#selectedCookie));
     this.requestUpdate();
   }
   filter(items, keyFunction) {
     const predicate = (object) => {
-      if (!this.onlyIssuesFilterUI.checked()) {
+      if (!this.#onlyIssuesFilterUI.checked()) {
         return true;
       }
       if (object instanceof SDK20.Cookie.Cookie) {
@@ -13899,28 +13746,28 @@ var CookieItemsView = class extends UI21.Widget.VBox {
    */
   deleteAllItems() {
     UI21.Context.Context.instance().setFlavor(AiAssistanceModel.StorageItem.StorageItem, null);
-    this.showPreview(null);
-    void this.model.deleteCookies(this.shownCookies);
+    this.#showPreview(null);
+    void this.#model.deleteCookies(this.#shownCookies);
   }
   deleteSelectedItem() {
-    const cookie = this.selectedCookie;
+    const cookie = this.#selectedCookie;
     if (cookie) {
-      this.showPreview(null);
-      void this.model.deleteCookie(cookie);
+      this.#showPreview(null);
+      void this.#model.deleteCookie(cookie);
     }
   }
-  onCookieListUpdate() {
-    void this.model.getCookiesForDomain(this.cookieDomain).then(this.updateWithCookies.bind(this));
+  #onCookieListUpdate() {
+    void this.#model.getCookiesForDomain(this.#cookieDomain).then(this.#updateWithCookies.bind(this));
   }
   refreshItems() {
-    void this.model.getCookiesForDomain(this.cookieDomain, true).then(this.updateWithCookies.bind(this));
+    void this.#model.getCookiesForDomain(this.#cookieDomain, true).then(this.#updateWithCookies.bind(this));
   }
-  isAiButtonEnabled() {
+  #isAiButtonEnabled() {
     return UI21.ActionRegistry.ActionRegistry.instance().hasAction("ai-assistance.storage-floating-button");
   }
   #onPopulateAiContextMenu(cookie, contextMenu) {
     const openAiAssistanceId = "ai-assistance.application-panel-context";
-    if (this.isAiButtonEnabled() && UI21.ActionRegistry.ActionRegistry.instance().hasAction(openAiAssistanceId)) {
+    if (this.#isAiButtonEnabled() && UI21.ActionRegistry.ActionRegistry.instance().hasAction(openAiAssistanceId)) {
       this.#updateAiAssistanceContext(cookie);
       if (UI21.Context.Context.instance().flavor(AiAssistanceModel.StorageItem.StorageItem)) {
         contextMenu.footerSection().appendAction(openAiAssistanceId);
@@ -15468,8 +15315,8 @@ var UIStrings25 = {
 var str_25 = i18n49.i18n.registerUIStrings("panels/application/DOMStorageItemsView.ts", UIStrings25);
 var i18nString25 = i18n49.i18n.getLocalizedString.bind(void 0, str_25);
 var DOMStorageItemsView = class extends KeyValueStorageItemsView {
-  domStorage;
-  eventListeners;
+  #domStorage;
+  #eventListeners;
   constructor(domStorage) {
     super(
       i18nString25(UIStrings25.domStorageItems),
@@ -15483,16 +15330,16 @@ var DOMStorageItemsView = class extends KeyValueStorageItemsView {
       void 0,
       ["storage-view", "table"]
     );
-    this.domStorage = domStorage;
+    this.#domStorage = domStorage;
     if (domStorage.storageKey) {
       this.toolbar?.setStorageKey(domStorage.storageKey);
     }
     this.showPreview(null, null);
-    this.eventListeners = [];
+    this.#eventListeners = [];
     this.setStorage(domStorage);
   }
   createPreview(key, value) {
-    const protocol = this.domStorage.isLocalStorage ? "localstorage" : "sessionstorage";
+    const protocol = this.#domStorage.isLocalStorage ? "localstorage" : "sessionstorage";
     const url = `${protocol}://${key}`;
     const provider = TextUtils6.StaticContentProvider.StaticContentProvider.fromString(
       url,
@@ -15505,38 +15352,38 @@ var DOMStorageItemsView = class extends KeyValueStorageItemsView {
     );
   }
   setStorage(domStorage) {
-    Common14.EventTarget.removeEventListeners(this.eventListeners);
-    this.domStorage = domStorage;
+    Common14.EventTarget.removeEventListeners(this.#eventListeners);
+    this.#domStorage = domStorage;
     const storageKind = domStorage.isLocalStorage ? "local-storage-data" : "session-storage-data";
     this.jslog = `${VisualLogging16.pane().context(storageKind)}`;
     if (domStorage.storageKey) {
       this.toolbar?.setStorageKey(domStorage.storageKey);
     }
-    this.eventListeners = [
-      this.domStorage.addEventListener(
+    this.#eventListeners = [
+      this.#domStorage.addEventListener(
         SDK21.DOMStorageModel.DOMStorage.Events.DOM_STORAGE_ITEMS_CLEARED,
-        this.domStorageItemsCleared,
+        this.#domStorageItemsCleared,
         this
       ),
-      this.domStorage.addEventListener(
+      this.#domStorage.addEventListener(
         SDK21.DOMStorageModel.DOMStorage.Events.DOM_STORAGE_ITEM_REMOVED,
-        this.domStorageItemRemoved,
+        this.#domStorageItemRemoved,
         this
       ),
-      this.domStorage.addEventListener(
+      this.#domStorage.addEventListener(
         SDK21.DOMStorageModel.DOMStorage.Events.DOM_STORAGE_ITEM_ADDED,
-        this.domStorageItemAdded,
+        this.#domStorageItemAdded,
         this
       ),
-      this.domStorage.addEventListener(
+      this.#domStorage.addEventListener(
         SDK21.DOMStorageModel.DOMStorage.Events.DOM_STORAGE_ITEM_UPDATED,
-        this.domStorageItemUpdated,
+        this.#domStorageItemUpdated,
         this
       )
     ];
     this.refreshItems();
   }
-  domStorageItemsCleared() {
+  #domStorageItemsCleared() {
     if (this.isHidden()) {
       return;
     }
@@ -15546,7 +15393,7 @@ var DOMStorageItemsView = class extends KeyValueStorageItemsView {
     super.itemsCleared();
     UI24.ARIAUtils.LiveAnnouncer.alert(i18nString25(UIStrings25.domStorageItemsCleared));
   }
-  domStorageItemRemoved(event) {
+  #domStorageItemRemoved(event) {
     if (this.isHidden()) {
       return;
     }
@@ -15556,13 +15403,13 @@ var DOMStorageItemsView = class extends KeyValueStorageItemsView {
     super.itemRemoved(key);
     UI24.ARIAUtils.LiveAnnouncer.alert(i18nString25(UIStrings25.domStorageItemDeleted));
   }
-  domStorageItemAdded(event) {
+  #domStorageItemAdded(event) {
     if (this.isHidden()) {
       return;
     }
     this.itemAdded(event.data.key, event.data.value);
   }
-  domStorageItemUpdated(event) {
+  #domStorageItemUpdated(event) {
     if (this.isHidden()) {
       return;
     }
@@ -15572,7 +15419,7 @@ var DOMStorageItemsView = class extends KeyValueStorageItemsView {
     void this.#refreshItems();
   }
   async #refreshItems() {
-    const items = await this.domStorage.getItems();
+    const items = await this.#domStorage.getItems();
     if (!items || !this.toolbar) {
       return;
     }
@@ -15581,13 +15428,13 @@ var DOMStorageItemsView = class extends KeyValueStorageItemsView {
     this.showItems(filteredItems);
   }
   #setAiStorageContext(item4) {
-    const storageKey = this.domStorage.storageKey;
+    const storageKey = this.#domStorage.storageKey;
     if (!storageKey) {
       return;
     }
     const parsedKey = SDK21.StorageKeyManager.parseStorageKey(storageKey);
     const origin = parsedKey.origin;
-    const storageType = this.domStorage.isLocalStorage ? "localStorage" : "sessionStorage";
+    const storageType = this.#domStorage.isLocalStorage ? "localStorage" : "sessionStorage";
     const target = SDK21.TargetManager.TargetManager.instance().primaryPageTarget();
     const mainPageOrigin = target?.inspectedURL() ? Common14.ParsedURL.ParsedURL.extractOrigin(target.inspectedURL()) : "";
     if (!mainPageOrigin) {
@@ -15604,8 +15451,8 @@ var DOMStorageItemsView = class extends KeyValueStorageItemsView {
     UI24.Context.Context.instance().setFlavor(AiAssistanceModel2.StorageItem.StorageItem, storageItem);
   }
   deleteAllItems() {
-    this.domStorage.clear();
-    this.domStorageItemsCleared();
+    this.#domStorage.clear();
+    this.#domStorageItemsCleared();
   }
   selectedItemChanged(item4) {
     this.#setAiStorageContext(item4);
@@ -15630,10 +15477,10 @@ var DOMStorageItemsView = class extends KeyValueStorageItemsView {
     }
   }
   removeItem(key) {
-    this.domStorage?.removeItem(key);
+    this.#domStorage?.removeItem(key);
   }
   setItem(key, value) {
-    this.domStorage?.setItem(key, value);
+    this.#domStorage?.setItem(key, value);
   }
 };
 
@@ -16440,37 +16287,37 @@ var DEFAULT_VIEW14 = (input, output, target) => {
 var StorageView = class _StorageView extends UI27.Widget.VBox {
   #view;
   #viewOutput = {};
-  pieColors;
-  target = null;
-  securityOrigin = null;
-  storageKey = null;
-  subtitle = "";
-  settings;
-  includeThirdPartyCookiesSetting;
-  quotaUsage = null;
-  quotaQuota = null;
-  quotaOverrideActive = null;
-  pieChartSlices = [];
-  previousOverrideFieldValue = "";
-  quotaOverrideFieldValue = "";
-  quotaOverrideEnabled = false;
-  quotaOverrideError = "";
-  clearing = false;
-  clearTimerId;
-  throttler = new Common17.Throttler.Throttler(1e3);
-  boundOnCookiesSettingChanged = (event) => {
-    this.onCookiesSettingChanged(event.data);
+  #pieColors;
+  #target = null;
+  #securityOrigin = null;
+  #storageKey = null;
+  #subtitle = "";
+  #settings;
+  #includeThirdPartyCookiesSetting;
+  #quotaUsage = null;
+  #quotaQuota = null;
+  #quotaOverrideActive = null;
+  #pieChartSlices = [];
+  #previousOverrideFieldValue = "";
+  #quotaOverrideFieldValue = "";
+  #quotaOverrideEnabled = false;
+  #quotaOverrideError = "";
+  #clearing = false;
+  #clearTimerId;
+  #throttler = new Common17.Throttler.Throttler(1e3);
+  #boundOnCookiesSettingChanged = (event) => {
+    this.#onCookiesSettingChanged(event.data);
   };
-  boundOnIncludeThirdPartyCookiesSettingChanged = (event) => {
-    this.onIncludeThirdPartyCookiesSettingChanged(event.data);
+  #boundOnIncludeThirdPartyCookiesSettingChanged = (event) => {
+    this.#onIncludeThirdPartyCookiesSettingChanged(event.data);
   };
   constructor(element, view = DEFAULT_VIEW14) {
     super(element, { useShadowDom: true });
     this.#view = view;
-    this.pieColors = storagePieColors;
-    this.settings = /* @__PURE__ */ new Map();
+    this.#pieColors = storagePieColors;
+    this.#settings = /* @__PURE__ */ new Map();
     for (const type of AllStorageTypes) {
-      this.settings.set(
+      this.#settings.set(
         type,
         Common17.Settings.Settings.instance().createSetting(
           "clear-storage-" + Platform10.StringUtilities.toKebabCase(type),
@@ -16478,20 +16325,20 @@ var StorageView = class _StorageView extends UI27.Widget.VBox {
         )
       );
     }
-    this.includeThirdPartyCookiesSetting = Common17.Settings.Settings.instance().createSetting("clear-storage-include-third-party-cookies", false);
-    const cookiesSetting = this.settings.get(Storage.StorageType.Cookies);
-    this.onCookiesSettingChanged(Boolean(cookiesSetting?.get()));
+    this.#includeThirdPartyCookiesSetting = Common17.Settings.Settings.instance().createSetting("clear-storage-include-third-party-cookies", false);
+    const cookiesSetting = this.#settings.get(Storage.StorageType.Cookies);
+    this.#onCookiesSettingChanged(Boolean(cookiesSetting?.get()));
     SDK23.TargetManager.TargetManager.instance().observeTargets(this);
   }
-  onCookiesSettingChanged(cookiesEnabled) {
-    if (!cookiesEnabled && this.includeThirdPartyCookiesSetting.get()) {
-      this.includeThirdPartyCookiesSetting.set(false);
+  #onCookiesSettingChanged(cookiesEnabled) {
+    if (!cookiesEnabled && this.#includeThirdPartyCookiesSetting.get()) {
+      this.#includeThirdPartyCookiesSetting.set(false);
       return;
     }
     this.requestUpdate();
   }
-  onIncludeThirdPartyCookiesSettingChanged(includeThirdPartyCookiesEnabled) {
-    const cookiesSetting = this.settings.get(Storage.StorageType.Cookies);
+  #onIncludeThirdPartyCookiesSettingChanged(includeThirdPartyCookiesEnabled) {
+    const cookiesSetting = this.#settings.get(Storage.StorageType.Cookies);
     if (includeThirdPartyCookiesEnabled && cookiesSetting && !cookiesSetting.get()) {
       cookiesSetting.set(true);
       return;
@@ -16502,184 +16349,184 @@ var StorageView = class _StorageView extends UI27.Widget.VBox {
     if (target !== SDK23.TargetManager.TargetManager.instance().primaryPageTarget()) {
       return;
     }
-    this.target = target;
+    this.#target = target;
     const securityOriginManager = target.model(SDK23.SecurityOriginManager.SecurityOriginManager);
-    this.updateOrigin(
+    this.#updateOrigin(
       securityOriginManager.mainSecurityOrigin(),
       securityOriginManager.unreachableMainSecurityOrigin()
     );
     securityOriginManager.addEventListener(
       SDK23.SecurityOriginManager.Events.MainSecurityOriginChanged,
-      this.originChanged,
+      this.#originChanged,
       this
     );
     const storageKeyManager = target.model(SDK23.StorageKeyManager.StorageKeyManager);
-    this.updateStorageKey(storageKeyManager.mainStorageKey());
+    this.#updateStorageKey(storageKeyManager.mainStorageKey());
     storageKeyManager.addEventListener(
       SDK23.StorageKeyManager.Events.MAIN_STORAGE_KEY_CHANGED,
-      this.storageKeyChanged,
+      this.#storageKeyChanged,
       this
     );
   }
   targetRemoved(target) {
-    if (this.target !== target) {
+    if (this.#target !== target) {
       return;
     }
     const securityOriginManager = target.model(SDK23.SecurityOriginManager.SecurityOriginManager);
     securityOriginManager.removeEventListener(
       SDK23.SecurityOriginManager.Events.MainSecurityOriginChanged,
-      this.originChanged,
+      this.#originChanged,
       this
     );
     const storageKeyManager = target.model(SDK23.StorageKeyManager.StorageKeyManager);
     storageKeyManager.removeEventListener(
       SDK23.StorageKeyManager.Events.MAIN_STORAGE_KEY_CHANGED,
-      this.storageKeyChanged,
+      this.#storageKeyChanged,
       this
     );
   }
   willHide() {
     super.willHide();
-    const cookiesSetting = this.settings.get(Storage.StorageType.Cookies);
-    cookiesSetting?.removeChangeListener(this.boundOnCookiesSettingChanged);
-    this.includeThirdPartyCookiesSetting.removeChangeListener(this.boundOnIncludeThirdPartyCookiesSettingChanged);
+    const cookiesSetting = this.#settings.get(Storage.StorageType.Cookies);
+    cookiesSetting?.removeChangeListener(this.#boundOnCookiesSettingChanged);
+    this.#includeThirdPartyCookiesSetting.removeChangeListener(this.#boundOnIncludeThirdPartyCookiesSettingChanged);
   }
   wasHidden() {
     super.wasHidden();
-    if (this.clearTimerId !== void 0) {
-      window.clearTimeout(this.clearTimerId);
-      this.clearTimerId = void 0;
+    if (this.#clearTimerId !== void 0) {
+      window.clearTimeout(this.#clearTimerId);
+      this.#clearTimerId = void 0;
     }
-    if (this.clearing) {
-      this.clearing = false;
+    if (this.#clearing) {
+      this.#clearing = false;
       this.requestUpdate();
     }
   }
-  originChanged(event) {
+  #originChanged(event) {
     const { mainSecurityOrigin, unreachableMainSecurityOrigin } = event.data;
-    this.updateOrigin(mainSecurityOrigin, unreachableMainSecurityOrigin);
+    this.#updateOrigin(mainSecurityOrigin, unreachableMainSecurityOrigin);
   }
-  storageKeyChanged(event) {
+  #storageKeyChanged(event) {
     const { mainStorageKey } = event.data;
-    this.updateStorageKey(mainStorageKey);
+    this.#updateStorageKey(mainStorageKey);
   }
-  updateOrigin(mainOrigin, unreachableMainOrigin) {
-    const oldOrigin = this.securityOrigin;
+  #updateOrigin(mainOrigin, unreachableMainOrigin) {
+    const oldOrigin = this.#securityOrigin;
     if (unreachableMainOrigin) {
-      this.securityOrigin = unreachableMainOrigin;
-      this.subtitle = i18nString27(UIStrings27.sFailedToLoad, { PH1: unreachableMainOrigin });
+      this.#securityOrigin = unreachableMainOrigin;
+      this.#subtitle = i18nString27(UIStrings27.sFailedToLoad, { PH1: unreachableMainOrigin });
     } else {
-      this.securityOrigin = mainOrigin;
-      this.subtitle = mainOrigin;
+      this.#securityOrigin = mainOrigin;
+      this.#subtitle = mainOrigin;
     }
-    if (oldOrigin !== this.securityOrigin) {
-      this.quotaOverrideEnabled = false;
-      this.quotaOverrideError = "";
-      this.quotaUsage = null;
-      this.quotaQuota = null;
-      this.quotaOverrideActive = null;
-      this.pieChartSlices = [];
-    }
-    this.requestUpdate();
-    void this.refreshUsageAndQuota();
-  }
-  updateStorageKey(mainStorageKey) {
-    const oldStorageKey = this.storageKey;
-    this.storageKey = mainStorageKey;
-    this.subtitle = mainStorageKey;
-    if (oldStorageKey !== this.storageKey) {
-      this.quotaOverrideEnabled = false;
-      this.quotaOverrideError = "";
+    if (oldOrigin !== this.#securityOrigin) {
+      this.#quotaOverrideEnabled = false;
+      this.#quotaOverrideError = "";
+      this.#quotaUsage = null;
+      this.#quotaQuota = null;
+      this.#quotaOverrideActive = null;
+      this.#pieChartSlices = [];
     }
     this.requestUpdate();
+    void this.#refreshUsageAndQuota();
   }
-  async applyQuotaOverrideFromInputField(editorString) {
-    this.quotaOverrideFieldValue = editorString;
-    if (!this.target || !this.securityOrigin) {
-      this.quotaOverrideError = i18nString27(UIStrings27.internalError);
+  #updateStorageKey(mainStorageKey) {
+    const oldStorageKey = this.#storageKey;
+    this.#storageKey = mainStorageKey;
+    this.#subtitle = mainStorageKey;
+    if (oldStorageKey !== this.#storageKey) {
+      this.#quotaOverrideEnabled = false;
+      this.#quotaOverrideError = "";
+    }
+    this.requestUpdate();
+  }
+  async #applyQuotaOverrideFromInputField(editorString) {
+    this.#quotaOverrideFieldValue = editorString;
+    if (!this.#target || !this.#securityOrigin) {
+      this.#quotaOverrideError = i18nString27(UIStrings27.internalError);
       this.requestUpdate();
       return;
     }
-    this.quotaOverrideError = "";
+    this.#quotaOverrideError = "";
     if (editorString === "") {
-      await this.clearQuotaForOrigin(this.target, this.securityOrigin);
-      this.previousOverrideFieldValue = "";
+      await this.#clearQuotaForOrigin(this.#target, this.#securityOrigin);
+      this.#previousOverrideFieldValue = "";
       this.requestUpdate();
       return;
     }
     const quota = parseFloat(editorString);
     if (!Number.isFinite(quota)) {
-      this.quotaOverrideError = i18nString27(UIStrings27.pleaseEnterANumber);
+      this.#quotaOverrideError = i18nString27(UIStrings27.pleaseEnterANumber);
       this.requestUpdate();
       return;
     }
     if (quota < 0) {
-      this.quotaOverrideError = i18nString27(UIStrings27.numberMustBeNonNegative);
+      this.#quotaOverrideError = i18nString27(UIStrings27.numberMustBeNonNegative);
       this.requestUpdate();
       return;
     }
     const cutoff = 9e12;
     if (quota >= cutoff) {
-      this.quotaOverrideError = i18nString27(UIStrings27.numberMustBeSmaller, { PH1: cutoff.toLocaleString() });
+      this.#quotaOverrideError = i18nString27(UIStrings27.numberMustBeSmaller, { PH1: cutoff.toLocaleString() });
       this.requestUpdate();
       return;
     }
     const bytesPerMB = 1e3 * 1e3;
     const quotaInBytes = Math.round(quota * bytesPerMB);
     const quotaFieldValue = `${quotaInBytes / bytesPerMB}`;
-    this.previousOverrideFieldValue = quotaFieldValue;
-    this.quotaOverrideFieldValue = quotaFieldValue;
+    this.#previousOverrideFieldValue = quotaFieldValue;
+    this.#quotaOverrideFieldValue = quotaFieldValue;
     this.requestUpdate();
-    await this.target.storageAgent().invoke_overrideQuotaForOrigin(
-      { origin: this.securityOrigin, quotaSize: quotaInBytes }
+    await this.#target.storageAgent().invoke_overrideQuotaForOrigin(
+      { origin: this.#securityOrigin, quotaSize: quotaInBytes }
     );
   }
-  async clearQuotaForOrigin(target, origin) {
+  async #clearQuotaForOrigin(target, origin) {
     await target.storageAgent().invoke_overrideQuotaForOrigin({ origin });
   }
-  async onClickCheckbox() {
-    if (!this.quotaOverrideEnabled) {
-      this.quotaOverrideEnabled = true;
-      this.quotaOverrideFieldValue = this.previousOverrideFieldValue;
+  async #onClickCheckbox() {
+    if (!this.#quotaOverrideEnabled) {
+      this.#quotaOverrideEnabled = true;
+      this.#quotaOverrideFieldValue = this.#previousOverrideFieldValue;
       this.requestUpdate();
       await this.updateComplete;
       this.#viewOutput.focusQuotaOverrideEditor?.();
     } else {
-      this.quotaOverrideEnabled = false;
-      this.quotaOverrideError = "";
+      this.#quotaOverrideEnabled = false;
+      this.#quotaOverrideError = "";
       this.requestUpdate();
-      if (this.target && this.securityOrigin) {
-        await this.clearQuotaForOrigin(this.target, this.securityOrigin);
+      if (this.#target && this.#securityOrigin) {
+        await this.#clearQuotaForOrigin(this.#target, this.#securityOrigin);
       }
     }
   }
-  clear() {
-    if (!this.securityOrigin) {
+  #clear() {
+    if (!this.#securityOrigin) {
       return;
     }
     const selectedStorageTypes = [];
-    for (const type of this.settings.keys()) {
-      const setting = this.settings.get(type);
+    for (const type of this.#settings.keys()) {
+      const setting = this.#settings.get(type);
       if (setting?.get()) {
         selectedStorageTypes.push(type);
       }
     }
-    if (this.target) {
-      const includeThirdPartyCookies = this.includeThirdPartyCookiesSetting.get();
+    if (this.#target) {
+      const includeThirdPartyCookies = this.#includeThirdPartyCookiesSetting.get();
       _StorageView.clear(
-        this.target,
-        this.storageKey,
-        this.securityOrigin,
+        this.#target,
+        this.#storageKey,
+        this.#securityOrigin,
         selectedStorageTypes,
         includeThirdPartyCookies
       );
     }
-    this.clearing = true;
+    this.#clearing = true;
     this.requestUpdate();
-    window.clearTimeout(this.clearTimerId);
-    this.clearTimerId = window.setTimeout(async () => {
-      this.clearTimerId = void 0;
-      this.clearing = false;
+    window.clearTimeout(this.#clearTimerId);
+    this.#clearTimerId = window.setTimeout(async () => {
+      this.#clearTimerId = void 0;
+      this.#clearing = false;
       this.requestUpdate();
       await this.updateComplete;
       if (this.isShowing()) {
@@ -16729,41 +16576,41 @@ var StorageView = class _StorageView extends UI27.Widget.VBox {
       }
     }
   }
-  async refreshUsageAndQuota() {
+  async #refreshUsageAndQuota() {
     if (this.isHidden()) {
       return;
     }
-    if (!this.securityOrigin || !this.target) {
-      this.quotaUsage = null;
-      this.quotaQuota = null;
-      this.quotaOverrideActive = null;
-      this.pieChartSlices = [];
+    if (!this.#securityOrigin || !this.#target) {
+      this.#quotaUsage = null;
+      this.#quotaQuota = null;
+      this.#quotaOverrideActive = null;
+      this.#pieChartSlices = [];
       this.requestUpdate();
       return;
     }
-    const securityOrigin = this.securityOrigin;
-    const response = await this.target.storageAgent().invoke_getUsageAndQuota({ origin: securityOrigin });
-    if (this.securityOrigin !== securityOrigin) {
+    const securityOrigin = this.#securityOrigin;
+    const response = await this.#target.storageAgent().invoke_getUsageAndQuota({ origin: securityOrigin });
+    if (this.#securityOrigin !== securityOrigin) {
       return;
     }
     if (response.getError()) {
-      this.quotaUsage = null;
-      this.quotaQuota = null;
-      this.quotaOverrideActive = null;
-      this.pieChartSlices = [];
+      this.#quotaUsage = null;
+      this.#quotaQuota = null;
+      this.#quotaOverrideActive = null;
+      this.#pieChartSlices = [];
       this.requestUpdate();
       if (this.isShowing()) {
-        void this.throttler.schedule(() => this.refreshUsageAndQuota());
+        void this.#throttler.schedule(() => this.#refreshUsageAndQuota());
       }
       return;
     }
-    const usageChanged = this.quotaUsage !== response.usage;
-    const quotaChanged = this.quotaQuota !== response.quota;
-    const overrideChanged = this.quotaOverrideActive !== response.overrideActive;
+    const usageChanged = this.#quotaUsage !== response.usage;
+    const quotaChanged = this.#quotaQuota !== response.quota;
+    const overrideChanged = this.#quotaOverrideActive !== response.overrideActive;
     if (usageChanged || quotaChanged || overrideChanged) {
-      this.quotaUsage = response.usage;
-      this.quotaQuota = response.quota;
-      this.quotaOverrideActive = response.overrideActive;
+      this.#quotaUsage = response.usage;
+      this.#quotaQuota = response.quota;
+      this.#quotaOverrideActive = response.overrideActive;
       if (usageChanged) {
         const slices = [];
         for (const usageForType of response.usageBreakdown.sort((a, b) => b.usage - a.usage)) {
@@ -16772,50 +16619,50 @@ var StorageView = class _StorageView extends UI27.Widget.VBox {
             continue;
           }
           const title = _StorageView.getStorageTypeName(usageForType.storageType);
-          const color = this.pieColors.get(usageForType.storageType) || "#ccc";
+          const color = this.#pieColors.get(usageForType.storageType) || "#ccc";
           slices.push({ value, color, title });
         }
-        this.pieChartSlices = slices;
+        this.#pieChartSlices = slices;
       }
       this.requestUpdate();
     }
     if (this.isShowing()) {
-      void this.throttler.schedule(() => this.refreshUsageAndQuota());
+      void this.#throttler.schedule(() => this.#refreshUsageAndQuota());
     }
   }
   wasShown() {
     super.wasShown();
-    const cookiesSetting = this.settings.get(Storage.StorageType.Cookies);
-    cookiesSetting?.addChangeListener(this.boundOnCookiesSettingChanged);
-    this.includeThirdPartyCookiesSetting.addChangeListener(this.boundOnIncludeThirdPartyCookiesSettingChanged);
-    this.onCookiesSettingChanged(Boolean(cookiesSetting?.get()));
-    void this.refreshUsageAndQuota();
+    const cookiesSetting = this.#settings.get(Storage.StorageType.Cookies);
+    cookiesSetting?.addChangeListener(this.#boundOnCookiesSettingChanged);
+    this.#includeThirdPartyCookiesSetting.addChangeListener(this.#boundOnIncludeThirdPartyCookiesSettingChanged);
+    this.#onCookiesSettingChanged(Boolean(cookiesSetting?.get()));
+    void this.#refreshUsageAndQuota();
   }
   performUpdate() {
-    const cookiesSetting = this.settings.get(Storage.StorageType.Cookies);
+    const cookiesSetting = this.#settings.get(Storage.StorageType.Cookies);
     this.#view(
       {
-        subtitle: this.subtitle,
-        settings: this.settings,
-        includeThirdPartyCookiesSetting: this.includeThirdPartyCookiesSetting,
+        subtitle: this.#subtitle,
+        settings: this.#settings,
+        includeThirdPartyCookiesSetting: this.#includeThirdPartyCookiesSetting,
         includeThirdPartyCookiesDisabled: !cookiesSetting?.get(),
-        clearing: this.clearing,
-        quotaUsage: this.quotaUsage,
-        quotaQuota: this.quotaQuota,
-        quotaOverrideActive: this.quotaOverrideActive,
-        pieChartSlices: this.pieChartSlices,
-        quotaOverrideEnabled: this.quotaOverrideEnabled,
-        quotaOverrideValue: this.quotaOverrideFieldValue,
-        quotaOverrideError: this.quotaOverrideError,
-        onClear: () => this.clear(),
+        clearing: this.#clearing,
+        quotaUsage: this.#quotaUsage,
+        quotaQuota: this.#quotaQuota,
+        quotaOverrideActive: this.#quotaOverrideActive,
+        pieChartSlices: this.#pieChartSlices,
+        quotaOverrideEnabled: this.#quotaOverrideEnabled,
+        quotaOverrideValue: this.#quotaOverrideFieldValue,
+        quotaOverrideError: this.#quotaOverrideError,
+        onClear: () => this.#clear(),
         onToggleQuotaOverride: () => {
-          void this.onClickCheckbox();
+          void this.#onClickCheckbox();
         },
         onQuotaOverrideInput: (value) => {
-          this.quotaOverrideFieldValue = value;
+          this.#quotaOverrideFieldValue = value;
         },
         onApplyQuotaOverride: (value) => {
-          void this.applyQuotaOverrideFromInputField(value);
+          void this.#applyQuotaOverrideFromInputField(value);
         }
       },
       this.#viewOutput,
@@ -16872,13 +16719,13 @@ var ActionDelegate2 = class {
   handleAction(_context, actionId) {
     switch (actionId) {
       case "resources.clear":
-        return this.handleClear(false);
+        return this.#handleClear(false);
       case "resources.clear-incl-third-party-cookies":
-        return this.handleClear(true);
+        return this.#handleClear(true);
     }
     return false;
   }
-  handleClear(includeThirdPartyCookies) {
+  #handleClear(includeThirdPartyCookies) {
     const target = SDK23.TargetManager.TargetManager.instance().primaryPageTarget();
     if (!target) {
       return false;
@@ -17077,7 +16924,7 @@ var UIStrings29 = {
 var str_29 = i18n57.i18n.registerUIStrings("panels/application/TrustTokensTreeElement.ts", UIStrings29);
 var i18nString29 = i18n57.i18n.getLocalizedString.bind(void 0, str_29);
 var TrustTokensTreeElement = class extends ApplicationPanelTreeElement {
-  view;
+  #view;
   constructor(storagePanel) {
     super(storagePanel, i18nString29(UIStrings29.trustTokens), false, "private-state-tokens");
     const icon = createIcon8("database");
@@ -17088,10 +16935,10 @@ var TrustTokensTreeElement = class extends ApplicationPanelTreeElement {
   }
   onselect(selectedByUser) {
     super.onselect(selectedByUser);
-    if (!this.view) {
-      this.view = new ApplicationComponents12.TrustTokensView.TrustTokensView();
+    if (!this.#view) {
+      this.#view = new ApplicationComponents12.TrustTokensView.TrustTokensView();
     }
-    this.showView(this.view);
+    this.showView(this.#view);
     UI29.UIUserMetrics.UIUserMetrics.instance().panelShown("trust-tokens");
     return false;
   }
@@ -17144,60 +16991,6 @@ import {
 } from "../../ui/lit/lit.js";
 import * as VisualLogging21 from "../../ui/visual_logging/visual_logging.js";
 import * as Console2 from "../console/console.js";
-
-// gen/front_end/panels/console/symbolizedErrorWidget.css.js
-var symbolizedErrorWidget_css_default = `/*
- * Copyright 2026 The Chromium Authors
- * Use of this source code is governed by a BSD-style license that can be
- * found in the LICENSE file.
- */
-
-.symbolized-error-widget {
-  white-space: pre-wrap;
-  word-break: break-all;
-
-  --display-formatted-stack-frame-default: block;
-  --display-ignored-formatted-stack-frame-local: var(--display-ignored-formatted-stack-frame, none);
-
-  &.show-hidden-rows {
-    --display-ignored-formatted-stack-frame-local: var(--display-formatted-stack-frame-default);
-  }
-}
-
-.symbolized-error-widget .formatted-stack-frame {
-  display: var(--display-formatted-stack-frame-default);
-
-  &:has(.ignore-list-link) {
-    display: var(--display-ignored-formatted-stack-frame-local);
-    opacity: 60%;
-
-    /* Subsequent builtin stack frames are also treated as ignored */
-    & + .formatted-builtin-stack-frame {
-      display: var(--display-ignored-formatted-stack-frame-local);
-      opacity: 60%;
-    }
-  }
-}
-
-.symbolized-error-widget .formatted-builtin-stack-frame {
-  display: var(--display-formatted-stack-frame-default);
-}
-
-.symbolized-error-widget-host {
-  display: inline;
-}
-
-.symbolized-error-header {
-  display: block;
-}
-
-.error-message-text {
-  display: inline;
-}
-
-/*# sourceURL=${import.meta.resolve("./symbolizedErrorWidget.css")} */`;
-
-// ../../front_end/panels/application/WebMCPView.ts
 import * as ProtocolMonitor from "../protocol_monitor/protocol_monitor.js";
 
 // gen/front_end/panels/application/webMCPView.css.js
@@ -17523,12 +17316,6 @@ var webMCPView_css_default = `/*
     align-self: flex-end;
     margin: var(--sys-size-6) var(--sys-size-8);
   }
-}
-
-/* The schema tree is a child of a nested devtools-widget, which the @scope above excludes. */
-.tool-details-grid .value.schema > devtools-widget > devtools-tree {
-  display: block;
-  max-width: 100%;
 }
 
 /*# sourceURL=${import.meta.resolve("./webMCPView.css")} */`;
@@ -17967,7 +17754,7 @@ var DEFAULT_VIEW16 = (input, output, target) => {
   };
   render22(html21`
     <style>${webMCPView_css_default}</style>
-    <style>${UI30.FilterBar.filterStyles}</style>
+    <style>@scope to (devtools-widget > *) { ${UI30.FilterBar.filterStyles} }</style>
     <devtools-split-view class="webmcp-view" direction="row" sidebar-position="second" name="webmcp-split-view" jslog=${VisualLogging21.pane("webmcp-view")}>
       <div slot="main" class="call-log" jslog=${VisualLogging21.section("call-log")}>
         <div class="webmcp-toolbar-container" role="toolbar" jslog=${VisualLogging21.toolbar()}>
@@ -18452,7 +18239,6 @@ var PAYLOAD_DEFAULT_VIEW = (input, output, target) => {
   render22(
     html21`
     <style>${webMCPView_css_default}</style>
-    <style>${symbolizedErrorWidget_css_default}</style>
     <div class="call-payload-view">
       <div class="call-payload-content">
             ${isParsable ? createPayload(input.valueObject) : input.valueString !== void 0 ? createSourceText(input.valueString) : input.symbolizedError ? createException(input.symbolizedError) : input.errorText ? createErrorText(input.errorText) : nothing13}
@@ -18912,11 +18698,11 @@ var { ifDefined: ifDefined3, repeat: repeat4 } = Directives10;
 var { clonedRef } = UI32.UIUtils;
 function syncSectionChildren(listItem, title, children) {
   if (!listItem) {
-    return void 0;
+    return;
   }
   const sectionTreeElement = UI32.TreeOutline.TreeElement.getTreeElementBylistItemNode(listItem);
   if (!sectionTreeElement) {
-    return void 0;
+    return;
   }
   sectionTreeElement.setCollapsible(false);
   UI32.ARIAUtils.markAsHeading(sectionTreeElement.listItemElement, 3);
@@ -18936,7 +18722,6 @@ function syncSectionChildren(listItem, title, children) {
       sectionTreeElement.insertChild(child, i);
     }
   }
-  return sectionTreeElement;
 }
 var UIStrings31 = {
   /**
@@ -19163,13 +18948,52 @@ function nameForExtensionStorageArea(storageArea) {
       throw new Error(`Unrecognized storage type: ${storageArea}`);
   }
 }
+var DEFAULT_VIEW17 = (input, _output, target) => {
+  render23(
+    html22`
+    <devtools-tree
+      class="resources-sidebar filter-all"
+      autofocus
+      navigation-variant
+      hide-overflow
+      @mousemove=${(event) => {
+      const targetNode = event.composedPath()[0];
+      if (!(targetNode instanceof Node)) {
+        return;
+      }
+      const listNode = UI32.UIUtils.enclosingNodeOrSelfWithNodeName(targetNode, "li");
+      input.onTreeElementHover(
+        listNode ? UI32.TreeOutline.TreeElement.getTreeElementBylistItemNode(listNode) : void 0
+      );
+    }}
+      @mouseleave=${input.onMouseLeave}
+      .template=${html22`
+        <style>${resourcesSidebar_css_default}</style>
+        <ul role="tree" aria-label=${i18nString31(UIStrings31.applicationSidebarPanel)}>
+          ${repeat4(input.sections, (section9) => section9.jslogContext, (section9) => html22`
+            <li role="treeitem"
+                class="storage-group-list-item always-parent"
+                aria-label=${ifDefined3(section9.ariaLabel)}
+                jslog-context=${section9.jslogContext}
+                selectable="false"
+                open
+                ${clonedRef((el) => syncSectionChildren(el, section9.title, section9.children))}>
+              ${section9.title}
+              <ul role="group" aria-label=${section9.title}></ul>
+            </li>`)}
+        </ul>`}
+    ></devtools-tree>`,
+    target,
+    { container: { attributes: { style: "contain: layout style;" } } }
+  );
+};
 var ApplicationPanelSidebar = class extends UI32.Widget.VBox {
   panel;
+  #view;
   #applicationChildren = [];
   #storageChildren = [];
   #backgroundServiceChildren = [];
   #manifestTreeElement;
-  #framesSectionElement;
   serviceWorkersTreeElement;
   localStorageListTreeElement;
   sessionStorageListTreeElement;
@@ -19205,8 +19029,11 @@ var ApplicationPanelSidebar = class extends UI32.Widget.VBox {
   // Holds main frame target.
   target;
   previousHoveredElement;
-  constructor(panel) {
-    super();
+  constructor(elementOrPanel, panelOrView, view = DEFAULT_VIEW17) {
+    const isElement = elementOrPanel instanceof HTMLElement || elementOrPanel === void 0;
+    const panel = isElement ? panelOrView : elementOrPanel;
+    super(isElement ? elementOrPanel : void 0);
+    this.#view = (isElement ? view : panelOrView) ?? DEFAULT_VIEW17;
     this.panel = panel;
     const manifestTreeElement = new AppManifestTreeElement(panel);
     this.#manifestTreeElement = manifestTreeElement;
@@ -19353,7 +19180,7 @@ var ApplicationPanelSidebar = class extends UI32.Widget.VBox {
           this.requestUpdate();
         }
       },
-      () => this.#framesSectionElement
+      () => this.sidebarTree?.rootElement().lastChild() ?? void 0
     );
     this.domStorageTreeElements = /* @__PURE__ */ new Map();
     this.extensionIdToStorageTreeParentElement = /* @__PURE__ */ new Map();
@@ -19431,54 +19258,34 @@ var ApplicationPanelSidebar = class extends UI32.Widget.VBox {
     this.requestUpdate();
   }
   performUpdate() {
-    const sections = [
-      { title: i18nString31(UIStrings31.application), jslogContext: "application", children: this.#applicationChildren },
-      { title: i18nString31(UIStrings31.storage), jslogContext: "storage", children: this.#storageChildren },
-      {
-        title: i18nString31(UIStrings31.backgroundServices),
-        jslogContext: "background-services",
-        children: this.#backgroundServiceChildren
-      },
-      {
-        title: i18nString31(UIStrings31.frames),
-        jslogContext: "frames",
-        ariaLabel: "Resources Section",
-        children: this.resourcesSection.topLevelFrameTreeElements()
-      }
-    ];
-    render23(
-      html22`
-      <devtools-tree
-        class="resources-sidebar filter-all"
-        autofocus
-        navigation-variant
-        hide-overflow
-        @mousemove=${this.#onMouseMove}
-        @mouseleave=${this.#onMouseLeave}
-        .template=${html22`
-          <style>${resourcesSidebar_css_default}</style>
-          <ul role="tree" aria-label=${i18nString31(UIStrings31.applicationSidebarPanel)}>
-            ${repeat4(sections, (section9) => section9.jslogContext, (section9) => html22`
-              <li role="treeitem"
-                  class="storage-group-list-item always-parent"
-                  aria-label=${ifDefined3(section9.ariaLabel)}
-                  jslog-context=${section9.jslogContext}
-                  selectable="false"
-                  open
-                  ${clonedRef((el) => {
-        const sectionTreeElement = syncSectionChildren(el, section9.title, section9.children);
-        if (section9.jslogContext === "frames") {
-          this.#framesSectionElement = sectionTreeElement;
+    const input = {
+      sections: [
+        {
+          title: i18nString31(UIStrings31.application),
+          jslogContext: "application",
+          children: this.#applicationChildren
+        },
+        {
+          title: i18nString31(UIStrings31.storage),
+          jslogContext: "storage",
+          children: this.#storageChildren
+        },
+        {
+          title: i18nString31(UIStrings31.backgroundServices),
+          jslogContext: "background-services",
+          children: this.#backgroundServiceChildren
+        },
+        {
+          title: i18nString31(UIStrings31.frames),
+          jslogContext: "frames",
+          ariaLabel: "Resources Section",
+          children: this.resourcesSection.topLevelFrameTreeElements()
         }
-      })}>
-                ${section9.title}
-                <ul role="group" aria-label=${section9.title}></ul>
-              </li>`)}
-          </ul>`}
-      ></devtools-tree>`,
-      this.contentElement,
-      { container: { attributes: { style: "contain: layout style;" } } }
-    );
+      ],
+      onTreeElementHover: this.#onTreeElementHover,
+      onMouseLeave: this.#onMouseLeave
+    };
+    this.#view(input, void 0, this.contentElement);
   }
   targetAdded(target) {
     if (target !== target.outermostTarget()) {
@@ -19805,14 +19612,6 @@ var ApplicationPanelSidebar = class extends UI32.Widget.VBox {
       this.previousHoveredElement = element;
       element.hovered = true;
     }
-  };
-  #onMouseMove = (event) => {
-    const targetNode = event.composedPath()[0];
-    if (!(targetNode instanceof Node)) {
-      return;
-    }
-    const listNode = UI32.UIUtils.enclosingNodeOrSelfWithNodeName(targetNode, "li");
-    this.#onTreeElementHover(listNode ? UI32.TreeOutline.TreeElement.getTreeElementBylistItemNode(listNode) : void 0);
   };
   #onMouseLeave = () => {
     if (this.previousHoveredElement) {
@@ -21305,6 +21104,7 @@ var WorkerTreeElement = class extends ApplicationPanelTreeElement {
 
 // ../../front_end/panels/application/application.ts
 import * as Components5 from "./components/components.js";
+import * as PreloadingHelper3 from "./preloading/helper/helper.js";
 export {
   AppManifestView_exports as AppManifestView,
   ApplicationPanelSidebar_exports as ApplicationPanelSidebar,
@@ -21327,6 +21127,7 @@ export {
   KeyValueStorageItemsView_exports as KeyValueStorageItemsView,
   OpenedWindowDetailsView_exports as OpenedWindowDetailsView,
   OriginTrialTreeView_exports as OriginTrialTreeView,
+  PreloadingHelper3 as PreloadingHelper,
   PreloadingTreeElement_exports as PreloadingTreeElement,
   PreloadingView_exports as PreloadingView,
   PrivateVerificationTokensView_exports as PrivateVerificationTokensView,

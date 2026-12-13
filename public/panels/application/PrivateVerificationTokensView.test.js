@@ -8,7 +8,9 @@ import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { getValuesOfAllBodyRows } from '../../testing/DataGridHelpers.js';
 import { dispatchClickEvent, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../ui/legacy/legacy.js';
@@ -52,7 +54,9 @@ async function createWidget() {
     await viewStub.nextInput;
     return { viewStub, component };
 }
-describeWithEnvironment('PrivateVerificationTokensView', () => {
+describe('PrivateVerificationTokensView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     beforeEach(() => {
         target = createTarget();

@@ -2,7 +2,6 @@
 import * as Common from "../../core/common/common.js";
 import * as i18n from "../../core/i18n/i18n.js";
 import * as AiAssistanceModel from "../../models/ai-utils/ai-utils.js";
-import * as Console from "../console/console.js";
 import * as UI from "../../ui/legacy/legacy.js";
 import * as SettingUIRegistration from "../../ui/settings/settings.js";
 var UIStrings = {
@@ -32,7 +31,7 @@ var actions = [
     title: i18nLazyString(UIStrings.explainThisMessage),
     configurableBindings: false,
     contextTypes() {
-      return [Console.ConsoleViewMessage.ConsoleViewMessage];
+      return [];
     }
   },
   {

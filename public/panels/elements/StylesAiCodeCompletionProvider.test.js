@@ -9,7 +9,10 @@ import * as Host from '../../core/host/host.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
 import * as AiCodeCompletion from '../../models/ai_code_completion/ai_code_completion.js';
-import { createTarget, describeWithEnvironment, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
+import { createTarget, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import * as TextEditor from '../../ui/components/text_editor/text_editor.js';
 import * as Elements from './elements.js';
 function createProvider() {
@@ -39,7 +42,10 @@ function createCssModelAndProperty() {
     const cssProperty = new SDK.CSSProperty.CSSProperty({ styleSheetId: 'test-sheet-id' }, 0, 'color', 'red', true, false, true, false, 'color: red;', new TextUtils.TextRange.TextRange(0, 7, 0, 18));
     return { cssModel, cssProperty };
 }
-describeWithEnvironment('StylesAiCodeCompletionProvider', () => {
+describe('StylesAiCodeCompletionProvider', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     let clock;
     beforeEach(() => {
         clock = sinon.useFakeTimers();

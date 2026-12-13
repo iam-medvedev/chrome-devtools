@@ -2,11 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import { getValuesOfAllBodyRows, } from '../../../testing/DataGridHelpers.js';
 import { dispatchClickEvent, raf, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as ApplicationComponents from './components.js';
 async function renderTrustTokensView() {
     const component = new ApplicationComponents.TrustTokensView.TrustTokensView();
@@ -25,7 +27,9 @@ function getInternalDataGridShadowRoot(component) {
     assert.isNotNull(dataGrid.shadowRoot);
     return dataGrid.shadowRoot;
 }
-describeWithEnvironment('TrustTokensView', () => {
+describe('TrustTokensView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     beforeEach(() => {
         target = createTarget();

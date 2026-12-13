@@ -5,7 +5,6 @@
 import * as Host from '../../../core/host/host.js';
 import * as i18n from '../../../core/i18n/i18n.js';
 import * as Platform from '../../../core/platform/platform.js';
-import * as ComponentHelpers from '../../components/helpers/helpers.js';
 import { html, render } from '../../lit/lit.js';
 import * as Buttons from '../buttons/buttons.js';
 const UIStrings = {
@@ -23,15 +22,12 @@ export class FeedbackButton extends HTMLElement {
     };
     set data(data) {
         this.#props = data;
-        void ComponentHelpers.ScheduledRender.scheduleRender(this, this.#render);
+        this.#render();
     }
     #onFeedbackClick() {
         Host.InspectorFrontendHost.InspectorFrontendHostInstance.openInNewTab(this.#props.feedbackUrl);
     }
     #render() {
-        if (!ComponentHelpers.ScheduledRender.isScheduledRender(this)) {
-            throw new Error('FeedbackButton render was not scheduled');
-        }
         // clang-format off
         render(html `
       <devtools-button

@@ -5,7 +5,9 @@ import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Root from '../../../core/root/root.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
+import { setupRuntimeHooks } from '../../../testing/RuntimeHelpers.js';
 import { createViewFunctionStub } from '../../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../../ui/legacy/legacy.js';
 import * as ApplicationComponents from './components.js';
@@ -28,7 +30,10 @@ const reports = [{
         body: JSON.stringify(body),
         status: "Queued" /* Protocol.Network.ReportStatus.Queued */,
     }];
-describeWithEnvironment('ReportsGrid', () => {
+describe('ReportsGrid', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     beforeEach(() => {
         Root.Runtime.experiments.register({
             name: Root.ExperimentNames.ExperimentName.PROTOCOL_MONITOR,

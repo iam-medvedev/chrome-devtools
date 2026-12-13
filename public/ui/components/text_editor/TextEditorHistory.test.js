@@ -4,7 +4,9 @@
 import { assert } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
 import { renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { createFakeSetting, describeWithEnvironment, } from '../../../testing/EnvironmentHelpers.js';
+import { createFakeSetting } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as CodeMirror from '../../../third_party/codemirror.next/codemirror.next.js';
 import * as TextEditor from './text_editor.js';
 const { Direction } = TextEditor.TextEditorHistory;
@@ -20,7 +22,9 @@ function setCursorPosition(editor, pos) {
     });
     assert.strictEqual(editor.state.selection.main.head, pos);
 }
-describeWithEnvironment('TextEditorHistory', () => {
+describe('TextEditorHistory', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let history;
     let editor;
     let textEditor;

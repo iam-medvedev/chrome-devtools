@@ -413,7 +413,7 @@ export class IssueView extends UI.TreeOutline.TreeElement {
         this.#view(input, undefined, this.listItemElement);
     }
     #onToggleHideIssues = () => {
-        const setting = IssuesManager.IssuesManager.getHideIssueByCodeSetting();
+        const setting = IssuesManager.IssuesManager.getHideIssueByCodeSetting(Common.Settings.Settings.instance());
         const values = setting.get();
         values[this.#issue.code()] = this.#issue.isHidden() ? "Unhidden" /* IssuesManager.IssuesManager.IssueStatus.UNHIDDEN */ : "Hidden" /* IssuesManager.IssuesManager.IssueStatus.HIDDEN */;
         setting.set(values);

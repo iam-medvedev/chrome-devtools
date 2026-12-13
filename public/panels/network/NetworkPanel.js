@@ -1,7 +1,6 @@
 // Copyright 2021 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-/* eslint-disable @devtools/no-imperative-dom-api */
 /*
  * Copyright (C) 2007, 2008 Apple Inc.  All rights reserved.
  * Copyright (C) 2008, 2009 Anthony Ricaud <rik@webkit.org>
@@ -44,9 +43,10 @@ import * as Trace from '../../models/trace/trace.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import * as NetworkForward from '../../panels/network/forward/forward.js';
 import * as Tracing from '../../services/tracing/tracing.js';
+import * as Buttons from '../../ui/components/buttons/buttons.js';
 import * as PerfUI from '../../ui/legacy/components/perf_ui/perf_ui.js';
 import * as UI from '../../ui/legacy/legacy.js';
-import { Directives, html, render } from '../../ui/lit/lit.js';
+import { Directives, html, nothing, render } from '../../ui/lit/lit.js';
 import * as Settings from '../../ui/settings/settings.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
 import * as MobileThrottling from '../mobile_throttling/mobile_throttling.js';
@@ -56,7 +56,8 @@ import { NetworkLogView } from './NetworkLogView.js';
 import { NetworkOverview } from './NetworkOverview.js';
 import networkPanelStyles from './networkPanel.css.js';
 import { NetworkSearchScope } from './NetworkSearchScope.js';
-const { bindToSetting } = UI.UIUtils;
+const { bindToAction, bindToSetting } = UI.UIUtils;
+const { widget, widgetRef } = UI.Widget;
 const UIStrings = {
     /**
      * @description Text to close something
@@ -264,6 +265,106 @@ export class BackendLinking {
         return null;
     }
 }
+function isSidebarOpenInSplitSetting(settingName) {
+    const state = Common.Settings.Settings.instance().createSetting(settingName, {}).get();
+    const showMode = state.vertical?.showMode ?? state.horizontal?.showMode;
+    return showMode === "Both" /* UI.SplitWidget.ShowMode.BOTH */;
+}
+function setSidebarOpenInSplitSetting(settingName, open) {
+    const setting = Common.Settings.Settings.instance().createSetting(settingName, {});
+    const state = setting.get();
+    const vertical = {
+        size: state.vertical?.size ?? 0,
+        showMode: open ? "Both" /* UI.SplitWidget.ShowMode.BOTH */ : "OnlyMain" /* UI.SplitWidget.ShowMode.ONLY_MAIN */,
+    };
+    setting.set({ ...state, vertical });
+}
+function renderToolbar(input, output, onFilterButtonContainer) {
+    const toolbarBtn = (iconName, title, jslogContext) => ({
+        variant: "toolbar" /* Buttons.Button.Variant.TOOLBAR */,
+        iconName,
+        title,
+        accessibleLabel: title,
+        jslogContext,
+    });
+    // clang-format off
+    return html `
+    <devtools-toolbar role="presentation" wrappable jslog=${VisualLogging.toolbar('network-main')}>
+      <devtools-button ${bindToAction('network.toggle-recording')}></devtools-button>
+      <devtools-button ${bindToAction('network.clear')}></devtools-button>
+      <div class="toolbar-divider"></div>
+      <span style="display: contents" ${Directives.ref(onFilterButtonContainer)}></span>
+      <devtools-button
+          .data=${{
+        variant: "icon_toggle" /* Buttons.Button.Variant.ICON_TOGGLE */,
+        iconName: 'search',
+        toggledIconName: 'search',
+        toggleType: "primary-toggle" /* Buttons.Button.ToggleType.PRIMARY */,
+        toggled: input.isSidebarOpen,
+        toggleOnClick: false,
+        title: i18nString(UIStrings.search),
+        accessibleLabel: i18nString(UIStrings.search),
+    }}
+          jslog=${VisualLogging.toggle('search').track({ click: true })}
+          ${Directives.ref(el => {
+        output.focusSearchToggle = el instanceof HTMLElement ? () => el.focus() : undefined;
+    })}
+          @click=${input.onSearchToggleClick}></devtools-button>
+      <div class="toolbar-divider"></div>
+      <devtools-checkbox title=${i18nString(UIStrings.doNotClearLogOnPageReload)}
+          ${bindToSetting(input.preserveLogSetting)}>${i18nString(UIStrings.preserveLog)}</devtools-checkbox>
+      <div class="toolbar-divider"></div>
+      <devtools-checkbox title=${i18nString(UIStrings.disableCacheWhileDevtoolsIsOpen)}
+          ${bindToSetting(input.disableCacheSetting)}>${i18nString(UIStrings.disableCache)}</devtools-checkbox>
+      <select class="network-throttling-select" title=${i18nString(UIStrings.throttling)}
+          ${widget(MobileThrottling.NetworkThrottlingSelector.NetworkThrottlingSelect, {
+        title: i18nString(UIStrings.throttling),
+        bindToGlobalConditions: true,
+    })}
+          ${widgetRef(MobileThrottling.NetworkThrottlingSelector.NetworkThrottlingSelect, select => {
+        output.focusAndHighlightThrottling = () => select.focusAndHighlight();
+    })}></select>
+      <devtools-button .data=${toolbarBtn('network-settings', i18nString(UIStrings.moreNetworkConditions), 'network-conditions')}
+          @click=${input.onOpenNetworkConditions}></devtools-button>
+      <div class="toolbar-divider"></div>
+      <devtools-button .data=${toolbarBtn('import', i18nString(UIStrings.importHarFile), 'import-har')}
+          @click=${input.onImportHarClick}></devtools-button>
+      ${input.showOptionsToGenerateHarWithSensitiveData ? html `
+        <devtools-menu-button icon-name="download"
+            .accessibleLabel=${i18nString(UIStrings.exportHar)} .jslogContext=${'export-har-menu'}
+            .populateMenuCall=${input.onPopulateExportHarMenu}></devtools-menu-button>
+      ` : html `
+        <devtools-button .data=${toolbarBtn('download', i18nString(UIStrings.exportHarSanitized), 'export-har')}
+            @click=${input.onExportHarSanitized}></devtools-button>
+      `}
+    </devtools-toolbar>
+    <devtools-toolbar role="presentation">
+      ${input.progress ? html `
+        <div>
+          <devtools-progress
+              .title=${input.progress.title}
+              .worked=${input.progress.worked}
+              .totalWork=${input.progress.totalWork}
+              @canceled=${input.progress.onCancel}>
+          </devtools-progress>
+        </div>
+        <div class="toolbar-divider"></div>` : nothing}
+      <devtools-button
+          .data=${{
+        variant: "icon_toggle" /* Buttons.Button.Variant.ICON_TOGGLE */,
+        iconName: 'gear',
+        toggledIconName: 'gear-filled',
+        toggleType: "primary-toggle" /* Buttons.Button.ToggleType.PRIMARY */,
+        toggled: input.showSettingsPane,
+        toggleOnClick: false,
+        title: i18nString(UIStrings.networkSettings),
+        accessibleLabel: i18nString(UIStrings.networkSettings),
+    }}
+          jslog=${VisualLogging.toggle('network-settings').track({ click: true })}
+          ${bindToSetting(input.showSettingsPaneSetting, { jslog: false })}></devtools-button>
+    </devtools-toolbar>`;
+    // clang-format on
+}
 function renderSettingsPane(input, output) {
     // clang-format off
     return html `
@@ -293,148 +394,296 @@ function renderSettingsPane(input, output) {
     }}>`;
     // clang-format on
 }
-export const DEFAULT_SETTINGS_PANE_VIEW = (input, output, target) => {
-    render(renderSettingsPane(input, output), target);
+class NetworkFilterBar extends UI.FilterBar.FilterBar {
+    constructor(element) {
+        super('network-panel', true, element);
+    }
+}
+class NetworkOverviewPane extends PerfUI.TimelineOverviewPane.TimelineOverviewPane {
+    #controls = [];
+    #bounds = null;
+    constructor(element) {
+        super(element, PerfUI.TimelineOverviewPane.DEFAULT_VIEW, 'network');
+    }
+    set controls(controls) {
+        if (this.#controls === controls) {
+            return;
+        }
+        this.#controls = controls;
+        this.setOverviewControls(controls);
+    }
+    set bounds(bounds) {
+        if (this.#bounds === bounds) {
+            return;
+        }
+        this.#bounds = bounds;
+        if (bounds) {
+            this.setBounds(bounds.min, bounds.max);
+        }
+    }
+}
+const initializedSidebarPanes = new WeakSet();
+export const DEFAULT_VIEW = (input, output, target) => {
+    if (!input.showRequestPanel || !input.requestDetailsConfig) {
+        output.focusNetworkItemView = undefined;
+    }
+    if (!input.showOverview) {
+        output.setOverviewWindowTimes = undefined;
+        output.resetOverviewPane = undefined;
+    }
+    let filterButtonContainer;
+    let currentFilterBar;
+    let currentLogView;
+    const syncFilterBar = () => {
+        if (filterButtonContainer && currentFilterBar) {
+            const buttonElement = currentFilterBar.filterButton().element;
+            if (buttonElement.parentElement !== filterButtonContainer) {
+                filterButtonContainer.replaceChildren(buttonElement);
+            }
+        }
+        if (currentLogView && currentFilterBar) {
+            currentLogView.filterBar = currentFilterBar;
+        }
+    };
+    // clang-format off
+    render(html `
+    <style>${networkPanelStyles}</style>
+    <devtools-split-view autofocus direction="column" sidebar-position="first" name="network-panel-sidebar-state"
+        sidebar-initial-size="225" show=${input.isSidebarOpen ? 'both' : 'main'}
+        @change=${(event) => {
+        if (event.target === event.currentTarget && event instanceof CustomEvent) {
+            input.onSidebarSplitChange(event.detail === "Both" /* UI.SplitWidget.ShowMode.BOTH */);
+        }
+    }}>
+      <devtools-tabbed-pane slot="sidebar" class="network-tabbed-pane"
+          ${widgetRef(UI.TabbedPane.TabbedPane, tabbedPane => {
+        if (!initializedSidebarPanes.has(tabbedPane)) {
+            initializedSidebarPanes.add(tabbedPane);
+            tabbedPane.setMinimumSize(100, 25);
+            const closeSidebar = new UI.UIUtils.DevToolsCloseButton();
+            closeSidebar.setAccessibleName(i18nString(UIStrings.close));
+            closeSidebar.addEventListener('click', () => input.onSidebarSplitChange(false));
+            tabbedPane.rightToolbar().appendToolbarItem(new UI.Toolbar.ToolbarItem(closeSidebar));
+        }
+        output.createSidebarTabbedLocation = (viewManager, revealCallback) => viewManager.createTabbedLocation(revealCallback, 'network-sidebar', true, undefined, {
+            tabbedPaneFactory: () => tabbedPane,
+        });
+    })}
+          @keydown=${(event) => {
+        if (event.key === Platform.KeyboardUtilities.ESCAPE_KEY && !event.isComposing) {
+            input.onSidebarSplitChange(false);
+            event.consume();
+            void VisualLogging.logKeyDown(event.currentTarget, event, 'hide-sidebar');
+        }
+    }}>
+      </devtools-tabbed-pane>
+      <devtools-widget slot="main" autofocus ${widget(UI.Widget.VBox)}>
+        <div class="network-toolbar-container" role="toolbar">
+          ${renderToolbar(input, output, el => {
+        filterButtonContainer = el instanceof HTMLElement ? el : undefined;
+        syncFilterBar();
+    })}
+        </div>
+        <devtools-widget autofocus
+            ${widget(NetworkFilterBar)}
+            @Changed=${input.onFilterChanged}
+            ${widgetRef(NetworkFilterBar, filterBar => {
+        currentFilterBar = filterBar;
+        output.focusFilterBar = () => filterBar.focus();
+        syncFilterBar();
+    })}>
+        </devtools-widget>
+        ${renderSettingsPane(input, output)}
+        <div class="network-film-strip-placeholder">
+          ${input.showFilmStrip ? html `
+            <devtools-widget class="network-film-strip"
+                jslog=${VisualLogging.section('film-strip')}
+                ${widget(PerfUI.FilmStripView.FilmStripView, {
+        model: input.filmStripModel,
+        statusText: input.filmStripStatusText,
+    })}
+                @FrameSelected=${(event) => input.onFilmFrameSelected(event.detail)}
+                @FrameEnter=${(event) => input.onFilmFrameEnter(event.detail)}
+                @FrameExit=${() => input.onFilmFrameExit()}>
+            </devtools-widget>` : nothing}
+        </div>
+        ${input.showOverview ? html `
+          <devtools-widget
+              ${widget(NetworkOverviewPane, {
+        controls: input.overviewControls,
+        bounds: input.overviewBounds,
+    })}
+              ${widgetRef(NetworkOverviewPane, overviewPane => {
+        output.setOverviewWindowTimes = (startTime, endTime) => overviewPane.setWindowTimes(startTime, endTime);
+        output.resetOverviewPane = () => overviewPane.reset();
+    })}
+              @OverviewPaneWindowChanged=${(event) => input.onOverviewWindowChanged(event.detail.startTime, event.detail.endTime)}>
+          </devtools-widget>` : nothing}
+        <devtools-split-view direction="column" sidebar-position="first"
+            name="network-panel-split-view-state" show=${input.showRequestPanel ? 'both' : 'sidebar'}>
+          <devtools-widget slot="sidebar" id="network-container"
+              ${widget(NetworkLogView, {
+        createProgressIndicator: input.createProgressIndicator,
+        recordingState: input.recording,
+        compactMode: input.showRequestPanel,
+    })}
+              ${widgetRef(NetworkLogView, logView => {
+        currentLogView = logView;
+        output.setTextFilterValue = val => logView.setTextFilterValue(val);
+        output.setNetworkLogWindow = (start, end) => logView.setWindow(start, end);
+        output.addFilmStripFrames = timestamps => logView.addFilmStripFrames(timestamps);
+        output.selectFilmStripFrame = time => logView.selectFilmStripFrame(time);
+        output.clearFilmStripFrame = () => logView.clearFilmStripFrame();
+        output.resetFilter = () => logView.resetFilter();
+        output.resetNetworkLogFocus = () => logView.resetFocus();
+        output.selectRequest = (req, opts) => logView.selectRequest(req, opts);
+        output.revealAndHighlightRequest = req => logView.revealAndHighlightRequest(req);
+        output.revealAndHighlightRequestWithId = id => logView.revealAndHighlightRequestWithId(id);
+        output.importHarFile = file => logView.onLoadFromFile(file);
+        output.exportHar = opts => logView.exportAll(opts);
+        output.getScrollableElements = () => logView.elementsToRestoreScrollPositionsFor();
+        output.getTimeCalculator = () => logView.timeCalculator();
+        syncFilterBar();
+    })}
+              @RequestSelected=${(event) => input.onRequestSelected(event.detail)}
+              @RequestActivated=${(event) => input.onRequestActivated(event.detail)}>
+          </devtools-widget>
+          <devtools-widget slot="main"
+              class="network-details-view ${input.largeRows ? 'network-details-view-tall-header' : ''}"
+              ${widget(UI.Widget.VBox)}>
+            ${input.showRequestPanel && input.requestDetailsConfig ? html `
+              <devtools-widget
+                  ${widget(NetworkItemView, {
+        config: input.requestDetailsConfig,
+    })}
+                  ${widgetRef(NetworkItemView, itemView => {
+        output.focusNetworkItemView = () => itemView.focus();
+    })}>
+              </devtools-widget>` : nothing}
+          </devtools-widget>
+        </devtools-split-view>
+      </devtools-widget>
+    </devtools-split-view>
+  `, target);
+    // clang-format on
 };
 export class NetworkPanel extends UI.Panel.Panel {
     #networkLogShowOverviewSetting;
     #networkLogLargeRowsSetting;
+    // TODO(bmeurer): Still accessed in web_tests.
     networkRecordFilmStripSetting;
-    toggleRecordAction;
-    pendingStopTimer;
-    networkItemView;
-    filmStripView;
-    filmStripRecorder;
-    currentRequest;
-    panelToolbar;
-    rightToolbar;
-    filterBar;
     #showSettingsPaneSetting;
-    filmStripPlaceholderElement;
-    overviewPane;
-    networkOverview;
-    overviewPlaceholderElement;
-    calculator;
-    splitWidget;
-    sidebarLocation;
-    progressBarContainer;
-    networkLogView;
-    #settingsPaneContainer = document.createElement('div');
-    #settingsPaneOutput = {};
     #groupByFrameSetting;
-    detailsWidget;
-    preserveLogSetting;
+    #disableCacheSetting;
+    #showOptionsToGenerateHarWithSensitiveDataSetting;
+    #preserveLogSetting;
+    #toggleRecordAction;
+    #pendingStopTimer;
+    #filmStripRecorder = null;
+    #filmStripModel = null;
+    #filmStripStatusText = '';
+    #showFilmStrip = false;
+    #currentRequest = null;
+    #initialRequestTab;
+    #requestSelectionRevision = 0;
+    #networkOverview;
+    #overviewControls;
+    #overviewBounds = null;
+    #calculator;
+    #sidebarLocation;
+    #exportProgress = null;
+    #fallbackNetworkLogView;
     recordLogSetting;
-    #throttlingSelector;
-    displayScreenshotDelay;
+    #recording = false;
+    #displayScreenshotDelay;
     backendLinking;
-    #settingsPaneView;
-    constructor(displayScreenshotDelay, settingsPaneView = DEFAULT_SETTINGS_PANE_VIEW) {
+    #isSidebarOpen;
+    #showRequestPanel = false;
+    #hasRenderedOnce = false;
+    #hasPendingViewSync = false;
+    #view;
+    #viewOutput = {};
+    #createProgressIndicatorBound = () => this.#createExportProgress();
+    #onRecordLogSettingChanged = ({ data }) => {
+        this.toggleRecord(data);
+    };
+    // TODO(bmeurer): Revisit once Blink web_tests are migrated. Web tests synchronously inspect
+    // these legacy child-widget getters immediately after mutating settings or calling
+    // showRequestPanel()/hideRequestPanel() without awaiting updateComplete.
+    #flushPendingUpdateForWebTests() {
+        if (this.#hasPendingViewSync && this.isShowing()) {
+            this.performUpdate();
+        }
+    }
+    // Accessed in web_tests.
+    get networkItemView() {
+        this.#flushPendingUpdateForWebTests();
+        const el = this.contentElement.querySelector('.network-details-view > devtools-widget');
+        return el?.getWidget() ?? null;
+    }
+    // Accessed in web_tests.
+    get filmStripView() {
+        this.#flushPendingUpdateForWebTests();
+        const el = this.contentElement.querySelector('.network-film-strip');
+        return el?.getWidget() ?? null;
+    }
+    // Accessed in web_tests.
+    get overviewPane() {
+        this.#flushPendingUpdateForWebTests();
+        const el = this.contentElement.querySelector('#network-overview-pane');
+        return el?.getWidget() ?? null;
+    }
+    // Accessed in web_tests.
+    get networkLogView() {
+        const el = this.contentElement.querySelector('#network-container');
+        const mounted = el?.getWidget();
+        if (mounted) {
+            return mounted;
+        }
+        if (!this.#fallbackNetworkLogView) {
+            this.#fallbackNetworkLogView = new NetworkLogView(new UI.FilterBar.FilterBar('network-panel', true), this.#createProgressIndicatorBound, this.#networkLogLargeRowsSetting);
+            this.#fallbackNetworkLogView.setRecording(this.#recording);
+            this.#fallbackNetworkLogView.addEventListener("RequestSelected" /* Events.RequestSelected */, this.onRequestSelected, this);
+            this.#fallbackNetworkLogView.addEventListener("RequestActivated" /* Events.RequestActivated */, this.#onRequestActivated, this);
+        }
+        return this.#fallbackNetworkLogView;
+    }
+    constructor(displayScreenshotDelay = 1000, view = DEFAULT_VIEW) {
         super('network');
-        this.#settingsPaneView = settingsPaneView;
-        this.registerRequiredCSS(networkPanelStyles);
+        this.#view = view;
         const backendLinkingSetting = Common.Settings.Settings.instance().maybeResolve(backendLinkingRulesSettingDescriptor);
         this.backendLinking = 'setting' in backendLinkingSetting ? new BackendLinking(backendLinkingSetting.setting) : null;
-        this.displayScreenshotDelay = displayScreenshotDelay;
+        this.#displayScreenshotDelay = displayScreenshotDelay;
         this.#networkLogShowOverviewSetting =
             Common.Settings.Settings.instance().createSetting('network-log-show-overview', true);
         this.#networkLogLargeRowsSetting =
             Common.Settings.Settings.instance().createSetting('network-log-large-rows', false);
         this.networkRecordFilmStripSetting =
             Common.Settings.Settings.instance().createSetting('network-record-film-strip-setting', false);
-        this.toggleRecordAction = UI.ActionRegistry.ActionRegistry.instance().getAction('network.toggle-recording');
-        this.networkItemView = null;
-        this.filmStripView = null;
-        this.filmStripRecorder = null;
-        this.currentRequest = null;
-        const panel = new UI.Widget.VBox();
-        const networkToolbarContainer = panel.contentElement.createChild('div', 'network-toolbar-container');
-        networkToolbarContainer.role = 'toolbar';
-        this.panelToolbar = networkToolbarContainer.createChild('devtools-toolbar');
-        this.panelToolbar.role = 'presentation';
-        this.panelToolbar.wrappable = true;
-        this.panelToolbar.setAttribute('jslog', `${VisualLogging.toolbar('network-main')}`);
-        this.rightToolbar = networkToolbarContainer.createChild('devtools-toolbar');
-        this.rightToolbar.role = 'presentation';
-        this.filterBar = new UI.FilterBar.FilterBar('network-panel', true);
-        this.filterBar.show(panel.contentElement);
-        this.filterBar.addEventListener("Changed" /* UI.FilterBar.FilterBarEvents.CHANGED */, this.handleFilterChanged.bind(this));
+        this.#toggleRecordAction = UI.ActionRegistry.ActionRegistry.instance().getAction('network.toggle-recording');
+        this.#disableCacheSetting =
+            Common.Settings.Settings.instance().resolve(SDK.SDKSettings.cacheDisabledSettingDescriptor);
+        this.#showOptionsToGenerateHarWithSensitiveDataSetting = Common.Settings.Settings.instance().resolve(Settings.NetworkSettings.showOptionsToGenerateHarWithSensitiveDataSettingDescriptor);
         this.#groupByFrameSetting =
             Common.Settings.Settings.instance().resolve(Settings.NetworkSettings.groupByFrameSettingDescriptor);
         this.#showSettingsPaneSetting =
             Common.Settings.Settings.instance().createSetting('network-show-settings-toolbar', false);
-        panel.contentElement.appendChild(this.#settingsPaneContainer);
-        this.filmStripPlaceholderElement = panel.contentElement.createChild('div', 'network-film-strip-placeholder');
-        // Create top overview component.
-        this.overviewPane = new PerfUI.TimelineOverviewPane.TimelineOverviewPane('network');
-        this.overviewPane.addEventListener("OverviewPaneWindowChanged" /* PerfUI.TimelineOverviewPane.Events.OVERVIEW_PANE_WINDOW_CHANGED */, this.onWindowChanged.bind(this));
-        this.networkOverview = new NetworkOverview();
-        this.overviewPane.setOverviewControls([this.networkOverview]);
-        this.overviewPlaceholderElement = panel.contentElement.createChild('div');
-        this.calculator = new NetworkTimeCalculator.NetworkTransferTimeCalculator();
-        this.splitWidget = new UI.SplitWidget.SplitWidget(true, false, 'network-panel-split-view-state');
-        this.splitWidget.hideMain();
-        this.splitWidget.show(panel.contentElement);
-        panel.setDefaultFocusedChild(this.filterBar);
-        const initialSidebarWidth = 225;
-        const splitWidget = new UI.SplitWidget.SplitWidget(true, false, 'network-panel-sidebar-state', initialSidebarWidth);
-        splitWidget.hideSidebar();
-        splitWidget.enableShowModeSaving();
-        splitWidget.show(this.element);
-        this.sidebarLocation = UI.ViewManager.ViewManager.instance().createTabbedLocation(async () => {
-            void UI.ViewManager.ViewManager.instance().showView('network');
-            splitWidget.showBoth();
-        }, 'network-sidebar', true);
-        const tabbedPane = this.sidebarLocation.tabbedPane();
-        tabbedPane.setMinimumSize(100, 25);
-        tabbedPane.element.classList.add('network-tabbed-pane');
-        tabbedPane.element.addEventListener('keydown', event => {
-            if (event.key !== Platform.KeyboardUtilities.ESCAPE_KEY) {
-                return;
-            }
-            splitWidget.hideSidebar();
-            event.consume();
-            void VisualLogging.logKeyDown(event.currentTarget, event, 'hide-sidebar');
-        });
-        const closeSidebar = new UI.Toolbar.ToolbarButton(i18nString(UIStrings.close), 'cross');
-        closeSidebar.addEventListener("Click" /* UI.Toolbar.ToolbarButton.Events.CLICK */, () => splitWidget.hideSidebar());
-        closeSidebar.element.setAttribute('jslog', `${VisualLogging.close().track({ click: true })}`);
-        tabbedPane.rightToolbar().appendToolbarItem(closeSidebar);
-        splitWidget.setSidebarWidget(tabbedPane);
-        splitWidget.setMainWidget(panel);
-        splitWidget.setDefaultFocusedChild(panel);
-        this.setDefaultFocusedChild(splitWidget);
-        this.progressBarContainer = document.createElement('div');
-        this.networkLogView =
-            new NetworkLogView(this.filterBar, this.progressBarContainer, this.#networkLogLargeRowsSetting);
-        this.splitWidget.setSidebarWidget(this.networkLogView);
-        this.detailsWidget = new UI.Widget.VBox();
-        this.detailsWidget.element.classList.add('network-details-view');
-        this.splitWidget.setMainWidget(this.detailsWidget);
-        this.#networkLogShowOverviewSetting.addChangeListener(this.#toggleShowOverview, this);
-        this.#networkLogLargeRowsSetting.addChangeListener(this.#toggleLargerRequests, this);
-        this.networkRecordFilmStripSetting.addChangeListener(this.toggleRecordFilmStrip, this);
-        this.preserveLogSetting =
+        this.#networkOverview = new NetworkOverview();
+        this.#overviewControls = [this.#networkOverview];
+        this.#calculator = new NetworkTimeCalculator.NetworkTransferTimeCalculator();
+        this.#isSidebarOpen = isSidebarOpenInSplitSetting('network-panel-sidebar-state');
+        this.#preserveLogSetting =
             Common.Settings.Settings.instance().resolve(SDK.SDKSettings.preserveNetworkLogSettingDescriptor);
         this.recordLogSetting =
             Common.Settings.Settings.instance().resolve(Logs.NetworkLog.recordNetworkLogSettingDescriptor);
-        this.recordLogSetting.addChangeListener(({ data }) => this.toggleRecord(data));
-        this.#throttlingSelector = this.createThrottlingConditionsSelect();
-        this.setupToolbarButtons(splitWidget);
         this.toggleRecord(this.recordLogSetting.get());
-        this.#toggleShowOverview();
-        this.#toggleLargerRequests();
-        this.toggleRecordFilmStrip();
+        this.#toggleRecordFilmStrip();
         this.#updateUI();
-        // Perform initial synchronous render for callers that inspect panel DOM immediately after construction.
-        this.performUpdate();
-        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.ResourceTreeModel.ResourceTreeModel, SDK.ResourceTreeModel.Events.WillReloadPage, this.willReloadPage, this, { scoped: true });
-        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.ResourceTreeModel.ResourceTreeModel, SDK.ResourceTreeModel.Events.Load, this.load, this, { scoped: true });
-        this.networkLogView.addEventListener("RequestSelected" /* Events.RequestSelected */, this.onRequestSelected, this);
-        this.networkLogView.addEventListener("RequestActivated" /* Events.RequestActivated */, this.onRequestActivated, this);
-        Logs.NetworkLog.NetworkLog.instance().addEventListener(Logs.NetworkLog.Events.RequestAdded, this.onUpdateRequest, this);
-        Logs.NetworkLog.NetworkLog.instance().addEventListener(Logs.NetworkLog.Events.RequestUpdated, this.onUpdateRequest, this);
-        Logs.NetworkLog.NetworkLog.instance().addEventListener(Logs.NetworkLog.Events.Reset, this.onNetworkLogReset, this);
+        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.ResourceTreeModel.ResourceTreeModel, SDK.ResourceTreeModel.Events.WillReloadPage, this.#willReloadPage, this, { scoped: true });
+        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.ResourceTreeModel.ResourceTreeModel, SDK.ResourceTreeModel.Events.Load, this.#load, this, { scoped: true });
+        Logs.NetworkLog.NetworkLog.instance().addEventListener(Logs.NetworkLog.Events.RequestAdded, this.#onUpdateRequest, this);
+        Logs.NetworkLog.NetworkLog.instance().addEventListener(Logs.NetworkLog.Events.RequestUpdated, this.#onUpdateRequest, this);
+        Logs.NetworkLog.NetworkLog.instance().addEventListener(Logs.NetworkLog.Events.Reset, this.#onNetworkLogReset, this);
     }
     static instance(opts) {
         if (!networkPanelInstance || opts?.forceNew) {
@@ -454,254 +703,357 @@ export class NetworkPanel extends UI.Panel.Panel {
             }
         }
         await UI.ViewManager.ViewManager.instance().showView('network');
-        panel.networkLogView.setTextFilterValue(filterString);
-        panel.filterBar.setting().set(true);
-        panel.filterBar.focus();
-    }
-    throttlingSelectForTest() {
-        return this.#throttlingSelector.toolbarItem;
+        await panel.updateComplete;
+        if (panel.#viewOutput.setTextFilterValue) {
+            panel.#viewOutput.setTextFilterValue(filterString);
+        }
+        else {
+            panel.networkLogView.setTextFilterValue(filterString);
+        }
+        Common.Settings.Settings.instance().createSetting('filter-bar-network-panel-toggled', true).set(true);
+        panel.#viewOutput.focusFilterBar?.();
     }
     revealNetworkThrottling() {
-        this.#throttlingSelector.widget.focusAndHighlight();
+        this.#viewOutput.focusAndHighlightThrottling?.();
     }
-    updateNetworkLogWindow(startTimeMs, endTimeMs) {
-        const startTime = Math.max(this.calculator.minimumBoundary(), startTimeMs / 1000);
-        const endTime = Math.min(this.calculator.maximumBoundary(), endTimeMs / 1000);
-        if (startTime === this.calculator.minimumBoundary() && endTime === this.calculator.maximumBoundary()) {
+    async #setSidebarOpen(isOpen) {
+        if (this.#isSidebarOpen === isOpen) {
+            return;
+        }
+        this.#isSidebarOpen = isOpen;
+        setSidebarOpenInSplitSetting('network-panel-sidebar-state', isOpen);
+        this.requestUpdate();
+        if (!isOpen) {
+            await this.updateComplete;
+            this.#viewOutput.focusSearchToggle?.();
+        }
+    }
+    #createExportProgress() {
+        const delegate = new Common.Progress.Progress();
+        const progress = new Common.Progress.ProgressProxy(delegate, () => {
+            if (this.#exportProgress === delegate) {
+                this.#exportProgress = null;
+                this.requestUpdate();
+            }
+        }, () => this.requestUpdate());
+        this.#exportProgress = delegate;
+        this.requestUpdate();
+        return progress;
+    }
+    #populateExportHarMenu(contextMenu) {
+        contextMenu.defaultSection().appendItem(i18nString(UIStrings.exportHarSanitized), () => {
+            void this.#exportHar({ sanitize: true });
+        }, { jslogContext: 'export-har' });
+        contextMenu.defaultSection().appendItem(i18nString(UIStrings.exportHarWithSensitiveData), () => {
+            void this.#exportHar({ sanitize: false });
+        }, { jslogContext: 'export-har-with-sensitive-data' });
+    }
+    async #exportHar(options) {
+        if (this.#viewOutput.exportHar) {
+            await this.#viewOutput.exportHar(options);
+        }
+        else {
+            await this.networkLogView.exportAll(options);
+        }
+    }
+    #updateNetworkLogWindow(startTimeMs, endTimeMs) {
+        const startTime = Math.max(this.#calculator.minimumBoundary(), startTimeMs / 1000);
+        const endTime = Math.min(this.#calculator.maximumBoundary(), endTimeMs / 1000);
+        const setWindow = (start, end) => {
+            if (this.#viewOutput.setNetworkLogWindow) {
+                this.#viewOutput.setNetworkLogWindow(start, end);
+            }
+            else {
+                this.networkLogView.setWindow(start, end);
+            }
+        };
+        if (startTime === this.#calculator.minimumBoundary() && endTime === this.#calculator.maximumBoundary()) {
             // Reset the filters for NetworkLogView when the window is reset
             // to its boundaries. This clears the filters and allows the users
             // to see the incoming requests after they have updated the curtains
             // to be in the edges. (ex: by double clicking on the overview grid)
-            this.networkLogView.setWindow(0, 0);
+            setWindow(0, 0);
         }
         else {
-            this.networkLogView.setWindow(startTime, endTime);
+            setWindow(startTime, endTime);
         }
     }
-    onWindowChanged(event) {
-        this.updateNetworkLogWindow(event.data.startTime, event.data.endTime);
-    }
-    async searchToggleClick() {
+    async #searchToggleClick() {
         const action = UI.ActionRegistry.ActionRegistry.instance().getAction('network.search');
         await action.execute();
     }
-    setupToolbarButtons(splitWidget) {
-        const searchToggle = new UI.Toolbar.ToolbarToggle(i18nString(UIStrings.search), 'search', undefined, 'search');
-        function updateSidebarToggle() {
-            const isSidebarShowing = splitWidget.showMode() !== "OnlyMain" /* UI.SplitWidget.ShowMode.ONLY_MAIN */;
-            searchToggle.setToggled(isSidebarShowing);
-            if (!isSidebarShowing) {
-                searchToggle.element.focus();
-            }
-        }
-        this.panelToolbar.appendToolbarItem(UI.Toolbar.Toolbar.createActionButton(this.toggleRecordAction));
-        this.panelToolbar.appendToolbarItem(UI.Toolbar.Toolbar.createActionButton('network.clear'));
-        this.panelToolbar.appendSeparator();
-        this.panelToolbar.appendToolbarItem(this.filterBar.filterButton());
-        updateSidebarToggle();
-        splitWidget.addEventListener("ShowModeChanged" /* UI.SplitWidget.Events.SHOW_MODE_CHANGED */, updateSidebarToggle);
-        searchToggle.addEventListener("Click" /* UI.Toolbar.ToolbarButton.Events.CLICK */, () => {
-            void this.searchToggleClick();
-        });
-        this.panelToolbar.appendToolbarItem(searchToggle);
-        this.panelToolbar.appendSeparator();
-        this.panelToolbar.appendToolbarItem(new UI.Toolbar.ToolbarSettingCheckbox(this.preserveLogSetting, i18nString(UIStrings.doNotClearLogOnPageReload), i18nString(UIStrings.preserveLog)));
-        this.panelToolbar.appendSeparator();
-        const disableCacheCheckbox = new UI.Toolbar.ToolbarSettingCheckbox(Common.Settings.Settings.instance().resolve(SDK.SDKSettings.cacheDisabledSettingDescriptor), i18nString(UIStrings.disableCacheWhileDevtoolsIsOpen), i18nString(UIStrings.disableCache));
-        this.panelToolbar.appendToolbarItem(disableCacheCheckbox);
-        this.panelToolbar.appendToolbarItem(this.#throttlingSelector.toolbarItem);
-        const networkConditionsButton = new UI.Toolbar.ToolbarButton(i18nString(UIStrings.moreNetworkConditions), 'network-settings', undefined, 'network-conditions');
-        networkConditionsButton.addEventListener("Click" /* UI.Toolbar.ToolbarButton.Events.CLICK */, () => {
-            void UI.ViewManager.ViewManager.instance().showView('network.config');
-        }, this);
-        this.panelToolbar.appendToolbarItem(networkConditionsButton);
-        this.rightToolbar.appendToolbarItem(new UI.Toolbar.ToolbarItem(this.progressBarContainer));
-        this.rightToolbar.appendSeparator();
-        this.rightToolbar.appendToolbarItem(new UI.Toolbar.ToolbarSettingToggle(this.#showSettingsPaneSetting, 'gear', i18nString(UIStrings.networkSettings), 'gear-filled', 'network-settings'));
-        const exportHarContextMenu = (contextMenu) => {
-            contextMenu.defaultSection().appendItem(i18nString(UIStrings.exportHarSanitized), this.networkLogView.exportAll.bind(this.networkLogView, { sanitize: true }), { jslogContext: 'export-har' });
-            contextMenu.defaultSection().appendItem(i18nString(UIStrings.exportHarWithSensitiveData), this.networkLogView.exportAll.bind(this.networkLogView, { sanitize: false }), { jslogContext: 'export-har-with-sensitive-data' });
-        };
-        this.panelToolbar.appendSeparator();
-        const importHarButton = new UI.Toolbar.ToolbarButton(i18nString(UIStrings.importHarFile), 'import', undefined, 'import-har');
-        importHarButton.addEventListener("Click" /* UI.Toolbar.ToolbarButton.Events.CLICK */, () => this.#settingsPaneOutput.openFileSelector?.(), this);
-        this.panelToolbar.appendToolbarItem(importHarButton);
-        const exportHarButton = new UI.Toolbar.ToolbarButton(i18nString(UIStrings.exportHarSanitized), 'download', undefined, 'export-har');
-        exportHarButton.addEventListener("Click" /* UI.Toolbar.ToolbarButton.Events.CLICK */, this.networkLogView.exportAll.bind(this.networkLogView, { sanitize: true }), this);
-        this.panelToolbar.appendToolbarItem(exportHarButton);
-        const exportHarMenuButton = new UI.Toolbar.ToolbarMenuButton(exportHarContextMenu, /* isIconDropdown */ true, /* useSoftMenu */ false, 'export-har-menu', 'download');
-        exportHarMenuButton.setTitle(i18nString(UIStrings.exportHar));
-        this.panelToolbar.appendToolbarItem(exportHarMenuButton);
-        const networkShowOptionsToGenerateHarWithSensitiveData = Common.Settings.Settings.instance().resolve(Settings.NetworkSettings.showOptionsToGenerateHarWithSensitiveDataSettingDescriptor);
-        const updateShowOptionsToGenerateHarWithSensitiveData = () => {
-            const showOptionsToGenerateHarWithSensitiveData = networkShowOptionsToGenerateHarWithSensitiveData.get();
-            exportHarButton.setVisible(!showOptionsToGenerateHarWithSensitiveData);
-            exportHarMenuButton.setVisible(showOptionsToGenerateHarWithSensitiveData);
-        };
-        networkShowOptionsToGenerateHarWithSensitiveData.addChangeListener(updateShowOptionsToGenerateHarWithSensitiveData);
-        updateShowOptionsToGenerateHarWithSensitiveData();
-    }
-    createThrottlingConditionsSelect() {
-        const toolbarItem = new UI.Toolbar.ToolbarItem(document.createElement('div'));
-        toolbarItem.setMaxWidth(160);
-        const widget = MobileThrottling.NetworkThrottlingSelector.NetworkThrottlingSelect.createForGlobalConditions(toolbarItem.element, i18nString(UIStrings.throttling));
-        return { toolbarItem, widget };
-    }
     toggleRecord(toggled) {
-        this.toggleRecordAction.setToggled(toggled);
+        this.#toggleRecordAction.setToggled(toggled);
         if (this.recordLogSetting.get() !== toggled) {
             this.recordLogSetting.set(toggled);
         }
-        this.networkLogView.setRecording(toggled);
-        if (!toggled && this.filmStripRecorder) {
-            this.filmStripRecorder.stopRecording(this.filmStripAvailable.bind(this));
+        this.#recording = toggled;
+        this.#fallbackNetworkLogView?.setRecording(toggled);
+        if (!toggled && this.#filmStripRecorder) {
+            this.#filmStripRecorder.stopRecording(this.#filmStripAvailable.bind(this));
         }
+        this.requestUpdate();
     }
-    filmStripAvailable(filmStrip) {
-        if (this.filmStripView) {
-            this.filmStripView.setModel(filmStrip);
-        }
+    #filmStripAvailable(filmStrip) {
+        this.#filmStripModel = filmStrip;
         const timestamps = filmStrip.frames.map(frame => {
             // The network view works in seconds.
             return Trace.Helpers.Timing.microToSeconds(frame.screenshotEvent.ts);
         });
-        this.networkLogView.addFilmStripFrames(timestamps);
+        if (this.#viewOutput.addFilmStripFrames) {
+            this.#viewOutput.addFilmStripFrames(timestamps);
+        }
+        else {
+            this.networkLogView.addFilmStripFrames(timestamps);
+        }
+        this.requestUpdate();
     }
-    onNetworkLogReset(event) {
+    #onNetworkLogReset(event) {
         const { clearIfPreserved } = event.data;
-        if (!this.preserveLogSetting.get() || clearIfPreserved) {
-            this.calculator.reset();
-            this.overviewPane.reset();
+        if (!this.#preserveLogSetting.get() || clearIfPreserved) {
+            this.#calculator.reset();
+            this.#overviewBounds = null;
+            this.#viewOutput.resetOverviewPane?.();
         }
-        if (this.filmStripView) {
-            this.resetFilmStripView();
+        if (this.#showFilmStrip) {
+            this.#resetFilmStripState();
+        }
+        this.requestUpdate();
+    }
+    #willReloadPage() {
+        if (this.#pendingStopTimer) {
+            clearTimeout(this.#pendingStopTimer);
+            this.#pendingStopTimer = undefined;
+        }
+        if (this.isShowing() && this.#filmStripRecorder) {
+            this.#filmStripRecorder.startRecording();
         }
     }
-    willReloadPage() {
-        if (this.pendingStopTimer) {
-            clearTimeout(this.pendingStopTimer);
-            delete this.pendingStopTimer;
-        }
-        if (this.isShowing() && this.filmStripRecorder) {
-            this.filmStripRecorder.startRecording();
-        }
-    }
-    load() {
-        if (this.filmStripRecorder?.isRecording()) {
-            if (this.pendingStopTimer) {
-                window.clearTimeout(this.pendingStopTimer);
+    #load() {
+        if (this.#filmStripRecorder?.isRecording()) {
+            if (this.#pendingStopTimer) {
+                window.clearTimeout(this.#pendingStopTimer);
             }
-            this.pendingStopTimer = window.setTimeout(this.stopFilmStripRecording.bind(this), this.displayScreenshotDelay);
+            this.#pendingStopTimer = window.setTimeout(this.#stopFilmStripRecording.bind(this), this.#displayScreenshotDelay);
         }
     }
-    stopFilmStripRecording() {
-        if (this.filmStripRecorder) {
-            this.filmStripRecorder.stopRecording(this.filmStripAvailable.bind(this));
+    #stopFilmStripRecording() {
+        if (this.#filmStripRecorder) {
+            this.#filmStripRecorder.stopRecording(this.#filmStripAvailable.bind(this));
         }
-        delete this.pendingStopTimer;
+        this.#pendingStopTimer = undefined;
     }
     #toggleLargerRequests() {
         this.#updateUI();
     }
-    #toggleShowOverview() {
-        const toggled = this.#networkLogShowOverviewSetting.get();
-        if (toggled) {
-            this.overviewPane.show(this.overviewPlaceholderElement);
-        }
-        else {
-            this.overviewPane.detach();
-        }
+    async #toggleShowOverview() {
+        this.requestUpdate();
+        await this.updateComplete;
         this.doResize();
     }
-    toggleRecordFilmStrip() {
+    #toggleRecordFilmStrip() {
         const toggled = this.networkRecordFilmStripSetting.get();
-        if (toggled && !this.filmStripRecorder) {
-            this.filmStripView = new PerfUI.FilmStripView.FilmStripView();
-            this.filmStripView.element.classList.add('network-film-strip');
-            this.filmStripView.element.setAttribute('jslog', `${VisualLogging.section('film-strip')}`);
-            this.filmStripRecorder = new FilmStripRecorder(this.networkLogView.timeCalculator(), this.filmStripView);
-            this.filmStripView.show(this.filmStripPlaceholderElement);
-            this.filmStripView.addEventListener("FrameSelected" /* PerfUI.FilmStripView.Events.FRAME_SELECTED */, this.onFilmFrameSelected, this);
-            this.filmStripView.addEventListener("FrameEnter" /* PerfUI.FilmStripView.Events.FRAME_ENTER */, this.onFilmFrameEnter, this);
-            this.filmStripView.addEventListener("FrameExit" /* PerfUI.FilmStripView.Events.FRAME_EXIT */, this.onFilmFrameExit, this);
-            this.resetFilmStripView();
+        if (toggled && !this.#filmStripRecorder) {
+            this.#showFilmStrip = true;
+            this.#filmStripRecorder = new FilmStripRecorder(() => this.#viewOutput.getTimeCalculator?.() ?? this.#calculator, (statusText, reset) => {
+                if (reset) {
+                    this.#filmStripModel = null;
+                }
+                this.#filmStripStatusText = statusText;
+                this.requestUpdate();
+            });
+            this.#resetFilmStripState();
+            this.requestUpdate();
         }
-        if (!toggled && this.filmStripRecorder) {
-            if (this.filmStripView) {
-                this.filmStripView.detach();
-            }
-            this.filmStripView = null;
-            this.filmStripRecorder = null;
+        else if (!toggled && this.#filmStripRecorder) {
+            this.#showFilmStrip = false;
+            this.#filmStripModel = null;
+            this.#filmStripRecorder = null;
+            this.requestUpdate();
         }
     }
-    resetFilmStripView() {
+    #resetFilmStripState() {
         const reloadShortcut = UI.ShortcutRegistry.ShortcutRegistry.instance().shortcutsForAction('inspector-main.reload')[0];
-        if (this.filmStripView) {
-            this.filmStripView.reset();
-            if (reloadShortcut) {
-                this.filmStripView.setStatusText(i18nString(UIStrings.hitSToReloadAndCaptureFilmstrip, { PH1: reloadShortcut.title() }));
-            }
-        }
+        this.#filmStripModel = null;
+        this.#filmStripStatusText =
+            reloadShortcut ? i18nString(UIStrings.hitSToReloadAndCaptureFilmstrip, { PH1: reloadShortcut.title() }) : '';
     }
     elementsToRestoreScrollPositionsFor() {
-        return this.networkLogView.elementsToRestoreScrollPositionsFor();
+        return this.#viewOutput.getScrollableElements?.() ?? this.networkLogView.elementsToRestoreScrollPositionsFor();
+    }
+    requestUpdate() {
+        this.#hasPendingViewSync = true;
+        super.requestUpdate();
     }
     performUpdate() {
-        this.#settingsPaneView({
+        this.#hasPendingViewSync = false;
+        const showOverview = this.#networkLogShowOverviewSetting.get();
+        const requestDetailsConfig = this.#showRequestPanel && this.#currentRequest ? {
+            request: this.#currentRequest,
+            calculator: this.#viewOutput.getTimeCalculator?.() ?? this.#calculator,
+            initialTab: this.#initialRequestTab,
+            selectionRevision: this.#requestSelectionRevision,
+        } :
+            null;
+        this.#view({
+            recording: this.#recording,
+            isSidebarOpen: this.#isSidebarOpen,
             showSettingsPane: this.#showSettingsPaneSetting.get(),
+            showOverview,
+            overviewControls: this.#overviewControls,
+            overviewBounds: this.#overviewBounds,
+            showFilmStrip: this.#showFilmStrip,
+            filmStripModel: this.#filmStripModel,
+            filmStripStatusText: this.#filmStripStatusText,
+            showRequestPanel: this.#showRequestPanel,
+            requestDetailsConfig,
+            largeRows: this.#networkLogLargeRowsSetting.get(),
+            showOptionsToGenerateHarWithSensitiveData: this.#showOptionsToGenerateHarWithSensitiveDataSetting.get(),
+            preserveLogSetting: this.#preserveLogSetting,
+            disableCacheSetting: this.#disableCacheSetting,
+            showSettingsPaneSetting: this.#showSettingsPaneSetting,
             largeRowsSetting: this.#networkLogLargeRowsSetting,
             groupByFrameSetting: this.#groupByFrameSetting,
             showOverviewSetting: this.#networkLogShowOverviewSetting,
             recordFilmStripSetting: this.networkRecordFilmStripSetting,
-            onLoadFromFile: (file) => {
-                void this.networkLogView.onLoadFromFile(file);
+            createProgressIndicator: this.#createProgressIndicatorBound,
+            onSidebarSplitChange: isOpen => void this.#setSidebarOpen(isOpen),
+            onFilterChanged: () => this.#handleFilterChanged(),
+            onOverviewWindowChanged: (startTimeMs, endTimeMs) => this.#updateNetworkLogWindow(startTimeMs, endTimeMs),
+            onFilmFrameSelected: timestampMs => this.#onFilmFrameSelected(timestampMs),
+            onFilmFrameEnter: timestampMs => this.#onFilmFrameEnter(timestampMs),
+            onFilmFrameExit: () => this.#onFilmFrameExit(),
+            onRequestSelected: request => this.#handleRequestSelected(request),
+            onRequestActivated: event => this.#handleRequestActivated(event),
+            onSearchToggleClick: () => {
+                void this.#searchToggleClick();
             },
-        }, this.#settingsPaneOutput, this.#settingsPaneContainer);
+            onOpenNetworkConditions: () => {
+                void UI.ViewManager.ViewManager.instance().showView('network.config');
+            },
+            onImportHarClick: () => {
+                this.#viewOutput.openFileSelector?.();
+            },
+            onLoadFromFile: (file) => {
+                if (this.#viewOutput.importHarFile) {
+                    void this.#viewOutput.importHarFile(file);
+                }
+                else {
+                    void this.networkLogView.onLoadFromFile(file);
+                }
+            },
+            onExportHarSanitized: () => {
+                void this.#exportHar({ sanitize: true });
+            },
+            onPopulateExportHarMenu: this.#populateExportHarMenu.bind(this),
+            progress: this.#exportProgress ?
+                {
+                    title: this.#exportProgress.title ?? '',
+                    worked: this.#exportProgress.worked,
+                    totalWork: this.#exportProgress.totalWork,
+                    onCancel: () => {
+                        if (this.#exportProgress) {
+                            this.#exportProgress.canceled = true;
+                            this.requestUpdate();
+                        }
+                    },
+                } :
+                null,
+        }, this.#viewOutput, this.contentElement);
+        this.#hasRenderedOnce = true;
     }
     wasShown() {
         super.wasShown();
         UI.Context.Context.instance().setFlavor(NetworkPanel, this);
+        this.#networkLogShowOverviewSetting.addChangeListener(this.#toggleShowOverview, this);
+        this.#networkLogLargeRowsSetting.addChangeListener(this.#toggleLargerRequests, this);
+        this.networkRecordFilmStripSetting.addChangeListener(this.#toggleRecordFilmStrip, this);
         this.#showSettingsPaneSetting.addChangeListener(this.requestUpdate, this);
-        this.requestUpdate();
+        this.#showOptionsToGenerateHarWithSensitiveDataSetting.addChangeListener(this.requestUpdate, this);
+        this.recordLogSetting.addChangeListener(this.#onRecordLogSettingChanged);
+        this.toggleRecord(this.recordLogSetting.get());
+        this.#toggleRecordFilmStrip();
+        if (!this.#hasRenderedOnce) {
+            // Render synchronously on first show so ViewManager's immediate panel.focus() finds the autofocus filter bar.
+            this.performUpdate();
+        }
+        this.#updateUI();
         // Record the network tool load time after the panel has loaded.
         UI.UIUserMetrics.UIUserMetrics.instance().panelLoaded('network', 'DevTools.Launch.Network');
     }
     willHide() {
+        this.#networkLogShowOverviewSetting.removeChangeListener(this.#toggleShowOverview, this);
+        this.#networkLogLargeRowsSetting.removeChangeListener(this.#toggleLargerRequests, this);
+        this.networkRecordFilmStripSetting.removeChangeListener(this.#toggleRecordFilmStrip, this);
         this.#showSettingsPaneSetting.removeChangeListener(this.requestUpdate, this);
+        this.#showOptionsToGenerateHarWithSensitiveDataSetting.removeChangeListener(this.requestUpdate, this);
+        this.recordLogSetting.removeChangeListener(this.#onRecordLogSettingChanged);
         UI.Context.Context.instance().setFlavor(NetworkPanel, null);
         super.willHide();
     }
     revealAndHighlightRequest(request) {
         this.hideRequestPanel();
         if (request) {
-            this.networkLogView.revealAndHighlightRequest(request);
+            if (this.#viewOutput.revealAndHighlightRequest) {
+                this.#viewOutput.revealAndHighlightRequest(request);
+            }
+            else {
+                this.networkLogView.revealAndHighlightRequest(request);
+            }
         }
     }
     revealAndHighlightRequestWithId(request) {
         this.hideRequestPanel();
         if (request) {
-            this.networkLogView.revealAndHighlightRequestWithId(request);
+            if (this.#viewOutput.revealAndHighlightRequestWithId) {
+                this.#viewOutput.revealAndHighlightRequestWithId(request);
+            }
+            else {
+                this.networkLogView.revealAndHighlightRequestWithId(request);
+            }
         }
     }
     async selectAndActivateRequest(request, shownTab, options) {
         await UI.ViewManager.ViewManager.instance().showView('network');
-        this.networkLogView.selectRequest(request, options);
+        await this.updateComplete;
+        if (this.#viewOutput.selectRequest) {
+            this.#viewOutput.selectRequest(request, options);
+        }
+        else {
+            this.networkLogView.selectRequest(request, options);
+        }
         this.showRequestPanel(shownTab);
-        this.networkLogView.revealAndHighlightRequest(request);
+        await this.updateComplete;
+        if (this.#viewOutput.revealAndHighlightRequest) {
+            this.#viewOutput.revealAndHighlightRequest(request);
+        }
+        else {
+            this.networkLogView.revealAndHighlightRequest(request);
+        }
         return this.networkItemView;
     }
-    handleFilterChanged() {
+    #handleFilterChanged() {
         this.hideRequestPanel();
     }
+    // Used by legacy Blink web tests.
     onRequestSelected(event) {
-        const request = event.data;
-        this.currentRequest = request;
-        this.networkOverview.setHighlightedRequest(request);
-        this.updateNetworkItemView();
+        this.#handleRequestSelected(event.data);
+    }
+    #handleRequestSelected(request) {
+        this.#currentRequest = request;
+        this.#networkOverview.setHighlightedRequest(request);
+        if (this.#showRequestPanel) {
+            this.#initialRequestTab = undefined;
+            this.#requestSelectionRevision++;
+            this.#updateUI();
+        }
         UI.Context.Context.instance().setFlavor(SDK.NetworkRequest.NetworkRequest, request);
     }
-    onRequestActivated(event) {
-        const { showPanel, tab, takeFocus } = event.data;
+    #onRequestActivated(event) {
+        this.#handleRequestActivated(event.data);
+    }
+    #handleRequestActivated(data) {
+        const { showPanel, tab, takeFocus } = data;
         if (showPanel === "ShowPanel" /* RequestPanelBehavior.ShowPanel */) {
             this.showRequestPanel(tab, takeFocus);
         }
@@ -709,60 +1061,52 @@ export class NetworkPanel extends UI.Panel.Panel {
             this.hideRequestPanel();
         }
     }
+    // Accessed in web_tests.
     showRequestPanel(shownTab, takeFocus) {
-        if (this.splitWidget.showMode() === "Both" /* UI.SplitWidget.ShowMode.BOTH */ && !shownTab && !takeFocus) {
+        if (this.#showRequestPanel && !shownTab && !takeFocus) {
             // If panel is already shown, and we are not forcing a specific tab, return.
             return;
         }
-        this.clearNetworkItemView();
-        if (this.currentRequest) {
-            const networkItemView = this.createNetworkItemView(shownTab);
-            if (networkItemView && takeFocus) {
-                networkItemView.focus();
-            }
-        }
+        this.#initialRequestTab = shownTab;
+        this.#requestSelectionRevision++;
+        this.#showRequestPanel = Boolean(this.#currentRequest);
         this.#updateUI();
+        if (this.#showRequestPanel && takeFocus) {
+            void this.updateComplete.then(() => this.#viewOutput.focusNetworkItemView?.());
+        }
+    }
+    isRequestPanelShown() {
+        return this.#showRequestPanel;
+    }
+    resetNetworkLogFocus() {
+        if (this.#viewOutput.resetNetworkLogFocus) {
+            this.#viewOutput.resetNetworkLogFocus();
+        }
+        else {
+            this.networkLogView.resetFocus();
+        }
     }
     hideRequestPanel() {
-        this.clearNetworkItemView();
-        this.splitWidget.hideMain();
+        this.#initialRequestTab = undefined;
+        this.#showRequestPanel = false;
         this.#updateUI();
     }
-    updateNetworkItemView() {
-        if (this.splitWidget.showMode() === "Both" /* UI.SplitWidget.ShowMode.BOTH */) {
-            this.clearNetworkItemView();
-            this.createNetworkItemView();
-            this.#updateUI();
-        }
-    }
-    clearNetworkItemView() {
-        if (this.networkItemView) {
-            this.networkItemView.detach();
-            this.networkItemView = null;
-        }
-    }
-    createNetworkItemView(initialTab) {
-        if (!this.currentRequest) {
-            return;
-        }
-        this.networkItemView = new NetworkItemView(this.currentRequest, this.networkLogView.timeCalculator(), initialTab);
-        this.networkItemView.show(this.detailsWidget.element);
-        this.splitWidget.showBoth();
-        return this.networkItemView;
-    }
     #updateUI() {
-        if (this.detailsWidget) {
-            this.detailsWidget.element.classList.toggle('network-details-view-tall-header', this.#networkLogLargeRowsSetting.get());
-        }
-        if (this.networkLogView) {
-            this.networkLogView.switchViewMode(!this.splitWidget.isResizable());
-        }
+        this.#fallbackNetworkLogView?.switchViewMode(!this.#showRequestPanel);
+        this.requestUpdate();
     }
     appendApplicableItems(event, contextMenu, target) {
+        const resetFilter = () => {
+            if (this.#viewOutput.resetFilter) {
+                return this.#viewOutput.resetFilter();
+            }
+            return this.networkLogView.resetFilter();
+        };
         const appendRevealItem = (request) => {
             contextMenu.revealSection().appendItem(i18nString(UIStrings.openInNetworkPanel), () => UI.ViewManager.ViewManager.instance()
                 .showView('network')
-                .then(this.networkLogView.resetFilter.bind(this.networkLogView))
+                .then(() => this.updateComplete)
+                .then(resetFilter)
                 .then(this.revealAndHighlightRequest.bind(this, request)), { jslogContext: 'reveal-in-network' });
         };
         const appendRevealItemMissingData = () => {
@@ -774,7 +1118,8 @@ export class NetworkPanel extends UI.Panel.Panel {
         const appendRevealItemAndSelect = (request) => {
             contextMenu.revealSection().appendItem(i18nString(UIStrings.openInNetworkPanel), () => UI.ViewManager.ViewManager.instance()
                 .showView('network')
-                .then(this.networkLogView.resetFilter.bind(this.networkLogView))
+                .then(() => this.updateComplete)
+                .then(resetFilter)
                 .then(this.selectAndActivateRequest.bind(this, request.networkRequest, "headers-component" /* NetworkForward.UIRequestLocation.UIRequestTabs.HEADERS_COMPONENT */, 
             /* FilterOptions= */ undefined)), { jslogContext: 'timeline.reveal-in-network' });
         };
@@ -804,35 +1149,65 @@ export class NetworkPanel extends UI.Panel.Panel {
             appendRevealItemAndSelect(target);
             return;
         }
-        if (this.networkItemView && this.networkItemView.isShowing() && this.networkItemView.request() === target) {
+        const activeItemView = this.networkItemView;
+        if (activeItemView && activeItemView.isShowing() && activeItemView.request() === target) {
             return;
         }
         appendRevealItem(target);
     }
-    onFilmFrameSelected(event) {
-        const timestamp = event.data;
-        this.overviewPane.setWindowTimes(Trace.Types.Timing.Milli(0), Trace.Types.Timing.Milli(timestamp));
-        this.updateNetworkLogWindow(0, timestamp);
+    #onFilmFrameSelected(timestamp) {
+        this.#viewOutput.setOverviewWindowTimes?.(Trace.Types.Timing.Milli(0), Trace.Types.Timing.Milli(timestamp));
+        this.#updateNetworkLogWindow(0, timestamp);
     }
-    onFilmFrameEnter(event) {
-        const timestamp = event.data;
-        this.networkOverview.selectFilmStripFrame(timestamp);
-        this.networkLogView.selectFilmStripFrame(timestamp / 1000);
+    #onFilmFrameEnter(timestamp) {
+        this.#networkOverview.selectFilmStripFrame(timestamp);
+        if (this.#viewOutput.selectFilmStripFrame) {
+            this.#viewOutput.selectFilmStripFrame(timestamp / 1000);
+        }
+        else {
+            this.networkLogView.selectFilmStripFrame(timestamp / 1000);
+        }
     }
-    onFilmFrameExit() {
-        this.networkOverview.clearFilmStripFrame();
-        this.networkLogView.clearFilmStripFrame();
+    #onFilmFrameExit() {
+        this.#networkOverview.clearFilmStripFrame();
+        if (this.#viewOutput.clearFilmStripFrame) {
+            this.#viewOutput.clearFilmStripFrame();
+        }
+        else {
+            this.networkLogView.clearFilmStripFrame();
+        }
     }
-    onUpdateRequest(event) {
+    #onUpdateRequest(event) {
         const { request } = event.data;
-        this.calculator.updateBoundaries(request);
+        this.#calculator.updateBoundaries(request);
         // FIXME: Unify all time units across the frontend!
-        this.overviewPane.setBounds(Trace.Types.Timing.Milli(this.calculator.minimumBoundary() * 1000), Trace.Types.Timing.Milli(this.calculator.maximumBoundary() * 1000));
-        this.networkOverview.updateRequest(request);
+        this.#overviewBounds = {
+            min: Trace.Types.Timing.Milli(this.#calculator.minimumBoundary() * 1000),
+            max: Trace.Types.Timing.Milli(this.#calculator.maximumBoundary() * 1000),
+        };
+        this.#networkOverview.updateRequest(request);
+        this.requestUpdate();
     }
     resolveLocation(locationName) {
         if (locationName === 'network-sidebar') {
-            return this.sidebarLocation;
+            if (!this.#sidebarLocation) {
+                if (!this.#hasRenderedOnce) {
+                    this.performUpdate();
+                }
+                const viewManager = UI.ViewManager.ViewManager.instance();
+                const revealCallback = () => {
+                    void viewManager.showView('network');
+                    if (!this.#isSidebarOpen) {
+                        this.#isSidebarOpen = true;
+                        setSidebarOpenInSplitSetting('network-panel-sidebar-state', true);
+                        this.performUpdate();
+                    }
+                };
+                this.#sidebarLocation = this.#viewOutput.createSidebarTabbedLocation ?
+                    this.#viewOutput.createSidebarTabbedLocation(viewManager, revealCallback) :
+                    viewManager.createTabbedLocation(revealCallback, 'network-sidebar', true);
+            }
+            return this.#sidebarLocation;
         }
         return null;
     }
@@ -860,17 +1235,24 @@ export class NetworkLogWithFilterRevealer {
 export class FilmStripRecorder {
     #tracingManager = null;
     #resourceTreeModel = null;
-    #timeCalculator;
-    #filmStripView;
+    #getTimeCalculator;
+    #onStatusUpdate;
     #callback = null;
     // Used to fetch screenshots of the page load and show them in the panel.
     #traceEngine = Trace.TraceModel.Model.createWithSubsetOfHandlers({
         Screenshots: Trace.Handlers.ModelHandlers.Screenshots,
     });
     #collectedTraceEvents = [];
-    constructor(timeCalculator, filmStripView) {
-        this.#timeCalculator = timeCalculator;
-        this.#filmStripView = filmStripView;
+    constructor(timeCalculatorOrGetter, filmStripViewOrCallback) {
+        this.#getTimeCalculator =
+            typeof timeCalculatorOrGetter === 'function' ? timeCalculatorOrGetter : () => timeCalculatorOrGetter;
+        this.#onStatusUpdate =
+            typeof filmStripViewOrCallback === 'function' ? filmStripViewOrCallback : (statusText, reset) => {
+                if (reset) {
+                    filmStripViewOrCallback.reset();
+                }
+                filmStripViewOrCallback.setStatusText(statusText);
+            };
     }
     traceEventsCollected(events) {
         this.#collectedTraceEvents.push(...events);
@@ -880,21 +1262,23 @@ export class FilmStripRecorder {
             return;
         }
         this.#tracingManager = null;
-        await this.#traceEngine.parse(this.#collectedTraceEvents);
+        const events = this.#collectedTraceEvents;
+        this.#collectedTraceEvents = [];
+        await this.#traceEngine.parse(events);
         const data = this.#traceEngine.parsedTrace(this.#traceEngine.size() - 1)?.data;
         if (!data) {
             return;
         }
-        const zeroTimeInSeconds = Trace.Types.Timing.Seconds(this.#timeCalculator.minimumBoundary());
+        const zeroTimeInSeconds = Trace.Types.Timing.Seconds(this.#getTimeCalculator().minimumBoundary());
         const filmStrip = Trace.Extras.FilmStrip.fromHandlerData(data, Trace.Helpers.Timing.secondsToMicro(zeroTimeInSeconds));
+        // Delete the parsed trace and reset the processor so previous recordings
+        // are not retained and the recorder is ready for the next reload.
+        this.#traceEngine.deleteTraceByIndex(this.#traceEngine.size() - 1);
+        this.#traceEngine.resetProcessor();
         if (this.#callback) {
             this.#callback(filmStrip);
         }
         this.#callback = null;
-        // Now we have created the film strip and stored the data, we need to reset
-        // the trace processor so that it is ready to record again if the user
-        // refreshes the page.
-        this.#traceEngine.resetProcessor();
         if (this.#resourceTreeModel) {
             this.#resourceTreeModel.resumeReload();
         }
@@ -906,8 +1290,7 @@ export class FilmStripRecorder {
     }
     startRecording() {
         this.#collectedTraceEvents = [];
-        this.#filmStripView.reset();
-        this.#filmStripView.setStatusText(i18nString(UIStrings.recordingFrames));
+        this.#onStatusUpdate(i18nString(UIStrings.recordingFrames), true);
         const tracingManager = SDK.TargetManager.TargetManager.instance().scopeTarget()?.model(Tracing.TracingManager.TracingManager);
         if (this.#tracingManager || !tracingManager) {
             return;
@@ -929,7 +1312,7 @@ export class FilmStripRecorder {
             this.#resourceTreeModel.suspendReload();
         }
         this.#callback = callback;
-        this.#filmStripView.setStatusText(i18nString(UIStrings.fetchingFrames));
+        this.#onStatusUpdate(i18nString(UIStrings.fetchingFrames), false);
     }
 }
 export class ActionDelegate {
@@ -944,11 +1327,11 @@ export class ActionDelegate {
                 return true;
             }
             case 'network.hide-request-details': {
-                if (!panel.networkItemView) {
+                if (!panel.isRequestPanelShown()) {
                     return false;
                 }
                 panel.hideRequestPanel();
-                panel.networkLogView.resetFocus();
+                panel.resetNetworkLogFocus();
                 return true;
             }
             case 'network.search': {
@@ -992,8 +1375,10 @@ export class RequestLocationRevealer {
 }
 export class NetworkThrottlingRevealer {
     async reveal() {
+        const panel = NetworkPanel.instance();
         await UI.ViewManager.ViewManager.instance().showView('network');
-        NetworkPanel.instance().revealNetworkThrottling();
+        await panel.updateComplete;
+        panel.revealNetworkThrottling();
     }
 }
 let searchNetworkViewInstance;

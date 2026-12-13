@@ -1,9 +1,9 @@
 // ../../front_end/panels/lighthouse/lighthouse-meta.ts
 import * as Common from "../../core/common/common.js";
 import * as i18n from "../../core/i18n/i18n.js";
+import * as LighthouseModel from "../../models/lighthouse/lighthouse.js";
 import * as UI from "../../ui/legacy/legacy.js";
 import * as SettingsUI from "../../ui/settings/settings.js";
-import * as Lighthouse from "./lighthouse.js";
 var UIStrings = {
   /**
    * @description Command for showing the Lighthouse panel.
@@ -66,8 +66,8 @@ UI.ViewManager.registerViewExtension({
   commandPrompt: i18nLazyString(UIStrings.showLighthouse),
   order: 90,
   async loadView() {
-    const Lighthouse2 = await loadLighthouseModule();
-    return Lighthouse2.LighthousePanel.LighthousePanel.instance();
+    const Lighthouse = await loadLighthouseModule();
+    return Lighthouse.LighthousePanel.LighthousePanel.instance();
   },
   tags: [
     i18n.i18n.lockedLazyString("lighthouse"),
@@ -77,13 +77,13 @@ UI.ViewManager.registerViewExtension({
 Common.Revealer.registerRevealer({
   contextTypes() {
     return [
-      Lighthouse.LighthousePanel.ActiveLighthouseReport
+      LighthouseModel.ReporterTypes.ActiveLighthouseReport
     ];
   },
   destination: Common.Revealer.RevealerDestination.LIGHTHOUSE_PANEL,
   async loadRevealer() {
-    const Lighthouse2 = await loadLighthouseModule();
-    return new Lighthouse2.LighthousePanel.ReportRevealer();
+    const Lighthouse = await loadLighthouseModule();
+    return new Lighthouse.LighthousePanel.ReportRevealer();
   }
 });
 SettingsUI.SettingUIRegistration.register(SettingsUI.LighthouseSettings.catPerfSettingDescriptor, {

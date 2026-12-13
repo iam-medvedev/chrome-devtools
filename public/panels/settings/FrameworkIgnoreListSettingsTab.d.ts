@@ -26,11 +26,6 @@ export type View = (input: ViewInput, output: undefined, target: HTMLElement) =>
 export declare const DEFAULT_VIEW: View;
 export declare class FrameworkIgnoreListSettingsTab extends UI.Widget.VBox {
     #private;
-    private readonly setting;
-    private readonly enabledSetting;
-    private readonly skipContentScriptsSetting;
-    private readonly automaticallyIgnoreListSetting;
-    private readonly skipAnonymousScriptsSetting;
     constructor(view?: View);
     performUpdate(): void;
     wasShown(): void;

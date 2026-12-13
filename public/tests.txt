@@ -73,6 +73,7 @@ core/sdk/Cookie.test.js
 core/sdk/CookieModel.test.js
 core/sdk/CookieParser.test.js
 core/sdk/CrashReportContextModel.test.js
+core/sdk/DOMDebuggerModel.test.js
 core/sdk/DOMModel.test.js
 core/sdk/DOMStorageModel.test.js
 core/sdk/DebuggerModel.test.js
@@ -185,11 +186,13 @@ models/ai_assistance/tools/GetTraceFunctionCode.test.js
 models/ai_assistance/tools/GetTraceMainThreadSummary.test.js
 models/ai_assistance/tools/GetTraceNetworkSummary.test.js
 models/ai_assistance/tools/GetTraceResourceContent.test.js
+models/ai_assistance/tools/GetWebMcpToolDetails.test.js
 models/ai_assistance/tools/ListCookies.test.js
 models/ai_assistance/tools/ListNetworkRequests.test.js
 models/ai_assistance/tools/ListPageOrigins.test.js
 models/ai_assistance/tools/ListSources.test.js
 models/ai_assistance/tools/ListStorageKeys.test.js
+models/ai_assistance/tools/ListWebMcpTools.test.js
 models/ai_assistance/tools/RecordPerformanceTrace.test.js
 models/ai_assistance/tools/ResolveDevtoolsNodePath.test.js
 models/ai_assistance/tools/RunLighthouse.test.js
@@ -228,6 +231,7 @@ models/comment_manager/CommentThread.test.js
 models/computed_style/ComputedStyleModel.test.js
 models/cpu_profile/CPUProfileDataModel.test.js
 models/crux-manager/CrUXManager.test.js
+models/devtools_state/State.test.js
 models/devtools_state/StateManager.test.js
 models/devtools_state/providers/CPUThrottlingStateProvider.test.js
 models/devtools_state/providers/LocalOverridesStateProvider.test.js
@@ -274,6 +278,7 @@ models/issues_manager/WebInstallIssue.test.js
 models/javascript_metadata/JavaScriptMetadata.test.js
 models/lighthouse/ReportOriginTracker.test.js
 models/live-metrics/LiveMetrics.test.js
+models/logs/LogManager.test.js
 models/logs/NetworkLog.test.js
 models/logs/RequestResolver.test.js
 models/persistence/Automapping.test.js
@@ -307,6 +312,7 @@ models/trace/extras/StackTraceForEvent.test.js
 models/trace/extras/ThirdParties.test.js
 models/trace/extras/TraceFilter.test.js
 models/trace/extras/TraceTree.test.js
+models/trace/extras/Treemap.test.js
 models/trace/handlers/AnimationFramesHandler.test.js
 models/trace/handlers/AnimationHandler.test.js
 models/trace/handlers/AsyncJSCallsHandler.test.js
@@ -396,7 +402,6 @@ entrypoints/main/ExecutionContextSelector.test.js
 entrypoints/main/GlobalAiButton.test.js
 entrypoints/main/MainImpl.test.js
 entrypoints/node_app/app/NodeMain.test.js
-entrypoints/wasmparser_worker/wasmparser_worker.test.js
 models/ai-utils/BuiltInAi.test.js
 models/ai_assistance/DOMHelpers.test.js
 models/extensions/ExtensionAPI.test.js
@@ -405,6 +410,7 @@ panels/accessibility/AccessibilityAnnouncementRecordingListView.test.js
 panels/accessibility/AccessibilityAnnouncementRecordingView.test.js
 panels/accessibility/AccessibilityNodeView.test.js
 panels/accessibility/AccessibilitySidebarView.test.js
+panels/accessibility/AccessibilitySubPane.test.js
 panels/ai_assistance/AiAssistancePanel.test.js
 panels/ai_assistance/ExportConversation.test.js
 panels/ai_assistance/ExternalHandler.test.js
@@ -479,10 +485,8 @@ panels/browser_debugger/DOMBreakpointsSidebarPane.test.js
 panels/browser_debugger/EventListenerBreakpointsSidebarPane.test.js
 panels/browser_debugger/ObjectEventListenersSidebarPane.test.js
 panels/browser_debugger/XHRBreakpointsSidebarPane.test.js
-panels/browser_debugger/browser_debugger.test.js
 panels/changes/ChangesSidebar.test.js
 panels/changes/CombinedDiffView.test.js
-panels/changes/changes.test.js
 panels/comments/CommentsPane.test.js
 panels/common/AiCodeCompletionSummaryToolbar.test.js
 panels/common/BadgeNotification.test.js
@@ -506,7 +510,6 @@ panels/console/ConsoleViewMessage.test.js
 panels/console/ConsoleViewport.test.js
 panels/console/PromptBuilder.test.js
 panels/console/SymbolizedErrorWidget.test.js
-panels/console_counters/console_counters.test.js
 panels/coverage/CoverageDecorationManager.test.js
 panels/coverage/CoverageListView.test.js
 panels/coverage/CoverageModel.test.js
@@ -514,7 +517,6 @@ panels/coverage/CoverageView.test.js
 panels/css_overview/CSSOverviewPanel.test.js
 panels/css_overview/CSSOverviewProcessingView.test.js
 panels/developer_resources/DeveloperResourcesView.test.js
-panels/developer_resources/developer_resources.test.js
 panels/elements/AccessibilityTreeView.test.js
 panels/elements/AdoptedStyleSheetTreeElement.test.js
 panels/elements/CSSRuleValidator.test.js
@@ -604,6 +606,7 @@ panels/media/PlayerPropertiesView.test.js
 panels/media/TickingFlameChart.test.js
 panels/media/TickingFlameChartHelpers.test.js
 panels/mobile_throttling/CPUThrottlingSelector.test.js
+panels/mobile_throttling/NetworkPanelIndicator.test.js
 panels/mobile_throttling/NetworkThrottlingSelector.test.js
 panels/mobile_throttling/ThrottlingManager.test.js
 panels/mobile_throttling/ThrottlingSettingsTab.test.js
@@ -649,6 +652,7 @@ panels/profiler/HeapSnapshotView.test.js
 panels/profiler/HeapTimelineOverview.test.js
 panels/profiler/IsolateSelector.test.js
 panels/profiler/ProfileFlameChartDataProvider.test.js
+panels/profiler/ProfileLauncherView.test.js
 panels/profiler/ProfileSidebarTreeElement.test.js
 panels/profiler/ProfilesPanel.test.js
 panels/protocol_monitor/JSONEditor.test.js
@@ -804,12 +808,10 @@ panels/timeline/utils/EntryNodes.test.js
 panels/timeline/utils/Helpers.test.js
 panels/timeline/utils/IgnoreList.test.js
 panels/timeline/utils/ImageCache.test.js
-panels/timeline/utils/Treemap.test.js
 panels/utils/utils.test.js
 panels/web_audio/WebAudioModel.test.js
 panels/web_audio/WebAudioView.test.js
 panels/web_audio/WebAudioViewA11y.test.js
-panels/web_audio/web_audio.test.js
 panels/webauthn/WebauthnPane.test.js
 panels/whats_new/ReleaseNote.test.js
 panels/whats_new/ReleaseNoteView.test.js
@@ -817,8 +819,10 @@ services/puppeteer/PuppeteerConnection.test.js
 services/trace_bounds/TraceBounds.test.js
 services/tracing/FreshRecording.test.js
 services/tracing/TracingManager.test.js
+testing/AxeHelpers.test.js
 testing/ConsoleHelpers.test.js
 testing/DOMHelpers.test.js
+testing/GlobalUniverseHelpers.test.js
 testing/MockCDPConnection.test.js
 testing/MockScopeChain.test.js
 testing/MutationHelpers.test.js
@@ -858,7 +862,6 @@ ui/components/menus/Menu.test.js
 ui/components/node_text/NodeText.test.js
 ui/components/panel_feedback/FeedbackButton.test.js
 ui/components/panel_feedback/PanelFeedback.test.js
-ui/components/panel_feedback/PreviewToggle.test.js
 ui/components/render_coordinator/render_coordinator.test.js
 ui/components/report_view/ReportView.test.js
 ui/components/request_link_icon/RequestLinkIcon.test.js

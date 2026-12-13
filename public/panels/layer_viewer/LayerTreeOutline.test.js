@@ -2,10 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
 import * as LayerViewer from './layer_viewer.js';
@@ -38,7 +39,9 @@ function createMockLayerTree() {
     };
     return { rootLayer, childLayer, layerTree };
 }
-describeWithEnvironment('LayerTreeOutline', () => {
+describe('LayerTreeOutline', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders a layer tree', async () => {
         const { rootLayer, childLayer } = createMockLayerTree();
         const treeData = [{
@@ -161,7 +164,9 @@ describeWithEnvironment('LayerTreeOutline', () => {
         treeOutline.detach();
     });
 });
-describeWithEnvironment('LayerDetailsView', () => {
+describe('LayerDetailsView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders data-backend-node-id and data-target-id on layer details container with DOM nodes', async () => {
         const mockDomNode = {
             backendNodeId: () => 456,

@@ -8,24 +8,25 @@ import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
-import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
 import { TestUniverse } from '../../testing/TestUniverse.js';
 import { createContentProviderUISourceCode } from '../../testing/UISourceCodeHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Sources from './sources.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('DebuggerPausedMessage', () => {
+describe('DebuggerPausedMessage', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
     let universe;
     let debuggerWorkspaceBinding;
     let breakpointManager;
     let pausedMessage;
     beforeEach(() => {
-        universe = new TestUniverse();
+        universe = env.universe;
         debuggerWorkspaceBinding = universe.debuggerWorkspaceBinding;
         breakpointManager = universe.breakpointManager;
         pausedMessage = new Sources.DebuggerPausedMessage.DebuggerPausedMessage(undefined, [universe.eventBreakpointsManager, debuggerWorkspaceBinding, breakpointManager, universe.settings]);
@@ -129,7 +130,6 @@ describeWithEnvironment('DebuggerPausedMessage', () => {
 });
 describe('DebuggerPausedMessage recurring pause actions', () => {
     setupLocaleHooks();
-    setupSettingsHooks();
     setupRuntimeHooks();
     let universe;
     beforeEach(() => {
@@ -203,7 +203,6 @@ describe('DebuggerPausedMessage recurring pause actions', () => {
 });
 describe('DebuggerPausedMessage promise rejection pause', () => {
     setupLocaleHooks();
-    setupSettingsHooks();
     setupRuntimeHooks();
     let universe;
     beforeEach(() => {

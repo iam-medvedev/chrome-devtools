@@ -8,7 +8,10 @@ import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { cleanTestDOM } from '../../testing/DOMHooks.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Application from './application.js';
@@ -50,7 +53,10 @@ const reports = [
         status: "Queued" /* Protocol.Network.ReportStatus.Queued */,
     },
 ];
-describeWithEnvironment('ReportingApiView', () => {
+describe('ReportingApiView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     const ORIGIN_1 = 'origin1';
     const ENDPOINTS_1 = [{ url: 'url1', groupName: 'group1' }];
     const ORIGIN_2 = 'origin2';

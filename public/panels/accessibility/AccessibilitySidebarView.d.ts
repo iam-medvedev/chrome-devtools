@@ -13,8 +13,6 @@ export type View = (input: ViewInput, output: undefined, target: HTMLElement) =>
 export declare const DEFAULT_VIEW: View;
 export declare class AccessibilitySidebarView extends UI.Widget.VBox {
     #private;
-    private skipNextPullNode;
-    private readonly toggleAction;
     constructor(view?: View);
     static instance(opts?: {
         forceNew: boolean;
@@ -27,7 +25,4 @@ export declare class AccessibilitySidebarView extends UI.Widget.VBox {
     performUpdate(): void;
     wasShown(): void;
     willHide(): void;
-    private pullNode;
-    private onToggleChange;
-    private onNodeChange;
 }

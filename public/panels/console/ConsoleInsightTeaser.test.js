@@ -2,16 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, beforeEach, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
 import * as AiAssistanceModel from '../../models/ai_assistance/ai_assistance.js';
 import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
+import { updateHostConfig } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as Dialogs from '../../ui/components/dialogs/dialogs.js';
-import * as Tooltips from '../../ui/components/tooltips/tooltips.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Settings from '../../ui/settings/settings.js';
 import * as Console from './console.js';
@@ -22,7 +24,10 @@ const consoleViewMessage = {
         };
     },
 };
-describeWithEnvironment('ConsoleInsightTeaser', () => {
+describe('ConsoleInsightTeaser', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     let originalLanguageModel;
     beforeEach(() => {
         // @ts-expect-error
@@ -38,7 +43,6 @@ describeWithEnvironment('ConsoleInsightTeaser', () => {
         });
     });
     afterEach(() => {
-        AiAssistanceModel.BuiltInAi.BuiltInAi.removeInstance();
         // @ts-expect-error
         window.LanguageModel = originalLanguageModel;
     });
@@ -51,17 +55,15 @@ describeWithEnvironment('ConsoleInsightTeaser', () => {
         assert.isEmpty(input.headerText);
     });
     it('shows the tooltip', async () => {
-        const tooltip = new Tooltips.Tooltip.Tooltip();
-        tooltip.setAttribute('popover', 'manual');
-        const showTooltipStub = sinon.stub(tooltip, 'showTooltip');
-        const view = createViewFunctionStub(Console.ConsoleInsightTeaser.ConsoleInsightTeaser, { tooltip });
+        const showTooltip = sinon.stub();
+        const view = createViewFunctionStub(Console.ConsoleInsightTeaser.ConsoleInsightTeaser, { showTooltip });
         const teaser = new Console.ConsoleInsightTeaser.ConsoleInsightTeaser('test-uuid', consoleViewMessage, undefined, view);
         await view.nextInput;
-        sinon.assert.calledOnce(showTooltipStub);
-        showTooltipStub.resetHistory();
+        sinon.assert.calledOnce(showTooltip);
+        showTooltip.resetHistory();
         await teaser.maybeGenerateTeaser();
         await view.nextInput;
-        sinon.assert.notCalled(showTooltipStub);
+        sinon.assert.notCalled(showTooltip);
     });
     const setupBuiltInAi = (generateResponse) => {
         updateHostConfig({

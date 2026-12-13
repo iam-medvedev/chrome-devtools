@@ -7,7 +7,8 @@ import sinon from 'sinon';
 import * as Common from '../../../core/common/common.js';
 import * as AIAssistanceModel from '../../../models/ai_assistance/ai_assistance.js';
 import { assertScreenshot, querySelectorErrorOnMissing, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as Lit from '../../../ui/lit/lit.js';
 import * as AiAssistance from '../ai_assistance.js';
 import permissionPromptStyles from './permissionPrompt.css.js';
@@ -50,7 +51,9 @@ describe('renderApprovalDescription', () => {
         assert.strictEqual(target.textContent, 'Read key foobar` on https://example.com.');
     });
 });
-describeWithEnvironment('PermissionPrompt', () => {
+describe('PermissionPrompt', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     function createStep(dialog = {}) {
         return {
             state: {

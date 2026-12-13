@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as CommentManager from '../../models/comment_manager/comment_manager.js';
 import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as CodeMirror from '../../third_party/codemirror.next/codemirror.next.js';
 import * as TextEditor from '../components/text_editor/text_editor.js';
 import * as Comments from './comments.js';
@@ -25,7 +26,9 @@ function createTextEditor(doc, filePath) {
     }
     return textEditor;
 }
-describeWithEnvironment('CommentAnchorResolver', () => {
+describe('CommentAnchorResolver', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let container;
     beforeEach(() => {
         container = document.createElement('div');

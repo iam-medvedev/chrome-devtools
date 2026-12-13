@@ -13,8 +13,8 @@ import * as Breakpoints from '../../models/breakpoints/breakpoints.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { findMenuItemWithLabel, getContextMenuForElement } from '../../testing/ContextMenuHelpers.js';
 import { assertElements, assertScreenshot, dispatchClickEvent, dispatchKeyDownEvent, getEventPromise, renderElementIntoDOM, setColorScheme, } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment, } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockDebuggerBackend } from '../../testing/MockScopeChain.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
@@ -63,14 +63,7 @@ function createBreakpointLocations(testData) {
 function createStubBreakpointManagerAndSettings() {
     const breakpointManager = sinon.createStubInstance(Breakpoints.BreakpointManager.BreakpointManager);
     breakpointManager.supportsConditionalBreakpoints.returns(true);
-    const dummyStorage = new Common.Settings.SettingsStorage({});
-    const settings = Common.Settings.Settings.instance({
-        forceNew: true,
-        syncedStorage: dummyStorage,
-        globalStorage: dummyStorage,
-        localStorage: dummyStorage,
-        console: Common.Console.Console.instance(),
-    });
+    const settings = Common.Settings.Settings.instance();
     return { breakpointManager, settings };
 }
 function createStubBreakpointManagerAndSettingsWithMockdata(testData) {
@@ -277,7 +270,9 @@ function hover(component, selector) {
     // Wait until the re-rendering has happened.
     return RenderCoordinator.done();
 }
-describeWithEnvironment('BreakpointsSidebarController', () => {
+describe('BreakpointsSidebarController', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     after(() => {
         Sources.BreakpointsView.BreakpointsSidebarController.removeInstance();
     });

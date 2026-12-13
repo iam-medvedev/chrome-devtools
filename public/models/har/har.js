@@ -1018,7 +1018,19 @@ var Audits;
     WebInstallIssueReason2["ManifestMissingNameOrShortName"] = "ManifestMissingNameOrShortName";
     WebInstallIssueReason2["ManifestMissingId"] = "ManifestMissingId";
     WebInstallIssueReason2["NoManifest"] = "NoManifest";
+    WebInstallIssueReason2["ManifestNetworkError"] = "ManifestNetworkError";
+    WebInstallIssueReason2["ManifestParsingError"] = "ManifestParsingError";
+    WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
+    WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let WebMCPToolRejectionReason;
+  ((WebMCPToolRejectionReason2) => {
+    WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
+    WebMCPToolRejectionReason2["Security"] = "Security";
+    WebMCPToolRejectionReason2["Throttling"] = "Throttling";
+    WebMCPToolRejectionReason2["Quality"] = "Quality";
+    WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
+  })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -1053,6 +1065,7 @@ var Audits;
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
+    InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -1081,38 +1094,6 @@ var BackgroundService;
     ServiceName2["PeriodicBackgroundSync"] = "periodicBackgroundSync";
   })(ServiceName = BackgroundService2.ServiceName || (BackgroundService2.ServiceName = {}));
 })(BackgroundService || (BackgroundService = {}));
-var BluetoothEmulation;
-((BluetoothEmulation2) => {
-  let CentralState;
-  ((CentralState2) => {
-    CentralState2["Absent"] = "absent";
-    CentralState2["PoweredOff"] = "powered-off";
-    CentralState2["PoweredOn"] = "powered-on";
-  })(CentralState = BluetoothEmulation2.CentralState || (BluetoothEmulation2.CentralState = {}));
-  let GATTOperationType;
-  ((GATTOperationType2) => {
-    GATTOperationType2["Connection"] = "connection";
-    GATTOperationType2["Discovery"] = "discovery";
-  })(GATTOperationType = BluetoothEmulation2.GATTOperationType || (BluetoothEmulation2.GATTOperationType = {}));
-  let CharacteristicWriteType;
-  ((CharacteristicWriteType2) => {
-    CharacteristicWriteType2["WriteDefaultDeprecated"] = "write-default-deprecated";
-    CharacteristicWriteType2["WriteWithResponse"] = "write-with-response";
-    CharacteristicWriteType2["WriteWithoutResponse"] = "write-without-response";
-  })(CharacteristicWriteType = BluetoothEmulation2.CharacteristicWriteType || (BluetoothEmulation2.CharacteristicWriteType = {}));
-  let CharacteristicOperationType;
-  ((CharacteristicOperationType2) => {
-    CharacteristicOperationType2["Read"] = "read";
-    CharacteristicOperationType2["Write"] = "write";
-    CharacteristicOperationType2["SubscribeToNotifications"] = "subscribe-to-notifications";
-    CharacteristicOperationType2["UnsubscribeFromNotifications"] = "unsubscribe-from-notifications";
-  })(CharacteristicOperationType = BluetoothEmulation2.CharacteristicOperationType || (BluetoothEmulation2.CharacteristicOperationType = {}));
-  let DescriptorOperationType;
-  ((DescriptorOperationType2) => {
-    DescriptorOperationType2["Read"] = "read";
-    DescriptorOperationType2["Write"] = "write";
-  })(DescriptorOperationType = BluetoothEmulation2.DescriptorOperationType || (BluetoothEmulation2.DescriptorOperationType = {}));
-})(BluetoothEmulation || (BluetoothEmulation = {}));
 var Browser;
 ((Browser2) => {
   let WindowState;
@@ -1353,16 +1334,6 @@ var DOMDebugger;
     CSPViolationType2["TrustedtypePolicyViolation"] = "trustedtype-policy-violation";
   })(CSPViolationType = DOMDebugger2.CSPViolationType || (DOMDebugger2.CSPViolationType = {}));
 })(DOMDebugger || (DOMDebugger = {}));
-var DigitalCredentials;
-((DigitalCredentials2) => {
-  let VirtualWalletAction;
-  ((VirtualWalletAction2) => {
-    VirtualWalletAction2["Respond"] = "respond";
-    VirtualWalletAction2["Decline"] = "decline";
-    VirtualWalletAction2["Wait"] = "wait";
-    VirtualWalletAction2["Clear"] = "clear";
-  })(VirtualWalletAction = DigitalCredentials2.VirtualWalletAction || (DigitalCredentials2.VirtualWalletAction = {}));
-})(DigitalCredentials || (DigitalCredentials = {}));
 var Emulation;
 ((Emulation2) => {
   let ScreenOrientationType;
@@ -1466,32 +1437,6 @@ var Extensions;
     StorageArea2["Managed"] = "managed";
   })(StorageArea = Extensions2.StorageArea || (Extensions2.StorageArea = {}));
 })(Extensions || (Extensions = {}));
-var FedCm;
-((FedCm2) => {
-  let LoginState;
-  ((LoginState2) => {
-    LoginState2["SignIn"] = "SignIn";
-    LoginState2["SignUp"] = "SignUp";
-  })(LoginState = FedCm2.LoginState || (FedCm2.LoginState = {}));
-  let DialogType;
-  ((DialogType2) => {
-    DialogType2["AccountChooser"] = "AccountChooser";
-    DialogType2["AutoReauthn"] = "AutoReauthn";
-    DialogType2["ConfirmIdpLogin"] = "ConfirmIdpLogin";
-    DialogType2["Error"] = "Error";
-  })(DialogType = FedCm2.DialogType || (FedCm2.DialogType = {}));
-  let DialogButton;
-  ((DialogButton2) => {
-    DialogButton2["ConfirmIdpLoginContinue"] = "ConfirmIdpLoginContinue";
-    DialogButton2["ErrorGotIt"] = "ErrorGotIt";
-    DialogButton2["ErrorMoreDetails"] = "ErrorMoreDetails";
-  })(DialogButton = FedCm2.DialogButton || (FedCm2.DialogButton = {}));
-  let AccountUrlType;
-  ((AccountUrlType2) => {
-    AccountUrlType2["TermsOfService"] = "TermsOfService";
-    AccountUrlType2["PrivacyPolicy"] = "PrivacyPolicy";
-  })(AccountUrlType = FedCm2.AccountUrlType || (FedCm2.AccountUrlType = {}));
-})(FedCm || (FedCm = {}));
 var Fetch;
 ((Fetch2) => {
   let RequestStage;
@@ -1511,15 +1456,6 @@ var Fetch;
     AuthChallengeResponseResponse2["ProvideCredentials"] = "ProvideCredentials";
   })(AuthChallengeResponseResponse = Fetch2.AuthChallengeResponseResponse || (Fetch2.AuthChallengeResponseResponse = {}));
 })(Fetch || (Fetch = {}));
-var HeadlessExperimental;
-((HeadlessExperimental2) => {
-  let ScreenshotParamsFormat;
-  ((ScreenshotParamsFormat2) => {
-    ScreenshotParamsFormat2["Jpeg"] = "jpeg";
-    ScreenshotParamsFormat2["Png"] = "png";
-    ScreenshotParamsFormat2["Webp"] = "webp";
-  })(ScreenshotParamsFormat = HeadlessExperimental2.ScreenshotParamsFormat || (HeadlessExperimental2.ScreenshotParamsFormat = {}));
-})(HeadlessExperimental || (HeadlessExperimental = {}));
 var IndexedDB;
 ((IndexedDB2) => {
   let KeyType;
@@ -2163,14 +2099,6 @@ var Overlay;
     InspectMode2["None"] = "none";
   })(InspectMode = Overlay2.InspectMode || (Overlay2.InspectMode = {}));
 })(Overlay || (Overlay = {}));
-var PWA;
-((PWA2) => {
-  let DisplayMode;
-  ((DisplayMode2) => {
-    DisplayMode2["Standalone"] = "standalone";
-    DisplayMode2["Browser"] = "browser";
-  })(DisplayMode = PWA2.DisplayMode || (PWA2.DisplayMode = {}));
-})(PWA || (PWA = {}));
 var Page;
 ((Page2) => {
   let AdFrameType;
@@ -2245,6 +2173,7 @@ var Page;
     PermissionsPolicyFeature2["ComputePressure"] = "compute-pressure";
     PermissionsPolicyFeature2["ControlledFrame"] = "controlled-frame";
     PermissionsPolicyFeature2["CrossOriginIsolated"] = "cross-origin-isolated";
+    PermissionsPolicyFeature2["CrossOriginStorage"] = "cross-origin-storage";
     PermissionsPolicyFeature2["DeferredFetch"] = "deferred-fetch";
     PermissionsPolicyFeature2["DeferredFetchMinimal"] = "deferred-fetch-minimal";
     PermissionsPolicyFeature2["DeviceAttributes"] = "device-attributes";
@@ -2619,11 +2548,27 @@ var Page;
     SetRPHRegistrationModeRequestMode2["AutoAccept"] = "autoAccept";
     SetRPHRegistrationModeRequestMode2["AutoReject"] = "autoReject";
   })(SetRPHRegistrationModeRequestMode = Page2.SetRPHRegistrationModeRequestMode || (Page2.SetRPHRegistrationModeRequestMode = {}));
+  let SetInterceptFileChooserDialogRequestMode;
+  ((SetInterceptFileChooserDialogRequestMode2) => {
+    SetInterceptFileChooserDialogRequestMode2["Handle"] = "handle";
+    SetInterceptFileChooserDialogRequestMode2["Cancel"] = "cancel";
+  })(SetInterceptFileChooserDialogRequestMode = Page2.SetInterceptFileChooserDialogRequestMode || (Page2.SetInterceptFileChooserDialogRequestMode = {}));
+  let HandleFileChooserRequestAction;
+  ((HandleFileChooserRequestAction2) => {
+    HandleFileChooserRequestAction2["Accept"] = "accept";
+    HandleFileChooserRequestAction2["Cancel"] = "cancel";
+  })(HandleFileChooserRequestAction = Page2.HandleFileChooserRequestAction || (Page2.HandleFileChooserRequestAction = {}));
   let FileChooserOpenedEventMode;
   ((FileChooserOpenedEventMode2) => {
     FileChooserOpenedEventMode2["SelectSingle"] = "selectSingle";
     FileChooserOpenedEventMode2["SelectMultiple"] = "selectMultiple";
   })(FileChooserOpenedEventMode = Page2.FileChooserOpenedEventMode || (Page2.FileChooserOpenedEventMode = {}));
+  let FileChooserOpenedEventType;
+  ((FileChooserOpenedEventType2) => {
+    FileChooserOpenedEventType2["OpenFile"] = "openFile";
+    FileChooserOpenedEventType2["SaveFile"] = "saveFile";
+    FileChooserOpenedEventType2["Directory"] = "directory";
+  })(FileChooserOpenedEventType = Page2.FileChooserOpenedEventType || (Page2.FileChooserOpenedEventType = {}));
   let FrameDetachedEventReason;
   ((FrameDetachedEventReason2) => {
     FrameDetachedEventReason2["Remove"] = "remove";
@@ -2873,72 +2818,6 @@ var ServiceWorker;
     ServiceWorkerRouterSourceType2["SourceDict"] = "sourceDict";
   })(ServiceWorkerRouterSourceType = ServiceWorker2.ServiceWorkerRouterSourceType || (ServiceWorker2.ServiceWorkerRouterSourceType = {}));
 })(ServiceWorker || (ServiceWorker = {}));
-var SmartCardEmulation;
-((SmartCardEmulation2) => {
-  let ResultCode;
-  ((ResultCode2) => {
-    ResultCode2["Success"] = "success";
-    ResultCode2["RemovedCard"] = "removed-card";
-    ResultCode2["ResetCard"] = "reset-card";
-    ResultCode2["UnpoweredCard"] = "unpowered-card";
-    ResultCode2["UnresponsiveCard"] = "unresponsive-card";
-    ResultCode2["UnsupportedCard"] = "unsupported-card";
-    ResultCode2["ReaderUnavailable"] = "reader-unavailable";
-    ResultCode2["SharingViolation"] = "sharing-violation";
-    ResultCode2["NotTransacted"] = "not-transacted";
-    ResultCode2["NoSmartcard"] = "no-smartcard";
-    ResultCode2["ProtoMismatch"] = "proto-mismatch";
-    ResultCode2["SystemCancelled"] = "system-cancelled";
-    ResultCode2["NotReady"] = "not-ready";
-    ResultCode2["Cancelled"] = "cancelled";
-    ResultCode2["InsufficientBuffer"] = "insufficient-buffer";
-    ResultCode2["InvalidHandle"] = "invalid-handle";
-    ResultCode2["InvalidParameter"] = "invalid-parameter";
-    ResultCode2["InvalidValue"] = "invalid-value";
-    ResultCode2["NoMemory"] = "no-memory";
-    ResultCode2["Timeout"] = "timeout";
-    ResultCode2["UnknownReader"] = "unknown-reader";
-    ResultCode2["UnsupportedFeature"] = "unsupported-feature";
-    ResultCode2["NoReadersAvailable"] = "no-readers-available";
-    ResultCode2["ServiceStopped"] = "service-stopped";
-    ResultCode2["NoService"] = "no-service";
-    ResultCode2["CommError"] = "comm-error";
-    ResultCode2["InternalError"] = "internal-error";
-    ResultCode2["ServerTooBusy"] = "server-too-busy";
-    ResultCode2["Unexpected"] = "unexpected";
-    ResultCode2["Shutdown"] = "shutdown";
-    ResultCode2["UnknownCard"] = "unknown-card";
-    ResultCode2["Unknown"] = "unknown";
-  })(ResultCode = SmartCardEmulation2.ResultCode || (SmartCardEmulation2.ResultCode = {}));
-  let ShareMode;
-  ((ShareMode2) => {
-    ShareMode2["Shared"] = "shared";
-    ShareMode2["Exclusive"] = "exclusive";
-    ShareMode2["Direct"] = "direct";
-  })(ShareMode = SmartCardEmulation2.ShareMode || (SmartCardEmulation2.ShareMode = {}));
-  let Disposition;
-  ((Disposition2) => {
-    Disposition2["LeaveCard"] = "leave-card";
-    Disposition2["ResetCard"] = "reset-card";
-    Disposition2["UnpowerCard"] = "unpower-card";
-    Disposition2["EjectCard"] = "eject-card";
-  })(Disposition = SmartCardEmulation2.Disposition || (SmartCardEmulation2.Disposition = {}));
-  let ConnectionState;
-  ((ConnectionState2) => {
-    ConnectionState2["Absent"] = "absent";
-    ConnectionState2["Present"] = "present";
-    ConnectionState2["Swallowed"] = "swallowed";
-    ConnectionState2["Powered"] = "powered";
-    ConnectionState2["Negotiable"] = "negotiable";
-    ConnectionState2["Specific"] = "specific";
-  })(ConnectionState = SmartCardEmulation2.ConnectionState || (SmartCardEmulation2.ConnectionState = {}));
-  let Protocol;
-  ((Protocol2) => {
-    Protocol2["T0"] = "t0";
-    Protocol2["T1"] = "t1";
-    Protocol2["Raw"] = "raw";
-  })(Protocol = SmartCardEmulation2.Protocol || (SmartCardEmulation2.Protocol = {}));
-})(SmartCardEmulation || (SmartCardEmulation = {}));
 var Storage;
 ((Storage2) => {
   let StorageType;
@@ -3626,14 +3505,14 @@ var Log2 = class _Log {
       entryPromises.push(Entry.build(request, options));
     }
     const entries = await Promise.all(entryPromises);
-    return { version: "1.2", creator: log.creator(), pages: log.buildPages(requests), entries };
+    return { version: "1.2", creator: log.#creator(), pages: log.#buildPages(requests), entries };
   }
-  creator() {
+  #creator() {
     const userAgent = Platform2.HostRuntime.HOST_RUNTIME.getUserAgent();
     const webKitVersion = /AppleWebKit\/([^ ]+)/.exec(userAgent);
     return { name: "WebInspector", version: webKitVersion ? webKitVersion[1] : "n/a" };
   }
-  buildPages(requests) {
+  #buildPages(requests) {
     const seenIdentifiers = /* @__PURE__ */ new Set();
     const pages = [];
     for (let i = 0; i < requests.length; ++i) {
@@ -3643,22 +3522,22 @@ var Log2 = class _Log {
         continue;
       }
       seenIdentifiers.add(page.id);
-      pages.push(this.convertPage(page, request));
+      pages.push(this.#convertPage(page, request));
     }
     return pages;
   }
-  convertPage(page, request) {
+  #convertPage(page, request) {
     return {
       startedDateTime: _Log.pseudoWallTime(request, page.startTime).toJSON(),
       id: "page_" + page.id,
       title: page.url,
       pageTimings: {
-        onContentLoad: this.pageEventTime(page, page.contentLoadTime),
-        onLoad: this.pageEventTime(page, page.loadTime)
+        onContentLoad: this.#pageEventTime(page, page.contentLoadTime),
+        onLoad: this.#pageEventTime(page, page.loadTime)
       }
     };
   }
-  pageEventTime(page, time) {
+  #pageEventTime(page, time) {
     const startTime = page.startTime;
     if (time === -1 || startTime === -1) {
       return -1;
@@ -3667,27 +3546,27 @@ var Log2 = class _Log {
   }
 };
 var Entry = class _Entry {
-  request;
+  #request;
   constructor(request) {
-    this.request = request;
+    this.#request = request;
   }
   static toMilliseconds(time) {
     return time === -1 ? -1 : time * 1e3;
   }
   static async build(request, options) {
     const harEntry = new _Entry(request);
-    let ipAddress = harEntry.request.remoteAddress();
+    let ipAddress = harEntry.#request.remoteAddress();
     const portPositionInString = ipAddress.lastIndexOf(":");
     const connection = portPositionInString !== -1 ? ipAddress.substring(portPositionInString + 1) : void 0;
     if (portPositionInString !== -1) {
       ipAddress = ipAddress.substr(0, portPositionInString);
     }
-    const timings = harEntry.buildTimings();
+    const timings = harEntry.#buildTimings();
     let time = 0;
     for (const t of [timings.blocked, timings.dns, timings.connect, timings.send, timings.wait, timings.receive]) {
       time += Math.max(t, 0);
     }
-    const initiator = harEntry.request.initiator();
+    const initiator = harEntry.#request.initiator();
     let exportedInitiator = null;
     if (initiator) {
       exportedInitiator = {
@@ -3707,17 +3586,17 @@ var Entry = class _Entry {
       }
     }
     const entry = {
-      _initialPriority: harEntry.request.initialPriority(),
+      _initialPriority: harEntry.#request.initialPriority(),
       _initiator: exportedInitiator,
-      _priority: harEntry.request.priority(),
-      _resourceType: harEntry.request.resourceType().name(),
+      _priority: harEntry.#request.priority(),
+      _resourceType: harEntry.#request.resourceType().name(),
       cache: {},
       connection,
-      request: await harEntry.buildRequest(),
-      response: harEntry.buildResponse(),
+      request: await harEntry.#buildRequest(),
+      response: harEntry.#buildResponse(),
       // IPv6 address should not have square brackets per (https://tools.ietf.org/html/rfc2373#section-2.2).
       serverIPAddress: ipAddress.replace(/\[\]/g, ""),
-      startedDateTime: Log2.pseudoWallTime(harEntry.request, harEntry.request.issueTime()).toJSON(),
+      startedDateTime: Log2.pseudoWallTime(harEntry.#request, harEntry.#request.issueTime()).toJSON(),
       time,
       timings
     };
@@ -3727,32 +3606,32 @@ var Entry = class _Entry {
       entry.request.cookies = [];
       entry.request.headers = entry.request.headers.filter(({ name }) => !["authorization", "cookie"].includes(name.toLocaleLowerCase()));
     }
-    if (harEntry.request.cached()) {
-      entry._fromCache = harEntry.request.cachedInMemory() ? "memory" : "disk";
+    if (harEntry.#request.cached()) {
+      entry._fromCache = harEntry.#request.cachedInMemory() ? "memory" : "disk";
     } else {
       delete entry._fromCache;
     }
-    if (harEntry.request.connectionId !== "0") {
-      entry._connectionId = harEntry.request.connectionId;
+    if (harEntry.#request.connectionId !== "0") {
+      entry._connectionId = harEntry.#request.connectionId;
     } else {
       delete entry._connectionId;
     }
-    const page = SDK3.PageLoad.PageLoad.forRequest(harEntry.request);
+    const page = SDK3.PageLoad.PageLoad.forRequest(harEntry.#request);
     if (page) {
       entry.pageref = "page_" + page.id;
     } else {
       delete entry.pageref;
     }
-    if (harEntry.request.resourceType() === Common2.ResourceType.resourceTypes.WebSocket) {
+    if (harEntry.#request.resourceType() === Common2.ResourceType.resourceTypes.WebSocket) {
       const messages = [];
-      for (const message of harEntry.request.frames()) {
+      for (const message of harEntry.#request.frames()) {
         messages.push({ type: message.type, time: message.time, opcode: message.opCode, data: message.text });
       }
       entry._webSocketMessages = messages;
     } else {
       delete entry._webSocketMessages;
     }
-    const eventSourceMessages = harEntry.request.eventSourceMessages();
+    const eventSourceMessages = harEntry.#request.eventSourceMessages();
     if (eventSourceMessages?.length) {
       const messages = [];
       for (const message of eventSourceMessages) {
@@ -3772,21 +3651,21 @@ var Entry = class _Entry {
     }
     return entry;
   }
-  async buildRequest() {
-    const headersText = this.request.requestHeadersText();
+  async #buildRequest() {
+    const headersText = this.#request.requestHeadersText();
     const res = {
-      method: this.request.requestMethod,
-      url: this.buildRequestURL(this.request.url()),
-      httpVersion: this.request.requestHttpVersion(),
-      headers: this.request.requestHeaders(),
-      queryString: this.buildParameters(this.request.queryParameters || []),
-      cookies: this.buildCookies(
-        this.request.includedRequestCookies().map((includedRequestCookie) => includedRequestCookie.cookie)
+      method: this.#request.requestMethod,
+      url: this.#buildRequestURL(this.#request.url()),
+      httpVersion: this.#request.requestHttpVersion(),
+      headers: this.#request.requestHeaders(),
+      queryString: this.#buildParameters(this.#request.queryParameters || []),
+      cookies: this.#buildCookies(
+        this.#request.includedRequestCookies().map((includedRequestCookie) => includedRequestCookie.cookie)
       ),
       headersSize: headersText ? headersText.length : -1,
-      bodySize: await this.requestBodySize()
+      bodySize: await this.#requestBodySize()
     };
-    const postData = await this.buildPostData();
+    const postData = await this.#buildPostData();
     if (postData) {
       res.postData = postData;
     } else {
@@ -3794,32 +3673,32 @@ var Entry = class _Entry {
     }
     return res;
   }
-  buildResponse() {
-    const headersText = this.request.responseHeadersText;
+  #buildResponse() {
+    const headersText = this.#request.responseHeadersText;
     return {
-      status: this.request.statusCode,
-      statusText: this.request.statusText,
-      httpVersion: this.request.responseHttpVersion(),
-      headers: this.request.responseHeaders,
-      cookies: this.buildCookies(this.request.responseCookies),
-      content: this.buildContent(),
-      redirectURL: this.request.responseHeaderValue("Location") || "",
+      status: this.#request.statusCode,
+      statusText: this.#request.statusText,
+      httpVersion: this.#request.responseHttpVersion(),
+      headers: this.#request.responseHeaders,
+      cookies: this.#buildCookies(this.#request.responseCookies),
+      content: this.#buildContent(),
+      redirectURL: this.#request.responseHeaderValue("Location") || "",
       headersSize: headersText ? headersText.length : -1,
       bodySize: this.responseBodySize,
-      _transferSize: this.request.transferSize,
-      _error: this.request.localizedFailDescription,
-      _fetchedViaServiceWorker: this.request.fetchedViaServiceWorker,
-      _responseCacheStorageCacheName: this.request.getResponseCacheStorageCacheName(),
-      _serviceWorkerResponseSource: this.request.serviceWorkerResponseSource(),
-      _serviceWorkerRouterRuleIdMatched: this.request.serviceWorkerRouterInfo?.ruleIdMatched ?? void 0,
-      _serviceWorkerRouterMatchedSourceType: this.request.serviceWorkerRouterInfo?.matchedSourceType ?? void 0,
-      _serviceWorkerRouterActualSourceType: this.request.serviceWorkerRouterInfo?.actualSourceType ?? void 0
+      _transferSize: this.#request.transferSize,
+      _error: this.#request.localizedFailDescription,
+      _fetchedViaServiceWorker: this.#request.fetchedViaServiceWorker,
+      _responseCacheStorageCacheName: this.#request.getResponseCacheStorageCacheName(),
+      _serviceWorkerResponseSource: this.#request.serviceWorkerResponseSource(),
+      _serviceWorkerRouterRuleIdMatched: this.#request.serviceWorkerRouterInfo?.ruleIdMatched ?? void 0,
+      _serviceWorkerRouterMatchedSourceType: this.#request.serviceWorkerRouterInfo?.matchedSourceType ?? void 0,
+      _serviceWorkerRouterActualSourceType: this.#request.serviceWorkerRouterInfo?.actualSourceType ?? void 0
     };
   }
-  buildContent() {
+  #buildContent() {
     const content = {
-      size: this.request.resourceSize,
-      mimeType: this.request.mimeType || "x-unknown"
+      size: this.#request.resourceSize,
+      mimeType: this.#request.mimeType || "x-unknown"
     };
     const compression = this.responseCompression;
     if (typeof compression === "number") {
@@ -3829,10 +3708,10 @@ var Entry = class _Entry {
     }
     return content;
   }
-  buildTimings() {
-    const timing = this.request.timing;
-    const issueTime = this.request.issueTime();
-    const startTime = this.request.startTime;
+  #buildTimings() {
+    const timing = this.#request.timing;
+    const issueTime = this.#request.issueTime();
+    const startTime = this.#request.startTime;
     const result = {
       blocked: -1,
       dns: -1,
@@ -3880,52 +3759,52 @@ var Entry = class _Entry {
       result._workerRespondWithSettled = timing.workerRespondWithSettled;
       result._workerRouterEvaluationStart = timing.workerRouterEvaluationStart;
       result._workerCacheLookupStart = timing.workerCacheLookupStart;
-    } else if (this.request.responseReceivedTime === -1) {
-      result.blocked = _Entry.toMilliseconds(this.request.endTime - issueTime);
+    } else if (this.#request.responseReceivedTime === -1) {
+      result.blocked = _Entry.toMilliseconds(this.#request.endTime - issueTime);
       return result;
     }
     const requestTime = timing ? timing.requestTime : startTime;
     const waitStart = highestTime;
-    const waitEnd = _Entry.toMilliseconds(this.request.responseReceivedTime - requestTime);
+    const waitEnd = _Entry.toMilliseconds(this.#request.responseReceivedTime - requestTime);
     result.wait = waitEnd - waitStart;
     const receiveStart = waitEnd;
-    const receiveEnd = _Entry.toMilliseconds(this.request.endTime - requestTime);
+    const receiveEnd = _Entry.toMilliseconds(this.#request.endTime - requestTime);
     result.receive = Math.max(receiveEnd - receiveStart, 0);
     return result;
     function leastNonNegative(values) {
       return values.reduce((best, value) => value >= 0 && value < best ? value : best, Infinity);
     }
   }
-  async buildPostData() {
-    const postData = await this.request.requestFormData();
+  async #buildPostData() {
+    const postData = await this.#request.requestFormData();
     if (!postData) {
       return null;
     }
-    const res = { mimeType: this.request.requestContentType() || "", text: postData, params: void 0 };
-    const formParameters = await this.request.formParameters();
+    const res = { mimeType: this.#request.requestContentType() || "", text: postData, params: void 0 };
+    const formParameters = await this.#request.formParameters();
     if (formParameters) {
-      res.params = this.buildParameters(formParameters);
+      res.params = this.#buildParameters(formParameters);
     } else {
       delete res.params;
     }
     return res;
   }
-  buildParameters(parameters) {
+  #buildParameters(parameters) {
     return parameters.slice();
   }
-  buildRequestURL(url) {
+  #buildRequestURL(url) {
     return Common2.ParsedURL.ParsedURL.split(url, "#", 2)[0];
   }
-  buildCookies(cookies) {
-    return cookies.map(this.buildCookie.bind(this));
+  #buildCookies(cookies) {
+    return cookies.map(this.#buildCookie.bind(this));
   }
-  buildCookie(cookie) {
+  #buildCookie(cookie) {
     const c = {
       name: cookie.name(),
       value: cookie.value(),
       path: cookie.path(),
       domain: cookie.domain(),
-      expires: cookie.expiresDate(Log2.pseudoWallTime(this.request, this.request.startTime)),
+      expires: cookie.expiresDate(Log2.pseudoWallTime(this.#request, this.#request.startTime)),
       httpOnly: cookie.httpOnly(),
       secure: cookie.secure()
     };
@@ -3941,30 +3820,30 @@ var Entry = class _Entry {
     }
     return c;
   }
-  async requestBodySize() {
-    const postData = await this.request.requestFormData();
+  async #requestBodySize() {
+    const postData = await this.#request.requestFormData();
     if (!postData) {
       return 0;
     }
     return new TextEncoder().encode(postData).length;
   }
   get responseBodySize() {
-    if (this.request.cached() || this.request.statusCode === 304) {
+    if (this.#request.cached() || this.#request.statusCode === 304) {
       return 0;
     }
-    if (!this.request.responseHeadersText) {
+    if (!this.#request.responseHeadersText) {
       return -1;
     }
-    return this.request.transferSize - this.request.responseHeadersText.length;
+    return this.#request.transferSize - this.#request.responseHeadersText.length;
   }
   get responseCompression() {
-    if (this.request.cached() || this.request.statusCode === 304 || this.request.statusCode === 206) {
+    if (this.#request.cached() || this.#request.statusCode === 304 || this.#request.statusCode === 206) {
       return;
     }
-    if (!this.request.responseHeadersText) {
+    if (!this.#request.responseHeadersText) {
       return;
     }
-    return this.request.resourceSize - this.responseBodySize;
+    return this.#request.resourceSize - this.responseBodySize;
   }
 };
 

@@ -150,5 +150,22 @@ describe('EmulationModel', () => {
             .set("none" /* Protocol.Emulation.SetEmulatedVisionDeficiencyRequestType.None */);
         sinon.assert.calledWithExactly(spySetVisionDeficiency, { type: "none" /* Protocol.Emulation.SetEmulatedVisionDeficiencyRequestType.None */ });
     });
+    it('removes settings and OverlayModel listeners when disposed via Symbol.dispose', () => {
+        const universe = new TestUniverse();
+        const parentTarget = universe.createTarget();
+        const target = universe.createTarget({ parentTarget });
+        const emulationModel = target.model(SDK.EmulationModel.EmulationModel);
+        assert.isNotNull(emulationModel);
+        const overlayModel = emulationModel.overlayModel();
+        assert.isNotNull(overlayModel);
+        assert.isTrue(overlayModel.hasEventListeners("InspectModeWillBeToggled" /* SDK.OverlayModel.Events.INSPECT_MODE_WILL_BE_TOGGLED */));
+        const spySetDataSaverOverride = sinon.stub(target.emulationAgent(), 'invoke_setDataSaverOverride');
+        emulationModel[Symbol.dispose]();
+        spySetDataSaverOverride.resetHistory();
+        assert.isFalse(overlayModel.hasEventListeners("InspectModeWillBeToggled" /* SDK.OverlayModel.Events.INSPECT_MODE_WILL_BE_TOGGLED */));
+        const dataSaverSetting = universe.settings.resolve(SDK.SDKSettings.dataSaverSettingDescriptor);
+        dataSaverSetting.set("enabled" /* SDK.EmulationModel.DataSaverOverride.ENABLED */);
+        sinon.assert.notCalled(spySetDataSaverOverride);
+    });
 });
 //# sourceMappingURL=EmulationModel.test.js.map

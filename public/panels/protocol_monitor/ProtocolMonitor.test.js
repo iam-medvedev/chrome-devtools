@@ -260,77 +260,6 @@ describe('ProtocolMonitor', () => {
                 parameters: {},
             });
         });
-        it('should correctly creates a map of CDP commands with their corresponding metadata', async () => {
-            const domains = [
-                {
-                    domain: 'Test',
-                    metadata: {
-                        'Test.test': {
-                            parameters: [{
-                                    name: 'test',
-                                    type: 'test',
-                                    optional: true,
-                                }],
-                            description: 'Description1',
-                            replyArgs: ['Test1'],
-                        },
-                    },
-                },
-                {
-                    domain: 'Test2',
-                    metadata: {
-                        'Test2.test2': {
-                            parameters: [{
-                                    name: 'test2',
-                                    type: 'test2',
-                                    optional: true,
-                                }],
-                            description: 'Description2',
-                            replyArgs: ['Test2'],
-                        },
-                        'Test2.test3': {
-                            parameters: [{
-                                    name: 'test3',
-                                    type: 'test3',
-                                    optional: true,
-                                }],
-                            description: 'Description3',
-                            replyArgs: ['Test3'],
-                        },
-                    },
-                },
-            ];
-            const expectedCommands = new Map();
-            expectedCommands.set('Test.test', {
-                parameters: [{
-                        name: 'test',
-                        type: 'test',
-                        optional: true,
-                    }],
-                description: 'Description1',
-                replyArgs: ['Test1'],
-            });
-            expectedCommands.set('Test2.test2', {
-                parameters: [{
-                        name: 'test2',
-                        type: 'test2',
-                        optional: true,
-                    }],
-                description: 'Description2',
-                replyArgs: ['Test2'],
-            });
-            expectedCommands.set('Test2.test3', {
-                parameters: [{
-                        name: 'test3',
-                        type: 'test3',
-                        optional: true,
-                    }],
-                description: 'Description3',
-                replyArgs: ['Test3'],
-            });
-            const metadataByCommand = ProtocolMonitor.ProtocolMonitor.buildProtocolMetadata(domains);
-            assert.deepEqual(metadataByCommand, expectedCommands);
-        });
     });
     describe('HistoryAutocompleteDataProvider', () => {
         it('should create completions with no history', async () => {
@@ -486,6 +415,45 @@ describe('ProtocolMonitor', () => {
             const viewOutput = { set editorWidget(_value) { } };
             view(viewInput, viewOutput, target);
             await assertScreenshot('protocol_monitor/advanced.png');
+        });
+        it('passes generated command metadata and types to JSONEditor', () => {
+            let editorWidget;
+            const viewInput = {
+                messages: [],
+                selectedMessage: undefined,
+                sidebarVisible: false,
+                command: '',
+                commandSuggestions: [],
+                filterKeys: [],
+                filter: '',
+                parseFilter: (_) => [],
+                onSplitChange: (_) => { },
+                onRecord: (_) => { },
+                onClear: () => { },
+                onSave: () => { },
+                onSelect: (_) => { },
+                onContextMenu: (_1, _2) => { },
+                onCommandChange: (_) => { },
+                onCommandSubmitted: (_) => { },
+                onFilterChanged: (_) => { },
+                onTargetChange: (_) => { },
+                onToggleSidebar: () => { },
+                onEditorSubmit: () => { },
+                columnsVisibilitySetting: createFakeSetting('protocol-monitor-columns', {}),
+                targets: [],
+                selectedTargetId: 'main',
+            };
+            const viewOutput = {
+                set editorWidget(value) {
+                    editorWidget = value;
+                },
+            };
+            view(viewInput, viewOutput, target);
+            assert.isDefined(editorWidget);
+            const getDocument = editorWidget.metadataByCommand.get('DOM.getDocument');
+            assert.isDefined(getDocument);
+            assert.isAbove(getDocument.parameters.length, 0);
+            assert.isDefined(editorWidget.typesByName.get('DOM.Node'));
         });
     });
 });

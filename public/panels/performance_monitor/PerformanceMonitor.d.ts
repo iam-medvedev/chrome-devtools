@@ -16,43 +16,13 @@ interface PerformanceMonitorOutput {
 type PerformanceMonitorView = (input: PerformanceMonitorInput, output: PerformanceMonitorOutput, target: DocumentFragment) => void;
 export declare class PerformanceMonitorImpl extends UI.Widget.HBox<ShadowRoot> implements SDK.TargetManager.SDKModelObserver<SDK.PerformanceMetricsModel.PerformanceMetricsModel> {
     #private;
-    private view;
-    private chartInfos;
-    private activeCharts;
-    private metricsBuffer;
-    private readonly pixelsPerMs;
-    private pollIntervalMs;
-    private readonly scaleHeight;
-    private graphHeight;
-    private gridColor;
-    private animationId;
-    private width;
-    private height;
-    private model?;
-    private pollTimer?;
-    private metrics?;
-    private suspended;
-    private graphRenderingContext;
     constructor(pollIntervalMs?: number, view?: PerformanceMonitorView);
-    private onMetricStateChanged;
     wasShown(): void;
     willHide(): void;
     performUpdate(): void;
     modelAdded(model: SDK.PerformanceMetricsModel.PerformanceMetricsModel): void;
     modelRemoved(model: SDK.PerformanceMetricsModel.PerformanceMetricsModel): void;
-    private suspendStateChanged;
-    private startPolling;
-    private stopPolling;
-    private poll;
-    private draw;
-    private drawHorizontalGrid;
-    private drawChart;
-    private calcMax;
-    private drawVerticalGrid;
-    private buildMetricPath;
     onResize(): void;
-    private recalcChartHeight;
-    private createChartInfos;
 }
 export declare const enum Format {
     PERCENT = "Percent",

@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { describe, it } from 'mocha';
-import { dispatchKeyDownEvent, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
+import { dispatchKeyDownEvent, getElementWithinComponent, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
 import * as Buttons from './buttons.js';
 describe('Button', () => {
     const iconName = 'file-image';
@@ -367,7 +367,8 @@ describe('Button', () => {
             return matches;
         }
         function forcedColorsMediaRules(stylesheet) {
-            return [...stylesheet.cssRules].filter((r) => r instanceof CSSMediaRule && r.media.mediaText.includes('forced-colors'));
+            return [...stylesheet.cssRules].filter((r) => r instanceof CSSMediaRule &&
+                r.media.mediaText.includes('forced-colors'));
         }
         it('does not set a background-color on the toggled icon host', () => {
             const stylesheet = getButtonStylesheet(renderButton());
@@ -402,6 +403,58 @@ describe('Button', () => {
             const alphaOf = (rgba) => Number(rgba.match(/[\d.]+(?=\)$)/)?.[0] ?? '1');
             assert.strictEqual(alphaOf(hostStyle.backgroundColor), 0, `Expected the toggled icon host to stay transparent, got ${hostStyle.backgroundColor}`);
             assert.isAbove(alphaOf(glyphStyle.backgroundColor), 0, `Expected the masked glyph to be painted, got ${glyphStyle.backgroundColor}`);
+        });
+    });
+    describe('property setter ordering', () => {
+        it('allows setting variant before iconName for toolbar buttons', () => {
+            const button = new Buttons.Button.Button();
+            button.variant = "toolbar" /* Buttons.Button.Variant.TOOLBAR */;
+            button.title = 'Add';
+            button.iconName = 'plus';
+            renderElementIntoDOM(button);
+            const innerButton = getElementWithinComponent(button, 'button', HTMLButtonElement);
+            assert.isTrue(innerButton.classList.contains('toolbar'));
+            const icon = innerButton.querySelector('devtools-icon');
+            assert.instanceOf(icon, HTMLElement);
+            assert.strictEqual(icon.getAttribute('name'), 'plus');
+        });
+        it('allows setting variant before iconName for icon buttons', () => {
+            const button = new Buttons.Button.Button();
+            button.variant = "icon" /* Buttons.Button.Variant.ICON */;
+            button.iconName = 'plus';
+            renderElementIntoDOM(button);
+            const innerButton = getElementWithinComponent(button, 'button', HTMLButtonElement);
+            assert.isTrue(innerButton.classList.contains('icon'));
+            const icon = innerButton.querySelector('devtools-icon');
+            assert.instanceOf(icon, HTMLElement);
+            assert.strictEqual(icon.getAttribute('name'), 'plus');
+        });
+        it('allows switching a connected button to toolbar variant before setting iconName', async () => {
+            const button = renderButton(undefined, '');
+            button.variant = "toolbar" /* Buttons.Button.Variant.TOOLBAR */;
+            button.iconName = 'plus';
+            await Promise.resolve();
+            const innerButton = getElementWithinComponent(button, 'button', HTMLButtonElement);
+            assert.isTrue(innerButton.classList.contains('toolbar'));
+            const icon = innerButton.querySelector('devtools-icon');
+            assert.instanceOf(icon, HTMLElement);
+            assert.strictEqual(icon.getAttribute('name'), 'plus');
+        });
+        it('still validates required icon in set data', () => {
+            const button = new Buttons.Button.Button();
+            assert.throws(() => {
+                button.data = { variant: "toolbar" /* Buttons.Button.Variant.TOOLBAR */ };
+            }, 'Toolbar button requires an icon');
+            assert.throws(() => {
+                button.data = { variant: "icon" /* Buttons.Button.Variant.ICON */ };
+            }, 'Icon button requires an icon');
+        });
+        it('still validates required icon in connectedCallback', () => {
+            const button = new Buttons.Button.Button();
+            button.variant = "toolbar" /* Buttons.Button.Variant.TOOLBAR */;
+            assert.throws(() => {
+                button.connectedCallback();
+            }, 'Toolbar button requires an icon');
         });
     });
 });

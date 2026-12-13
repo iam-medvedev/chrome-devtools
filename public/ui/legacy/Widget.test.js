@@ -7,7 +7,8 @@ import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { renderElementIntoDOM, setTestUniverseForWidgets } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { TestUniverse } from '../../testing/TestUniverse.js';
 import * as Lit from '../../ui/lit/lit.js';
 import * as RenderCoordinator from '../components/render_coordinator/render_coordinator.js';
@@ -19,7 +20,9 @@ function checkFocus(id) {
     const focusedId = focused ? focused.id : '';
     assert.strictEqual(focusedId, id);
 }
-describeWithEnvironment('Widget', () => {
+describe('Widget', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('monkey-patches `Element#appendChild()` to sanity-check that widgets are properly attached', () => {
         const div = document.createElement('div');
         renderElementIntoDOM(div);
@@ -970,6 +973,42 @@ describeWithEnvironment('Widget', () => {
             assert.exists(span);
             const widget = UI.Widget.Widget.get(span);
             assert.instanceOf(widget, TestWidget);
+        });
+        it('instantiates the parent widget before child widgets inside a non-devtools-widget element', () => {
+            const events = [];
+            class ParentVBox extends UI.Widget.VBox {
+                constructor(element) {
+                    super(element);
+                    events.push('parent:construct');
+                }
+                wasShown() {
+                    super.wasShown();
+                    events.push('parent:wasShown');
+                }
+            }
+            class ChildWidget extends UI.Widget.Widget {
+                constructor(element) {
+                    super(element);
+                    events.push('child:construct');
+                }
+                wasShown() {
+                    super.wasShown();
+                    events.push('child:wasShown');
+                }
+            }
+            const outer = renderElementIntoDOM(new UI.Widget.Widget());
+            Lit.render(html `<div ${UI.Widget.widget(ParentVBox)}><devtools-widget ${UI.Widget.widget(ChildWidget)}></devtools-widget></div>`, outer.contentElement);
+            const div = outer.contentElement.querySelector('div');
+            assert.exists(div);
+            const parentVBox = UI.Widget.Widget.get(div);
+            assert.instanceOf(parentVBox, ParentVBox);
+            const childElement = div.lastElementChild;
+            assert.exists(childElement);
+            const childWidget = UI.Widget.Widget.get(childElement);
+            assert.instanceOf(childWidget, ChildWidget);
+            assert.strictEqual(childWidget.parentWidget(), parentVBox);
+            assert.strictEqual(parentVBox.parentWidget(), outer);
+            assert.deepEqual(events, ['parent:construct', 'parent:wasShown', 'child:construct', 'child:wasShown']);
         });
         it('passes and updates widget parameters', async () => {
             const container = document.createElement('div');

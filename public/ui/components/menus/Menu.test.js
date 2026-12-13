@@ -9,7 +9,7 @@ import { setupLocaleHooks, } from '../../../testing/LocaleHelpers.js';
 import * as Dialogs from '../dialogs/dialogs.js';
 import * as RenderCoordinator from '../render_coordinator/render_coordinator.js';
 import * as Menus from './menus.js';
-async function createMenu() {
+function createMenu() {
     const menuItems = [
         {
             name: 'Option 1',
@@ -41,7 +41,6 @@ async function createMenu() {
         menuItem.textContent = item.name;
         menu.appendChild(menuItem);
     });
-    await RenderCoordinator.done();
     return menu;
 }
 describe('Menu', () => {
@@ -51,9 +50,8 @@ describe('Menu', () => {
         for (const theme of ['light', 'dark']) {
             it(`has at least 3:1 contrast in the ${theme} theme`, async () => {
                 setColorScheme(theme);
-                const menu = await createMenu();
+                const menu = createMenu();
                 renderElementIntoDOM(menu);
-                await RenderCoordinator.done();
                 const dialog = menu.shadowRoot?.querySelector('devtools-dialog');
                 const menuContainer = menu.shadowRoot?.querySelector('#container');
                 assert.exists(dialog);
@@ -94,7 +92,7 @@ describe('Menu', () => {
         }
     });
     it('can render multiple options as selected at once', async () => {
-        const menu = await createMenu();
+        const menu = createMenu();
         renderElementIntoDOM(menu);
         [...menu.querySelectorAll('devtools-menu-item')][0].selected = true;
         [...menu.querySelectorAll('devtools-menu-item')][1].selected = true;
@@ -104,7 +102,7 @@ describe('Menu', () => {
         const selectedItems = [...menu.querySelectorAll('devtools-menu-item')].filter(item => item.selected);
         assert.deepEqual(selectedItems.map(item => item.innerText), ['Option 1', 'Option 2']);
     });
-    it('resolves the origin element by ID from the origin attribute', async () => {
+    it('resolves the origin element by ID from the origin attribute', () => {
         const container = document.createElement('div');
         const anchor = document.createElement('button');
         anchor.id = 'menu-anchor';
@@ -112,7 +110,6 @@ describe('Menu', () => {
         menu.setAttribute('origin', 'menu-anchor');
         container.append(anchor, menu);
         renderElementIntoDOM(container);
-        await RenderCoordinator.done();
         assert.isFunction(menu.origin);
         assert.strictEqual(menu.origin(), anchor);
     });
@@ -123,7 +120,7 @@ describe('Menu', () => {
         menu.setAttribute('origin', 'menu-anchor');
         assert.strictEqual(menu.origin, firstOrigin);
     });
-    it('resolves a replaced element with the same origin ID', async () => {
+    it('resolves a replaced element with the same origin ID', () => {
         const container = document.createElement('div');
         const firstAnchor = document.createElement('button');
         firstAnchor.id = 'menu-anchor';
@@ -134,8 +131,24 @@ describe('Menu', () => {
         const secondAnchor = document.createElement('button');
         secondAnchor.id = 'menu-anchor';
         firstAnchor.replaceWith(secondAnchor);
-        await RenderCoordinator.done();
         assert.strictEqual(menu.origin(), secondAnchor);
+    });
+    it('updates CSS custom properties when showDivider and showSelectedItem change after connection', () => {
+        const menu = new Menus.Menu.Menu();
+        renderElementIntoDOM(menu);
+        assert.strictEqual(menu.style.getPropertyValue('--override-divider-line'), 'none');
+        assert.strictEqual(menu.style.getPropertyValue('--menu-checkmark-width'), 'var(--sys-size-8)');
+        assert.strictEqual(menu.style.getPropertyValue('--menu-checkmark-height'), '12px');
+        menu.showDivider = true;
+        menu.showSelectedItem = false;
+        assert.strictEqual(menu.style.getPropertyValue('--override-divider-line'), '1px var(--divider-line) solid');
+        assert.strictEqual(menu.style.getPropertyValue('--menu-checkmark-width'), '0px');
+        assert.strictEqual(menu.style.getPropertyValue('--menu-checkmark-height'), '0px');
+        menu.showDivider = false;
+        menu.showSelectedItem = true;
+        assert.strictEqual(menu.style.getPropertyValue('--override-divider-line'), 'none');
+        assert.strictEqual(menu.style.getPropertyValue('--menu-checkmark-width'), 'var(--sys-size-8)');
+        assert.strictEqual(menu.style.getPropertyValue('--menu-checkmark-height'), '12px');
     });
 });
 //# sourceMappingURL=Menu.test.js.map

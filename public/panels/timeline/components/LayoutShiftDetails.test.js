@@ -2,12 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import { assertScreenshot, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { TraceLoader } from '../../../testing/TraceLoader.js';
 import * as TimelineComponents from './components.js';
-describeWithEnvironment('LayoutShiftDetails', function () {
+describe('LayoutShiftDetails', function () {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     if (this.timeout() > 0) {
         this.timeout(20_000);
     }

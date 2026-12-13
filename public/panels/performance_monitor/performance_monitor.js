@@ -187,66 +187,66 @@ var DEFAULT_VIEW = (input, output, target) => {
   );
 };
 var PerformanceMonitorImpl = class extends UI.Widget.HBox {
-  view;
-  chartInfos = [];
-  activeCharts = /* @__PURE__ */ new Set();
-  metricsBuffer;
-  pixelsPerMs;
-  pollIntervalMs;
-  scaleHeight;
-  graphHeight;
-  gridColor;
-  animationId;
-  width;
-  height;
-  model;
-  pollTimer;
-  metrics;
-  suspended = false;
-  graphRenderingContext = null;
+  #view;
+  #chartInfos = [];
+  #activeCharts = /* @__PURE__ */ new Set();
+  #metricsBuffer;
+  #pixelsPerMs;
+  #pollIntervalMs;
+  #scaleHeight;
+  #graphHeight;
+  #gridColor;
+  #animationId;
+  #width;
+  #height;
+  #model;
+  #pollTimer;
+  #metrics;
+  #suspended = false;
+  #graphRenderingContext = null;
   constructor(pollIntervalMs = 500, view = DEFAULT_VIEW) {
     super({ useShadowDom: "pure" });
-    this.view = view;
-    this.metricsBuffer = [];
-    this.pixelsPerMs = 10 / 1e3;
-    this.pollIntervalMs = pollIntervalMs;
-    this.scaleHeight = 16;
-    this.graphHeight = 90;
-    this.gridColor = ThemeSupport.ThemeSupport.instance().getComputedValue("--divider-line");
+    this.#view = view;
+    this.#metricsBuffer = [];
+    this.#pixelsPerMs = 10 / 1e3;
+    this.#pollIntervalMs = pollIntervalMs;
+    this.#scaleHeight = 16;
+    this.#graphHeight = 90;
+    this.#gridColor = ThemeSupport.ThemeSupport.instance().getComputedValue("--divider-line");
     SDK.TargetManager.TargetManager.instance().observeModels(SDK.PerformanceMetricsModel.PerformanceMetricsModel, this);
   }
-  onMetricStateChanged(metricName, active) {
+  #onMetricStateChanged(metricName, active) {
     if (active) {
-      this.activeCharts.add(metricName);
+      this.#activeCharts.add(metricName);
     } else {
-      this.activeCharts.delete(metricName);
+      this.#activeCharts.delete(metricName);
     }
-    this.recalcChartHeight();
+    this.#recalcChartHeight();
   }
   #onThemeChange = () => {
-    this.chartInfos = this.createChartInfos();
+    this.#chartInfos = this.#createChartInfos();
     this.requestUpdate();
   };
   wasShown() {
     super.wasShown();
-    if (!this.model) {
+    if (!this.#model) {
       return;
     }
-    this.chartInfos = this.createChartInfos();
+    this.#chartInfos = this.#createChartInfos();
     const themeSupport = ThemeSupport.ThemeSupport.instance();
     themeSupport.addEventListener(ThemeSupport.ThemeChangeEvent.eventName, this.#onThemeChange);
     SDK.TargetManager.TargetManager.instance().addEventListener(
       SDK.TargetManager.Events.SUSPEND_STATE_CHANGED,
-      this.suspendStateChanged,
+      this.#suspendStateChanged,
       this
     );
-    void this.model.enable();
-    this.suspendStateChanged();
+    void this.#model.enable();
+    this.#suspendStateChanged();
     this.requestUpdate();
   }
   willHide() {
     super.willHide();
-    if (!this.model) {
+    if (!this.#model) {
       return;
     }
     ThemeSupport.ThemeSupport.instance().removeEventListener(
@@ -255,149 +255,149 @@ var PerformanceMonitorImpl = class extends UI.Widget.HBox {
     );
     SDK.TargetManager.TargetManager.instance().removeEventListener(
       SDK.TargetManager.Events.SUSPEND_STATE_CHANGED,
-      this.suspendStateChanged,
+      this.#suspendStateChanged,
       this
     );
-    this.stopPolling();
-    void this.model.disable();
+    this.#stopPolling();
+    void this.#model.disable();
   }
   performUpdate() {
     const input = {
-      onMetricChanged: this.onMetricStateChanged.bind(this),
-      chartsInfo: this.chartInfos,
-      metrics: this.metrics,
-      width: this.width,
-      height: this.height,
-      suspended: this.suspended
+      onMetricChanged: this.#onMetricStateChanged.bind(this),
+      chartsInfo: this.#chartInfos,
+      metrics: this.#metrics,
+      width: this.#width,
+      height: this.#height,
+      suspended: this.#suspended
     };
     const output = { graphRenderingContext: null, width: 0 };
-    this.view(input, output, this.contentElement);
-    if (!this.chartInfos[0]?.color) {
-      this.chartInfos = this.createChartInfos();
-      if (this.chartInfos[0]?.color) {
-        input.chartsInfo = this.chartInfos;
-        this.view(input, output, this.contentElement);
+    this.#view(input, output, this.contentElement);
+    if (!this.#chartInfos[0]?.color) {
+      this.#chartInfos = this.#createChartInfos();
+      if (this.#chartInfos[0]?.color) {
+        input.chartsInfo = this.#chartInfos;
+        this.#view(input, output, this.contentElement);
       }
     }
-    this.graphRenderingContext = output.graphRenderingContext;
-    this.width = output.width;
-    this.draw();
+    this.#graphRenderingContext = output.graphRenderingContext;
+    this.#width = output.width;
+    this.#draw();
   }
   modelAdded(model) {
     if (model.target() !== SDK.TargetManager.TargetManager.instance().primaryPageTarget()) {
       return;
     }
-    this.model = model;
+    this.#model = model;
     if (this.isShowing()) {
       this.wasShown();
     }
   }
   modelRemoved(model) {
-    if (this.model !== model) {
+    if (this.#model !== model) {
       return;
     }
     if (this.isShowing()) {
       this.willHide();
     }
-    this.model = null;
+    this.#model = null;
   }
-  suspendStateChanged() {
+  #suspendStateChanged() {
     const suspended = SDK.TargetManager.TargetManager.instance().allTargetsSuspended();
     if (suspended) {
-      this.stopPolling();
+      this.#stopPolling();
     } else {
-      this.startPolling();
+      this.#startPolling();
     }
-    this.suspended = suspended;
+    this.#suspended = suspended;
     this.requestUpdate();
   }
-  startPolling() {
-    this.pollTimer = window.setInterval(() => this.poll(), this.pollIntervalMs);
+  #startPolling() {
+    this.#pollTimer = window.setInterval(() => this.#poll(), this.#pollIntervalMs);
     this.onResize();
     const animate = () => {
-      this.draw();
-      this.animationId = this.contentElement.window().requestAnimationFrame(() => {
+      this.#draw();
+      this.#animationId = this.contentElement.window().requestAnimationFrame(() => {
         animate();
       });
     };
     animate();
   }
-  stopPolling() {
-    window.clearInterval(this.pollTimer);
-    this.contentElement.window().cancelAnimationFrame(this.animationId);
-    this.metricsBuffer = [];
+  #stopPolling() {
+    window.clearInterval(this.#pollTimer);
+    this.contentElement.window().cancelAnimationFrame(this.#animationId);
+    this.#metricsBuffer = [];
   }
-  async poll() {
-    if (!this.model) {
+  async #poll() {
+    if (!this.#model) {
       return;
     }
-    const data = await this.model.requestMetrics();
+    const data = await this.#model.requestMetrics();
     const timestamp = data.timestamp;
     const metrics = data.metrics;
-    this.metricsBuffer.push({ timestamp, metrics });
-    const millisPerWidth = this.width / this.pixelsPerMs;
-    const maxCount = Math.ceil(millisPerWidth / this.pollIntervalMs * 2);
-    if (this.metricsBuffer.length > maxCount * 2) {
-      this.metricsBuffer.splice(0, this.metricsBuffer.length - maxCount);
+    this.#metricsBuffer.push({ timestamp, metrics });
+    const millisPerWidth = this.#width / this.#pixelsPerMs;
+    const maxCount = Math.ceil(millisPerWidth / this.#pollIntervalMs * 2);
+    if (this.#metricsBuffer.length > maxCount * 2) {
+      this.#metricsBuffer.splice(0, this.#metricsBuffer.length - maxCount);
     }
-    this.metrics = metrics;
+    this.#metrics = metrics;
     this.requestUpdate();
   }
-  draw() {
-    if (!this.graphRenderingContext) {
+  #draw() {
+    if (!this.#graphRenderingContext) {
       return;
     }
-    const ctx = this.graphRenderingContext;
+    const ctx = this.#graphRenderingContext;
     ctx.save();
     ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
-    ctx.clearRect(0, 0, this.width, this.height);
+    ctx.clearRect(0, 0, this.#width, this.#height);
     ctx.save();
-    ctx.translate(0, this.scaleHeight);
-    for (const chartInfo of this.chartInfos) {
-      if (!this.activeCharts.has(chartInfo.metrics[0].name)) {
+    ctx.translate(0, this.#scaleHeight);
+    for (const chartInfo of this.#chartInfos) {
+      if (!this.#activeCharts.has(chartInfo.metrics[0].name)) {
         continue;
       }
-      this.drawChart(ctx, chartInfo, this.graphHeight);
-      ctx.translate(0, this.graphHeight);
+      this.#drawChart(ctx, chartInfo, this.#graphHeight);
+      ctx.translate(0, this.#graphHeight);
     }
     ctx.restore();
-    this.drawHorizontalGrid(ctx);
+    this.#drawHorizontalGrid(ctx);
     ctx.restore();
   }
-  drawHorizontalGrid(ctx) {
+  #drawHorizontalGrid(ctx) {
     const labelDistanceSeconds = 10;
     const lightGray = ThemeSupport.ThemeSupport.instance().getComputedValue("--color-background-inverted-opacity-2");
     ctx.font = "10px " + Host.Platform.fontFamily();
-    ctx.fillStyle = ThemeSupport.ThemeSupport.instance().getComputedValue("--color-background-inverted-opacity-50");
+    ctx.fillStyle = ThemeSupport.ThemeSupport.instance().getComputedValue("--sys-color-on-surface-subtle");
     const currentTime = Date.now() / 1e3;
     for (let sec = Math.ceil(currentTime); ; --sec) {
-      const x = this.width - ((currentTime - sec) * 1e3 - this.pollIntervalMs) * this.pixelsPerMs;
+      const x = this.#width - ((currentTime - sec) * 1e3 - this.#pollIntervalMs) * this.#pixelsPerMs;
       if (x < -50) {
         break;
       }
       ctx.beginPath();
       ctx.moveTo(x, 0);
-      ctx.lineTo(x, this.height);
+      ctx.lineTo(x, this.#height);
       if (sec >= 0 && sec % labelDistanceSeconds === 0) {
         ctx.fillText(new Date(sec * 1e3).toLocaleTimeString(), x + 4, 12);
       }
-      ctx.strokeStyle = sec % labelDistanceSeconds ? lightGray : this.gridColor;
+      ctx.strokeStyle = sec % labelDistanceSeconds ? lightGray : this.#gridColor;
       ctx.stroke();
     }
   }
-  drawChart(ctx, chartInfo, height) {
+  #drawChart(ctx, chartInfo, height) {
     ctx.save();
-    ctx.rect(0, 0, this.width, height);
+    ctx.rect(0, 0, this.#width, height);
     ctx.clip();
     const bottomPadding = 8;
     const extraSpace = 1.05;
-    const max = this.calcMax(chartInfo) * extraSpace;
+    const max = this.#calcMax(chartInfo) * extraSpace;
     const stackedChartBaseLandscape = chartInfo.stacked ? /* @__PURE__ */ new Map() : null;
     const paths = [];
     for (let i = chartInfo.metrics.length - 1; i >= 0; --i) {
       const metricInfo = chartInfo.metrics[i];
       paths.push({
-        path: this.buildMetricPath(
+        path: this.#buildMetricPath(
           chartInfo,
           metricInfo,
           height - bottomPadding,
@@ -424,22 +424,22 @@ var PerformanceMonitorImpl = class extends UI.Widget.HBox {
         ctx.restore();
       }
     }
-    ctx.fillStyle = ThemeSupport.ThemeSupport.instance().getComputedValue("--color-background-inverted-opacity-50");
+    ctx.fillStyle = ThemeSupport.ThemeSupport.instance().getComputedValue("--sys-color-on-surface-subtle");
     ctx.font = `10px  ${Host.Platform.fontFamily()}`;
     ctx.fillText(chartInfo.title, 8, 10);
-    this.drawVerticalGrid(ctx, height - bottomPadding, max, chartInfo);
+    this.#drawVerticalGrid(ctx, height - bottomPadding, max, chartInfo);
     ctx.restore();
   }
-  calcMax(chartInfo) {
+  #calcMax(chartInfo) {
     if (chartInfo.max) {
       return chartInfo.max;
     }
-    const width = this.width;
-    const startTime = performance.now() - this.pollIntervalMs - width / this.pixelsPerMs;
+    const width = this.#width;
+    const startTime = performance.now() - this.#pollIntervalMs - width / this.#pixelsPerMs;
     let max = -Infinity;
     for (const metricInfo of chartInfo.metrics) {
-      for (let i = this.metricsBuffer.length - 1; i >= 0; --i) {
-        const metrics = this.metricsBuffer[i];
+      for (let i = this.#metricsBuffer.length - 1; i >= 0; --i) {
+        const metrics = this.#metricsBuffer[i];
         const value = metrics.metrics.get(metricInfo.name);
         if (value !== void 0) {
           max = Math.max(max, value);
@@ -449,7 +449,7 @@ var PerformanceMonitorImpl = class extends UI.Widget.HBox {
         }
       }
     }
-    if (!this.metricsBuffer.length) {
+    if (!this.#metricsBuffer.length) {
       return 10;
     }
     const base10 = Math.pow(10, Math.floor(Math.log10(max)));
@@ -458,7 +458,7 @@ var PerformanceMonitorImpl = class extends UI.Widget.HBox {
     chartInfo.currentMax = max * alpha + (chartInfo.currentMax || max) * (1 - alpha);
     return chartInfo.currentMax;
   }
-  drawVerticalGrid(ctx, height, max, info) {
+  #drawVerticalGrid(ctx, height, max, info) {
     let base = Math.pow(10, Math.floor(Math.log10(max)));
     const firstDigit = Math.floor(max / base);
     if (firstDigit !== 1 && firstDigit % 2 === 1) {
@@ -468,8 +468,8 @@ var PerformanceMonitorImpl = class extends UI.Widget.HBox {
     const span = max;
     const topPadding = 18;
     const visibleHeight = height - topPadding;
-    ctx.fillStyle = ThemeSupport.ThemeSupport.instance().getComputedValue("--color-background-inverted-opacity-50");
-    ctx.strokeStyle = this.gridColor;
+    ctx.fillStyle = ThemeSupport.ThemeSupport.instance().getComputedValue("--sys-color-on-surface-subtle");
+    ctx.strokeStyle = this.#gridColor;
     ctx.beginPath();
     for (let i = 0; i < 2; ++i) {
       const y = calcY(scaleValue);
@@ -477,21 +477,21 @@ var PerformanceMonitorImpl = class extends UI.Widget.HBox {
       ctx.moveTo(0, y);
       ctx.lineTo(4, y);
       ctx.moveTo(ctx.measureText(labelText).width + 12, y);
-      ctx.lineTo(this.width, y);
+      ctx.lineTo(this.#width, y);
       ctx.fillText(labelText, 8, calcY(scaleValue) + 3);
       scaleValue /= 2;
     }
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(0, height + 0.5);
-    ctx.lineTo(this.width, height + 0.5);
+    ctx.lineTo(this.#width, height + 0.5);
     ctx.strokeStyle = ThemeSupport.ThemeSupport.instance().getComputedValue("--color-background-inverted-opacity-2");
     ctx.stroke();
     function calcY(value) {
       return Math.round(height - visibleHeight * value / span) + 0.5;
     }
   }
-  buildMetricPath(chartInfo, metricInfo, height, scaleMax, stackedChartBaseLandscape) {
+  #buildMetricPath(chartInfo, metricInfo, height, scaleMax, stackedChartBaseLandscape) {
     const path = new Path2D();
     const topPadding = 18;
     const visibleHeight = height - topPadding;
@@ -500,24 +500,22 @@ var PerformanceMonitorImpl = class extends UI.Widget.HBox {
     }
     const span = scaleMax;
     const metricName = metricInfo.name;
-    const pixelsPerMs = this.pixelsPerMs;
-    const startTime = performance.now() - this.pollIntervalMs - this.width / pixelsPerMs;
+    const pixelsPerMs = this.#pixelsPerMs;
+    const startTime = performance.now() - this.#pollIntervalMs - this.#width / pixelsPerMs;
     const smooth = chartInfo.smooth;
     let x = 0;
     let lastY = 0;
     let lastX = 0;
-    if (this.metricsBuffer.length) {
-      x = (this.metricsBuffer[0].timestamp - startTime) * pixelsPerMs;
+    if (this.#metricsBuffer.length) {
+      x = (this.#metricsBuffer[0].timestamp - startTime) * pixelsPerMs;
       path.moveTo(x, calcY(0));
-      path.lineTo(this.width + 5, calcY(0));
-      lastY = calcY(
-        this.metricsBuffer[this.metricsBuffer.length - 1].metrics.get(metricName) || 0
-      );
-      lastX = this.width + 5;
+      path.lineTo(this.#width + 5, calcY(0));
+      lastY = calcY(this.#metricsBuffer[this.#metricsBuffer.length - 1].metrics.get(metricName) || 0);
+      lastX = this.#width + 5;
       path.lineTo(lastX, lastY);
     }
-    for (let i = this.metricsBuffer.length - 1; i >= 0; --i) {
-      const metrics = this.metricsBuffer[i];
+    for (let i = this.#metricsBuffer.length - 1; i >= 0; --i) {
+      const metrics = this.#metricsBuffer[i];
       const timestamp = metrics.timestamp;
       let value = metrics.metrics.get(metricName) || 0;
       if (stackedChartBaseLandscape) {
@@ -547,19 +545,19 @@ var PerformanceMonitorImpl = class extends UI.Widget.HBox {
   }
   onResize() {
     super.onResize();
-    this.recalcChartHeight();
+    this.#recalcChartHeight();
   }
-  recalcChartHeight() {
-    let height = this.scaleHeight;
-    for (const chartInfo of this.chartInfos) {
-      if (this.activeCharts.has(chartInfo.metrics[0].name)) {
-        height += this.graphHeight;
+  #recalcChartHeight() {
+    let height = this.#scaleHeight;
+    for (const chartInfo of this.#chartInfos) {
+      if (this.#activeCharts.has(chartInfo.metrics[0].name)) {
+        height += this.#graphHeight;
       }
     }
-    this.height = Math.ceil(height * window.devicePixelRatio);
+    this.#height = Math.ceil(height * window.devicePixelRatio);
     this.requestUpdate();
   }
-  createChartInfos() {
+  #createChartInfos() {
     const themeSupport = ThemeSupport.ThemeSupport.instance();
     const elementForStyles = this.contentElement.firstElementChild;
     const defaults = {};

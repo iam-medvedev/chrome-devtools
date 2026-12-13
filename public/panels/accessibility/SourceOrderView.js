@@ -5,6 +5,7 @@ import '../../ui/legacy/legacy.js';
 import * as i18n from '../../core/i18n/i18n.js';
 import { html, nothing, render } from '../../ui/lit/lit.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
+import accessibilityPropertiesStyles from './accessibilityProperties.css.js';
 import { AccessibilitySubPane } from './AccessibilitySubPane.js';
 const UIStrings = {
     /**
@@ -38,6 +39,7 @@ const DEFAULT_VIEW = (input, _output, target) => {
     }
     // clang-format off
     render(html `
+    <style>${accessibilityPropertiesStyles}</style>
     ${input.showSourceOrder === undefined
         ? html `
         <div class="gray-info-message info-message-overflow">

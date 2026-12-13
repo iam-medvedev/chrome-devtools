@@ -7,7 +7,9 @@ import * as Common from '../../../core/common/common.js';
 import * as Platform from '../../../core/platform/platform.js';
 import * as Workspace from '../../../models/workspace/workspace.js';
 import { dispatchBlurEvent, dispatchFocusEvent, dispatchInputEvent, dispatchKeyDownEvent, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
-import { deinitializeGlobalVars, describeWithEnvironment, initializeGlobalVars, } from '../../../testing/EnvironmentHelpers.js';
+import { deinitializeGlobalVars, initializeGlobalVars } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as TimelineComponents from './components.js';
 describe('Ignore List Setting', () => {
     before(async () => await initializeGlobalVars());
@@ -193,7 +195,9 @@ describe('Ignore List Setting', () => {
         });
     });
 });
-describeWithEnvironment('Pattern validator', () => {
+describe('Pattern validator', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('Can validate the valid pattern', () => {
         const validPattern = '^hello$';
         const result = TimelineComponents.IgnoreListSetting.regexInputIsValid(validPattern);

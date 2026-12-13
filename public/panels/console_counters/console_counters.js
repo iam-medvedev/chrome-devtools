@@ -97,58 +97,58 @@ var DEFAULT_VIEW = (input, _output, target) => {
   );
 };
 var WarningErrorCounterWidget = class _WarningErrorCounterWidget extends UI.Widget.Widget {
+  #throttler;
+  #setVisibility;
+  #view;
+  updatingForTest;
+  #compact;
+  static instanceForTest = null;
   constructor(element, setVisibility, view = DEFAULT_VIEW) {
     super(element);
-    this.setVisibility = setVisibility;
-    this.view = view;
-    this.throttler = new Common.Throttler.Throttler(100);
+    this.#throttler = new Common.Throttler.Throttler(100);
+    this.#setVisibility = setVisibility;
+    this.#view = view;
     SDK.TargetManager.TargetManager.instance().addModelListener(
       SDK.ConsoleModel.ConsoleModel,
       SDK.ConsoleModel.Events.ConsoleCleared,
-      this.update,
+      this.#update,
       this
     );
     SDK.TargetManager.TargetManager.instance().addModelListener(
       SDK.ConsoleModel.ConsoleModel,
       SDK.ConsoleModel.Events.MessageAdded,
-      this.update,
+      this.#update,
       this
     );
     SDK.TargetManager.TargetManager.instance().addModelListener(
       SDK.ConsoleModel.ConsoleModel,
       SDK.ConsoleModel.Events.MessageUpdated,
-      this.update,
+      this.#update,
       this
     );
     const issuesManager = IssuesManager.IssuesManager.IssuesManager.instance();
-    issuesManager.addEventListener(IssuesManager.IssuesManager.Events.ISSUES_COUNT_UPDATED, this.update, this);
-    this.update();
+    issuesManager.addEventListener(IssuesManager.IssuesManager.Events.ISSUES_COUNT_UPDATED, this.#update, this);
+    this.#update();
     _WarningErrorCounterWidget.instanceForTest = this;
   }
-  setVisibility;
-  view;
-  throttler;
-  updatingForTest;
-  compact;
-  static instanceForTest = null;
   onSetCompactLayout(event) {
     this.setCompactLayout(event.data);
   }
   setCompactLayout(enable) {
-    this.compact = enable;
+    this.#compact = enable;
     void this.performUpdate();
   }
   updatedForTest() {
   }
-  update() {
+  #update() {
     this.updatingForTest = true;
-    void this.throttler.schedule(this.performUpdate.bind(this));
+    void this.#throttler.schedule(this.performUpdate.bind(this));
   }
   get titlesForTesting() {
     const button = this.contentElement.querySelector("icon-button")?.shadowRoot?.querySelector("button");
     return button ? button.getAttribute("aria-label") : null;
   }
-  showIssues() {
+  #showIssues() {
     Host.userMetrics.issuesPanelOpenedFrom(Host.UserMetrics.IssueOpener.STATUS_BAR_ISSUES_COUNTER);
     void UI.ViewManager.ViewManager.instance().showView("issues-pane");
   }
@@ -157,12 +157,12 @@ var WarningErrorCounterWidget = class _WarningErrorCounterWidget extends UI.Widg
     const warnings = SDK.ConsoleModel.ConsoleModel.allWarnings(SDK.TargetManager.TargetManager.instance());
     const issuesManager = IssuesManager.IssuesManager.IssuesManager.instance();
     const issues = issuesManager.numberOfIssues();
-    this.view(
-      { compact: this.compact, errors, warnings, issues, showIssuesHandler: this.showIssues.bind(this) },
+    this.#view(
+      { compact: this.#compact, errors, warnings, issues, showIssuesHandler: this.#showIssues.bind(this) },
       void 0,
       this.contentElement
     );
-    this.setVisibility(Boolean(errors || warnings || issues));
+    this.#setVisibility(Boolean(errors || warnings || issues));
     UI.InspectorView.InspectorView.instance().toolbarItemResized();
     this.updatingForTest = false;
     this.updatedForTest();
@@ -171,7 +171,7 @@ var WarningErrorCounterWidget = class _WarningErrorCounterWidget extends UI.Widg
 };
 var warningErrorCounterInstance;
 var WarningErrorCounter = class _WarningErrorCounter {
-  toolbarItem;
+  #toolbarItem;
   constructor() {
     const widgetElement = document.createElement("devtools-widget");
     const toolbarItem = new UI.Toolbar.ToolbarItemWithCompactLayout(widgetElement);
@@ -182,10 +182,10 @@ var WarningErrorCounter = class _WarningErrorCounter {
       widget.onSetCompactLayout,
       widget
     );
-    this.toolbarItem = toolbarItem;
+    this.#toolbarItem = toolbarItem;
   }
   item() {
-    return this.toolbarItem;
+    return this.#toolbarItem;
   }
   static instance(opts = { forceNew: null }) {
     const { forceNew } = opts;

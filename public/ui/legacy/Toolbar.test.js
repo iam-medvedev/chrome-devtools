@@ -6,8 +6,8 @@ import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import { dispatchClickEvent, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as Buttons from '../components/buttons/buttons.js';
 import * as RenderCoordinator from '../components/render_coordinator/render_coordinator.js';
@@ -240,7 +240,8 @@ describe('Toolbar', () => {
             sinon.assert.notCalled(contextHandler);
         });
     });
-    describeWithEnvironment('ToolbarSettingComboBox', () => {
+    describe('ToolbarSettingComboBox', () => {
+        setupGlobalTestUniverseHooks();
         it('updates its title with the currently active setting', async () => {
             const setting = Common.Settings.Settings.instance().createSetting('test-combo-box-setting', 'option-1');
             setting.set('option-1');

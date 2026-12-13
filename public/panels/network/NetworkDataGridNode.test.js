@@ -10,9 +10,10 @@ import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as Bindings from '../../models/bindings/bindings.js';
 import * as Logs from '../../models/logs/logs.js';
-import * as Workspace from '../../models/workspace/workspace.js';
 import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment, registerNoopActions } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { registerNoopActions, setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { dispatchEvent } from '../../testing/MockConnection.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
 import { getMainFrame } from '../../testing/ResourceHelpers.js';
@@ -40,7 +41,9 @@ function renderNodeCell(node, columnId, columnIds = [columnId]) {
     const index = columnIds.indexOf(columnId);
     return tr.cells[index >= 0 ? index : 0];
 }
-describeWithEnvironment('NetworkLogView', () => {
+describe('NetworkLogView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('adds marker to requests with overridden headers', async () => {
         const request = createNetworkRequest({
             url: 'https://www.example.com',
@@ -1274,17 +1277,7 @@ describeWithEnvironment('NetworkLogView', () => {
         assert.strictEqual(contents[1].textContent?.trim(), '||ads.example.com/root.js^');
     });
     it('renders ad provenance tooltip with ad script ancestry and root filter list rule', async () => {
-        const targetManager = SDK.TargetManager.TargetManager.instance();
-        const workspace = Workspace.Workspace.WorkspaceImpl.instance();
-        const resourceMapping = new Bindings.ResourceMapping.ResourceMapping(targetManager, workspace);
-        const ignoreListManager = Workspace.IgnoreListManager.IgnoreListManager.instance({ forceNew: true });
-        Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance({
-            forceNew: true,
-            resourceMapping,
-            targetManager,
-            workspace,
-            ignoreListManager,
-        });
+        Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance();
         const target = createTarget();
         const networkManager = target.model(SDK.NetworkManager.NetworkManager);
         const childScriptId = '1';

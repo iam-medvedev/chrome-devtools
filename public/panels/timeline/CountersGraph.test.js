@@ -8,7 +8,8 @@ import * as Common from '../../core/common/common.js';
 import * as Trace from '../../models/trace/trace.js';
 import * as TraceBounds from '../../services/trace_bounds/trace_bounds.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { microsecondsTraceWindow } from '../../testing/TraceHelpers.js';
 import { TraceLoader } from '../../testing/TraceLoader.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
@@ -54,7 +55,9 @@ async function renderCountersGraphForMainThread(context, size) {
     await countersGraph.updateComplete;
     return { countersGraph, parsedTrace };
 }
-describeWithEnvironment('CountersGraph', () => {
+describe('CountersGraph', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('shows the counters and the ranges in the toolbar', async function () {
         const { countersGraph } = await renderCountersGraphForMainThread(this);
         const checkboxes = countersGraph.element.querySelectorAll('devtools-checkbox');

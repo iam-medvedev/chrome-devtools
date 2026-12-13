@@ -318,7 +318,7 @@ export const DEFAULT_VIEW = (input, _output, target) => {
     // clang-format on
 };
 export class LocationsSettingsTab extends UI.Widget.VBox {
-    customSetting;
+    #customSetting;
     #view;
     #activeDialogState;
     constructor(element, view = DEFAULT_VIEW) {
@@ -326,9 +326,9 @@ export class LocationsSettingsTab extends UI.Widget.VBox {
             useShadowDom: true,
         });
         this.#view = view;
-        this.customSetting =
+        this.#customSetting =
             Common.Settings.Settings.instance().resolve(SettingsUI.EmulationSettings.emulationLocationsSettingDescriptor);
-        const list = this.customSetting.get().map(location => replaceLocationTitles(location, this.customSetting.defaultValue));
+        const list = this.#customSetting.get().map(location => replaceLocationTitles(location, this.#customSetting.defaultValue));
         function replaceLocationTitles(location, defaultValues) {
             // This check is done for locations that might had been cached wrongly due to crbug.com/1171670.
             // Each of the default values would have been stored without a title if the user had added a new location
@@ -348,12 +348,12 @@ export class LocationsSettingsTab extends UI.Widget.VBox {
             }
             return location;
         }
-        this.customSetting.set(list);
-        this.customSetting.addChangeListener(this.locationsUpdated, this);
+        this.#customSetting.set(list);
+        this.#customSetting.addChangeListener(this.#locationsUpdated, this);
     }
     wasShown() {
         super.wasShown();
-        this.locationsUpdated();
+        this.#locationsUpdated();
     }
     performUpdate() {
         let activeDialogInput;
@@ -363,24 +363,24 @@ export class LocationsSettingsTab extends UI.Widget.VBox {
                 location: state.location,
                 isNew: state.isNew,
                 errors: state.errors,
-                onSave: (updatedLocation) => this.saveDialog(updatedLocation),
-                onCancel: () => this.closeDialog(),
-                onValidateErrors: (errors) => this.updateDialogErrors(errors),
+                onSave: (updatedLocation) => this.#saveDialog(updatedLocation),
+                onCancel: () => this.#closeDialog(),
+                onValidateErrors: (errors) => this.#updateDialogErrors(errors),
             };
         }
         const viewInput = {
-            locations: this.customSetting.get(),
-            onAddLocation: () => this.addButtonClicked(),
-            onEditLocation: (index) => this.editLocationClicked(index),
-            onRemoveLocation: (index) => this.removeLocationClicked(index),
+            locations: this.#customSetting.get(),
+            onAddLocation: () => this.#addButtonClicked(),
+            onEditLocation: (index) => this.#editLocationClicked(index),
+            onRemoveLocation: (index) => this.#removeLocationClicked(index),
             activeDialog: activeDialogInput,
         };
         this.#view(viewInput, undefined, this.contentElement);
     }
-    locationsUpdated() {
+    #locationsUpdated() {
         this.requestUpdate();
     }
-    addButtonClicked() {
+    #addButtonClicked() {
         this.#activeDialogState = {
             location: {
                 title: '',
@@ -394,8 +394,8 @@ export class LocationsSettingsTab extends UI.Widget.VBox {
         };
         this.requestUpdate();
     }
-    editLocationClicked(index) {
-        const list = this.customSetting.get();
+    #editLocationClicked(index) {
+        const list = this.#customSetting.get();
         const location = list[index];
         if (!location) {
             return;
@@ -407,16 +407,16 @@ export class LocationsSettingsTab extends UI.Widget.VBox {
         };
         this.requestUpdate();
     }
-    removeLocationClicked(index) {
-        const list = this.customSetting.get();
+    #removeLocationClicked(index) {
+        const list = this.#customSetting.get();
         list.splice(index, 1);
-        this.customSetting.set(list);
+        this.#customSetting.set(list);
     }
-    saveDialog(updatedLocation) {
+    #saveDialog(updatedLocation) {
         if (!this.#activeDialogState) {
             return;
         }
-        const list = this.customSetting.get();
+        const list = this.#customSetting.get();
         if (this.#activeDialogState.isNew) {
             list.push(updatedLocation);
         }
@@ -424,13 +424,13 @@ export class LocationsSettingsTab extends UI.Widget.VBox {
             list[this.#activeDialogState.index] = updatedLocation;
         }
         this.#activeDialogState = undefined;
-        this.customSetting.set(list);
+        this.#customSetting.set(list);
     }
-    closeDialog() {
+    #closeDialog() {
         this.#activeDialogState = undefined;
         this.requestUpdate();
     }
-    updateDialogErrors(errors) {
+    #updateDialogErrors(errors) {
         if (this.#activeDialogState) {
             this.#activeDialogState.errors = errors;
             this.requestUpdate();

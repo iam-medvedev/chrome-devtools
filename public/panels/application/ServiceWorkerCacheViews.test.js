@@ -2,20 +2,25 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { assertScreenshot, doubleRaf, getCleanTextContentFromElements, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
-import { setUpEnvironment } from '../../testing/OverridesHelpers.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Application from './application.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('ServiceWorkerCacheView', function () {
+describe('ServiceWorkerCacheView', function () {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     let target;
     let cacheEntries;
     let cacheStorageModel;
@@ -51,7 +56,6 @@ describeWithEnvironment('ServiceWorkerCacheView', function () {
         });
     }
     beforeEach(() => {
-        setUpEnvironment();
         cacheEntries = [];
         const connection = new MockCDPConnection();
         connection.setSuccessHandler('CacheStorage.requestEntries', params => {

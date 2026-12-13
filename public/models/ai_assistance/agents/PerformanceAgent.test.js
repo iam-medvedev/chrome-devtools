@@ -83,6 +83,7 @@ describe('PerformanceAgent', function () {
         sinon.stub(SDK.TargetManager.TargetManager, 'instance').returns(universe.targetManager);
         sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
             .returns(universe.debuggerWorkspaceBinding);
+        sinon.stub(Logs.NetworkLog.NetworkLog, 'instance').returns(universe.networkLog);
     });
     after(async () => {
         await deinitializeGlobalVars();
@@ -884,8 +885,7 @@ code
                     [{ explanation: 'done' }],
                 ]),
             });
-            // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-            const target = SDK.TargetManager.TargetManager.instance().primaryPageTarget();
+            const target = universe.targetManager.primaryPageTarget();
             assert.exists(target);
             const domModel = target.model(SDK.DOMModel.DOMModel);
             assert.exists(domModel);
@@ -940,8 +940,7 @@ code
                     [{ explanation: 'done' }],
                 ]),
             });
-            // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-            const target = SDK.TargetManager.TargetManager.instance().primaryPageTarget();
+            const target = universe.targetManager.primaryPageTarget();
             assert.exists(target);
             const domModel = target.model(SDK.DOMModel.DOMModel);
             assert.exists(domModel);
@@ -994,8 +993,7 @@ code
                     [{ explanation: 'done' }],
                 ]),
             });
-            // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-            const target = SDK.TargetManager.TargetManager.instance().primaryPageTarget();
+            const target = universe.targetManager.primaryPageTarget();
             assert.exists(target);
             const domModel = target.model(SDK.DOMModel.DOMModel);
             assert.exists(domModel);
@@ -1007,8 +1005,7 @@ code
                 resourceType: Common.ResourceType.resourceTypes.Image,
                 contentData: new TextUtils.ContentData.ContentData('base64', true, 'image/jpeg'),
             });
-            // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-            sinon.stub(Logs.NetworkLog.NetworkLog.instance(), 'requestByManagerAndId').returns(mockRequest);
+            sinon.stub(universe.networkLog, 'requestByManagerAndId').returns(mockRequest);
             const responses = await Array.fromAsync(agent.run('test', { selected: context }));
             const action = responses.find(r => r.type === "action" /* AiAgent.ResponseType.ACTION */);
             assert.exists(action);
@@ -2120,8 +2117,7 @@ code
             debuggerModel2.scripts.returns([]);
             const target2ModelStub = sinon.stub(target2, 'model').callThrough();
             target2ModelStub.withArgs(SDK.DebuggerModel.DebuggerModel).returns(debuggerModel2);
-            // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
-            const primaryPageTargetStub = sinon.stub(SDK.TargetManager.TargetManager.instance(), 'primaryPageTarget');
+            const primaryPageTargetStub = sinon.stub(universe.targetManager, 'primaryPageTarget');
             primaryPageTargetStub.returns(target1);
             const aidaClient = mockAidaClient([
                 [{ explanation: 'answer 1' }],

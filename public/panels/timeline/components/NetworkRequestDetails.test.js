@@ -5,12 +5,15 @@ import { assert } from 'chai';
 import { afterEach, describe, it } from 'mocha';
 import * as Trace from '../../../models/trace/trace.js';
 import { assertScreenshot, cleanTextContent, renderElementIntoDOM, setColorScheme } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { TraceLoader } from '../../../testing/TraceLoader.js';
 import * as Components from '../../../ui/legacy/components/utils/utils.js';
 import * as Timeline from '../timeline.js';
 import * as TimelineComponents from './components.js';
-describeWithEnvironment('NetworkRequestDetails', () => {
+describe('NetworkRequestDetails', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     async function makeDetailsComponent(parsedTrace, request, entityMapper, options) {
         const details = new TimelineComponents.NetworkRequestDetails.NetworkRequestDetails();
         details.parsedTrace = parsedTrace;

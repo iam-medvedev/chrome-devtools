@@ -6,7 +6,8 @@ import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import { getValuesOfAllBodyRows, } from '../../testing/DataGridHelpers.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as Application from './application.js';
 async function renderSubAppsView(subApps, isSiblingSubApps = false) {
     const component = new Application.SubAppsView.SubAppsView();
@@ -26,7 +27,9 @@ function getInternalDataGridShadowRoot(component) {
     assert.isNotNull(dataGrid.shadowRoot);
     return dataGrid.shadowRoot;
 }
-describeWithEnvironment('SubAppsView', () => {
+describe('SubAppsView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders merged column when manifestId matches startUrl for all items', async () => {
         const subApps = [
             {

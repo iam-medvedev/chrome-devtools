@@ -6,7 +6,9 @@ import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../../core/sdk/sdk.js';
 import { dispatchClickEvent, raf, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { getMainFrame, navigate } from '../../../testing/ResourceTreeHelpers.js';
 import { createViewFunctionStub } from '../../../testing/ViewFunctionHelpers.js';
 import * as ApplicationComponents from './components.js';
@@ -17,7 +19,9 @@ async function renderBackForwardCacheView() {
     await component.updateComplete;
     return component;
 }
-describeWithEnvironment('BackForwardCacheView', () => {
+describe('BackForwardCacheView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     let resourceTreeModel;
     beforeEach(async () => {

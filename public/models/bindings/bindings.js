@@ -335,22 +335,22 @@ var CompilerScriptMapping = class {
     this.#eventListeners = [
       this.#sourceMapManager.addEventListener(
         SDK2.SourceMapManager.Events.SourceMapWillAttach,
-        this.sourceMapWillAttach,
+        this.#sourceMapWillAttach,
         this
       ),
       this.#sourceMapManager.addEventListener(
         SDK2.SourceMapManager.Events.SourceMapFailedToAttach,
-        this.sourceMapFailedToAttach,
+        this.#sourceMapFailedToAttach,
         this
       ),
       this.#sourceMapManager.addEventListener(
         SDK2.SourceMapManager.Events.SourceMapAttached,
-        this.sourceMapAttached,
+        this.#sourceMapAttached,
         this
       ),
       this.#sourceMapManager.addEventListener(
         SDK2.SourceMapManager.Events.SourceMapDetached,
-        this.sourceMapDetached,
+        this.#sourceMapDetached,
         this
       )
     ];
@@ -364,7 +364,7 @@ var CompilerScriptMapping = class {
       }
     }
   }
-  addStubUISourceCode(script) {
+  #addStubUISourceCode(script) {
     const stubUISourceCode = this.#stubProject.addContentProvider(
       Common2.ParsedURL.ParsedURL.concatenate(script.sourceURL, ":sourcemap"),
       TextUtils2.StaticContentProvider.StaticContentProvider.fromString(
@@ -376,7 +376,7 @@ var CompilerScriptMapping = class {
     );
     this.#stubUISourceCodes.set(script, stubUISourceCode);
   }
-  removeStubUISourceCode(script) {
+  #removeStubUISourceCode(script) {
     const uiSourceCode = this.#stubUISourceCodes.get(script);
     this.#stubUISourceCodes.delete(script);
     if (uiSourceCode) {
@@ -678,9 +678,9 @@ var CompilerScriptMapping = class {
    *
    * @param event holds the {@link SDK.Script.Script} whose source map is being loaded.
    */
-  sourceMapWillAttach(event) {
+  #sourceMapWillAttach(event) {
     const { client: script } = event.data;
-    this.addStubUISourceCode(script);
+    this.#addStubUISourceCode(script);
     void this.#debuggerWorkspaceBinding.updateLocations(script);
     if (this.#ignoreListManager.isUserIgnoreListedURL(script.sourceURL, { isContentScript: script.isContentScript() })) {
       this.#sourceMapManager.cancelAttachSourceMap(script);
@@ -694,9 +694,9 @@ var CompilerScriptMapping = class {
    *
    * @param event holds the {@link SDK.Script.Script} whose source map failed to load.
    */
-  sourceMapFailedToAttach(event) {
+  #sourceMapFailedToAttach(event) {
     const { client: script } = event.data;
-    this.removeStubUISourceCode(script);
+    this.#removeStubUISourceCode(script);
     void this.#debuggerWorkspaceBinding.updateLocations(script);
   }
   /**
@@ -714,10 +714,10 @@ var CompilerScriptMapping = class {
    *
    * @param event holds the {@link SDK.Script.Script} and its {@link SDK.SourceMap.SourceMap}.
    */
-  sourceMapAttached(event) {
+  #sourceMapAttached(event) {
     const { client: script, sourceMap } = event.data;
     const scripts = /* @__PURE__ */ new Set([script]);
-    this.removeStubUISourceCode(script);
+    this.#removeStubUISourceCode(script);
     const target = script.target();
     const securityOrigin = script.securityOrigin();
     const originPart = securityOrigin.isOpaque() ? "" : `:${securityOrigin.siteId()}`;
@@ -810,7 +810,7 @@ var CompilerScriptMapping = class {
    * @param event holds the {@link SDK.Script.Script} and {@link SDK.SourceMap.SourceMap} that
    *              should be detached.
    */
-  sourceMapDetached(event) {
+  #sourceMapDetached(event) {
     const { client: script, sourceMap } = event.data;
     const project = this.#sourceMapToProject.get(sourceMap);
     if (!project) {
@@ -960,19 +960,19 @@ var SASSSourceMapping = class {
     this.#eventListeners = [
       this.#sourceMapManager.addEventListener(
         SDK3.SourceMapManager.Events.SourceMapAttached,
-        this.sourceMapAttached,
+        this.#sourceMapAttached,
         this
       ),
       this.#sourceMapManager.addEventListener(
         SDK3.SourceMapManager.Events.SourceMapDetached,
-        this.sourceMapDetached,
+        this.#sourceMapDetached,
         this
       )
     ];
   }
   sourceMapAttachedForTest(_sourceMap) {
   }
-  async sourceMapAttached(event) {
+  async #sourceMapAttached(event) {
     const header = event.data.client;
     const sourceMap = event.data.sourceMap;
     const project = this.#project;
@@ -993,7 +993,7 @@ var SASSSourceMapping = class {
     await this.#cssWorkspaceBinding.updateLocations(header);
     this.sourceMapAttachedForTest(sourceMap);
   }
-  async sourceMapDetached(event) {
+  async #sourceMapDetached(event) {
     const header = event.data.client;
     const sourceMap = event.data.sourceMap;
     const bindings = this.#bindings;
@@ -1084,7 +1084,7 @@ var Binding = class {
     this.referringSourceMaps = [];
     this.uiSourceCode = null;
   }
-  recreateUISourceCodeIfNeeded(frameId) {
+  #recreateUISourceCodeIfNeeded(frameId) {
     const sourceMap = this.referringSourceMaps[this.referringSourceMaps.length - 1];
     const contentType = Common3.ResourceType.resourceTypes.SourceMapStyleSheet;
     const embeddedContent = sourceMap.embeddedContentByURL(this.#url);
@@ -1112,7 +1112,7 @@ var Binding = class {
       NetworkProject.addFrameAttribution(this.uiSourceCode, frameId);
     }
     this.referringSourceMaps.push(sourceMap);
-    this.recreateUISourceCodeIfNeeded(frameId);
+    this.#recreateUISourceCodeIfNeeded(frameId);
   }
   removeSourceMap(sourceMap, frameId) {
     const uiSourceCode = this.uiSourceCode;
@@ -1125,7 +1125,7 @@ var Binding = class {
       this.#project.removeUISourceCode(uiSourceCode.url());
       this.uiSourceCode = null;
     } else {
-      this.recreateUISourceCodeIfNeeded(frameId);
+      this.#recreateUISourceCodeIfNeeded(frameId);
     }
   }
   getReferringSourceMaps() {
@@ -1231,9 +1231,9 @@ var StylesSourceMapping = class {
     );
     NetworkProject.setTargetForProject(this.#project, target);
     this.#eventListeners = [
-      this.#cssModel.addEventListener(SDK5.CSSModel.Events.StyleSheetAdded, this.styleSheetAdded, this),
-      this.#cssModel.addEventListener(SDK5.CSSModel.Events.StyleSheetRemoved, this.styleSheetRemoved, this),
-      this.#cssModel.addEventListener(SDK5.CSSModel.Events.StyleSheetChanged, this.styleSheetChanged, this)
+      this.#cssModel.addEventListener(SDK5.CSSModel.Events.StyleSheetAdded, this.#styleSheetAdded, this),
+      this.#cssModel.addEventListener(SDK5.CSSModel.Events.StyleSheetRemoved, this.#styleSheetRemoved, this),
+      this.#cssModel.addEventListener(SDK5.CSSModel.Events.StyleSheetChanged, this.#styleSheetChanged, this)
     ];
   }
   addSourceMap(sourceUrl, sourceMapUrl) {
@@ -1241,7 +1241,7 @@ var StylesSourceMapping = class {
   }
   rawLocationToUILocation(rawLocation) {
     const header = rawLocation.header();
-    if (!header || !this.acceptsHeader(header)) {
+    if (!header || !this.#acceptsHeader(header)) {
       return null;
     }
     const styleFile = this.#styleFiles.get(header.resourceURL());
@@ -1278,7 +1278,7 @@ var StylesSourceMapping = class {
     }
     return rawLocations;
   }
-  acceptsHeader(header) {
+  #acceptsHeader(header) {
     if (header.isConstructedByNew()) {
       return false;
     }
@@ -1291,9 +1291,9 @@ var StylesSourceMapping = class {
     }
     return true;
   }
-  styleSheetAdded(event) {
+  #styleSheetAdded(event) {
     const header = event.data;
-    if (!this.acceptsHeader(header)) {
+    if (!this.#acceptsHeader(header)) {
       return;
     }
     const url = header.resourceURL();
@@ -1305,9 +1305,9 @@ var StylesSourceMapping = class {
       styleFile.addHeader(header);
     }
   }
-  styleSheetRemoved(event) {
+  #styleSheetRemoved(event) {
     const header = event.data;
-    if (!this.acceptsHeader(header)) {
+    if (!this.#acceptsHeader(header)) {
       return;
     }
     const url = header.resourceURL();
@@ -1321,9 +1321,9 @@ var StylesSourceMapping = class {
       }
     }
   }
-  styleSheetChanged(event) {
+  #styleSheetChanged(event) {
     const header = this.#cssModel.styleSheetHeaderForId(event.data.styleSheetId);
-    if (!header || !this.acceptsHeader(header)) {
+    if (!header || !this.#acceptsHeader(header)) {
       return;
     }
     const styleFile = this.#styleFiles.get(header.resourceURL());
@@ -1370,12 +1370,12 @@ var StyleFile = class {
     this.#eventListeners = [
       this.uiSourceCode.addEventListener(
         Workspace9.UISourceCode.Events.WorkingCopyChanged,
-        this.workingCopyChanged,
+        this.#workingCopyChanged,
         this
       ),
       this.uiSourceCode.addEventListener(
         Workspace9.UISourceCode.Events.WorkingCopyCommitted,
-        this.workingCopyCommitted,
+        this.#workingCopyCommitted,
         this
       )
     ];
@@ -1399,7 +1399,7 @@ var StyleFile = class {
     if (!edit) {
       this.#hasPageDrivenChanges = true;
     }
-    const mirrorContentBound = this.mirrorContent.bind(
+    const mirrorContentBound = this.#mirrorContent.bind(
       this,
       header,
       true
@@ -1407,11 +1407,11 @@ var StyleFile = class {
     );
     void this.#throttler.schedule(mirrorContentBound, Common5.Throttler.Scheduling.DEFAULT);
   }
-  workingCopyCommitted() {
+  #workingCopyCommitted() {
     if (this.#isAddingRevision) {
       return;
     }
-    const mirrorContentBound = this.mirrorContent.bind(
+    const mirrorContentBound = this.#mirrorContent.bind(
       this,
       this.uiSourceCode,
       true
@@ -1419,11 +1419,11 @@ var StyleFile = class {
     );
     void this.#throttler.schedule(mirrorContentBound, Common5.Throttler.Scheduling.AS_SOON_AS_POSSIBLE);
   }
-  workingCopyChanged() {
+  #workingCopyChanged() {
     if (this.#isAddingRevision || this.uiSourceCode.workingCopyIsPageDriven()) {
       return;
     }
-    const mirrorContentBound = this.mirrorContent.bind(
+    const mirrorContentBound = this.#mirrorContent.bind(
       this,
       this.uiSourceCode,
       false
@@ -1431,7 +1431,7 @@ var StyleFile = class {
     );
     void this.#throttler.schedule(mirrorContentBound, Common5.Throttler.Scheduling.DEFAULT);
   }
-  async mirrorContent(fromProvider, majorChange) {
+  async #mirrorContent(fromProvider, majorChange) {
     if (this.#terminated) {
       this.styleFileSyncedForTest();
       return;
@@ -2317,7 +2317,19 @@ var Audits;
     WebInstallIssueReason2["ManifestMissingNameOrShortName"] = "ManifestMissingNameOrShortName";
     WebInstallIssueReason2["ManifestMissingId"] = "ManifestMissingId";
     WebInstallIssueReason2["NoManifest"] = "NoManifest";
+    WebInstallIssueReason2["ManifestNetworkError"] = "ManifestNetworkError";
+    WebInstallIssueReason2["ManifestParsingError"] = "ManifestParsingError";
+    WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
+    WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let WebMCPToolRejectionReason;
+  ((WebMCPToolRejectionReason2) => {
+    WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
+    WebMCPToolRejectionReason2["Security"] = "Security";
+    WebMCPToolRejectionReason2["Throttling"] = "Throttling";
+    WebMCPToolRejectionReason2["Quality"] = "Quality";
+    WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
+  })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -2352,6 +2364,7 @@ var Audits;
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
+    InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -2380,38 +2393,6 @@ var BackgroundService;
     ServiceName2["PeriodicBackgroundSync"] = "periodicBackgroundSync";
   })(ServiceName = BackgroundService2.ServiceName || (BackgroundService2.ServiceName = {}));
 })(BackgroundService || (BackgroundService = {}));
-var BluetoothEmulation;
-((BluetoothEmulation2) => {
-  let CentralState;
-  ((CentralState2) => {
-    CentralState2["Absent"] = "absent";
-    CentralState2["PoweredOff"] = "powered-off";
-    CentralState2["PoweredOn"] = "powered-on";
-  })(CentralState = BluetoothEmulation2.CentralState || (BluetoothEmulation2.CentralState = {}));
-  let GATTOperationType;
-  ((GATTOperationType2) => {
-    GATTOperationType2["Connection"] = "connection";
-    GATTOperationType2["Discovery"] = "discovery";
-  })(GATTOperationType = BluetoothEmulation2.GATTOperationType || (BluetoothEmulation2.GATTOperationType = {}));
-  let CharacteristicWriteType;
-  ((CharacteristicWriteType2) => {
-    CharacteristicWriteType2["WriteDefaultDeprecated"] = "write-default-deprecated";
-    CharacteristicWriteType2["WriteWithResponse"] = "write-with-response";
-    CharacteristicWriteType2["WriteWithoutResponse"] = "write-without-response";
-  })(CharacteristicWriteType = BluetoothEmulation2.CharacteristicWriteType || (BluetoothEmulation2.CharacteristicWriteType = {}));
-  let CharacteristicOperationType;
-  ((CharacteristicOperationType2) => {
-    CharacteristicOperationType2["Read"] = "read";
-    CharacteristicOperationType2["Write"] = "write";
-    CharacteristicOperationType2["SubscribeToNotifications"] = "subscribe-to-notifications";
-    CharacteristicOperationType2["UnsubscribeFromNotifications"] = "unsubscribe-from-notifications";
-  })(CharacteristicOperationType = BluetoothEmulation2.CharacteristicOperationType || (BluetoothEmulation2.CharacteristicOperationType = {}));
-  let DescriptorOperationType;
-  ((DescriptorOperationType2) => {
-    DescriptorOperationType2["Read"] = "read";
-    DescriptorOperationType2["Write"] = "write";
-  })(DescriptorOperationType = BluetoothEmulation2.DescriptorOperationType || (BluetoothEmulation2.DescriptorOperationType = {}));
-})(BluetoothEmulation || (BluetoothEmulation = {}));
 var Browser;
 ((Browser2) => {
   let WindowState;
@@ -2652,16 +2633,6 @@ var DOMDebugger;
     CSPViolationType2["TrustedtypePolicyViolation"] = "trustedtype-policy-violation";
   })(CSPViolationType = DOMDebugger2.CSPViolationType || (DOMDebugger2.CSPViolationType = {}));
 })(DOMDebugger || (DOMDebugger = {}));
-var DigitalCredentials;
-((DigitalCredentials2) => {
-  let VirtualWalletAction;
-  ((VirtualWalletAction2) => {
-    VirtualWalletAction2["Respond"] = "respond";
-    VirtualWalletAction2["Decline"] = "decline";
-    VirtualWalletAction2["Wait"] = "wait";
-    VirtualWalletAction2["Clear"] = "clear";
-  })(VirtualWalletAction = DigitalCredentials2.VirtualWalletAction || (DigitalCredentials2.VirtualWalletAction = {}));
-})(DigitalCredentials || (DigitalCredentials = {}));
 var Emulation;
 ((Emulation2) => {
   let ScreenOrientationType;
@@ -2765,32 +2736,6 @@ var Extensions;
     StorageArea2["Managed"] = "managed";
   })(StorageArea = Extensions2.StorageArea || (Extensions2.StorageArea = {}));
 })(Extensions || (Extensions = {}));
-var FedCm;
-((FedCm2) => {
-  let LoginState;
-  ((LoginState2) => {
-    LoginState2["SignIn"] = "SignIn";
-    LoginState2["SignUp"] = "SignUp";
-  })(LoginState = FedCm2.LoginState || (FedCm2.LoginState = {}));
-  let DialogType;
-  ((DialogType2) => {
-    DialogType2["AccountChooser"] = "AccountChooser";
-    DialogType2["AutoReauthn"] = "AutoReauthn";
-    DialogType2["ConfirmIdpLogin"] = "ConfirmIdpLogin";
-    DialogType2["Error"] = "Error";
-  })(DialogType = FedCm2.DialogType || (FedCm2.DialogType = {}));
-  let DialogButton;
-  ((DialogButton2) => {
-    DialogButton2["ConfirmIdpLoginContinue"] = "ConfirmIdpLoginContinue";
-    DialogButton2["ErrorGotIt"] = "ErrorGotIt";
-    DialogButton2["ErrorMoreDetails"] = "ErrorMoreDetails";
-  })(DialogButton = FedCm2.DialogButton || (FedCm2.DialogButton = {}));
-  let AccountUrlType;
-  ((AccountUrlType2) => {
-    AccountUrlType2["TermsOfService"] = "TermsOfService";
-    AccountUrlType2["PrivacyPolicy"] = "PrivacyPolicy";
-  })(AccountUrlType = FedCm2.AccountUrlType || (FedCm2.AccountUrlType = {}));
-})(FedCm || (FedCm = {}));
 var Fetch;
 ((Fetch2) => {
   let RequestStage;
@@ -2810,15 +2755,6 @@ var Fetch;
     AuthChallengeResponseResponse2["ProvideCredentials"] = "ProvideCredentials";
   })(AuthChallengeResponseResponse = Fetch2.AuthChallengeResponseResponse || (Fetch2.AuthChallengeResponseResponse = {}));
 })(Fetch || (Fetch = {}));
-var HeadlessExperimental;
-((HeadlessExperimental2) => {
-  let ScreenshotParamsFormat;
-  ((ScreenshotParamsFormat2) => {
-    ScreenshotParamsFormat2["Jpeg"] = "jpeg";
-    ScreenshotParamsFormat2["Png"] = "png";
-    ScreenshotParamsFormat2["Webp"] = "webp";
-  })(ScreenshotParamsFormat = HeadlessExperimental2.ScreenshotParamsFormat || (HeadlessExperimental2.ScreenshotParamsFormat = {}));
-})(HeadlessExperimental || (HeadlessExperimental = {}));
 var IndexedDB;
 ((IndexedDB2) => {
   let KeyType;
@@ -3462,14 +3398,6 @@ var Overlay;
     InspectMode2["None"] = "none";
   })(InspectMode = Overlay2.InspectMode || (Overlay2.InspectMode = {}));
 })(Overlay || (Overlay = {}));
-var PWA;
-((PWA2) => {
-  let DisplayMode;
-  ((DisplayMode2) => {
-    DisplayMode2["Standalone"] = "standalone";
-    DisplayMode2["Browser"] = "browser";
-  })(DisplayMode = PWA2.DisplayMode || (PWA2.DisplayMode = {}));
-})(PWA || (PWA = {}));
 var Page;
 ((Page2) => {
   let AdFrameType;
@@ -3544,6 +3472,7 @@ var Page;
     PermissionsPolicyFeature2["ComputePressure"] = "compute-pressure";
     PermissionsPolicyFeature2["ControlledFrame"] = "controlled-frame";
     PermissionsPolicyFeature2["CrossOriginIsolated"] = "cross-origin-isolated";
+    PermissionsPolicyFeature2["CrossOriginStorage"] = "cross-origin-storage";
     PermissionsPolicyFeature2["DeferredFetch"] = "deferred-fetch";
     PermissionsPolicyFeature2["DeferredFetchMinimal"] = "deferred-fetch-minimal";
     PermissionsPolicyFeature2["DeviceAttributes"] = "device-attributes";
@@ -3918,11 +3847,27 @@ var Page;
     SetRPHRegistrationModeRequestMode2["AutoAccept"] = "autoAccept";
     SetRPHRegistrationModeRequestMode2["AutoReject"] = "autoReject";
   })(SetRPHRegistrationModeRequestMode = Page2.SetRPHRegistrationModeRequestMode || (Page2.SetRPHRegistrationModeRequestMode = {}));
+  let SetInterceptFileChooserDialogRequestMode;
+  ((SetInterceptFileChooserDialogRequestMode2) => {
+    SetInterceptFileChooserDialogRequestMode2["Handle"] = "handle";
+    SetInterceptFileChooserDialogRequestMode2["Cancel"] = "cancel";
+  })(SetInterceptFileChooserDialogRequestMode = Page2.SetInterceptFileChooserDialogRequestMode || (Page2.SetInterceptFileChooserDialogRequestMode = {}));
+  let HandleFileChooserRequestAction;
+  ((HandleFileChooserRequestAction2) => {
+    HandleFileChooserRequestAction2["Accept"] = "accept";
+    HandleFileChooserRequestAction2["Cancel"] = "cancel";
+  })(HandleFileChooserRequestAction = Page2.HandleFileChooserRequestAction || (Page2.HandleFileChooserRequestAction = {}));
   let FileChooserOpenedEventMode;
   ((FileChooserOpenedEventMode2) => {
     FileChooserOpenedEventMode2["SelectSingle"] = "selectSingle";
     FileChooserOpenedEventMode2["SelectMultiple"] = "selectMultiple";
   })(FileChooserOpenedEventMode = Page2.FileChooserOpenedEventMode || (Page2.FileChooserOpenedEventMode = {}));
+  let FileChooserOpenedEventType;
+  ((FileChooserOpenedEventType2) => {
+    FileChooserOpenedEventType2["OpenFile"] = "openFile";
+    FileChooserOpenedEventType2["SaveFile"] = "saveFile";
+    FileChooserOpenedEventType2["Directory"] = "directory";
+  })(FileChooserOpenedEventType = Page2.FileChooserOpenedEventType || (Page2.FileChooserOpenedEventType = {}));
   let FrameDetachedEventReason;
   ((FrameDetachedEventReason2) => {
     FrameDetachedEventReason2["Remove"] = "remove";
@@ -4172,72 +4117,6 @@ var ServiceWorker;
     ServiceWorkerRouterSourceType2["SourceDict"] = "sourceDict";
   })(ServiceWorkerRouterSourceType = ServiceWorker2.ServiceWorkerRouterSourceType || (ServiceWorker2.ServiceWorkerRouterSourceType = {}));
 })(ServiceWorker || (ServiceWorker = {}));
-var SmartCardEmulation;
-((SmartCardEmulation2) => {
-  let ResultCode;
-  ((ResultCode2) => {
-    ResultCode2["Success"] = "success";
-    ResultCode2["RemovedCard"] = "removed-card";
-    ResultCode2["ResetCard"] = "reset-card";
-    ResultCode2["UnpoweredCard"] = "unpowered-card";
-    ResultCode2["UnresponsiveCard"] = "unresponsive-card";
-    ResultCode2["UnsupportedCard"] = "unsupported-card";
-    ResultCode2["ReaderUnavailable"] = "reader-unavailable";
-    ResultCode2["SharingViolation"] = "sharing-violation";
-    ResultCode2["NotTransacted"] = "not-transacted";
-    ResultCode2["NoSmartcard"] = "no-smartcard";
-    ResultCode2["ProtoMismatch"] = "proto-mismatch";
-    ResultCode2["SystemCancelled"] = "system-cancelled";
-    ResultCode2["NotReady"] = "not-ready";
-    ResultCode2["Cancelled"] = "cancelled";
-    ResultCode2["InsufficientBuffer"] = "insufficient-buffer";
-    ResultCode2["InvalidHandle"] = "invalid-handle";
-    ResultCode2["InvalidParameter"] = "invalid-parameter";
-    ResultCode2["InvalidValue"] = "invalid-value";
-    ResultCode2["NoMemory"] = "no-memory";
-    ResultCode2["Timeout"] = "timeout";
-    ResultCode2["UnknownReader"] = "unknown-reader";
-    ResultCode2["UnsupportedFeature"] = "unsupported-feature";
-    ResultCode2["NoReadersAvailable"] = "no-readers-available";
-    ResultCode2["ServiceStopped"] = "service-stopped";
-    ResultCode2["NoService"] = "no-service";
-    ResultCode2["CommError"] = "comm-error";
-    ResultCode2["InternalError"] = "internal-error";
-    ResultCode2["ServerTooBusy"] = "server-too-busy";
-    ResultCode2["Unexpected"] = "unexpected";
-    ResultCode2["Shutdown"] = "shutdown";
-    ResultCode2["UnknownCard"] = "unknown-card";
-    ResultCode2["Unknown"] = "unknown";
-  })(ResultCode = SmartCardEmulation2.ResultCode || (SmartCardEmulation2.ResultCode = {}));
-  let ShareMode;
-  ((ShareMode2) => {
-    ShareMode2["Shared"] = "shared";
-    ShareMode2["Exclusive"] = "exclusive";
-    ShareMode2["Direct"] = "direct";
-  })(ShareMode = SmartCardEmulation2.ShareMode || (SmartCardEmulation2.ShareMode = {}));
-  let Disposition;
-  ((Disposition2) => {
-    Disposition2["LeaveCard"] = "leave-card";
-    Disposition2["ResetCard"] = "reset-card";
-    Disposition2["UnpowerCard"] = "unpower-card";
-    Disposition2["EjectCard"] = "eject-card";
-  })(Disposition = SmartCardEmulation2.Disposition || (SmartCardEmulation2.Disposition = {}));
-  let ConnectionState;
-  ((ConnectionState2) => {
-    ConnectionState2["Absent"] = "absent";
-    ConnectionState2["Present"] = "present";
-    ConnectionState2["Swallowed"] = "swallowed";
-    ConnectionState2["Powered"] = "powered";
-    ConnectionState2["Negotiable"] = "negotiable";
-    ConnectionState2["Specific"] = "specific";
-  })(ConnectionState = SmartCardEmulation2.ConnectionState || (SmartCardEmulation2.ConnectionState = {}));
-  let Protocol;
-  ((Protocol2) => {
-    Protocol2["T0"] = "t0";
-    Protocol2["T1"] = "t1";
-    Protocol2["Raw"] = "raw";
-  })(Protocol = SmartCardEmulation2.Protocol || (SmartCardEmulation2.Protocol = {}));
-})(SmartCardEmulation || (SmartCardEmulation = {}));
 var Storage;
 ((Storage2) => {
   let StorageType;
@@ -6996,14 +6875,16 @@ var StackTraceTopFrameLocation = class _StackTraceTopFrameLocation extends LiveL
   #updateScheduled;
   #current;
   #locations;
-  constructor(updateDelegate, locationPool) {
+  #ignoreListManager;
+  constructor(updateDelegate, locationPool, ignoreListManager) {
     super(updateDelegate, locationPool);
     this.#updateScheduled = true;
     this.#current = null;
     this.#locations = null;
+    this.#ignoreListManager = ignoreListManager;
   }
   static async createStackTraceTopFrameLocation(rawLocations, binding, updateDelegate, locationPool) {
-    const location = new _StackTraceTopFrameLocation(updateDelegate, locationPool);
+    const location = new _StackTraceTopFrameLocation(updateDelegate, locationPool, binding.ignoreListManager);
     const locationsPromises = rawLocations.map(
       (rawLocation) => binding.createLiveLocation(rawLocation, location.#scheduleUpdate.bind(location), locationPool)
     );
@@ -7041,7 +6922,7 @@ var StackTraceTopFrameLocation = class _StackTraceTopFrameLocation extends LiveL
     this.#current = this.#locations[0];
     for (const location of this.#locations) {
       const uiLocation = await location.uiLocation();
-      if (!uiLocation?.isIgnoreListed()) {
+      if (!uiLocation?.isIgnoreListed(this.#ignoreListManager)) {
         this.#current = location;
         break;
       }
@@ -7590,12 +7471,12 @@ var ResourceMapping = class {
       this.#modelToInfo.delete(resourceTreeModel);
     }
   }
-  infoForTarget(target) {
+  #infoForTarget(target) {
     const resourceTreeModel = target.model(SDK14.ResourceTreeModel.ResourceTreeModel);
     return resourceTreeModel ? this.#modelToInfo.get(resourceTreeModel) || null : null;
   }
   uiSourceCodeForScript(script) {
-    const info = this.infoForTarget(script.debuggerModel.target());
+    const info = this.#infoForTarget(script.debuggerModel.target());
     if (!info) {
       return null;
     }
@@ -7608,7 +7489,7 @@ var ResourceMapping = class {
     if (!header) {
       return null;
     }
-    const info = this.infoForTarget(cssLocation.cssModel().target());
+    const info = this.#infoForTarget(cssLocation.cssModel().target());
     if (!info) {
       return null;
     }
@@ -7629,7 +7510,7 @@ var ResourceMapping = class {
     if (!script) {
       return null;
     }
-    const info = this.infoForTarget(jsLocation.debuggerModel.target());
+    const info = this.#infoForTarget(jsLocation.debuggerModel.target());
     if (!info) {
       return null;
     }
@@ -7774,7 +7655,7 @@ var ResourceMapping = class {
     if (!script) {
       return null;
     }
-    const info = this.infoForTarget(script.debuggerModel.target());
+    const info = this.#infoForTarget(script.debuggerModel.target());
     if (!info) {
       return null;
     }
@@ -7868,17 +7749,17 @@ var ModelInfo2 = class {
     this.#cssModel = cssModel;
     for (const frame of resourceTreeModel.frames()) {
       for (const resource of frame.getResourcesMap().values()) {
-        this.addResource(resource);
+        this.#addResource(resource);
       }
     }
     this.#eventListeners = [
-      resourceTreeModel.addEventListener(SDK14.ResourceTreeModel.Events.ResourceAdded, this.resourceAdded, this),
-      resourceTreeModel.addEventListener(SDK14.ResourceTreeModel.Events.FrameWillNavigate, this.frameWillNavigate, this),
-      resourceTreeModel.addEventListener(SDK14.ResourceTreeModel.Events.FrameDetached, this.frameDetached, this),
+      resourceTreeModel.addEventListener(SDK14.ResourceTreeModel.Events.ResourceAdded, this.#resourceAdded, this),
+      resourceTreeModel.addEventListener(SDK14.ResourceTreeModel.Events.FrameWillNavigate, this.#frameWillNavigate, this),
+      resourceTreeModel.addEventListener(SDK14.ResourceTreeModel.Events.FrameDetached, this.#frameDetached, this),
       this.#cssModel.addEventListener(
         SDK14.CSSModel.Events.StyleSheetChanged,
         (event) => {
-          this.#styleSheetChangedPromise = this.styleSheetChanged(event);
+          this.#styleSheetChangedPromise = this.#styleSheetChanged(event);
         },
         this
       )
@@ -7887,7 +7768,7 @@ var ModelInfo2 = class {
   styleSheetChangedPromiseForTest() {
     return this.#styleSheetChangedPromise;
   }
-  async styleSheetChanged(event) {
+  async #styleSheetChanged(event) {
     const header = this.#cssModel.styleSheetHeaderForId(event.data.styleSheetId);
     if (!header || !header.isInline || header.isInline && header.isMutable) {
       return;
@@ -7898,7 +7779,7 @@ var ModelInfo2 = class {
     }
     await binding.styleSheetChanged(header, event.data.edit || null);
   }
-  acceptsResource(resource) {
+  #acceptsResource(resource) {
     const resourceType = resource.resourceType();
     if (resourceType !== Common13.ResourceType.resourceTypes.Image && resourceType !== Common13.ResourceType.resourceTypes.Font && resourceType !== Common13.ResourceType.resourceTypes.Document && resourceType !== Common13.ResourceType.resourceTypes.Manifest && resourceType !== Common13.ResourceType.resourceTypes.Fetch && resourceType !== Common13.ResourceType.resourceTypes.XHR) {
       return false;
@@ -7914,11 +7795,11 @@ var ModelInfo2 = class {
     }
     return true;
   }
-  resourceAdded(event) {
-    this.addResource(event.data);
+  #resourceAdded(event) {
+    this.#addResource(event.data);
   }
-  addResource(resource) {
-    if (!this.acceptsResource(resource)) {
+  #addResource(resource) {
+    if (!this.#acceptsResource(resource)) {
       return;
     }
     let binding = this.#bindings.get(resource.url);
@@ -7929,9 +7810,9 @@ var ModelInfo2 = class {
       binding.addResource(resource);
     }
   }
-  removeFrameResources(frame) {
+  #removeFrameResources(frame) {
     for (const resource of frame.resources()) {
-      if (!this.acceptsResource(resource)) {
+      if (!this.#acceptsResource(resource)) {
         continue;
       }
       const binding = this.#bindings.get(resource.url);
@@ -7946,11 +7827,11 @@ var ModelInfo2 = class {
       }
     }
   }
-  frameWillNavigate(event) {
-    this.removeFrameResources(event.data);
+  #frameWillNavigate(event) {
+    this.#removeFrameResources(event.data);
   }
-  frameDetached(event) {
-    this.removeFrameResources(event.data.frame);
+  #frameDetached(event) {
+    this.#removeFrameResources(event.data.frame);
   }
   resetForTest() {
     for (const binding of this.#bindings.values()) {
@@ -7989,11 +7870,11 @@ var Binding2 = class {
     }
     this.#project.addUISourceCodeWithProvider(this.#uiSourceCode, this, resourceMetadata(resource), resource.mimeType);
     void Promise.all([
-      ...this.inlineScripts().map((script) => this.#debuggerLocationUpdater?.updateLocations(script)),
-      ...this.inlineStyles().map((style) => this.#cssLocationUpdater?.updateLocations(style))
+      ...this.#inlineScripts().map((script) => this.#debuggerLocationUpdater?.updateLocations(script)),
+      ...this.#inlineStyles().map((style) => this.#cssLocationUpdater?.updateLocations(style))
     ]);
   }
-  inlineStyles() {
+  #inlineStyles() {
     const target = NetworkProject.targetForUISourceCode(this.#uiSourceCode);
     const stylesheets = [];
     if (!target) {
@@ -8010,7 +7891,7 @@ var Binding2 = class {
     }
     return stylesheets;
   }
-  inlineScripts() {
+  #inlineScripts() {
     const target = NetworkProject.targetForUISourceCode(this.#uiSourceCode);
     if (!target) {
       return [];
@@ -8028,13 +7909,13 @@ var Binding2 = class {
     }
     const content = await this.#uiSourceCode.requestContentData();
     if (!TextUtils9.ContentData.ContentData.isError(content)) {
-      await this.innerStyleSheetChanged(content.text);
+      await this.#innerStyleSheetChanged(content.text);
     }
     this.#edits = [];
   }
-  async innerStyleSheetChanged(content) {
-    const scripts = this.inlineScripts();
-    const styles = this.inlineStyles();
+  async #innerStyleSheetChanged(content) {
+    const scripts = this.#inlineScripts();
+    const styles = this.#inlineStyles();
     let text = new TextUtils9.Text.Text(content);
     for (const data of this.#edits) {
       const edit = data.edit;
@@ -8085,25 +7966,25 @@ var Binding2 = class {
   dispose() {
     this.#project.removeUISourceCode(this.#uiSourceCode.url());
     void Promise.all([
-      ...this.inlineScripts().map((script) => this.#debuggerLocationUpdater?.updateLocations(script)),
-      ...this.inlineStyles().map((style) => this.#cssLocationUpdater?.updateLocations(style))
+      ...this.#inlineScripts().map((script) => this.#debuggerLocationUpdater?.updateLocations(script)),
+      ...this.#inlineStyles().map((style) => this.#cssLocationUpdater?.updateLocations(style))
     ]);
   }
-  firstResource() {
+  #firstResource() {
     console.assert(this.resources.size > 0);
     return this.resources.values().next().value;
   }
   contentURL() {
-    return this.firstResource().contentURL();
+    return this.#firstResource().contentURL();
   }
   contentType() {
-    return this.firstResource().contentType();
+    return this.#firstResource().contentType();
   }
   requestContentData() {
-    return this.firstResource().requestContentData();
+    return this.#firstResource().requestContentData();
   }
   searchInContent(query, caseSensitive, isRegex) {
-    return this.firstResource().searchInContent(query, caseSensitive, isRegex);
+    return this.#firstResource().searchInContent(query, caseSensitive, isRegex);
   }
 };
 

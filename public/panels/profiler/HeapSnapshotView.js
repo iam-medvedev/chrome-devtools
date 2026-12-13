@@ -443,10 +443,12 @@ export const DEFAULT_VIEW = (input, output, target) => {
     output.disposeGrids = () => {
         currentState.allocationDataGrid?.dispose();
     };
-    const mainWidget = input.perspectiveType === "Comparison" /* PerspectiveType.COMPARISON */ ?
-        currentState.diffWidget :
-        (input.perspectiveType === "Containment" /* PerspectiveType.CONTAINMENT */ ? currentState.containmentWidget :
-            currentState.constructorsWidget);
+    const mainWidget = input.perspectiveType === "Statistics" /* PerspectiveType.STATISTICS */ ?
+        null :
+        (input.perspectiveType === "Comparison" /* PerspectiveType.COMPARISON */ ?
+            currentState.diffWidget :
+            (input.perspectiveType === "Containment" /* PerspectiveType.CONTAINMENT */ ? currentState.containmentWidget :
+                currentState.constructorsWidget));
     // clang-format off
     const constructorsLog = mainWidget === currentState.constructorsWidget ?
         VisualLogging.pane('heap-snapshot.constructors-view').track({ resize: true }) : nothing;

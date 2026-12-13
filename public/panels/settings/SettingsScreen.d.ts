@@ -19,8 +19,6 @@ export type SettingsScreenView = (input: SettingsScreenViewInput, output: undefi
 export declare const SETTINGS_SCREEN_DEFAULT_VIEW: SettingsScreenView;
 export declare class SettingsScreen extends UI.Widget.VBox implements UI.View.ViewLocationResolver, UI.View.ViewLocation {
     #private;
-    private keybindsTab?;
-    private reportTabOnReveal;
     constructor(view?: SettingsScreenView);
     wasShown(): void;
     performUpdate(): void;
@@ -28,7 +26,6 @@ export declare class SettingsScreen extends UI.Widget.VBox implements UI.View.Vi
         forceNew: boolean | null;
     }): SettingsScreen;
     static removeInstanceForTesting(): void;
-    private static revealSettingsScreen;
     static showSettingsScreen(options?: ShowSettingsScreenOptions): Promise<void>;
     resolveLocation(_locationName: string): UI.View.ViewLocation | null;
     appendApplicableItems(locationName: string): void;
@@ -38,10 +35,6 @@ export declare class SettingsScreen extends UI.Widget.VBox implements UI.View.Vi
     isViewVisible(view: UI.View.View): boolean;
     widget(): UI.Widget.AnyWidget;
     reveal(): void;
-    private selectTab;
-    private tabInvoked;
-    private reportSettingsPanelShown;
-    private onEscapeKeyPressed;
 }
 interface SettingsTab {
     highlightObject(object: Object): void;
@@ -68,8 +61,6 @@ export declare class GenericSettingsTab extends UI.Widget.VBox implements Settin
     static isSettingVisible(setting: SettingUIRegistration.SettingUIRegistration.RegisteredSettingUI): boolean;
     wasShown(): void;
     willHide(): void;
-    private updateSyncSection;
-    private createSectionElement;
     highlightObject(setting: Object): void;
 }
 export interface ExperimentsSettingsTabViewInput {

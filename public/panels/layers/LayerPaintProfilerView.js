@@ -52,7 +52,7 @@ export class LayerPaintProfilerView extends UI.Widget.VBox {
             log: this.#log,
             scale: this.#scale,
             selectionWindow: this.#selectionWindow,
-            onWindowChanged: this.onWindowChanged,
+            onWindowChanged: this.#onWindowChanged,
         };
         this.#view(input, undefined, this.contentElement);
     }
@@ -79,7 +79,7 @@ export class LayerPaintProfilerView extends UI.Widget.VBox {
         this.#scale = scale;
         this.requestUpdate();
     }
-    onWindowChanged = (window) => {
+    #onWindowChanged = (window) => {
         this.#selectionWindow = window;
         this.requestUpdate();
     };

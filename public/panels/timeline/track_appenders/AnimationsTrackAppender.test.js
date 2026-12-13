@@ -4,7 +4,8 @@
 import { assert } from 'chai';
 import { after, afterEach, before, beforeEach, describe, it } from 'mocha';
 import * as Trace from '../../../models/trace/trace.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { TraceLoader } from '../../../testing/TraceLoader.js';
 import * as PerfUI from '../../../ui/legacy/components/perf_ui/perf_ui.js';
 import * as ThemeSupport from '../../../ui/legacy/theme_support/theme_support.js';
@@ -14,7 +15,9 @@ function initTrackAppender(flameChartData, parsedTrace, entryData, entryTypeByLe
     const compatibilityTracksAppender = new Timeline.CompatibilityTracksAppender.CompatibilityTracksAppender(flameChartData, parsedTrace, entryData, entryTypeByLevel, entityMapper);
     return compatibilityTracksAppender.animationsTrackAppender();
 }
-describeWithEnvironment('AnimationsTrackAppender', function () {
+describe('AnimationsTrackAppender', function () {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let parsedTrace;
     let animationsTrackAppender;
     let entryData = [];

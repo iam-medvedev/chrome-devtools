@@ -5,11 +5,14 @@ import { assert } from 'chai';
 import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import { assertScreenshot, querySelectorErrorOnMissing, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { makeFakeParsedTrace } from '../../../testing/TraceHelpers.js';
 import * as Lit from '../../../ui/lit/lit.js';
 import * as AiAssistance from '../ai_assistance.js';
-describeWithEnvironment('WalkthroughView', () => {
+describe('WalkthroughView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     const { WalkthroughView } = AiAssistance.WalkthroughView;
     async function makeWalkthrough(state) {
         const view = new WalkthroughView(state.element);

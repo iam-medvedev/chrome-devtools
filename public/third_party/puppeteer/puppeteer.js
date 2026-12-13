@@ -3454,7 +3454,7 @@ function mergeUint8Arrays(items) {
 }
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/util/version.js
-var packageVersion = "26.0.0";
+var packageVersion = "26.1.0";
 
 // ../../front_end/third_party/puppeteer/package/lib/puppeteer/common/PDFOptions.js
 var paperFormats = {
@@ -4011,6 +4011,43 @@ var Browser = class extends EventEmitter {
    */
   restrictNetwork(conditions) {
     void conditions;
+    throw new UnsupportedOperation();
+  }
+  /**
+   * Configures input visualization for all pages and frames of the browser,
+   * including the pages and frames that open after this call. When click
+   * visualization is enabled, the browser draws a marker at the position of
+   * each click. The marker does not change the DOM, and it shows in
+   * screenshots and screencasts.
+   *
+   * Each call replaces the previous configuration. To disable input
+   * visualization, pass `null`. Disconnecting from the browser also disables
+   * the visualization.
+   *
+   * @example
+   *
+   * ```ts
+   * // Enable click visualization.
+   * await browser.visualizeInput({clicks: true});
+   * // Disable input visualization.
+   * await browser.visualizeInput(null);
+   * ```
+   *
+   * @param options - The input visualization options to apply, or `null` to
+   * disable input visualization.
+   *
+   * @remarks
+   * Only supported in Chrome with the CDP protocol. Requires a Chrome version
+   * that supports `Page.setInputVisualization`.
+   *
+   * Pages that open after this call only apply the configuration once Puppeteer
+   * creates their {@link Page} object (for example with {@link Browser.newPage},
+   * {@link Browser.pages} or {@link Target.page}).
+   *
+   * @experimental
+   */
+  visualizeInput(options) {
+    void options;
     throw new UnsupportedOperation();
   }
   /**
@@ -6138,6 +6175,9 @@ var Page = class extends EventEmitter {
    *
    * Outputs mp4 video stream.
    *
+   * To record the entire browser window instead of only the page, set
+   * {@link RecordOptions.browserWindow} to `true` (Chrome 159+).
+   *
    * @example
    * Recording a {@link Page | page}:
    *
@@ -6705,6 +6745,38 @@ var Page = class extends EventEmitter {
    */
   waitForFunction(pageFunction, options, ...args) {
     return this.mainFrame().waitForFunction(pageFunction, options, ...args);
+  }
+  /**
+   * Configures input visualization for all frames of this page, including
+   * frames that attach after this call. When click visualization is enabled,
+   * the browser draws a marker at the position of each click. The marker does
+   * not change the DOM, and it shows in screenshots and screencasts.
+   *
+   * Each call replaces the previous configuration for this page. To disable
+   * input visualization, pass `null`. Disconnecting from the browser also
+   * disables the visualization.
+   *
+   * @example
+   *
+   * ```ts
+   * // Enable click visualization on this page.
+   * await page.visualizeInput({clicks: true});
+   * // Disable input visualization on this page.
+   * await page.visualizeInput(null);
+   * ```
+   *
+   * @param options - The input visualization options to apply, or `null` to
+   * disable input visualization.
+   *
+   * @remarks
+   * Only supported in Chrome with the CDP protocol. Requires a Chrome version
+   * that supports `Page.setInputVisualization`.
+   *
+   * @experimental
+   */
+  visualizeInput(options) {
+    void options;
+    throw new UnsupportedOperation();
   }
   [disposeSymbol]() {
     return void this[asyncDisposeSymbol]().catch((error) => {
@@ -17209,6 +17281,7 @@ var FrameManager = class extends EventEmitter {
   #client;
   #scriptsToEvaluateOnNewDocument = /* @__PURE__ */ new Map();
   #bindings = /* @__PURE__ */ new Set();
+  #inputVisualization;
   _frameTree = new FrameTree();
   /**
    * For each session, the IDs of the frames that have received a
@@ -17233,6 +17306,7 @@ var FrameManager = class extends EventEmitter {
     super(void 0, logger);
     this.#client = client;
     this.#page = page;
+    this.#inputVisualization = { ...page._inputVisualization() };
     this.#networkManager = new NetworkManager(this, page.browser().isNetworkEnabled(), logger);
     this.#timeoutSettings = timeoutSettings;
     this.#logger = logger;
@@ -17436,7 +17510,8 @@ var FrameManager = class extends EventEmitter {
         ...(frame ? Array.from(this.#bindings.values()) : []).map((binding) => {
           return frame?.addExposedFunctionBinding(binding);
         }),
-        this.#page.browser().isIssuesEnabled() && client.send("Audits.enable")
+        this.#page.browser().isIssuesEnabled() && client.send("Audits.enable"),
+        this.#inputVisualization.clicks && client.send("Page.setInputVisualization", this.#inputVisualization)
       ]);
     } catch (error) {
       this.#frameTreeHandled?.resolve();
@@ -17471,6 +17546,26 @@ var FrameManager = class extends EventEmitter {
       const client = frame._client();
       try {
         await action(frame);
+      } catch (error) {
+        if (client === this.#client || !isErrorLike(error) || !isTargetClosedError(error)) {
+          throw error;
+        }
+      }
+    }));
+  }
+  /**
+   * Sends the input visualization configuration to the session of the main
+   * frame and to the session of each out-of-process frame, and stores it for
+   * frames of this page that attach later.
+   */
+  async setInputVisualization(options) {
+    this.#inputVisualization = { clicks: options?.clicks ?? false };
+    const clients = new Set(this.frames().map((frame) => {
+      return frame._client();
+    }));
+    await Promise.all(Array.from(clients).map(async (client) => {
+      try {
+        await client.send("Page.setInputVisualization", this.#inputVisualization);
       } catch (error) {
         if (client === this.#client || !isErrorLike(error) || !isTargetClosedError(error)) {
           throw error;
@@ -18886,7 +18981,10 @@ var CdpScreenRecording = (() => {
         audio: this.options.audio,
         maxWidth: this.options.maxWidth,
         maxHeight: this.options.maxHeight,
-        frameRate
+        frameRate,
+        // Only send `captureArea` when it is necessary, so that the request
+        // does not change for Chrome versions before 159.
+        ...this.options.browserWindow ? { captureArea: "browserWindow" } : {}
       });
       this.#streamHandle = result.stream;
     }
@@ -19117,6 +19215,10 @@ var WebMCPTool = class extends EventEmitter {
    */
   inputSchema;
   /**
+   * Schema for the tool's output.
+   */
+  outputSchema;
+  /**
    * Optional annotations for the tool.
    */
   annotations;
@@ -19141,6 +19243,7 @@ var WebMCPTool = class extends EventEmitter {
     this.name = tool.name;
     this.description = tool.description;
     this.inputSchema = tool.inputSchema;
+    this.outputSchema = tool.outputSchema;
     this.annotations = tool.annotations;
     this.frame = frame;
     this.#backendNodeId = tool.backendNodeId;
@@ -19259,6 +19362,9 @@ var WebMCP = class extends EventEmitter {
     this.emit("toolsremoved", { tools });
   };
   #onToolInvoked = (event) => {
+    if (event.toolName === void 0) {
+      return;
+    }
     const tool = this.#tools.get(event.frameId)?.get(event.toolName);
     if (!tool) {
       return;
@@ -19775,6 +19881,16 @@ var CdpPage = class _CdpPage extends Page {
   }
   _isUrlAllowed(url) {
     return this.#targetManager.isUrlAllowed(url);
+  }
+  /**
+   * The initial input visualization configuration inherited from the browser.
+   * See {@link Browser.visualizeInput}.
+   */
+  _inputVisualization() {
+    return this.browser()._inputVisualization();
+  }
+  async visualizeInput(options) {
+    await this.#frameManager.setInputVisualization(options);
   }
   isServiceWorkerBypassed() {
     return this.#serviceWorkerBypassed;
@@ -21790,6 +21906,9 @@ var CdpBrowser = class _CdpBrowser extends Browser {
   #prefetchedExtensionIds = /* @__PURE__ */ new Set();
   #version;
   #hasNetworkRestrictions = false;
+  #inputVisualization = {
+    clicks: false
+  };
   #subscriptions = new DisposableStack();
   constructor(connection, contextIds, defaultViewport = void 0, process3 = void 0, closeCallback = void 0, targetFilterCallback = void 0, isPageTargetCallback = void 0, waitForInitiallyDiscoveredTargets = true, networkEnabled = true, issuesEnabled = true, handleDevToolsAsPage = false, blocklist = void 0, allowlist = void 0, logger) {
     super(logger);
@@ -21842,6 +21961,22 @@ var CdpBrowser = class _CdpBrowser extends Browser {
     await this.#targetManager.setNetworkConditions(conditions);
     this.#hasNetworkRestrictions = Boolean(conditions?.blocklist && conditions.blocklist.length > 0 || conditions?.allowlist && conditions.allowlist.length > 0);
     this.#connection.rejectEmulateNetworkConditionsCalls = this.#hasNetworkRestrictions;
+  }
+  async visualizeInput(options) {
+    this.#inputVisualization = { clicks: options?.clicks ?? false };
+    const pages = await this.pages();
+    await Promise.all(pages.map((page) => {
+      return page.visualizeInput(options);
+    }));
+  }
+  /**
+   * The input visualization configuration for all pages of the browser. See
+   * {@link CdpBrowser.visualizeInput}.
+   *
+   * @internal
+   */
+  _inputVisualization() {
+    return this.#inputVisualization;
   }
   #setIsPageTargetCallback(isPageTargetCallback) {
     this.#isPageTargetCallback = isPageTargetCallback || ((target) => {

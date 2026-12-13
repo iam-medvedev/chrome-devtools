@@ -294,6 +294,7 @@ __export(CombinedDiffView_exports, {
   CombinedDiffView: () => CombinedDiffView,
   DEFAULT_VIEW: () => DEFAULT_VIEW2
 });
+import "../../ui/components/diff_view/diff_view.js";
 import "../../ui/kit/kit.js";
 import * as Common2 from "../../core/common/common.js";
 import * as i18n3 from "../../core/i18n/i18n.js";

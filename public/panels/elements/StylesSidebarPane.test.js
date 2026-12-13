@@ -10,12 +10,13 @@ import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
 import * as Bindings from '../../models/bindings/bindings.js';
 import * as ComputedStyle from '../../models/computed_style/computed_style.js';
-import * as Workspace from '../../models/workspace/workspace.js';
 import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment, updateHostConfig, } from '../../testing/EnvironmentHelpers.js';
+import { createTarget, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
 import { expectCall, spyCall } from '../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { createStubbedDomNodeWithModels, getMatchedStyles, ruleMatch } from '../../testing/StyleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as TextEditor from '../../ui/components/text_editor/text_editor.js';
@@ -38,7 +39,10 @@ describe('StylesSidebarPane', () => {
         ({ node } = createStubbedDomNodeWithModels({ nodeId: 1 }));
         UI.Context.Context.instance().setFlavor(SDK.DOMModel.DOMNode, node);
     });
-    describeWithEnvironment('StylesSidebarPane', () => {
+    describe('StylesSidebarPane', () => {
+        setupLocaleHooks();
+        setupGlobalTestUniverseHooks();
+        setupRuntimeHooks();
         let connection;
         beforeEach(() => {
             connection = new MockCDPConnection();
@@ -594,6 +598,60 @@ describe('StylesSidebarPane', () => {
                 assert.strictEqual(blankSection.element.querySelector('.selector')?.textContent, '.a.b');
                 stylesSidebarPane.detach();
             });
+            it('selects and scrolls the default selector into view when creating a new rule', async () => {
+                node.frameId.returns('frame-id');
+                node.nodeType.returns(Node.ELEMENT_NODE);
+                node.nodeName.returns('DIV');
+                node.localName.returns('div');
+                node.getAttribute.callsFake(name => name === 'class' ? ' a  b ' : undefined);
+                node.simpleSelector.callsFake(SDK.DOMModel.DOMNode.prototype.simpleSelector);
+                sinon.stub(Components.Linkifier.Linkifier.prototype, 'linkifyCSSLocation')
+                    .returns(document.createElement('div'));
+                const computedStyleModel = new ComputedStyle.ComputedStyleModel.ComputedStyleModel();
+                computedStyleModel.node = node;
+                const cssModel = computedStyleModel.cssModel();
+                const matchedStyles = await getMatchedStyles({
+                    connection,
+                    cssModel,
+                    node,
+                    inlinePayload: {
+                        styleSheetId: '0',
+                        cssProperties: [{ name: 'color', value: 'blue' }],
+                        shorthandEntries: [],
+                    },
+                });
+                sinon.stub(cssModel, 'getMatchedStyles').resolves(matchedStyles);
+                const styleSheetHeader = sinon.createStubInstance(SDK.CSSStyleSheetHeader.CSSStyleSheetHeader);
+                styleSheetHeader.cssModel.returns(cssModel);
+                styleSheetHeader.lineNumberInSource.callsFake(line => line);
+                styleSheetHeader.columnNumberInSource.callsFake((_line, column) => column);
+                styleSheetHeader.id = '0';
+                sinon.stub(cssModel, 'requestViaInspectorStylesheet').resolves(styleSheetHeader);
+                styleSheetHeader.requestContentData.resolves(new TextUtils.ContentData.ContentData('', false, 'text/css'));
+                const stylesSidebarPane = new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel);
+                renderElementIntoDOM(stylesSidebarPane);
+                stylesSidebarPane.forceUpdate();
+                await new Promise(resolve => {
+                    stylesSidebarPane.addEventListener("InitialUpdateCompleted" /* Elements.StylesSidebarPane.Events.INITIAL_UPDATE_COMPLETED */, () => resolve(), { once: true });
+                });
+                let scrolledIntoViewWhileConnected = false;
+                const originalScrollIntoViewIfNeeded = Element.prototype.scrollIntoViewIfNeeded;
+                sinon.stub(Element.prototype, 'scrollIntoViewIfNeeded').callsFake(function (center) {
+                    if (this.isConnected && this.classList.contains('selector')) {
+                        scrolledIntoViewWhileConnected = true;
+                    }
+                    originalScrollIntoViewIfNeeded.call(this, center);
+                });
+                await stylesSidebarPane.createNewRuleInViaInspectorStyleSheet();
+                await stylesSidebarPane.updateComplete;
+                const blankSection = stylesSidebarPane.allSections()[1];
+                assert.instanceOf(blankSection, Elements.StylePropertiesSection.BlankStylePropertiesSection);
+                const selectorElement = blankSection.element.querySelector('.selector');
+                assert.exists(selectorElement);
+                assert.strictEqual(selectorElement.getComponentSelection()?.toString(), '.a.b');
+                assert.isTrue(scrolledIntoViewWhileConnected, 'expected selectorElement.scrollIntoViewIfNeeded to be called while connected');
+                stylesSidebarPane.detach();
+            });
         });
         describe('rebuildSectionsForMatchedStyleRulesForTest', () => {
             it('should add @position-try section', async () => {
@@ -668,22 +726,22 @@ describe('StylesSidebarPane', () => {
                 // Filter to something that only matches the inherited style.
                 stylesSidebarPane.setFilter(/color/i);
                 sectionBlocks.forEach(block => block.updateFilter());
-                assert.isTrue(elementStyleSections[0].element.classList.contains('hidden'));
-                assert.isFalse(inheritedStyleSections[0].element.classList.contains('hidden'));
+                assert.isTrue(elementStyleSections[0].element.hidden);
+                assert.isFalse(inheritedStyleSections[0].element.hidden);
                 assert.isFalse(inheritedBlock.isHidden());
                 assert.isFalse(layerBlock.isHidden());
                 // Filter to something that matches nothing.
                 stylesSidebarPane.setFilter(/display/i);
                 sectionBlocks.forEach(block => block.updateFilter());
-                assert.isTrue(elementStyleSections[0].element.classList.contains('hidden'));
-                assert.isTrue(inheritedStyleSections[0].element.classList.contains('hidden'));
+                assert.isTrue(elementStyleSections[0].element.hidden);
+                assert.isTrue(inheritedStyleSections[0].element.hidden);
                 assert.isTrue(inheritedBlock.isHidden());
                 assert.isTrue(layerBlock.isHidden());
                 // Clear filter.
                 stylesSidebarPane.setFilter(null);
                 sectionBlocks.forEach(block => block.updateFilter());
-                assert.isFalse(elementStyleSections[0].element.classList.contains('hidden'));
-                assert.isFalse(inheritedStyleSections[0].element.classList.contains('hidden'));
+                assert.isFalse(elementStyleSections[0].element.hidden);
+                assert.isFalse(inheritedStyleSections[0].element.hidden);
                 assert.isFalse(inheritedBlock.isHidden());
                 assert.isFalse(layerBlock.isHidden());
             });
@@ -1015,10 +1073,7 @@ describe('StylesSidebarPane', () => {
                     node,
                     matchedPayload,
                 });
-                const workspace = Workspace.Workspace.WorkspaceImpl.instance();
-                const targetManager = SDK.TargetManager.TargetManager.instance();
-                const resourceMapping = new Bindings.ResourceMapping.ResourceMapping(targetManager, workspace);
-                Bindings.CSSWorkspaceBinding.CSSWorkspaceBinding.instance({ forceNew: true, resourceMapping, targetManager });
+                Bindings.CSSWorkspaceBinding.CSSWorkspaceBinding.instance();
                 // Initialize the LiveLocation objects for the test.
                 await stylesSidebarPane.rebuildSectionsForMatchedStyleRulesForTest(matchedStyles, new Map(), new Map(), null);
                 function countLiveLocations() {
@@ -2406,31 +2461,6 @@ describe('StylesSidebarPane', () => {
             });
         });
     });
-    describe('IdleCallbackManager', () => {
-        // IdleCallbackManager delegates work using requestIdleCallback, which does not generally execute requested callbacks
-        // in order. This test verifies that callbacks do happen in order even if timeouts are run out.
-        it('schedules callbacks in order', async () => {
-            /** Override the default timeout with a very short one **/
-            class QuickIdleCallbackManager extends Elements.StylesSidebarPane.IdleCallbackManager {
-                scheduleIdleCallback(_) {
-                    super.scheduleIdleCallback(1);
-                }
-            }
-            const elements = [];
-            const callbacks = new QuickIdleCallbackManager();
-            callbacks.schedule(() => elements.push(0));
-            callbacks.schedule(() => elements.push(1));
-            callbacks.schedule(() => elements.push(2));
-            callbacks.schedule(() => elements.push(3));
-            await callbacks.awaitDone();
-            callbacks.schedule(() => elements.push(4));
-            callbacks.schedule(() => elements.push(5));
-            callbacks.schedule(() => elements.push(6));
-            callbacks.schedule(() => elements.push(7));
-            await callbacks.awaitDone();
-            assert.deepEqual(elements, [0, 1, 2, 3, 4, 5, 6, 7]);
-        });
-    });
     describe('CSSPropertyPrompt', () => {
         setupLocaleHooks();
         const CSSPropertyPrompt = Elements.StylesSidebarPane.CSSPropertyPrompt;
@@ -2501,7 +2531,10 @@ describe('StylesSidebarPane', () => {
                 },
             };
         });
-        describeWithEnvironment('value autocompletion', () => {
+        describe('value autocompletion', () => {
+            setupLocaleHooks();
+            setupGlobalTestUniverseHooks();
+            setupRuntimeHooks();
             it('shows autocomplete item with color swatch for CSS variables with RGB color', async () => {
                 const attachedElement = document.createElement('div');
                 renderElementIntoDOM(attachedElement);
@@ -2869,7 +2902,10 @@ color: pink !important;`;
             });
         });
     });
-    describeWithEnvironment('UpdatesFromJS', () => {
+    describe('UpdatesFromJS', () => {
+        setupLocaleHooks();
+        setupGlobalTestUniverseHooks();
+        setupRuntimeHooks();
         let connection;
         let domModel;
         let cssModel;
@@ -3524,7 +3560,10 @@ color: pink !important;`;
         });
     });
 });
-describeWithEnvironment('StylesSidebarPane Inactive Styles', () => {
+describe('StylesSidebarPane Inactive Styles', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     let connection;
     let computedStyleModel;
     let stylesSidebarPane;
@@ -3669,10 +3708,10 @@ describeWithEnvironment('StylesSidebarPane Inactive Styles', () => {
         const statusIconB = blocks2[0].sections[0].element.querySelector('devtools-icon.styles-section-status');
         const statusIconA = blocks2[0].sections[1].element.querySelector('devtools-icon.styles-section-status');
         assert.isNotNull(statusIconB);
-        assert.isFalse(statusIconB.classList.contains('hidden'));
+        assert.isFalse(statusIconB.hidden);
         assert.strictEqual(statusIconB.name, 'warning');
         assert.strictEqual(statusIconB.title, 'This rule doesn’t currently match the selected element');
-        assert.isTrue(statusIconA.classList.contains('hidden'));
+        assert.isTrue(statusIconA.hidden);
     });
     it('restores inactive sections to active when they match again', async () => {
         const styleSheetId = '0';
@@ -4068,7 +4107,10 @@ describeWithEnvironment('StylesSidebarPane Inactive Styles', () => {
         assert.isFalse(inheritedBlock2.isHidden(), 'Parent block title should remain visible when child block has a matching section');
     });
 });
-describeWithEnvironment('StylesSidebarPane updates, completions, and media/keyframes rules', () => {
+describe('StylesSidebarPane updates, completions, and media/keyframes rules', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     let connection;
     let computedStyleModel;
     let stylesSidebarPane;
@@ -4525,6 +4567,65 @@ describeWithEnvironment('StylesSidebarPane updates, completions, and media/keyfr
         stylesSidebarPane.linkifier.dispatchEventToListeners("liveLocationUpdated" /* Components.Linkifier.Events.LIVE_LOCATION_UPDATED */, {});
         await new Promise(resolve => queueMicrotask(resolve));
         sinon.assert.calledOnce(updateFilterSpy);
+    });
+    it('rebuilds pending cascade after editing finishes when a scheduled update was skipped while editing', async () => {
+        computedStyleModel.node = node;
+        const matchedStyles = await getMatchedStyles({
+            connection,
+            cssModel,
+            node,
+            matchedPayload: [ruleMatch('div', { color: 'red' })],
+        });
+        sinon.stub(cssModel, 'cachedMatchedCascadeForNode').resolves(matchedStyles);
+        sinon.stub(cssModel, 'getComputedStyle').resolves(new Map());
+        sinon.stub(cssModel, 'getComputedStyleExtraFields').resolves({ isAppearanceBase: false });
+        stylesSidebarPane.requestUpdate();
+        stylesSidebarPane.setEditingStyle(true);
+        await stylesSidebarPane.updateComplete;
+        assert.lengthOf(stylesSidebarPane.allSections(), 0);
+        stylesSidebarPane.setEditingStyle(false);
+        await stylesSidebarPane.updateComplete;
+        assert.lengthOf(stylesSidebarPane.allSections(), 1);
+    });
+    it('preserves needsForceUpdate when a view update aborts an in-flight forced cascade rebuild', async () => {
+        computedStyleModel.node = node;
+        const styleSheetId = '0';
+        const range = { startLine: 0, startColumn: 0, endLine: 0, endColumn: 10 };
+        cssModel.styleSheetAdded({
+            styleSheetId,
+            frameId: '',
+            sourceURL: 'http://example.com/styles.css',
+            origin: "regular" /* Protocol.CSS.StyleSheetOrigin.Regular */,
+            title: '',
+            disabled: false,
+            isInline: false,
+            isMutable: true,
+            isConstructed: false,
+            startLine: 0,
+            startColumn: 0,
+            length: 10,
+            endLine: 0,
+            endColumn: 10,
+        });
+        const matchedStyles = await getMatchedStyles({
+            connection,
+            cssModel,
+            node,
+            matchedPayload: [ruleMatch('div', { color: 'red' }, { styleSheetId, range })],
+        });
+        sinon.stub(cssModel, 'cachedMatchedCascadeForNode').resolves(matchedStyles);
+        sinon.stub(cssModel, 'getComputedStyle').resolves(new Map());
+        sinon.stub(cssModel, 'getComputedStyleExtraFields').resolves({ isAppearanceBase: false });
+        stylesSidebarPane.setFilter(/div/);
+        stylesSidebarPane.setEditingStyle(true);
+        await stylesSidebarPane.updateComplete;
+        sinon.stub(stylesSidebarPane.linkifier, 'linkifyCSSLocation').callsFake(() => {
+            stylesSidebarPane.linkifier.dispatchEventToListeners("liveLocationUpdated" /* Components.Linkifier.Events.LIVE_LOCATION_UPDATED */, sinon.createStubInstance(Bindings.LiveLocation.LiveLocationWithPool));
+            return document.createElement('div');
+        });
+        stylesSidebarPane.forceUpdate();
+        await stylesSidebarPane.updateComplete;
+        assert.lengthOf(stylesSidebarPane.allSections(), 1);
     });
 });
 //# sourceMappingURL=StylesSidebarPane.test.js.map

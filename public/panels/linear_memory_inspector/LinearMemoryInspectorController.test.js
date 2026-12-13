@@ -5,7 +5,8 @@ import { assert } from 'chai';
 import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as LinearMemoryInspectorComponents from './components/components.js';
 import * as LinearMemoryInspector from './linear_memory_inspector.js';
 const { LinearMemoryInspectorController } = LinearMemoryInspector;
@@ -23,7 +24,9 @@ function createWrapper(array) {
     const mockRemoteArrayBuffer = new SDK.RemoteObject.RemoteArrayBuffer(mockRemoteObj);
     return new LinearMemoryInspectorController.RemoteArrayBufferWrapper(mockRemoteArrayBuffer);
 }
-describeWithEnvironment('LinearMemoryInspectorController', () => {
+describe('LinearMemoryInspectorController', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('throws an error on an invalid (out-of-bounds) memory range request', async () => {
         const array = new Uint8Array([2, 4, 6, 2, 4]);
         const wrapper = createWrapper(array);
@@ -80,10 +83,15 @@ describeWithEnvironment('LinearMemoryInspectorController', () => {
             endianness: "Little Endian" /* ValueInterpreterDisplayUtils.Endianness.LITTLE */,
         };
         const defaultSettings = instance.loadSettings();
-        instance.saveSettings(settings);
-        assert.notDeepEqual(defaultSettings, settings);
-        const actualSettings = instance.loadSettings();
-        assert.deepEqual(actualSettings, settings);
+        try {
+            instance.saveSettings(settings);
+            assert.notDeepEqual(defaultSettings, settings);
+            const actualSettings = instance.loadSettings();
+            assert.deepEqual(actualSettings, settings);
+        }
+        finally {
+            instance.saveSettings(defaultSettings);
+        }
     });
     it('returns undefined when error happens in evaluateExpression', async () => {
         const errorText = 'This is a test error';

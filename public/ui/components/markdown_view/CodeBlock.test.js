@@ -2,13 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Host from '../../../core/host/host.js';
 import { dispatchClickEvent, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as MarkdownView from './markdown_view.js';
-describeWithEnvironment('CodeBlock', () => {
+describe('CodeBlock', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let clock;
     beforeEach(() => {
         clock = sinon.useFakeTimers({ shouldClearNativeTimers: true });

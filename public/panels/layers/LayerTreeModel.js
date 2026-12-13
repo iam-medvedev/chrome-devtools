@@ -8,9 +8,9 @@ export class LayerTreeModel extends SDK.SDKModel.SDKModel {
     layerTreeAgent;
     paintProfilerModel;
     #layerTree;
-    throttler;
-    enabled;
-    lastPaintRectByLayerId;
+    #throttler;
+    #enabled;
+    #lastPaintRectByLayerId;
     constructor(target) {
         super(target);
         this.layerTreeAgent = target.layerTreeAgent();
@@ -19,27 +19,27 @@ export class LayerTreeModel extends SDK.SDKModel.SDKModel {
             target.model(SDK.PaintProfiler.PaintProfilerModel);
         const resourceTreeModel = target.model(SDK.ResourceTreeModel.ResourceTreeModel);
         if (resourceTreeModel) {
-            resourceTreeModel.addEventListener(SDK.ResourceTreeModel.Events.PrimaryPageChanged, this.onPrimaryPageChanged, this);
+            resourceTreeModel.addEventListener(SDK.ResourceTreeModel.Events.PrimaryPageChanged, this.#onPrimaryPageChanged, this);
         }
         this.#layerTree = null;
-        this.throttler = new Common.Throttler.Throttler(20);
+        this.#throttler = new Common.Throttler.Throttler(20);
     }
     async disable() {
-        if (!this.enabled) {
+        if (!this.#enabled) {
             return;
         }
-        this.enabled = false;
+        this.#enabled = false;
         await this.layerTreeAgent.invoke_disable();
     }
     enable() {
-        if (this.enabled) {
+        if (this.#enabled) {
             return;
         }
-        this.enabled = true;
-        void this.forceEnable();
+        this.#enabled = true;
+        void this.#forceEnable();
     }
-    async forceEnable() {
-        this.lastPaintRectByLayerId = new Map();
+    async #forceEnable() {
+        this.#lastPaintRectByLayerId = new Map();
         if (!this.#layerTree) {
             this.#layerTree = new AgentLayerTree(this);
         }
@@ -49,47 +49,47 @@ export class LayerTreeModel extends SDK.SDKModel.SDKModel {
         return this.#layerTree;
     }
     async layerTreeChanged(layers) {
-        if (!this.enabled) {
+        if (!this.#enabled) {
             return;
         }
-        void this.throttler.schedule(this.innerSetLayers.bind(this, layers));
+        void this.#throttler.schedule(this.#innerSetLayers.bind(this, layers));
     }
-    async innerSetLayers(layers) {
+    async #innerSetLayers(layers) {
         const layerTree = this.#layerTree;
         await layerTree.setLayers(layers);
-        if (!this.lastPaintRectByLayerId) {
-            this.lastPaintRectByLayerId = new Map();
+        if (!this.#lastPaintRectByLayerId) {
+            this.#lastPaintRectByLayerId = new Map();
         }
-        for (const layerId of this.lastPaintRectByLayerId.keys()) {
-            const lastPaintRect = this.lastPaintRectByLayerId.get(layerId);
+        for (const layerId of this.#lastPaintRectByLayerId.keys()) {
+            const lastPaintRect = this.#lastPaintRectByLayerId.get(layerId);
             const layer = layerTree.layerById(layerId);
             if (layer) {
                 layer.setLastPaintRect(lastPaintRect);
             }
         }
-        this.lastPaintRectByLayerId = new Map();
+        this.#lastPaintRectByLayerId = new Map();
         this.dispatchEventToListeners(Events.LayerTreeChanged);
     }
     layerPainted(layerId, clipRect) {
-        if (!this.enabled) {
+        if (!this.#enabled) {
             return;
         }
         const layerTree = this.#layerTree;
         const layer = layerTree.layerById(layerId);
         if (!layer) {
-            if (!this.lastPaintRectByLayerId) {
-                this.lastPaintRectByLayerId = new Map();
+            if (!this.#lastPaintRectByLayerId) {
+                this.#lastPaintRectByLayerId = new Map();
             }
-            this.lastPaintRectByLayerId.set(layerId, clipRect);
+            this.#lastPaintRectByLayerId.set(layerId, clipRect);
             return;
         }
         layer.didPaint(clipRect);
         this.dispatchEventToListeners(Events.LayerPainted, layer);
     }
-    onPrimaryPageChanged() {
+    #onPrimaryPageChanged() {
         this.#layerTree = null;
-        if (this.enabled) {
-            void this.forceEnable();
+        if (this.#enabled) {
+            void this.#forceEnable();
         }
     }
 }
@@ -102,10 +102,10 @@ export var Events;
     /* eslint-enable @typescript-eslint/naming-convention */
 })(Events || (Events = {}));
 export class AgentLayerTree extends SDK.LayerTreeBase.LayerTreeBase {
-    layerTreeModel;
+    #layerTreeModel;
     constructor(layerTreeModel) {
         super(layerTreeModel.target());
-        this.layerTreeModel = layerTreeModel;
+        this.#layerTreeModel = layerTreeModel;
     }
     async setLayers(payload) {
         if (!payload) {
@@ -140,7 +140,7 @@ export class AgentLayerTree extends SDK.LayerTreeBase.LayerTreeBase {
                 layer.reset(layers[i]);
             }
             else {
-                layer = new AgentLayer(this.layerTreeModel, layers[i]);
+                layer = new AgentLayer(this.#layerTreeModel, layers[i]);
             }
             this.layersById.set(layerId, layer);
             const backendNodeId = layers[i].backendNodeId;
@@ -172,26 +172,25 @@ export class AgentLayerTree extends SDK.LayerTreeBase.LayerTreeBase {
     }
 }
 export class AgentLayer {
-    // Used in Web tests
-    scrollRectsInternal;
+    #scrollRectsInternal;
     #quad;
     #children;
     #parent;
-    layerPayload;
-    layerTreeModel;
+    #layerPayload;
+    #layerTreeModel;
     #node;
     #lastPaintRect;
     #paintCount;
     #stickyPositionConstraint;
     constructor(layerTreeModel, layerPayload) {
-        this.layerTreeModel = layerTreeModel;
+        this.#layerTreeModel = layerTreeModel;
         this.reset(layerPayload);
     }
     id() {
-        return this.layerPayload.layerId;
+        return this.#layerPayload.layerId;
     }
     parentId() {
-        return this.layerPayload.parentLayerId || null;
+        return this.#layerPayload.parentLayerId || null;
     }
     parent() {
         return this.#parent;
@@ -226,35 +225,35 @@ export class AgentLayer {
         return null;
     }
     offsetX() {
-        return this.layerPayload.offsetX;
+        return this.#layerPayload.offsetX;
     }
     offsetY() {
-        return this.layerPayload.offsetY;
+        return this.#layerPayload.offsetY;
     }
     width() {
-        return this.layerPayload.width;
+        return this.#layerPayload.width;
     }
     height() {
-        return this.layerPayload.height;
+        return this.#layerPayload.height;
     }
     transform() {
-        return this.layerPayload.transform || null;
+        return this.#layerPayload.transform || null;
     }
     quad() {
         return this.#quad;
     }
     anchorPoint() {
         return [
-            this.layerPayload.anchorX || 0,
-            this.layerPayload.anchorY || 0,
-            this.layerPayload.anchorZ || 0,
+            this.#layerPayload.anchorX || 0,
+            this.#layerPayload.anchorY || 0,
+            this.#layerPayload.anchorZ || 0,
         ];
     }
     invisible() {
-        return this.layerPayload.invisible || false;
+        return this.#layerPayload.invisible || false;
     }
     paintCount() {
-        return this.#paintCount || this.layerPayload.paintCount;
+        return this.#paintCount || this.#layerPayload.paintCount;
     }
     lastPaintRect() {
         return this.#lastPaintRect || null;
@@ -263,28 +262,28 @@ export class AgentLayer {
         this.#lastPaintRect = lastPaintRect;
     }
     scrollRects() {
-        return this.scrollRectsInternal;
+        return this.#scrollRectsInternal;
     }
     stickyPositionConstraint() {
         return this.#stickyPositionConstraint || null;
     }
     async requestCompositingReasons() {
-        const reasons = await this.layerTreeModel.layerTreeAgent.invoke_compositingReasons({ layerId: this.id() });
+        const reasons = await this.#layerTreeModel.layerTreeAgent.invoke_compositingReasons({ layerId: this.id() });
         return reasons.compositingReasons || [];
     }
     async requestCompositingReasonIds() {
-        const reasons = await this.layerTreeModel.layerTreeAgent.invoke_compositingReasons({ layerId: this.id() });
+        const reasons = await this.#layerTreeModel.layerTreeAgent.invoke_compositingReasons({ layerId: this.id() });
         return reasons.compositingReasonIds || [];
     }
     drawsContent() {
-        return this.layerPayload.drawsContent;
+        return this.#layerPayload.drawsContent;
     }
     gpuMemoryUsage() {
         const bytesPerPixel = 4;
         return this.drawsContent() ? this.width() * this.height() * bytesPerPixel : 0;
     }
     snapshots() {
-        const promise = this.layerTreeModel.paintProfilerModel.makeSnapshot(this.id()).then(snapshot => {
+        const promise = this.#layerTreeModel.paintProfilerModel.makeSnapshot(this.id()).then(snapshot => {
             if (!snapshot) {
                 return null;
             }
@@ -301,24 +300,24 @@ export class AgentLayer {
         this.#children = [];
         this.#parent = null;
         this.#paintCount = 0;
-        this.layerPayload = layerPayload;
-        this.scrollRectsInternal = this.layerPayload.scrollRects || [];
-        this.#stickyPositionConstraint = this.layerPayload.stickyPositionConstraint ?
-            new SDK.LayerTreeBase.StickyPositionConstraint(this.layerTreeModel.layerTree(), this.layerPayload.stickyPositionConstraint) :
+        this.#layerPayload = layerPayload;
+        this.#scrollRectsInternal = this.#layerPayload.scrollRects || [];
+        this.#stickyPositionConstraint = this.#layerPayload.stickyPositionConstraint ?
+            new SDK.LayerTreeBase.StickyPositionConstraint(this.#layerTreeModel.layerTree(), this.#layerPayload.stickyPositionConstraint) :
             null;
     }
-    matrixFromArray(a) {
+    #matrixFromArray(a) {
         function toFixed9(x) {
             return x.toFixed(9);
         }
         return new WebKitCSSMatrix('matrix3d(' + a.map(toFixed9).join(',') + ')');
     }
-    calculateTransformToViewport(parentTransform) {
-        const offsetMatrix = new WebKitCSSMatrix().translate(this.layerPayload.offsetX, this.layerPayload.offsetY);
+    #calculateTransformToViewport(parentTransform) {
+        const offsetMatrix = new WebKitCSSMatrix().translate(this.#layerPayload.offsetX, this.#layerPayload.offsetY);
         let matrix = offsetMatrix;
-        if (this.layerPayload.transform) {
-            const transformMatrix = this.matrixFromArray(this.layerPayload.transform);
-            const anchorVector = new Geometry.Vector(this.layerPayload.width * this.anchorPoint()[0], this.layerPayload.height * this.anchorPoint()[1], this.anchorPoint()[2]);
+        if (this.#layerPayload.transform) {
+            const transformMatrix = this.#matrixFromArray(this.#layerPayload.transform);
+            const anchorVector = new Geometry.Vector(this.#layerPayload.width * this.anchorPoint()[0], this.#layerPayload.height * this.anchorPoint()[1], this.anchorPoint()[2]);
             const anchorPoint = Geometry.multiplyVectorByMatrixAndNormalize(anchorVector, matrix);
             const anchorMatrix = new WebKitCSSMatrix().translate(-anchorPoint.x, -anchorPoint.y, -anchorPoint.z);
             matrix = anchorMatrix.inverse().multiply(transformMatrix.multiply(anchorMatrix.multiply(matrix)));
@@ -326,13 +325,13 @@ export class AgentLayer {
         matrix = parentTransform.multiply(matrix);
         return matrix;
     }
-    createVertexArrayForRect(width, height) {
+    #createVertexArrayForRect(width, height) {
         return [0, 0, 0, width, 0, 0, width, height, 0, 0, height, 0];
     }
     calculateQuad(parentTransform) {
-        const matrix = this.calculateTransformToViewport(parentTransform);
+        const matrix = this.#calculateTransformToViewport(parentTransform);
         this.#quad = [];
-        const vertices = this.createVertexArrayForRect(this.layerPayload.width, this.layerPayload.height);
+        const vertices = this.#createVertexArrayForRect(this.#layerPayload.width, this.#layerPayload.height);
         for (let i = 0; i < 4; ++i) {
             const point = Geometry.multiplyVectorByMatrixAndNormalize(new Geometry.Vector(vertices[i * 3], vertices[i * 3 + 1], vertices[i * 3 + 2]), matrix);
             this.#quad.push(point.x, point.y);
@@ -344,15 +343,15 @@ export class AgentLayer {
     }
 }
 class LayerTreeDispatcher {
-    layerTreeModel;
+    #layerTreeModel;
     constructor(layerTreeModel) {
-        this.layerTreeModel = layerTreeModel;
+        this.#layerTreeModel = layerTreeModel;
     }
     layerTreeDidChange({ layers }) {
-        void this.layerTreeModel.layerTreeChanged(layers || null);
+        void this.#layerTreeModel.layerTreeChanged(layers || null);
     }
     layerPainted({ layerId, clip }) {
-        this.layerTreeModel.layerPainted(layerId, clip);
+        this.#layerTreeModel.layerPainted(layerId, clip);
     }
 }
 //# sourceMappingURL=LayerTreeModel.js.map

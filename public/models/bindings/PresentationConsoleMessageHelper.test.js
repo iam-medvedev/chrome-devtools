@@ -2,14 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, describe, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { MockExecutionContext } from '../../testing/MockExecutionContext.js';
+import { createResource, getInitializedResourceTreeModel, getMainFrame, navigate, } from '../../testing/ResourceTreeHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
 import { TestUniverse } from '../../testing/TestUniverse.js';
@@ -200,6 +202,160 @@ describe('PresentationConsoleMessageHelper', () => {
         assert.strictEqual(Array.from(styleSheetUISourceCode.messages().values())[0].text(), message.messageText);
         const uiSourceCode = await addUISourceCode(universe, helper, url);
         assert.strictEqual(uiSourceCode.messages().size, 0);
+    });
+});
+describe('PresentationConsoleMessageManager', () => {
+    setupLocaleHooks();
+    setupSettingsHooks();
+    setupRuntimeHooks();
+    const MAIN_INITIAL_URL = urlString `http://127.0.0.1:8000/`;
+    const MAIN_ERROR_URL = urlString `http://127.0.0.1:8000/devtools/oopif/resources/error.html`;
+    const OOPIF_INITIAL_URL = urlString `http://devtools.oopif.test:8000/`;
+    const OOPIF_ERROR_URL = urlString `http://devtools.oopif.test:8000/devtools/oopif/resources/error.html`;
+    const OOPIF_EMPTY_URL = urlString `http://devtools.oopif.test:8000/devtools/oopif/resources/empty.html`;
+    const ERROR_MESSAGE = 'Error from error.html';
+    const ERROR_LINE = 2;
+    const ERROR_COLUMN = 8;
+    const ERROR_HTML_CONTENT = `\n\n<script>console.error('${ERROR_MESSAGE}');</script>\n`;
+    let universe;
+    let connection;
+    beforeEach(() => {
+        universe = new TestUniverse();
+        // Eagerly attach the presentation console message manager before creating targets.
+        void universe.presentationConsoleMessageManager;
+        connection = new MockCDPConnection();
+        connection.setSuccessHandler('Debugger.enable', () => ({ debuggerId: 'DEBUGGER_ID' }));
+        connection.setSuccessHandler('Debugger.getScriptSource', () => ({ scriptSource: `console.error('${ERROR_MESSAGE}');` }));
+        connection.setSuccessHandler('Log.clear', () => ({}));
+        connection.setSuccessHandler('Runtime.discardConsoleEntries', () => ({}));
+        connection.setSuccessHandler('Page.getResourceTree', (_params, sessionId) => {
+            const isOopif = sessionId === 'oopif-target';
+            const url = isOopif ? OOPIF_INITIAL_URL : MAIN_INITIAL_URL;
+            return {
+                frameTree: {
+                    frame: {
+                        id: (isOopif ? 'oopif-frame' : 'main-frame'),
+                        ...(isOopif ? { parentId: 'main-frame' } : {}),
+                        loaderId: (isOopif ? 'oopif-loader' : 'main-loader'),
+                        url,
+                        domainAndRegistry: isOopif ? 'oopif.test' : '127.0.0.1',
+                        securityOrigin: isOopif ? 'http://devtools.oopif.test:8000' : 'http://127.0.0.1:8000',
+                        securityOriginDetails: { isLocalhost: !isOopif },
+                        mimeType: 'text/html',
+                        secureContextType: "InsecureScheme" /* Protocol.Page.SecureContextType.InsecureScheme */,
+                        crossOriginIsolatedContextType: "NotIsolated" /* Protocol.Page.CrossOriginIsolatedContextType.NotIsolated */,
+                        gatedAPIFeatures: [],
+                    },
+                    resources: [],
+                },
+            };
+        });
+    });
+    afterEach(() => {
+        universe.dispose();
+    });
+    async function addErrorHtmlAndConsoleError(target, url, scriptId) {
+        await getInitializedResourceTreeModel(target);
+        createResource(getMainFrame(target), url, 'text/html', ERROR_HTML_CONTENT);
+        const uiSourceCode = universe.workspace.uiSourceCodeForURL(url);
+        assert.isNotNull(uiSourceCode);
+        const debuggerModel = target.model(SDK.DebuggerModel.DebuggerModel);
+        assert.exists(debuggerModel);
+        const scriptParsedPromise = debuggerModel.once(SDK.DebuggerModel.Events.ParsedScriptSource);
+        connection.dispatchEvent('Debugger.scriptParsed', {
+            scriptId,
+            url,
+            startLine: ERROR_LINE,
+            startColumn: ERROR_COLUMN,
+            endLine: ERROR_LINE,
+            endColumn: 46,
+            executionContextId: 1,
+            hash: '',
+            buildId: '',
+            hasSourceURL: false,
+            embedderName: url,
+        }, target.sessionId);
+        await scriptParsedPromise;
+        await universe.debuggerWorkspaceBinding.pendingLiveLocationChangesPromise();
+        connection.dispatchEvent('Runtime.consoleAPICalled', {
+            type: "error" /* Protocol.Runtime.ConsoleAPICalledEventType.Error */,
+            args: [{ type: "string" /* Protocol.Runtime.RemoteObjectType.String */, value: ERROR_MESSAGE }],
+            executionContextId: 1,
+            timestamp: Date.now(),
+            stackTrace: {
+                callFrames: [{
+                        functionName: '',
+                        scriptId,
+                        url,
+                        lineNumber: ERROR_LINE,
+                        columnNumber: ERROR_COLUMN,
+                    }],
+            },
+        }, target.sessionId);
+        await universe.debuggerWorkspaceBinding.pendingLiveLocationChangesPromise();
+        return uiSourceCode;
+    }
+    function assertWorkspaceMessages(expectedUISourceCodes) {
+        const actualUISourceCodes = universe.workspace.uiSourceCodes().flatMap(uiSourceCode => Array.from(uiSourceCode.messages(), () => uiSourceCode));
+        assert.sameMembers(actualUISourceCodes, expectedUISourceCodes, `Expected workspace messages on [${expectedUISourceCodes.map(u => u.url()).join(', ')}], got [${actualUISourceCodes.map(u => u.url()).join(', ')}]`);
+        for (const uiSourceCode of expectedUISourceCodes) {
+            assert.deepEqual(Array.from(uiSourceCode.messages(), message => ({
+                level: message.level(),
+                text: message.text(),
+                lineNumber: message.lineNumber(),
+                columnNumber: message.columnNumber(),
+            })), [{
+                    level: "Error" /* Workspace.UISourceCode.Message.Level.ERROR */,
+                    text: ERROR_MESSAGE,
+                    lineNumber: ERROR_LINE,
+                    columnNumber: ERROR_COLUMN,
+                }]);
+        }
+    }
+    it('attaches and clears presentation console messages across main frame and OOPIF targets', async () => {
+        const tabTarget = universe.createTarget({
+            id: 'tab-target',
+            type: SDK.Target.Type.TAB,
+            connection,
+        });
+        const mainTarget = universe.createTarget({
+            id: 'main-target',
+            type: SDK.Target.Type.FRAME,
+            parentTarget: tabTarget,
+            url: MAIN_ERROR_URL,
+        });
+        // Step 1: Navigating main frame to error.html attaches its console error to the resource.
+        const mainUISourceCode = await addErrorHtmlAndConsoleError(mainTarget, MAIN_ERROR_URL, 'main-script');
+        assertWorkspaceMessages([mainUISourceCode]);
+        // Step 2: Creating an OOPIF child target at error.html attaches its console error alongside the main frame.
+        const oopifTarget = universe.createTarget({
+            id: 'oopif-target',
+            type: SDK.Target.Type.FRAME,
+            parentTarget: mainTarget,
+            url: OOPIF_ERROR_URL,
+        });
+        const oopifUISourceCode = await addErrorHtmlAndConsoleError(oopifTarget, OOPIF_ERROR_URL, 'oopif-script');
+        assertWorkspaceMessages([mainUISourceCode, oopifUISourceCode]);
+        // Step 3: Navigating the OOPIF child frame clears only the OOPIF message while keeping the main-frame message.
+        connection.dispatchEvent('Runtime.executionContextsCleared', undefined, oopifTarget.sessionId);
+        await universe.debuggerWorkspaceBinding.pendingLiveLocationChangesPromise();
+        assert.strictEqual(oopifUISourceCode.messages().size, 0);
+        assertWorkspaceMessages([mainUISourceCode]);
+        const oopifFrame = getMainFrame(oopifTarget);
+        navigate(oopifFrame, { url: OOPIF_EMPTY_URL, loaderId: 'empty-loader' });
+        createResource(oopifFrame, OOPIF_EMPTY_URL, 'text/html', '');
+        await universe.debuggerWorkspaceBinding.pendingLiveLocationChangesPromise();
+        const emptyUISourceCode = universe.workspace.uiSourceCodeForURL(OOPIF_EMPTY_URL);
+        assert.exists(emptyUISourceCode);
+        assert.strictEqual(oopifUISourceCode.messages().size, 0);
+        assertWorkspaceMessages([mainUISourceCode]);
+        // Step 4: Clearing console removes the remaining main-frame message.
+        SDK.ConsoleModel.ConsoleModel.requestClearMessages(universe.targetManager);
+        await universe.debuggerWorkspaceBinding.pendingLiveLocationChangesPromise();
+        assert.strictEqual(mainUISourceCode.messages().size, 0);
+        assert.strictEqual(oopifUISourceCode.messages().size, 0);
+        assertWorkspaceMessages([]);
+        assert.isEmpty(SDK.ConsoleModel.ConsoleModel.allMessagesUnordered(universe.targetManager));
     });
 });
 //# sourceMappingURL=PresentationConsoleMessageHelper.test.js.map

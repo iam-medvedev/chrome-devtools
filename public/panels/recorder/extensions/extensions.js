@@ -11,15 +11,15 @@ __export(ExtensionManager_exports, {
   ExtensionManager: () => ExtensionManager
 });
 import * as Common from "../../../core/common/common.js";
+import * as Root from "../../../core/root/root.js";
 import * as Extensions from "../../../models/extensions/extensions.js";
 import * as PanelCommon from "../../common/common.js";
-var instance = null;
 var ExtensionManager = class _ExtensionManager extends Common.ObjectWrapper.ObjectWrapper {
   static instance() {
-    if (!instance) {
-      instance = new _ExtensionManager();
+    if (!Root.DevToolsContext.globalInstance().has(_ExtensionManager)) {
+      Root.DevToolsContext.globalInstance().set(_ExtensionManager, new _ExtensionManager());
     }
-    return instance;
+    return Root.DevToolsContext.globalInstance().get(_ExtensionManager);
   }
   #views = /* @__PURE__ */ new Map();
   constructor() {

@@ -3,14 +3,14 @@
 // found in the LICENSE file.
 import * as SDK from '../../core/sdk/sdk.js';
 export class WebAudioModel extends SDK.SDKModel.SDKModel {
-    enabled;
+    #enabled;
     #suspended;
-    agent;
+    #agent;
     constructor(target) {
         super(target);
-        this.enabled = false;
+        this.#enabled = false;
         this.#suspended = target.suspended();
-        this.agent = target.webAudioAgent();
+        this.#agent = target.webAudioAgent();
         target.registerWebAudioDispatcher(this);
         // TODO(crbug.com/963510): Some OfflineAudioContexts are not uninitialized
         // properly because LifeCycleObserver::ContextDestroyed() is not fired for
@@ -20,30 +20,30 @@ export class WebAudioModel extends SDK.SDKModel.SDKModel {
         // To resolve this inconsistency, we flush the leftover from the previous
         // frame when the current page is loaded. This call can be omitted when the
         // bug is fixed.
-        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.ResourceTreeModel.ResourceTreeModel, SDK.ResourceTreeModel.Events.FrameNavigated, this.flushContexts, this);
+        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.ResourceTreeModel.ResourceTreeModel, SDK.ResourceTreeModel.Events.FrameNavigated, this.#flushContexts, this);
     }
-    flushContexts() {
+    #flushContexts() {
         this.dispatchEventToListeners("ModelReset" /* Events.MODEL_RESET */);
     }
     async suspendModel() {
         this.#suspended = true;
         this.dispatchEventToListeners("ModelSuspend" /* Events.MODEL_SUSPEND */);
-        await this.agent.invoke_disable();
-        this.flushContexts();
+        await this.#agent.invoke_disable();
+        this.#flushContexts();
     }
     async resumeModel() {
-        if (this.enabled) {
-            await this.agent.invoke_enable();
+        if (this.#enabled) {
+            await this.#agent.invoke_enable();
         }
         this.#suspended = false;
     }
     ensureEnabled() {
-        if (this.enabled) {
+        if (this.#enabled) {
             return;
         }
-        this.enabled = true;
+        this.#enabled = true;
         if (!this.#suspended) {
-            void this.agent.invoke_enable();
+            void this.#agent.invoke_enable();
         }
     }
     contextCreated({ context }) {
@@ -89,7 +89,7 @@ export class WebAudioModel extends SDK.SDKModel.SDKModel {
         if (this.#suspended) {
             return null;
         }
-        const realtimeResponse = await this.agent.invoke_getRealtimeData({ contextId });
+        const realtimeResponse = await this.#agent.invoke_getRealtimeData({ contextId });
         return this.#suspended ? null : realtimeResponse.realtimeData;
     }
 }

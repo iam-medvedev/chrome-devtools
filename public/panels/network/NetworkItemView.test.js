@@ -2,15 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as NetworkTimeCalculator from '../../models/network_time_calculator/network_time_calculator.js';
 import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
-import { setUpEnvironment } from '../../testing/OverridesHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as NetworkForward from './forward/forward.js';
@@ -24,10 +24,9 @@ function createNetworkItemView(request) {
     renderElementIntoDOM(networkItemView);
     return { networkItemView, view };
 }
-describeWithEnvironment('NetworkItemView', () => {
-    beforeEach(() => {
-        setUpEnvironment();
-    });
+describe('NetworkItemView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('reveals header in RequestHeadersView', async () => {
         const revealHeader = sinon.stub();
         const view = createViewFunctionStub(Network.NetworkItemView.NetworkItemView, { revealHeader });
@@ -38,10 +37,11 @@ describeWithEnvironment('NetworkItemView', () => {
         sinon.assert.calledOnceWithExactly(revealHeader, "Response" /* NetworkForward.UIRequestLocation.UIHeaderSection.RESPONSE */, 'headerName');
     });
 });
-describeWithEnvironment('NetworkItemView', () => {
+describe('NetworkItemView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let request;
     beforeEach(async () => {
-        setUpEnvironment();
         request = createNetworkRequest({
             url: 'https://www.example.com',
             statusCode: 200,

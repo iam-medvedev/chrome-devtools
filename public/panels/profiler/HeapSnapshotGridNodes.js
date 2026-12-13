@@ -3,12 +3,12 @@
 // found in the LICENSE file.
 /* eslint-disable @devtools/no-imperative-dom-api */
 /* eslint-disable @devtools/no-lit-render-outside-of-view */
+import '../../ui/kit/kit.js';
 import * as Common from '../../core/common/common.js';
 import * as i18n from '../../core/i18n/i18n.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as HeapSnapshotModel from '../../models/heap_snapshot/heap_snapshot.js';
-import { createIcon } from '../../ui/kit/kit.js';
 import * as DataGrid from '../../ui/legacy/components/data_grid/data_grid.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import { Directives, html, nothing, render } from '../../ui/lit/lit.js';
@@ -119,7 +119,7 @@ const UIStrings = {
 };
 const str_ = i18n.i18n.registerUIStrings('panels/profiler/HeapSnapshotGridNodes.ts', UIStrings);
 const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
-const { classMap, ifDefined } = Directives;
+const { classMap, ifDefined, styleMap, until } = Directives;
 function renderValueCell(input) {
     // clang-format off
     return html `<td class="numeric-column"
@@ -147,10 +147,43 @@ function renderTextCell(input) {
       <span class="objects-count">×${input.objectsCount}</span>` : nothing}</td>`;
     // clang-format on
 }
+function renderSourceLink(sourceLink) {
+    // While the link is being resolved, the empty container shows a loading indicator.
+    return html `${until(sourceLink.then(link => link ? html `<span class="heap-object-source-link">${link}</span>` : nothing), html `<span class="heap-object-source-link"></span>`)}`;
+}
+function renderObjectCell(input) {
+    const classes = {
+        'source-code': true,
+        'event-properties': true,
+        'cycled-ancestor-node': input.isCycledWithAncestor,
+        'unreachable-ancestor-node': input.isUnreachable,
+    };
+    // clang-format off
+    return html `<td class="object-column disclosure"
+                  style=${styleMap({ 'padding-left': input.indent ? `${input.indent}px` : undefined })}
+                  jslog=${VisualLogging.tableCell('object-column').track({ click: true })}>
+    <div class=${classMap(classes)} style="overflow: visible;">
+      ${input.prefix ? html `
+        <span class="property-name ${input.prefix.nameClass}">${input.prefix.name}</span><span class="grayed">${input.prefix.separator}</span>` : nothing}
+      <span class="value object-value-${input.valueStyle}">${input.value}</span>
+      <span class="object-value-id">@${input.snapshotNodeId}</span>
+      ${input.reachableFromWindow ? html `
+        <devtools-icon name="frame" class="heap-object-tag"
+            title=${i18nString(UIStrings.userObjectReachableFromWindow)}></devtools-icon>` : nothing}
+      ${input.detachedFromDOMTree ? html `
+        <devtools-icon name="scissors" class="heap-object-tag"
+            title=${i18nString(UIStrings.detachedFromDomTree)}></devtools-icon>` : nothing}
+      ${renderSourceLink(input.sourceLink)}
+    </div>
+  </td>`;
+    // clang-format on
+}
 function renderCell(input) {
     switch (input.type) {
         case 'value':
             return renderValueCell(input);
+        case 'object':
+            return renderObjectCell(input);
         case 'text':
             return renderTextCell(input);
         default:
@@ -575,10 +608,13 @@ export class HeapSnapshotGenericObjectNode extends HeapSnapshotGridNode {
             snapshotNodeId: this.snapshotNodeId,
         };
     }
-    createCell(columnId) {
-        return columnId !== 'object' ? this.createValueCell(columnId) : this.createObjectCell();
+    createCells(element) {
+        this.createCellsWithView(element);
     }
-    createObjectCell() {
+    cellViewInput(columnId) {
+        return columnId !== 'object' ? this.valueCellViewInput(columnId) : this.#objectCellViewInput();
+    }
+    #objectCellViewInput() {
         let value = this.nameInternal;
         let valueStyle = 'object';
         switch (this.type) {
@@ -609,62 +645,29 @@ export class HeapSnapshotGenericObjectNode extends HeapSnapshotGridNode {
                 value = value ? `${value}[]` : i18nString(UIStrings.internalArray);
                 break;
         }
-        return this.createObjectCellWithValue(valueStyle, value || '');
+        return {
+            type: 'object',
+            value: value || '',
+            valueStyle,
+            snapshotNodeId: this.snapshotNodeId,
+            ...this.prefixObjectCell(),
+            reachableFromWindow: this.reachableFromWindow,
+            detachedFromDOMTree: Boolean(this.detachedDOMTreeNode),
+            sourceLink: this.linkifySourceLocation(),
+            indent: this.leftPadding,
+        };
     }
-    createObjectCellWithValue(valueStyle, value) {
-        const jslog = VisualLogging.tableCell('object-column').track({ click: true });
-        const cell = document.createElement('td');
-        cell.className = 'object-column disclosure';
-        cell.setAttribute('jslog', jslog.toString());
-        const output = {};
-        // clang-format off
-        render(html `<div
-        class="source-code event-properties"
-        style="overflow: visible;"
-        ${Directives.ref(el => {
-            output.div = el;
-        })}
-      >
-        <span class="value object-value-${valueStyle}">${value}</span>
-        <span class="object-value-id">@${this.snapshotNodeId}</span>
-      </div>`, cell);
-        // clang-format on
-        const div = output.div;
-        if (!div) {
-            throw new Error('Expected div to exists');
-        }
-        this.prefixObjectCell(div);
-        if (this.reachableFromWindow) {
-            const frameIcon = createIcon('frame', 'heap-object-tag');
-            UI.Tooltip.Tooltip.install(frameIcon, i18nString(UIStrings.userObjectReachableFromWindow));
-            div.appendChild(frameIcon);
-        }
-        if (this.detachedDOMTreeNode) {
-            const frameIcon = createIcon('scissors', 'heap-object-tag');
-            UI.Tooltip.Tooltip.install(frameIcon, i18nString(UIStrings.detachedFromDomTree));
-            div.appendChild(frameIcon);
-        }
-        void this.appendSourceLocation(div);
-        if (this.depth) {
-            cell.style.setProperty('padding-left', (this.depth * this.dataGrid.indentWidth) + 'px');
-        }
-        return cell;
+    prefixObjectCell() {
+        return { prefix: null, isCycledWithAncestor: false, isUnreachable: false };
     }
-    prefixObjectCell(_div) {
-    }
-    async appendSourceLocation(div) {
-        const linkContainer = document.createElement('span');
-        linkContainer.className = 'heap-object-source-link';
-        div.appendChild(linkContainer);
+    async linkifySourceLocation() {
         const link = await this.dataGridInternal.dataDisplayDelegate().linkifyObject(this.snapshotNodeIndex);
         if (link) {
+            // The link is created by the data display delegate, make it reachable with the keyboard.
             link.setAttribute('tabindex', '0');
-            linkContainer.appendChild(link);
             this.linkElement = link;
         }
-        else {
-            linkContainer.remove();
-        }
+        return link;
     }
     async queryObjectContent(heapProfilerModel, objectGroupName) {
         const remoteObject = await this.tryQueryObjectContent(heapProfilerModel, objectGroupName);
@@ -823,7 +826,7 @@ export class HeapSnapshotObjectNode extends HeapSnapshotGenericObjectNode {
                 return new HeapSnapshotModel.HeapSnapshotModel.ComparatorConfig('!edgeName', true, 'retainedSize', false);
         }
     }
-    prefixObjectCell(div) {
+    prefixObjectCell() {
         let name = this.referenceName || '(empty)';
         let nameClass = 'name';
         switch (this.referenceType) {
@@ -839,16 +842,11 @@ export class HeapSnapshotObjectNode extends HeapSnapshotGenericObjectNode {
                 name = `[${name}]`;
                 break;
         }
-        if (this.cycledWithAncestorGridNode) {
-            div.classList.add('cycled-ancestor-node');
-        }
-        const property = document.createElement('span');
-        property.classList.add('property-name', nameClass);
-        property.textContent = name;
-        const separator = document.createElement('span');
-        separator.classList.add('grayed');
-        separator.textContent = this.edgeNodeSeparator();
-        div.prepend(property, separator);
+        return {
+            ...super.prefixObjectCell(),
+            prefix: { name, nameClass, separator: this.edgeNodeSeparator() },
+            isCycledWithAncestor: Boolean(this.cycledWithAncestorGridNode),
+        };
     }
     edgeNodeSeparator() {
         return '::';
@@ -901,11 +899,8 @@ export class HeapSnapshotRetainingObjectNode extends HeapSnapshotObjectNode {
     isReachable() {
         return (this.distance ?? 0) < HeapSnapshotModel.HeapSnapshotModel.baseUnreachableDistance;
     }
-    prefixObjectCell(div) {
-        super.prefixObjectCell(div);
-        if (!this.isReachable()) {
-            div.classList.add('unreachable-ancestor-node');
-        }
+    prefixObjectCell() {
+        return { ...super.prefixObjectCell(), isUnreachable: !this.isReachable() };
     }
     expandRetainersChain(maxExpandLevels) {
         if (!this.populated) {

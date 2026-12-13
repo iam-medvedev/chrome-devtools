@@ -10,13 +10,15 @@ import * as Platform from '../../../core/platform/platform.js';
 import * as SDK from '../../../core/sdk/sdk.js';
 import * as Bindings from '../../../models/bindings/bindings.js';
 import * as SourceMapScopes from '../../../models/source_map_scopes/source_map_scopes.js';
-import * as Workspace from '../../../models/workspace/workspace.js';
 import { raf, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment, updateHostConfig } from '../../../testing/EnvironmentHelpers.js';
+import { createTarget, updateHostConfig } from '../../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
 import { TestPlugin } from '../../../testing/LanguagePluginHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { MockExecutionContext } from '../../../testing/MockExecutionContext.js';
 import { MockDebuggerBackend } from '../../../testing/MockScopeChain.js';
+import { setupRuntimeHooks } from '../../../testing/RuntimeHelpers.js';
 import { encodeSourceMap } from '../../../testing/SourceMapEncoder.js';
 import * as CodeMirror from '../../../third_party/codemirror.next/codemirror.next.js';
 import * as ScopesCodec from '../../../third_party/source-map-scopes-codec/source-map-scopes-codec.js';
@@ -35,7 +37,10 @@ function makeState(doc, extensions = []) {
         ],
     });
 }
-describeWithEnvironment('TextEditor', () => {
+describe('TextEditor', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     describe('component', () => {
         it('has a state property', () => {
             const editor = new TextEditor.TextEditor.TextEditor(makeState('one'));
@@ -476,22 +481,15 @@ describeWithEnvironment('TextEditor', () => {
         editorViewA.destroy();
     });
 });
-describeWithEnvironment('TextEditor autocompletion', () => {
+describe('TextEditor autocompletion', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     it('does not complete on language plugin frames', async () => {
         const executionContext = new MockExecutionContext(createTarget());
         const { debuggerModel } = executionContext;
         UI.Context.Context.instance().setFlavor(SDK.RuntimeModel.ExecutionContext, executionContext);
-        const workspace = Workspace.Workspace.WorkspaceImpl.instance();
-        const targetManager = SDK.TargetManager.TargetManager.instance();
-        const resourceMapping = new Bindings.ResourceMapping.ResourceMapping(targetManager, workspace);
-        const ignoreListManager = Workspace.IgnoreListManager.IgnoreListManager.instance({ forceNew: true });
-        const { pluginManager } = Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance({
-            forceNew: true,
-            resourceMapping,
-            targetManager,
-            ignoreListManager,
-            workspace,
-        });
+        const { pluginManager } = Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance();
         const testScript = debuggerModel.parsedScriptSource('1', urlString `script://1`, 0, 0, 0, 0, executionContext.id, '', undefined, undefined, false, false, 0, null, null, null, null, null, null, null);
         const payload = {
             callFrameId: '0',

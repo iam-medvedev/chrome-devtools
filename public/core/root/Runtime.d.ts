@@ -21,7 +21,11 @@ export declare class Runtime {
     static removeInstance(): void;
     static queryParam(name: string): string | null;
     static setQueryParamForTesting(name: string, value: string): void;
-    static isNode(): boolean;
+    /**
+     * Returns true if viewing DevTools in Node.js debugging mode,
+     * e.g. `node_app.html` or `js_app.html`.
+     */
+    static isNodeApp(): boolean;
     /**
      * Returns true if viewing the slimmed-down devtools meant for just viewing a
      * performance trace, e.g. devtools://devtools/bundled/trace_app.html?traceURL=http://...
@@ -145,6 +149,12 @@ export interface HostConfigAiAssistanceAccessibilityAgent {
     enabled: boolean;
 }
 export interface HostConfigAiAssistanceStorageAgent {
+    enabled: boolean;
+}
+export interface HostConfigAiAssistanceFirstPromptConsent {
+    enabled: boolean;
+}
+export interface HostConfigAiAssistanceWebMcp {
     enabled: boolean;
 }
 export interface HostConfigAiCodeCompletion {
@@ -296,6 +306,8 @@ export type HostConfig = Platform.TypeScriptUtilities.RecursivePartial<{
     devToolsAiAssistancePerformanceAgent: HostConfigAiAssistancePerformanceAgent;
     devToolsAiAssistanceAccessibilityAgent: HostConfigAiAssistanceAccessibilityAgent;
     devToolsAiAssistanceStorageAgent: HostConfigAiAssistanceStorageAgent;
+    devToolsAiAssistanceFirstPromptConsent: HostConfigAiAssistanceFirstPromptConsent;
+    devToolsAiAssistanceWebMcp: HostConfigAiAssistanceWebMcp;
     devToolsAiV2Architecture: DevToolsAiV2Architecture;
     devToolsAiCodeCompletion: HostConfigAiCodeCompletion;
     devToolsAiCodeGeneration: HostConfigAiCodeGeneration;

@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
+import sinon from 'sinon';
+import * as SDK from '../../core/sdk/sdk.js';
 import { MockIssuesManager } from '../../testing/MockIssuesManager.js';
 import { MockIssuesModel } from '../../testing/MockIssuesModel.js';
 import { StubIssue } from '../../testing/StubIssue.js';
@@ -303,7 +305,7 @@ describe('IssueAggregator', () => {
                     cookieUrl: 'a.test',
                 },
             },
-        })[0];
+        }, sinon.createStubInstance(SDK.FrameManager.FrameManager))[0];
     }
     let issuesManager;
     let model;

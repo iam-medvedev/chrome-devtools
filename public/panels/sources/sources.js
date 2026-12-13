@@ -81,21 +81,21 @@ var DEFAULT_VIEW = (input, _output, target) => {
   );
 };
 var AddDebugInfoURLDialog = class _AddDebugInfoURLDialog extends UI.Widget.HBox {
-  url = "";
-  dialog;
-  callback;
+  #url = "";
+  #dialog;
+  #callback;
   constructor(label, jslogContext, callback, view = DEFAULT_VIEW) {
     super({ useShadowDom: true });
     const viewInput = {
       label,
-      onEnter: this.onEnter.bind(this),
-      onInputChange: this.onInputChange.bind(this),
-      apply: this.apply.bind(this)
+      onEnter: this.#onEnter.bind(this),
+      onInputChange: this.#onInputChange.bind(this),
+      apply: this.#apply.bind(this)
     };
     view(viewInput, void 0, this.contentElement);
-    this.dialog = new UI.Dialog.Dialog(jslogContext);
-    this.dialog.setSizeBehavior(UI.GlassPane.SizeBehavior.MEASURE_CONTENT);
-    this.callback = callback;
+    this.#dialog = new UI.Dialog.Dialog(jslogContext);
+    this.#dialog.setSizeBehavior(UI.GlassPane.SizeBehavior.MEASURE_CONTENT);
+    this.#callback = callback;
   }
   static createAddSourceMapURLDialog(callback) {
     return new _AddDebugInfoURLDialog(i18nString(UIStrings.sourceMapUrl), "add-source-map-url", callback);
@@ -104,22 +104,22 @@ var AddDebugInfoURLDialog = class _AddDebugInfoURLDialog extends UI.Widget.HBox 
     return new _AddDebugInfoURLDialog(i18nString(UIStrings.debugInfoUrl), "add-debug-info-url", callback);
   }
   show() {
-    super.show(this.dialog.contentElement);
-    this.dialog.show();
+    super.show(this.#dialog.contentElement);
+    this.#dialog.show();
   }
-  done(value2) {
-    this.dialog.hide();
-    this.callback(value2);
+  #done(value2) {
+    this.#dialog.hide();
+    this.#callback(value2);
   }
-  onInputChange(value2) {
-    this.url = value2;
+  #onInputChange(value2) {
+    this.#url = value2;
   }
-  apply() {
-    this.done(this.url);
+  #apply() {
+    this.#done(this.#url);
   }
-  onEnter(value2) {
-    this.url = value2;
-    this.apply();
+  #onEnter(value2) {
+    this.#url = value2;
+    this.#apply();
   }
 };
 
@@ -2825,7 +2825,19 @@ var Audits;
     WebInstallIssueReason2["ManifestMissingNameOrShortName"] = "ManifestMissingNameOrShortName";
     WebInstallIssueReason2["ManifestMissingId"] = "ManifestMissingId";
     WebInstallIssueReason2["NoManifest"] = "NoManifest";
+    WebInstallIssueReason2["ManifestNetworkError"] = "ManifestNetworkError";
+    WebInstallIssueReason2["ManifestParsingError"] = "ManifestParsingError";
+    WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
+    WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let WebMCPToolRejectionReason;
+  ((WebMCPToolRejectionReason2) => {
+    WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
+    WebMCPToolRejectionReason2["Security"] = "Security";
+    WebMCPToolRejectionReason2["Throttling"] = "Throttling";
+    WebMCPToolRejectionReason2["Quality"] = "Quality";
+    WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
+  })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -2860,6 +2872,7 @@ var Audits;
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
+    InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -2888,38 +2901,6 @@ var BackgroundService;
     ServiceName2["PeriodicBackgroundSync"] = "periodicBackgroundSync";
   })(ServiceName = BackgroundService2.ServiceName || (BackgroundService2.ServiceName = {}));
 })(BackgroundService || (BackgroundService = {}));
-var BluetoothEmulation;
-((BluetoothEmulation2) => {
-  let CentralState;
-  ((CentralState2) => {
-    CentralState2["Absent"] = "absent";
-    CentralState2["PoweredOff"] = "powered-off";
-    CentralState2["PoweredOn"] = "powered-on";
-  })(CentralState = BluetoothEmulation2.CentralState || (BluetoothEmulation2.CentralState = {}));
-  let GATTOperationType;
-  ((GATTOperationType2) => {
-    GATTOperationType2["Connection"] = "connection";
-    GATTOperationType2["Discovery"] = "discovery";
-  })(GATTOperationType = BluetoothEmulation2.GATTOperationType || (BluetoothEmulation2.GATTOperationType = {}));
-  let CharacteristicWriteType;
-  ((CharacteristicWriteType2) => {
-    CharacteristicWriteType2["WriteDefaultDeprecated"] = "write-default-deprecated";
-    CharacteristicWriteType2["WriteWithResponse"] = "write-with-response";
-    CharacteristicWriteType2["WriteWithoutResponse"] = "write-without-response";
-  })(CharacteristicWriteType = BluetoothEmulation2.CharacteristicWriteType || (BluetoothEmulation2.CharacteristicWriteType = {}));
-  let CharacteristicOperationType;
-  ((CharacteristicOperationType2) => {
-    CharacteristicOperationType2["Read"] = "read";
-    CharacteristicOperationType2["Write"] = "write";
-    CharacteristicOperationType2["SubscribeToNotifications"] = "subscribe-to-notifications";
-    CharacteristicOperationType2["UnsubscribeFromNotifications"] = "unsubscribe-from-notifications";
-  })(CharacteristicOperationType = BluetoothEmulation2.CharacteristicOperationType || (BluetoothEmulation2.CharacteristicOperationType = {}));
-  let DescriptorOperationType;
-  ((DescriptorOperationType2) => {
-    DescriptorOperationType2["Read"] = "read";
-    DescriptorOperationType2["Write"] = "write";
-  })(DescriptorOperationType = BluetoothEmulation2.DescriptorOperationType || (BluetoothEmulation2.DescriptorOperationType = {}));
-})(BluetoothEmulation || (BluetoothEmulation = {}));
 var Browser;
 ((Browser2) => {
   let WindowState;
@@ -3160,16 +3141,6 @@ var DOMDebugger;
     CSPViolationType2["TrustedtypePolicyViolation"] = "trustedtype-policy-violation";
   })(CSPViolationType = DOMDebugger2.CSPViolationType || (DOMDebugger2.CSPViolationType = {}));
 })(DOMDebugger || (DOMDebugger = {}));
-var DigitalCredentials;
-((DigitalCredentials2) => {
-  let VirtualWalletAction;
-  ((VirtualWalletAction2) => {
-    VirtualWalletAction2["Respond"] = "respond";
-    VirtualWalletAction2["Decline"] = "decline";
-    VirtualWalletAction2["Wait"] = "wait";
-    VirtualWalletAction2["Clear"] = "clear";
-  })(VirtualWalletAction = DigitalCredentials2.VirtualWalletAction || (DigitalCredentials2.VirtualWalletAction = {}));
-})(DigitalCredentials || (DigitalCredentials = {}));
 var Emulation;
 ((Emulation2) => {
   let ScreenOrientationType;
@@ -3273,32 +3244,6 @@ var Extensions;
     StorageArea2["Managed"] = "managed";
   })(StorageArea = Extensions2.StorageArea || (Extensions2.StorageArea = {}));
 })(Extensions || (Extensions = {}));
-var FedCm;
-((FedCm2) => {
-  let LoginState;
-  ((LoginState2) => {
-    LoginState2["SignIn"] = "SignIn";
-    LoginState2["SignUp"] = "SignUp";
-  })(LoginState = FedCm2.LoginState || (FedCm2.LoginState = {}));
-  let DialogType;
-  ((DialogType2) => {
-    DialogType2["AccountChooser"] = "AccountChooser";
-    DialogType2["AutoReauthn"] = "AutoReauthn";
-    DialogType2["ConfirmIdpLogin"] = "ConfirmIdpLogin";
-    DialogType2["Error"] = "Error";
-  })(DialogType = FedCm2.DialogType || (FedCm2.DialogType = {}));
-  let DialogButton;
-  ((DialogButton2) => {
-    DialogButton2["ConfirmIdpLoginContinue"] = "ConfirmIdpLoginContinue";
-    DialogButton2["ErrorGotIt"] = "ErrorGotIt";
-    DialogButton2["ErrorMoreDetails"] = "ErrorMoreDetails";
-  })(DialogButton = FedCm2.DialogButton || (FedCm2.DialogButton = {}));
-  let AccountUrlType;
-  ((AccountUrlType2) => {
-    AccountUrlType2["TermsOfService"] = "TermsOfService";
-    AccountUrlType2["PrivacyPolicy"] = "PrivacyPolicy";
-  })(AccountUrlType = FedCm2.AccountUrlType || (FedCm2.AccountUrlType = {}));
-})(FedCm || (FedCm = {}));
 var Fetch;
 ((Fetch2) => {
   let RequestStage;
@@ -3318,15 +3263,6 @@ var Fetch;
     AuthChallengeResponseResponse2["ProvideCredentials"] = "ProvideCredentials";
   })(AuthChallengeResponseResponse = Fetch2.AuthChallengeResponseResponse || (Fetch2.AuthChallengeResponseResponse = {}));
 })(Fetch || (Fetch = {}));
-var HeadlessExperimental;
-((HeadlessExperimental2) => {
-  let ScreenshotParamsFormat;
-  ((ScreenshotParamsFormat2) => {
-    ScreenshotParamsFormat2["Jpeg"] = "jpeg";
-    ScreenshotParamsFormat2["Png"] = "png";
-    ScreenshotParamsFormat2["Webp"] = "webp";
-  })(ScreenshotParamsFormat = HeadlessExperimental2.ScreenshotParamsFormat || (HeadlessExperimental2.ScreenshotParamsFormat = {}));
-})(HeadlessExperimental || (HeadlessExperimental = {}));
 var IndexedDB;
 ((IndexedDB2) => {
   let KeyType;
@@ -3970,14 +3906,6 @@ var Overlay;
     InspectMode2["None"] = "none";
   })(InspectMode = Overlay2.InspectMode || (Overlay2.InspectMode = {}));
 })(Overlay || (Overlay = {}));
-var PWA;
-((PWA2) => {
-  let DisplayMode;
-  ((DisplayMode2) => {
-    DisplayMode2["Standalone"] = "standalone";
-    DisplayMode2["Browser"] = "browser";
-  })(DisplayMode = PWA2.DisplayMode || (PWA2.DisplayMode = {}));
-})(PWA || (PWA = {}));
 var Page;
 ((Page2) => {
   let AdFrameType;
@@ -4052,6 +3980,7 @@ var Page;
     PermissionsPolicyFeature2["ComputePressure"] = "compute-pressure";
     PermissionsPolicyFeature2["ControlledFrame"] = "controlled-frame";
     PermissionsPolicyFeature2["CrossOriginIsolated"] = "cross-origin-isolated";
+    PermissionsPolicyFeature2["CrossOriginStorage"] = "cross-origin-storage";
     PermissionsPolicyFeature2["DeferredFetch"] = "deferred-fetch";
     PermissionsPolicyFeature2["DeferredFetchMinimal"] = "deferred-fetch-minimal";
     PermissionsPolicyFeature2["DeviceAttributes"] = "device-attributes";
@@ -4426,11 +4355,27 @@ var Page;
     SetRPHRegistrationModeRequestMode2["AutoAccept"] = "autoAccept";
     SetRPHRegistrationModeRequestMode2["AutoReject"] = "autoReject";
   })(SetRPHRegistrationModeRequestMode = Page2.SetRPHRegistrationModeRequestMode || (Page2.SetRPHRegistrationModeRequestMode = {}));
+  let SetInterceptFileChooserDialogRequestMode;
+  ((SetInterceptFileChooserDialogRequestMode2) => {
+    SetInterceptFileChooserDialogRequestMode2["Handle"] = "handle";
+    SetInterceptFileChooserDialogRequestMode2["Cancel"] = "cancel";
+  })(SetInterceptFileChooserDialogRequestMode = Page2.SetInterceptFileChooserDialogRequestMode || (Page2.SetInterceptFileChooserDialogRequestMode = {}));
+  let HandleFileChooserRequestAction;
+  ((HandleFileChooserRequestAction2) => {
+    HandleFileChooserRequestAction2["Accept"] = "accept";
+    HandleFileChooserRequestAction2["Cancel"] = "cancel";
+  })(HandleFileChooserRequestAction = Page2.HandleFileChooserRequestAction || (Page2.HandleFileChooserRequestAction = {}));
   let FileChooserOpenedEventMode;
   ((FileChooserOpenedEventMode2) => {
     FileChooserOpenedEventMode2["SelectSingle"] = "selectSingle";
     FileChooserOpenedEventMode2["SelectMultiple"] = "selectMultiple";
   })(FileChooserOpenedEventMode = Page2.FileChooserOpenedEventMode || (Page2.FileChooserOpenedEventMode = {}));
+  let FileChooserOpenedEventType;
+  ((FileChooserOpenedEventType2) => {
+    FileChooserOpenedEventType2["OpenFile"] = "openFile";
+    FileChooserOpenedEventType2["SaveFile"] = "saveFile";
+    FileChooserOpenedEventType2["Directory"] = "directory";
+  })(FileChooserOpenedEventType = Page2.FileChooserOpenedEventType || (Page2.FileChooserOpenedEventType = {}));
   let FrameDetachedEventReason;
   ((FrameDetachedEventReason2) => {
     FrameDetachedEventReason2["Remove"] = "remove";
@@ -4680,72 +4625,6 @@ var ServiceWorker;
     ServiceWorkerRouterSourceType2["SourceDict"] = "sourceDict";
   })(ServiceWorkerRouterSourceType = ServiceWorker2.ServiceWorkerRouterSourceType || (ServiceWorker2.ServiceWorkerRouterSourceType = {}));
 })(ServiceWorker || (ServiceWorker = {}));
-var SmartCardEmulation;
-((SmartCardEmulation2) => {
-  let ResultCode;
-  ((ResultCode2) => {
-    ResultCode2["Success"] = "success";
-    ResultCode2["RemovedCard"] = "removed-card";
-    ResultCode2["ResetCard"] = "reset-card";
-    ResultCode2["UnpoweredCard"] = "unpowered-card";
-    ResultCode2["UnresponsiveCard"] = "unresponsive-card";
-    ResultCode2["UnsupportedCard"] = "unsupported-card";
-    ResultCode2["ReaderUnavailable"] = "reader-unavailable";
-    ResultCode2["SharingViolation"] = "sharing-violation";
-    ResultCode2["NotTransacted"] = "not-transacted";
-    ResultCode2["NoSmartcard"] = "no-smartcard";
-    ResultCode2["ProtoMismatch"] = "proto-mismatch";
-    ResultCode2["SystemCancelled"] = "system-cancelled";
-    ResultCode2["NotReady"] = "not-ready";
-    ResultCode2["Cancelled"] = "cancelled";
-    ResultCode2["InsufficientBuffer"] = "insufficient-buffer";
-    ResultCode2["InvalidHandle"] = "invalid-handle";
-    ResultCode2["InvalidParameter"] = "invalid-parameter";
-    ResultCode2["InvalidValue"] = "invalid-value";
-    ResultCode2["NoMemory"] = "no-memory";
-    ResultCode2["Timeout"] = "timeout";
-    ResultCode2["UnknownReader"] = "unknown-reader";
-    ResultCode2["UnsupportedFeature"] = "unsupported-feature";
-    ResultCode2["NoReadersAvailable"] = "no-readers-available";
-    ResultCode2["ServiceStopped"] = "service-stopped";
-    ResultCode2["NoService"] = "no-service";
-    ResultCode2["CommError"] = "comm-error";
-    ResultCode2["InternalError"] = "internal-error";
-    ResultCode2["ServerTooBusy"] = "server-too-busy";
-    ResultCode2["Unexpected"] = "unexpected";
-    ResultCode2["Shutdown"] = "shutdown";
-    ResultCode2["UnknownCard"] = "unknown-card";
-    ResultCode2["Unknown"] = "unknown";
-  })(ResultCode = SmartCardEmulation2.ResultCode || (SmartCardEmulation2.ResultCode = {}));
-  let ShareMode;
-  ((ShareMode2) => {
-    ShareMode2["Shared"] = "shared";
-    ShareMode2["Exclusive"] = "exclusive";
-    ShareMode2["Direct"] = "direct";
-  })(ShareMode = SmartCardEmulation2.ShareMode || (SmartCardEmulation2.ShareMode = {}));
-  let Disposition;
-  ((Disposition2) => {
-    Disposition2["LeaveCard"] = "leave-card";
-    Disposition2["ResetCard"] = "reset-card";
-    Disposition2["UnpowerCard"] = "unpower-card";
-    Disposition2["EjectCard"] = "eject-card";
-  })(Disposition = SmartCardEmulation2.Disposition || (SmartCardEmulation2.Disposition = {}));
-  let ConnectionState;
-  ((ConnectionState2) => {
-    ConnectionState2["Absent"] = "absent";
-    ConnectionState2["Present"] = "present";
-    ConnectionState2["Swallowed"] = "swallowed";
-    ConnectionState2["Powered"] = "powered";
-    ConnectionState2["Negotiable"] = "negotiable";
-    ConnectionState2["Specific"] = "specific";
-  })(ConnectionState = SmartCardEmulation2.ConnectionState || (SmartCardEmulation2.ConnectionState = {}));
-  let Protocol;
-  ((Protocol2) => {
-    Protocol2["T0"] = "t0";
-    Protocol2["T1"] = "t1";
-    Protocol2["Raw"] = "raw";
-  })(Protocol = SmartCardEmulation2.Protocol || (SmartCardEmulation2.Protocol = {}));
-})(SmartCardEmulation || (SmartCardEmulation = {}));
 var Storage;
 ((Storage2) => {
   let StorageType;
@@ -5324,6 +5203,11 @@ var debuggerPausedMessage_css_default = `/*
  * found in the LICENSE file.
  */
 
+:host {
+  display: flex;
+  justify-content: center;
+}
+
 .paused-status {
   margin: var(--sys-size-4);
   padding: var(--sys-size-3) 10px;
@@ -5561,24 +5445,6 @@ var DEFAULT_VIEW4 = (input, _output, target) => {
   });
 };
 var DebuggerPausedMessage = class _DebuggerPausedMessage extends UI5.Widget.Widget {
-  constructor(element, [
-    eventBreakpointsManager,
-    debuggerWorkspaceBinding,
-    breakpointManager,
-    settings
-  ], view = DEFAULT_VIEW4) {
-    super(element, {
-      useShadowDom: "pure"
-    });
-    this.view = view;
-    this.#eventBreakpointsManager = eventBreakpointsManager;
-    this.#recurringPauseDetector = new Breakpoints2.RecurringPauseDetector.RecurringPauseDetector(
-      debuggerWorkspaceBinding,
-      breakpointManager,
-      settings
-    );
-  }
-  view;
   static INJECT = [
     SDK4.EventBreakpointsModel.EventBreakpointsManager,
     Bindings2.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding,
@@ -5589,7 +5455,25 @@ var DebuggerPausedMessage = class _DebuggerPausedMessage extends UI5.Widget.Widg
   #renderGeneration = 0;
   #eventBreakpointsManager;
   #recurringPauseDetector;
-  static descriptionWithoutStack(description) {
+  #view;
+  constructor(element, [
+    eventBreakpointsManager,
+    debuggerWorkspaceBinding,
+    breakpointManager,
+    settings
+  ], view = DEFAULT_VIEW4) {
+    super(element, {
+      useShadowDom: "pure"
+    });
+    this.#view = view;
+    this.#eventBreakpointsManager = eventBreakpointsManager;
+    this.#recurringPauseDetector = new Breakpoints2.RecurringPauseDetector.RecurringPauseDetector(
+      debuggerWorkspaceBinding,
+      breakpointManager,
+      settings
+    );
+  }
+  static #descriptionWithoutStack(description) {
     const firstCallFrame = /^\s+at\s/m.exec(description);
     if (firstCallFrame) {
       return description.substring(0, firstCallFrame.index - 1);
@@ -5597,7 +5481,7 @@ var DebuggerPausedMessage = class _DebuggerPausedMessage extends UI5.Widget.Widg
     const lastNewline = description.lastIndexOf("\n");
     return lastNewline !== -1 ? description.substring(0, lastNewline) : description;
   }
-  static async createDOMBreakpointHitMessageDetails(details) {
+  static async #createDOMBreakpointHitMessageDetails(details) {
     const domDebuggerModel = details.debuggerModel.target().model(SDK4.DOMDebuggerModel.DOMDebuggerModel);
     if (!details.auxData || !domDebuggerModel) {
       return null;
@@ -5650,7 +5534,7 @@ var DebuggerPausedMessage = class _DebuggerPausedMessage extends UI5.Widget.Widg
     const errorLike = details.reason === Debugger.PausedEventReason.Exception || details.reason === Debugger.PausedEventReason.PromiseRejection || details.reason === Debugger.PausedEventReason.Assert || details.reason === Debugger.PausedEventReason.OOM;
     let viewInput = null;
     if (details.reason === Debugger.PausedEventReason.DOM) {
-      viewInput = await _DebuggerPausedMessage.createDOMBreakpointHitMessageDetails(details);
+      viewInput = await _DebuggerPausedMessage.#createDOMBreakpointHitMessageDetails(details);
     } else if (details.reason === Debugger.PausedEventReason.EventListener) {
       const eventNameForUI = this.#findEventNameForUi(details.auxData);
       viewInput = { mainText: i18nString4(UIStrings5.pausedOnEventListener), subText: eventNameForUI, errorLike };
@@ -5660,7 +5544,7 @@ var DebuggerPausedMessage = class _DebuggerPausedMessage extends UI5.Widget.Widg
     } else if (details.reason === Debugger.PausedEventReason.Exception) {
       const auxData = details.auxData;
       const description = auxData.description || auxData.value || "";
-      const descriptionWithoutStack = _DebuggerPausedMessage.descriptionWithoutStack(description);
+      const descriptionWithoutStack = _DebuggerPausedMessage.#descriptionWithoutStack(description);
       viewInput = {
         mainText: i18nString4(UIStrings5.pausedOnException),
         subText: descriptionWithoutStack,
@@ -5670,7 +5554,7 @@ var DebuggerPausedMessage = class _DebuggerPausedMessage extends UI5.Widget.Widg
     } else if (details.reason === Debugger.PausedEventReason.PromiseRejection) {
       const auxData = details.auxData;
       const description = auxData.description || auxData.value || "";
-      const descriptionWithoutStack = _DebuggerPausedMessage.descriptionWithoutStack(description);
+      const descriptionWithoutStack = _DebuggerPausedMessage.#descriptionWithoutStack(description);
       viewInput = {
         mainText: i18nString4(UIStrings5.pausedOnPromiseRejection),
         subText: descriptionWithoutStack,
@@ -5721,7 +5605,7 @@ var DebuggerPausedMessage = class _DebuggerPausedMessage extends UI5.Widget.Widg
     this.requestUpdate();
   }
   performUpdate() {
-    this.view(this.#viewInput, void 0, this.contentElement);
+    this.#view(this.#viewInput, void 0, this.contentElement);
   }
 };
 var BreakpointTypeNouns = /* @__PURE__ */ new Map([
@@ -9159,31 +9043,23 @@ var sourcesPanel_css_default = `/*
  * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-.paused-message {
-  display: flex;
-  justify-content: center;
-}
+@scope to (devtools-widget > *) {
+  .scripts-debug-toolbar {
+    flex: 0 0 auto;
+    background-color: var(--app-color-toolbar-background);
+    border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
+    overflow: hidden;
+    z-index: 1;
+  }
 
-.scripts-debug-toolbar {
-  flex: 0 0 auto;
-  background-color: var(--app-color-toolbar-background);
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-  overflow: hidden;
-  z-index: 1;
-}
+  .navigator-tabbed-pane-container {
+    --override-tabbed-pane-background-color: var(--sys-color-cdt-base-container);
+  }
 
-.y-overflow-only {
-  overflow: hidden auto;
-  background-color: var(--sys-color-cdt-base-container);
-}
-
-.navigator-tabbed-pane {
-  background-color: var(--sys-color-cdt-base-container);
-}
-
-devtools-split-view {
-  flex: auto;
-  height: 100%;
+  devtools-split-view {
+    flex: auto;
+    height: 100%;
+  }
 }
 
 /*# sourceURL=${import.meta.resolve("./sourcesPanel.css")} */`;
@@ -9284,87 +9160,87 @@ import * as Workspace9 from "../../models/workspace/workspace.js";
 import * as SourceFrame3 from "../../ui/legacy/components/source_frame/source_frame.js";
 var HistoryDepth = 20;
 var EditingLocationHistoryManager = class {
+  #entries = [];
+  #current = -1;
+  #revealingCount = 0;
+  #editorContainer;
   constructor(editorContainer) {
-    this.editorContainer = editorContainer;
+    this.#editorContainer = editorContainer;
   }
-  editorContainer;
-  entries = [];
-  current = -1;
-  revealingCount = 0;
   trackSourceFrameCursorJumps(sourceFrame) {
     sourceFrame.addEventListener(
       SourceFrame3.SourceFrame.Events.EDITOR_UPDATE,
-      (event) => this.onEditorUpdate(event.data, sourceFrame)
+      (event) => this.#onEditorUpdate(event.data, sourceFrame)
     );
   }
-  onEditorUpdate(update, sourceFrame) {
+  #onEditorUpdate(update, sourceFrame) {
     if (update.docChanged) {
-      this.mapEntriesFor(sourceFrame.uiSourceCode(), update.changes);
+      this.#mapEntriesFor(sourceFrame.uiSourceCode(), update.changes);
     }
     const prevPos = update.startState.selection.main;
     const newPos = update.state.selection.main;
-    const isJump = this.revealingCount === 0 && prevPos.anchor !== newPos.anchor && update.transactions.some((tr) => {
+    const isJump = this.#revealingCount === 0 && prevPos.anchor !== newPos.anchor && update.transactions.some((tr) => {
       return Boolean(
         tr.isUserEvent("select.pointer") || tr.isUserEvent("select.reveal") || tr.isUserEvent("select.search")
       );
     });
     if (isJump) {
       this.updateCurrentState(sourceFrame.uiSourceCode(), prevPos.head);
-      if (this.entries.length > this.current + 1) {
-        this.entries.length = this.current + 1;
+      if (this.#entries.length > this.#current + 1) {
+        this.#entries.length = this.#current + 1;
       }
-      this.entries.push(new EditingLocationHistoryEntry(sourceFrame.uiSourceCode(), newPos.head));
-      this.current++;
-      if (this.entries.length > HistoryDepth) {
-        this.entries.shift();
-        this.current--;
+      this.#entries.push(new EditingLocationHistoryEntry(sourceFrame.uiSourceCode(), newPos.head));
+      this.#current++;
+      if (this.#entries.length > HistoryDepth) {
+        this.#entries.shift();
+        this.#current--;
       }
     }
   }
   updateCurrentState(uiSourceCode, position) {
-    if (this.revealingCount === 0) {
-      const top = this.current >= 0 ? this.entries[this.current] : null;
+    if (this.#revealingCount === 0) {
+      const top = this.#current >= 0 ? this.#entries[this.#current] : null;
       if (top?.matches(uiSourceCode)) {
         top.position = position;
       }
     }
   }
-  mapEntriesFor(uiSourceCode, change) {
-    for (const entry of this.entries) {
+  #mapEntriesFor(uiSourceCode, change) {
+    for (const entry of this.#entries) {
       if (entry.matches(uiSourceCode)) {
         entry.position = change.mapPos(entry.position);
       }
     }
   }
-  reveal(entry) {
+  #reveal(entry) {
     const uiSourceCode = Workspace9.Workspace.WorkspaceImpl.instance().uiSourceCode(entry.projectId, entry.url);
     if (uiSourceCode) {
-      this.revealingCount++;
+      this.#revealingCount++;
       try {
-        this.editorContainer.showSourceLocation(uiSourceCode, entry.position, false, true);
+        this.#editorContainer.showSourceLocation(uiSourceCode, entry.position, false, true);
       } finally {
-        this.revealingCount--;
+        this.#revealingCount--;
       }
     }
   }
   rollback() {
-    if (this.current > 0) {
-      this.current--;
-      this.reveal(this.entries[this.current]);
+    if (this.#current > 0) {
+      this.#current--;
+      this.#reveal(this.#entries[this.#current]);
     }
   }
   rollover() {
-    if (this.current < this.entries.length - 1) {
-      this.current++;
-      this.reveal(this.entries[this.current]);
+    if (this.#current < this.#entries.length - 1) {
+      this.#current++;
+      this.#reveal(this.#entries[this.#current]);
     }
   }
   removeHistoryForSourceCode(uiSourceCode) {
-    for (let i = this.entries.length - 1; i >= 0; i--) {
-      if (this.entries[i].matches(uiSourceCode)) {
-        this.entries.splice(i, 1);
-        if (this.current >= i) {
-          this.current--;
+    for (let i = this.#entries.length - 1; i >= 0; i--) {
+      if (this.#entries[i].matches(uiSourceCode)) {
+        this.#entries.splice(i, 1);
+        if (this.#current >= i) {
+          this.#current--;
         }
       }
     }
@@ -9690,25 +9566,25 @@ var UIStrings8 = {
 var str_8 = i18n15.i18n.registerUIStrings("panels/sources/CoveragePlugin.ts", UIStrings8);
 var i18nString7 = i18n15.i18n.getLocalizedString.bind(void 0, str_8);
 var CoveragePlugin = class extends Plugin {
-  originalSourceCode;
-  model;
-  coverage;
+  #originalSourceCode;
+  #model;
+  #coverage;
   #lastToolbarLabel;
   #transformer;
   constructor(uiSourceCode, transformer) {
     super(uiSourceCode);
-    this.originalSourceCode = this.uiSourceCode;
+    this.#originalSourceCode = this.uiSourceCode;
     this.#transformer = transformer;
     const mainTarget = SDK7.TargetManager.TargetManager.instance().primaryPageTarget();
     if (mainTarget) {
-      this.model = mainTarget.model(Coverage.CoverageModel.CoverageModel);
-      if (this.model) {
-        this.model.addEventListener(Coverage.CoverageModel.Events.CoverageReset, this.handleReset, this);
-        this.coverage = this.model.getCoverageForUrl(this.originalSourceCode.url());
-        if (this.coverage) {
-          this.coverage.addEventListener(
+      this.#model = mainTarget.model(Coverage.CoverageModel.CoverageModel);
+      if (this.#model) {
+        this.#model.addEventListener(Coverage.CoverageModel.Events.CoverageReset, this.#handleReset, this);
+        this.#coverage = this.#model.getCoverageForUrl(this.#originalSourceCode.url());
+        if (this.#coverage) {
+          this.#coverage.addEventListener(
             Coverage.CoverageModel.URLCoverageInfo.Events.SizesChanged,
-            this.handleCoverageSizesChanged,
+            this.#handleCoverageSizesChanged,
             this
           );
         }
@@ -9717,28 +9593,28 @@ var CoveragePlugin = class extends Plugin {
     this.#lastToolbarLabel = this.#toolbarLabel();
   }
   dispose() {
-    if (this.coverage) {
-      this.coverage.removeEventListener(
+    if (this.#coverage) {
+      this.#coverage.removeEventListener(
         Coverage.CoverageModel.URLCoverageInfo.Events.SizesChanged,
-        this.handleCoverageSizesChanged,
+        this.#handleCoverageSizesChanged,
         this
       );
     }
-    if (this.model) {
-      this.model.removeEventListener(Coverage.CoverageModel.Events.CoverageReset, this.handleReset, this);
+    if (this.#model) {
+      this.#model.removeEventListener(Coverage.CoverageModel.Events.CoverageReset, this.#handleReset, this);
     }
   }
   static accepts(uiSourceCode) {
     return uiSourceCode.contentType().isDocumentOrScriptOrStyleSheet();
   }
-  handleReset() {
-    this.coverage = null;
-    this.updateStats();
+  #handleReset() {
+    this.#coverage = null;
+    this.#updateStats();
   }
-  handleCoverageSizesChanged() {
-    this.updateStats();
+  #handleCoverageSizesChanged() {
+    this.#updateStats();
   }
-  updateStats() {
+  #updateStats() {
     const label = this.#toolbarLabel();
     if (label === this.#lastToolbarLabel) {
       return;
@@ -9747,17 +9623,17 @@ var CoveragePlugin = class extends Plugin {
     this.dispatchEventToListeners("ToolbarItemsChanged" /* TOOLBAR_ITEMS_CHANGED */);
   }
   #toolbarLabel() {
-    if (!this.coverage) {
+    if (!this.#coverage) {
       return i18nString7(UIStrings8.coverageNa);
     }
     const formatter = new Intl.NumberFormat(i18n15.DevToolsLocale.DevToolsLocale.instance().locale, {
       style: "percent",
       maximumFractionDigits: 1
     });
-    return i18nString7(UIStrings8.coverageS, { PH1: formatter.format(this.coverage.usedPercentage()) });
+    return i18nString7(UIStrings8.coverageS, { PH1: formatter.format(this.#coverage.usedPercentage()) });
   }
   rightToolbarItems() {
-    const title = this.coverage ? i18nString7(UIStrings8.showDetails) : i18nString7(UIStrings8.clickToShowCoveragePanel);
+    const title = this.#coverage ? i18nString7(UIStrings8.showDetails) : i18nString7(UIStrings8.clickToShowCoveragePanel);
     return [html8`<devtools-button
         class="toolbar-button toolbar-button-secondary"
         title=${title}
@@ -9771,21 +9647,21 @@ var CoveragePlugin = class extends Plugin {
   editorExtension() {
     return coverageCompartment.of([]);
   }
-  getCoverageManager() {
+  #getCoverageManager() {
     return this.uiSourceCode.getDecorationData(Workspace11.UISourceCode.DecoratorType.COVERAGE);
   }
   editorInitialized(editor) {
-    if (this.getCoverageManager()) {
-      this.startDecoUpdate(editor);
+    if (this.#getCoverageManager()) {
+      this.#startDecoUpdate(editor);
     }
   }
   decorationChanged(type, editor) {
     if (type === Workspace11.UISourceCode.DecoratorType.COVERAGE) {
-      this.startDecoUpdate(editor);
+      this.#startDecoUpdate(editor);
     }
   }
-  startDecoUpdate(editor) {
-    const manager = this.getCoverageManager();
+  #startDecoUpdate(editor) {
+    const manager = this.#getCoverageManager();
     void (manager ? manager.usageByLine(this.uiSourceCode, this.#editorLines(editor)) : Promise.resolve([])).then((usageByLine) => {
       const enabled = Boolean(editor.state.field(coverageState, false));
       if (!usageByLine.length) {
@@ -15797,6 +15673,7 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
           @change=${input.onNavigatorSplitChange}>
         <devtools-widget
             slot="sidebar"
+            class="navigator-tabbed-pane-container"
             ${widget7(UI17.Widget.WrapperWidget, {
     widget: input.isNavigatorSidebarOpen ? input.navigatorTabbedPane : null
   })}>
@@ -15807,13 +15684,14 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
         </devtools-widget>
       </devtools-split-view>
       ${!input.isTraceApp && input.sidebarPaneStackWidget ? input.isVertical ? html18`
-        <devtools-widget
+        <div
             slot="sidebar"
+            class="vbox flex-auto"
             ${widget7(UI17.Widget.VBox, {
     minimumSize: new Geometry2.Size(minToolbarWidth, 25)
   })}>
           ${renderDebugPaneContent(input)}
-        </devtools-widget>
+        </div>
       ` : html18`
         <devtools-split-view
             slot="sidebar"
@@ -15821,13 +15699,14 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
             sidebar-position="second"
             name="sources-panel-debugger-sidebar-split-view-state"
             sidebar-initial-size="0.5">
-          <devtools-widget
+          <div
               slot="main"
+              class="vbox flex-auto"
               ${widget7(UI17.Widget.VBox, {
     minimumSize: new Geometry2.Size(minToolbarWidth, 25)
   })}>
             ${renderDebugPaneContent(input)}
-          </devtools-widget>
+          </div>
           ${input.debuggerSidebarTabbedPane ? html18`
             <devtools-widget
                 slot="sidebar"
@@ -17555,7 +17434,7 @@ var Item = class _Item {
     const item2 = new _Item(UI18.UIUtils.beautifyFunctionName(frame.name ?? ""));
     const uiSourceCode = frame.uiSourceCode;
     if (uiSourceCode) {
-      item2.isIgnoreListed = uiSourceCode.isIgnoreListed() ?? false;
+      item2.isIgnoreListed = uiSourceCode.isIgnoreListed(Workspace25.IgnoreListManager.IgnoreListManager.instance()) ?? false;
       item2.uiLocation = uiSourceCode.uiLocation(frame.line, frame.column);
       item2.linkText = item2.uiLocation.linkText();
     }
@@ -17565,7 +17444,8 @@ var Item = class _Item {
     const description = UI18.UIUtils.asyncFragmentLabel(stackTrace, fragment);
     const item2 = new _Item(description);
     item2.isAsyncHeader = true;
-    item2.isIgnoreListed = fragment.frames.length > 0 && fragment.frames.every((frame) => Boolean(frame.uiSourceCode?.isIgnoreListed()));
+    const ignoreListManager = Workspace25.IgnoreListManager.IgnoreListManager.instance();
+    item2.isIgnoreListed = fragment.frames.length > 0 && fragment.frames.every((frame) => Boolean(frame.uiSourceCode?.isIgnoreListed(ignoreListManager)));
     return item2;
   }
   constructor(title) {
@@ -17593,19 +17473,19 @@ __export(FilePathScoreFunction_exports, {
   FilePathScoreFunction: () => FilePathScoreFunction
 });
 var FilePathScoreFunction = class {
-  query;
-  queryUpperCase;
-  score;
-  sequence;
-  dataUpperCase;
-  fileNameIndex;
+  #query;
+  #queryUpperCase;
+  #score;
+  #sequence;
+  #dataUpperCase;
+  #fileNameIndex;
   constructor(query) {
-    this.query = query;
-    this.queryUpperCase = query.toUpperCase();
-    this.score = new Int32Array(20 * 100);
-    this.sequence = new Int32Array(20 * 100);
-    this.dataUpperCase = "";
-    this.fileNameIndex = 0;
+    this.#query = query;
+    this.#queryUpperCase = query.toUpperCase();
+    this.#score = new Int32Array(20 * 100);
+    this.#sequence = new Int32Array(20 * 100);
+    this.#dataUpperCase = "";
+    this.#fileNameIndex = 0;
   }
   /**
    * Calculates the score of a given data string against the query string.
@@ -17627,26 +17507,26 @@ var FilePathScoreFunction = class {
    * @returns The score of the data string.
    */
   calculateScore(data, matchIndexes) {
-    if (!data || !this.query) {
+    if (!data || !this.#query) {
       return 0;
     }
-    const queryLength = this.query.length;
+    const queryLength = this.#query.length;
     const dataLength = data.length;
-    if (!this.score || this.score.length < queryLength * dataLength) {
-      this.score = new Int32Array(queryLength * dataLength * 2);
-      this.sequence = new Int32Array(queryLength * dataLength * 2);
+    if (!this.#score || this.#score.length < queryLength * dataLength) {
+      this.#score = new Int32Array(queryLength * dataLength * 2);
+      this.#sequence = new Int32Array(queryLength * dataLength * 2);
     }
-    const score = this.score;
-    const sequence = this.sequence;
-    this.dataUpperCase = data.toUpperCase();
-    this.fileNameIndex = data.lastIndexOf("/");
+    const score = this.#score;
+    const sequence = this.#sequence;
+    this.#dataUpperCase = data.toUpperCase();
+    this.#fileNameIndex = data.lastIndexOf("/");
     for (let i = 0; i < queryLength; ++i) {
       for (let j = 0; j < dataLength; ++j) {
         const scoreIndex = i * dataLength + j;
         const skipCharScore = j === 0 ? 0 : score[scoreIndex - 1];
         const prevCharScore = i === 0 || j === 0 ? 0 : score[(i - 1) * dataLength + j - 1];
         const consecutiveMatch = i === 0 || j === 0 ? 0 : sequence[(i - 1) * dataLength + j - 1];
-        const pickCharScore = this.match(this.query, data, i, j, consecutiveMatch);
+        const pickCharScore = this.#match(this.#query, data, i, j, consecutiveMatch);
         if (pickCharScore && prevCharScore + pickCharScore >= skipCharScore) {
           sequence[scoreIndex] = consecutiveMatch + 1;
           score[scoreIndex] = prevCharScore + pickCharScore;
@@ -17657,19 +17537,19 @@ var FilePathScoreFunction = class {
       }
     }
     if (matchIndexes) {
-      this.restoreMatchIndexes(sequence, queryLength, dataLength, matchIndexes);
+      this.#restoreMatchIndexes(sequence, queryLength, dataLength, matchIndexes);
     }
     const maxDataLength = 256;
     return score[queryLength * dataLength - 1] * maxDataLength + (maxDataLength - data.length);
   }
-  testWordStart(data, j) {
+  #testWordStart(data, j) {
     if (j === 0) {
       return true;
     }
     const prevChar = data.charAt(j - 1);
-    return prevChar === "_" || prevChar === "-" || prevChar === "/" || prevChar === "." || prevChar === " " || data[j - 1] !== this.dataUpperCase[j - 1] && data[j] === this.dataUpperCase[j];
+    return prevChar === "_" || prevChar === "-" || prevChar === "/" || prevChar === "." || prevChar === " " || data[j - 1] !== this.#dataUpperCase[j - 1] && data[j] === this.#dataUpperCase[j];
   }
-  restoreMatchIndexes(sequence, queryLength, dataLength, out) {
+  #restoreMatchIndexes(sequence, queryLength, dataLength, out) {
     let i = queryLength - 1, j = dataLength - 1;
     while (i >= 0 && j >= 0) {
       switch (sequence[i * dataLength + j]) {
@@ -17685,11 +17565,11 @@ var FilePathScoreFunction = class {
     }
     out.reverse();
   }
-  singleCharScore(query, data, i, j) {
-    const isWordStart = this.testWordStart(data, j);
-    const isFileName = j > this.fileNameIndex;
+  #singleCharScore(query, data, i, j) {
+    const isWordStart = this.#testWordStart(data, j);
+    const isFileName = j > this.#fileNameIndex;
     const isPathTokenStart = j === 0 || data[j - 1] === "/";
-    const isCapsMatch = query[i] === data[j] && query[i] === this.queryUpperCase[i];
+    const isCapsMatch = query[i] === data[j] && query[i] === this.#queryUpperCase[i];
     let score = 10;
     if (isPathTokenStart) {
       score += 4;
@@ -17703,7 +17583,7 @@ var FilePathScoreFunction = class {
     if (isFileName) {
       score += 4;
     }
-    if (j === this.fileNameIndex + 1 && i === 0) {
+    if (j === this.#fileNameIndex + 1 && i === 0) {
       score += 5;
     }
     if (isFileName && isWordStart) {
@@ -17711,8 +17591,8 @@ var FilePathScoreFunction = class {
     }
     return score;
   }
-  sequenceCharScore(data, j, sequenceLength) {
-    const isFileName = j > this.fileNameIndex;
+  #sequenceCharScore(data, j, sequenceLength) {
+    const isFileName = j > this.#fileNameIndex;
     const isPathTokenStart = j === 0 || data[j - 1] === "/";
     let score = 10;
     if (isFileName) {
@@ -17724,14 +17604,14 @@ var FilePathScoreFunction = class {
     score += sequenceLength * 4;
     return score;
   }
-  match(query, data, i, j, consecutiveMatch) {
-    if (this.queryUpperCase[i] !== this.dataUpperCase[j]) {
+  #match(query, data, i, j, consecutiveMatch) {
+    if (this.#queryUpperCase[i] !== this.#dataUpperCase[j]) {
       return 0;
     }
     if (!consecutiveMatch) {
-      return this.singleCharScore(query, data, i, j);
+      return this.#singleCharScore(query, data, i, j);
     }
-    return this.sequenceCharScore(data, j - consecutiveMatch, consecutiveMatch);
+    return this.#sequenceCharScore(data, j - consecutiveMatch, consecutiveMatch);
   }
 };
 
@@ -17828,19 +17708,19 @@ var i18nString19 = i18n39.i18n.getLocalizedString.bind(void 0, str_20);
 var { classMap: classMap4 } = Directives6;
 var FILE_SYSTEM_SCORE_BONUS = 1e6;
 var FilteredUISourceCodeListProvider = class extends QuickOpen3.FilteredListWidget.Provider {
-  queryLineNumberAndColumnNumber;
-  defaultScores;
-  scorer;
-  uiSourceCodes;
-  uiSourceCodeIds;
-  query;
+  #queryLineNumberAndColumnNumber;
+  #defaultScores;
+  #scorer;
+  #uiSourceCodes;
+  #uiSourceCodeIds;
+  #query;
   constructor() {
     super();
-    this.queryLineNumberAndColumnNumber = "";
-    this.defaultScores = null;
-    this.scorer = new FilePathScoreFunction("");
-    this.uiSourceCodes = [];
-    this.uiSourceCodeIds = /* @__PURE__ */ new Set();
+    this.#queryLineNumberAndColumnNumber = "";
+    this.#defaultScores = null;
+    this.#scorer = new FilePathScoreFunction("");
+    this.#uiSourceCodes = [];
+    this.#uiSourceCodeIds = /* @__PURE__ */ new Set();
   }
   /**
    * Checks if the given UISourceCode belongs to a file system project.
@@ -17848,31 +17728,31 @@ var FilteredUISourceCodeListProvider = class extends QuickOpen3.FilteredListWidg
    * - Workspace.Workspace.projectTypes.FileSystem: Standard workspace folders added by the user.
    * - Workspace.Workspace.projectTypes.ConnectableFileSystem: Workspace folders connected via custom protocols.
    */
-  isFileSystemFile(uiSourceCode) {
+  #isFileSystemFile(uiSourceCode) {
     const projectType = uiSourceCode.project().type();
     return projectType === Workspace26.Workspace.projectTypes.FileSystem || projectType === Workspace26.Workspace.projectTypes.ConnectableFileSystem;
   }
-  projectRemoved(event) {
+  #projectRemoved(event) {
     const project = event.data;
-    this.populate(project);
+    this.#populate(project);
     this.refresh();
   }
-  populate(skipProject) {
-    this.uiSourceCodes = [];
-    this.uiSourceCodeIds.clear();
+  #populate(skipProject) {
+    this.#uiSourceCodes = [];
+    this.#uiSourceCodeIds.clear();
     for (const project of Workspace26.Workspace.WorkspaceImpl.instance().projects()) {
       if (project !== skipProject && this.filterProject(project)) {
         for (const uiSourceCode of project.uiSourceCodes()) {
-          if (this.filterUISourceCode(uiSourceCode)) {
-            this.uiSourceCodes.push(uiSourceCode);
-            this.uiSourceCodeIds.add(uiSourceCode.canonicalScriptId());
+          if (this.#filterUISourceCode(uiSourceCode)) {
+            this.#uiSourceCodes.push(uiSourceCode);
+            this.#uiSourceCodeIds.add(uiSourceCode.canonicalScriptId());
           }
         }
       }
     }
   }
-  filterUISourceCode(uiSourceCode) {
-    if (this.uiSourceCodeIds.has(uiSourceCode.canonicalScriptId())) {
+  #filterUISourceCode(uiSourceCode) {
+    if (this.#uiSourceCodeIds.has(uiSourceCode.canonicalScriptId())) {
       return false;
     }
     if (Common18.Settings.Settings.instance().resolve(SettingsUI4.SourcesSettings.navigatorJustMyCodeSettingDescriptor).get() && Workspace26.IgnoreListManager.IgnoreListManager.instance().isUserOrSourceMapIgnoreListedUISourceCode(
@@ -17892,27 +17772,27 @@ var FilteredUISourceCodeListProvider = class extends QuickOpen3.FilteredListWidg
     return true;
   }
   itemCount() {
-    return this.uiSourceCodes.length;
+    return this.#uiSourceCodes.length;
   }
   itemContentTypeAt(itemIndex) {
-    return this.uiSourceCodes[itemIndex].contentType();
+    return this.#uiSourceCodes[itemIndex].contentType();
   }
   itemKeyAt(itemIndex) {
-    return this.uiSourceCodes[itemIndex].url();
+    return this.#uiSourceCodes[itemIndex].url();
   }
   setDefaultScores(defaultScores) {
-    this.defaultScores = defaultScores;
+    this.#defaultScores = defaultScores;
   }
   itemScoreAt(itemIndex, query) {
-    const uiSourceCode = this.uiSourceCodes[itemIndex];
-    const score = this.defaultScores ? this.defaultScores.get(uiSourceCode) || 0 : 0;
-    const fileSystemBonus = this.isFileSystemFile(uiSourceCode) ? FILE_SYSTEM_SCORE_BONUS : 0;
+    const uiSourceCode = this.#uiSourceCodes[itemIndex];
+    const score = this.#defaultScores ? this.#defaultScores.get(uiSourceCode) || 0 : 0;
+    const fileSystemBonus = this.#isFileSystemFile(uiSourceCode) ? FILE_SYSTEM_SCORE_BONUS : 0;
     if (!query || query.length < 2) {
       return score + fileSystemBonus;
     }
-    if (this.query !== query) {
-      this.query = query;
-      this.scorer = new FilePathScoreFunction(query);
+    if (this.#query !== query) {
+      this.#query = query;
+      this.#scorer = new FilePathScoreFunction(query);
     }
     let multiplier = 10;
     const isSnippet = Common18.ParsedURL.schemeIs(uiSourceCode.url(), "snippet:");
@@ -17932,11 +17812,11 @@ var FilteredUISourceCodeListProvider = class extends QuickOpen3.FilteredListWidg
       }
     }
     const fullDisplayName = uiSourceCode.fullDisplayName();
-    return score + multiplier * (contentTypeBonus + this.scorer.calculateScore(fullDisplayName, null)) + fileSystemBonus;
+    return score + multiplier * (contentTypeBonus + this.#scorer.calculateScore(fullDisplayName, null)) + fileSystemBonus;
   }
   renderItem(itemIndex, query) {
     query = this.rewriteQuery(query);
-    const uiSourceCode = this.uiSourceCodes[itemIndex];
+    const uiSourceCode = this.#uiSourceCodes[itemIndex];
     const fullDisplayName = uiSourceCode.fullDisplayName();
     const indexes = [];
     new FilePathScoreFunction(query).calculateScore(fullDisplayName, indexes);
@@ -17959,7 +17839,7 @@ var FilteredUISourceCodeListProvider = class extends QuickOpen3.FilteredListWidg
         subtitleRanges.push({ offset: indexes[i], length: 1 });
       }
     }
-    const isFileSystem = this.isFileSystemFile(uiSourceCode);
+    const isFileSystem = this.#isFileSystemFile(uiSourceCode);
     return html20`
       <style>${filteredUISourceCodeListProvider_css_default}</style>
       <div class="filtered-ui-source-code-list-item
@@ -17968,18 +17848,18 @@ var FilteredUISourceCodeListProvider = class extends QuickOpen3.FilteredListWidg
             type="markup"
             ranges=${titleRanges.map((r) => `${r.offset},${r.length}`).join(" ")}
             class="filtered-ui-source-code-title ${classMap4({ "search-mode": Boolean(query) })}">
-          ${uiSourceCode.displayName() + (this.queryLineNumberAndColumnNumber || "")}
+          ${uiSourceCode.displayName() + (this.#queryLineNumberAndColumnNumber || "")}
         </devtools-highlight>
         <devtools-highlight
             type="markup"
             ranges=${subtitleRanges.map((r) => `${r.offset},${r.length}`).join(" ")}
             class="filtered-ui-source-code-subtitle" title=${tooltipText}>
-          ${this.renderSubtitleElement(fullDisplayName.substring(0, fileNameIndex + 1))}
+          ${this.#renderSubtitleElement(fullDisplayName.substring(0, fileNameIndex + 1))}
         </devtools-highlight>
         ${isFileSystem ? html20`<span class="tag">${i18nString19(UIStrings20.workspace)}</span>` : nothing13}
       </div>`;
   }
-  renderSubtitleElement(text) {
+  #renderSubtitleElement(text) {
     let splitPosition = text.lastIndexOf("/");
     const maxTextLength = 43;
     if (text.length > maxTextLength) {
@@ -18002,7 +17882,7 @@ var FilteredUISourceCodeListProvider = class extends QuickOpen3.FilteredListWidg
     if (parsedExpression[3]) {
       columnNumber = parseInt(parsedExpression[3].substr(1), 10) - 1;
     }
-    const uiSourceCode = itemIndex !== null ? this.uiSourceCodes[itemIndex] : null;
+    const uiSourceCode = itemIndex !== null ? this.#uiSourceCodes[itemIndex] : null;
     this.uiSourceCodeSelected(uiSourceCode, lineNumber, columnNumber);
   }
   rewriteQuery(query) {
@@ -18011,16 +17891,16 @@ var FilteredUISourceCodeListProvider = class extends QuickOpen3.FilteredListWidg
       return "";
     }
     const lineNumberMatch = query.match(/^([^:]+)((?::[^:]*){0,2})$/);
-    this.queryLineNumberAndColumnNumber = lineNumberMatch ? lineNumberMatch[2] : "";
+    this.#queryLineNumberAndColumnNumber = lineNumberMatch ? lineNumberMatch[2] : "";
     return lineNumberMatch ? lineNumberMatch[1] : query;
   }
-  uiSourceCodeAdded(event) {
+  #uiSourceCodeAdded(event) {
     const uiSourceCode = event.data;
-    if (!this.filterUISourceCode(uiSourceCode) || !this.filterProject(uiSourceCode.project())) {
+    if (!this.#filterUISourceCode(uiSourceCode) || !this.filterProject(uiSourceCode.project())) {
       return;
     }
-    this.uiSourceCodes.push(uiSourceCode);
-    this.uiSourceCodeIds.add(uiSourceCode.canonicalScriptId());
+    this.#uiSourceCodes.push(uiSourceCode);
+    this.#uiSourceCodeIds.add(uiSourceCode.canonicalScriptId());
     this.refresh();
   }
   notFoundText() {
@@ -18029,29 +17909,29 @@ var FilteredUISourceCodeListProvider = class extends QuickOpen3.FilteredListWidg
   attach() {
     Workspace26.Workspace.WorkspaceImpl.instance().addEventListener(
       Workspace26.Workspace.Events.UISourceCodeAdded,
-      this.uiSourceCodeAdded,
+      this.#uiSourceCodeAdded,
       this
     );
     Workspace26.Workspace.WorkspaceImpl.instance().addEventListener(
       Workspace26.Workspace.Events.ProjectRemoved,
-      this.projectRemoved,
+      this.#projectRemoved,
       this
     );
-    this.populate();
+    this.#populate();
   }
   detach() {
     Workspace26.Workspace.WorkspaceImpl.instance().removeEventListener(
       Workspace26.Workspace.Events.UISourceCodeAdded,
-      this.uiSourceCodeAdded,
+      this.#uiSourceCodeAdded,
       this
     );
     Workspace26.Workspace.WorkspaceImpl.instance().removeEventListener(
       Workspace26.Workspace.Events.ProjectRemoved,
-      this.projectRemoved,
+      this.#projectRemoved,
       this
     );
-    this.queryLineNumberAndColumnNumber = "";
-    this.defaultScores = null;
+    this.#queryLineNumberAndColumnNumber = "";
+    this.#defaultScores = null;
   }
 };
 
@@ -18524,34 +18404,34 @@ function outline(state) {
   return items;
 }
 var OutlineQuickOpen = class extends QuickOpen5.FilteredListWidget.Provider {
-  items = [];
-  active = false;
+  #items = [];
+  #active = false;
   attach() {
-    const sourceFrame = this.currentSourceFrame();
+    const sourceFrame = this.#currentSourceFrame();
     if (sourceFrame) {
-      this.active = true;
-      this.items = outline(sourceFrame.textEditor.state).map(({ title, subtitle, lineNumber, columnNumber }) => {
+      this.#active = true;
+      this.#items = outline(sourceFrame.textEditor.state).map(({ title, subtitle, lineNumber, columnNumber }) => {
         ({ lineNumber, columnNumber } = sourceFrame.editorLocationToUILocation(lineNumber, columnNumber));
         return { title, subtitle, lineNumber, columnNumber };
       });
     } else {
-      this.active = false;
-      this.items = [];
+      this.#active = false;
+      this.#items = [];
     }
   }
   detach() {
-    this.active = false;
-    this.items = [];
+    this.#active = false;
+    this.#items = [];
   }
   itemCount() {
-    return this.items.length;
+    return this.#items.length;
   }
   itemKeyAt(itemIndex) {
-    const item2 = this.items[itemIndex];
+    const item2 = this.#items[itemIndex];
     return item2.title + (item2.subtitle ? item2.subtitle : "");
   }
   itemScoreAt(itemIndex, query) {
-    const item2 = this.items[itemIndex];
+    const item2 = this.#items[itemIndex];
     const methodName = query.split("(")[0];
     if (methodName.toLowerCase() === item2.title.toLowerCase()) {
       return 1 / (1 + item2.lineNumber);
@@ -18559,9 +18439,9 @@ var OutlineQuickOpen = class extends QuickOpen5.FilteredListWidget.Provider {
     return -item2.lineNumber - 1;
   }
   renderItem(itemIndex, query) {
-    const item2 = this.items[itemIndex];
+    const item2 = this.#items[itemIndex];
     let location;
-    const sourceFrame = this.currentSourceFrame();
+    const sourceFrame = this.#currentSourceFrame();
     if (sourceFrame) {
       const disassembly = sourceFrame.wasmDisassembly;
       if (disassembly) {
@@ -18583,22 +18463,22 @@ var OutlineQuickOpen = class extends QuickOpen5.FilteredListWidget.Provider {
     if (itemIndex === null) {
       return;
     }
-    const sourceFrame = this.currentSourceFrame();
+    const sourceFrame = this.#currentSourceFrame();
     if (!sourceFrame) {
       return;
     }
-    const item2 = this.items[itemIndex];
+    const item2 = this.#items[itemIndex];
     sourceFrame.revealPosition({ lineNumber: item2.lineNumber, columnNumber: item2.columnNumber }, true);
   }
-  currentSourceFrame() {
+  #currentSourceFrame() {
     const sourcesView = UI20.Context.Context.instance().flavor(SourcesView);
     return sourcesView?.currentSourceFrame() ?? null;
   }
   notFoundText() {
-    if (!this.currentSourceFrame()) {
+    if (!this.#currentSourceFrame()) {
       return i18nString21(UIStrings22.noFileSelected);
     }
-    if (!this.active) {
+    if (!this.#active) {
       return i18nString21(UIStrings22.openAJavascriptOrCssFileToSee);
     }
     return i18nString21(UIStrings22.noResultsFound);
@@ -19641,7 +19521,7 @@ var DEFAULT_VIEW12 = (input, output, target) => {
 var WatchExpressionsSidebarPane = class _WatchExpressionsSidebarPane extends UI23.Widget.VBox {
   #watchExpressions;
   #watchExpressionsSetting;
-  linkifier;
+  #linkifier;
   #view;
   #expansionTrackers = /* @__PURE__ */ new Map();
   constructor() {
@@ -19658,7 +19538,7 @@ var WatchExpressionsSidebarPane = class _WatchExpressionsSidebarPane extends UI2
       this.#refreshExpressions,
       this
     );
-    this.linkifier = new Components4.Linkifier.Linkifier();
+    this.#linkifier = new Components4.Linkifier.Linkifier();
     this.#view = DEFAULT_VIEW12;
     void this.#refreshExpressions();
   }
@@ -19680,7 +19560,7 @@ var WatchExpressionsSidebarPane = class _WatchExpressionsSidebarPane extends UI2
       title: i18nString24(UIStrings25.addWatchExpression),
       jslogContext: "add-watch-expression"
     }}
-        @click=${(e) => this.addButtonClicked(e)}></devtools-button>
+        @click=${(e) => this.#addButtonClicked(e)}></devtools-button>
       <devtools-button .data=${{
       variant: Buttons11.Button.Variant.TOOLBAR,
       iconName: "refresh",
@@ -19688,7 +19568,7 @@ var WatchExpressionsSidebarPane = class _WatchExpressionsSidebarPane extends UI2
       title: i18nString24(UIStrings25.refreshWatchExpressions),
       jslogContext: "refresh-watch-expressions"
     }}
-        @click=${(e) => this.refreshButtonClicked(e)}></devtools-button>
+        @click=${(e) => this.#refreshButtonClicked(e)}></devtools-button>
     `;
   }
   saveExpressions() {
@@ -19701,7 +19581,7 @@ var WatchExpressionsSidebarPane = class _WatchExpressionsSidebarPane extends UI2
     }
     this.#watchExpressionsSetting.set(toSave);
   }
-  async addButtonClicked(event) {
+  async #addButtonClicked(event) {
     event?.consume(true);
     await UI23.ViewManager.ViewManager.instance().showView("sources.watch");
     const watchExpression = new WatchExpression();
@@ -19709,12 +19589,12 @@ var WatchExpressionsSidebarPane = class _WatchExpressionsSidebarPane extends UI2
     watchExpression.editing = true;
     this.requestUpdate();
   }
-  refreshButtonClicked(event) {
+  #refreshButtonClicked(event) {
     event.consume(true);
     void this.#refreshExpressions();
   }
   async #refreshExpressions() {
-    this.linkifier.reset();
+    this.#linkifier.reset();
     this.#watchExpressions = [];
     const watchExpressionStrings = this.#watchExpressionsSetting.get();
     const oldExpansionTrackers = this.#expansionTrackers;
@@ -19740,9 +19620,9 @@ var WatchExpressionsSidebarPane = class _WatchExpressionsSidebarPane extends UI2
     this.#view(
       {
         watchExpressions: this.watchExpressions,
-        linkifier: this.linkifier,
+        linkifier: this.#linkifier,
         onDeleteAll: this.#onDeleteAll.bind(this),
-        onAddExpression: this.addButtonClicked.bind(this),
+        onAddExpression: this.#addButtonClicked.bind(this),
         onCopyWatchExpression: (watchExpression) => {
           if (watchExpression.result?.object.description) {
             Host13.InspectorFrontendHost.InspectorFrontendHostInstance.copyText(watchExpression.result.object.description);
@@ -19877,7 +19757,7 @@ var WatchExpression = class _WatchExpression {
       const result = await executionContext.evaluateWithSelectedFrameFallback(
         {
           expression,
-          objectGroup: _WatchExpression.watchObjectGroupId,
+          objectGroup: _WatchExpression.#watchObjectGroupId,
           includeCommandLineAPI: false,
           silent: true,
           returnByValue: false,
@@ -19901,7 +19781,7 @@ var WatchExpression = class _WatchExpression {
     } catch {
     }
   }
-  static watchObjectGroupId = "watch-group";
+  static #watchObjectGroupId = "watch-group";
 };
 export {
   AddSourceMapURLDialog_exports as AddSourceMapURLDialog,

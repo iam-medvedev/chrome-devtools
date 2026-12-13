@@ -5,7 +5,7 @@ import { assert } from 'chai';
 import { describe, it } from 'mocha';
 import * as Platform from '../../../core/platform/platform.js';
 import { assertScreenshot, getCleanTextContentFromElements, raf, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as ApplicationComponents from './components.js';
 const { urlString } = Platform.DevToolsPath;
@@ -17,7 +17,9 @@ async function renderProtocolHandlersComponent(manifestLink, protocolHandlers) {
     await component.updateComplete;
     return component;
 }
-describeWithEnvironment('ProtocolHandlersView', () => {
+describe('ProtocolHandlersView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders view when protocols are detected', async () => {
         const protocols = [
             {

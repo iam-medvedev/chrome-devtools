@@ -4,12 +4,7 @@ import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
-import { JSONEditor, type Parameter } from './JSONEditor.js';
-export declare const buildProtocolMetadata: (domains: Iterable<ProtocolDomain>) => Map<string, {
-    parameters: Parameter[];
-    description: string;
-    replyArgs: string[];
-}>;
+import { JSONEditor } from './JSONEditor.js';
 export interface Message {
     id?: number;
     method: string;
@@ -27,14 +22,6 @@ export interface LogMessage {
     method: string;
     params: Object;
     type: 'send' | 'recv';
-}
-export interface ProtocolDomain {
-    readonly domain: string;
-    readonly metadata: Record<string, {
-        parameters: Parameter[];
-        description: string;
-        replyArgs: string[];
-    }>;
 }
 export interface ViewInput {
     messages: Message[];
@@ -70,20 +57,12 @@ export type View = (input: ViewInput, output: ViewOutput, target: HTMLElement) =
 export declare const DEFAULT_VIEW: View;
 export declare class ProtocolMonitorImpl extends UI.Panel.Panel implements SDK.TargetManager.Observer {
     #private;
-    private started;
-    private startTime;
-    private readonly messageForId;
-    private readonly filterParser;
     constructor(view?: View);
     targetAdded(target: SDK.Target.Target): void;
     targetRemoved(target: SDK.Target.Target): void;
     performUpdate(): void;
     onCommandSend(command: string, parameters: object, target?: string): void;
     wasShown(): void;
-    private setRecording;
-    private messageReceived;
-    private messageSent;
-    private saveAsFile;
 }
 export declare class CommandAutocompleteSuggestionProvider {
     #private;

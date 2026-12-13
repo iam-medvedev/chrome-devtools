@@ -59,12 +59,12 @@ export class AnimationUI {
         this.#svg = UI.UIUtils.createSVGChild(parentElement, 'svg', 'animation-ui');
         this.#svg.setAttribute('height', Options.AnimationSVGHeight.toString());
         this.#svg.style.marginLeft = '-' + Options.AnimationMargin + 'px';
-        this.#svg.addEventListener('contextmenu', this.onContextMenu.bind(this));
+        this.#svg.addEventListener('contextmenu', this.#onContextMenu.bind(this));
         this.#activeIntervalGroup = UI.UIUtils.createSVGChild(this.#svg, 'g');
         this.#activeIntervalGroup.setAttribute('jslog', `${VisualLogging.animationClip().track({ drag: true })}`);
         if (!this.#animation.viewOrScrollTimeline()) {
-            UI.UIUtils.installDragHandle(this.#activeIntervalGroup, this.mouseDown.bind(this, "AnimationDrag" /* Events.ANIMATION_DRAG */, null), this.mouseMove.bind(this), this.mouseUp.bind(this), '-webkit-grabbing', '-webkit-grab');
-            AnimationUI.installDragHandleKeyboard(this.#activeIntervalGroup, this.keydownMove.bind(this, "AnimationDrag" /* Events.ANIMATION_DRAG */, null));
+            UI.UIUtils.installDragHandle(this.#activeIntervalGroup, this.#mouseDown.bind(this, "AnimationDrag" /* Events.ANIMATION_DRAG */, null), this.#mouseMove.bind(this), this.#mouseUp.bind(this), '-webkit-grabbing', '-webkit-grab');
+            AnimationUI.installDragHandleKeyboard(this.#activeIntervalGroup, this.#keydownMove.bind(this, "AnimationDrag" /* Events.ANIMATION_DRAG */, null));
         }
         this.#color = AnimationUI.colorForAnimation(this.#animation);
     }
@@ -94,7 +94,7 @@ export class AnimationUI {
     setNode(node) {
         this.#node = node;
     }
-    createLine(parentElement, className) {
+    #createLine(parentElement, className) {
         const line = UI.UIUtils.createSVGChild(parentElement, 'line', className);
         line.setAttribute('x1', Options.AnimationMargin.toString());
         line.setAttribute('y1', Options.AnimationHeight.toString());
@@ -102,36 +102,36 @@ export class AnimationUI {
         line.style.stroke = this.#color;
         return line;
     }
-    drawAnimationLine(iteration, parentElement) {
+    #drawAnimationLine(iteration, parentElement) {
         const cache = this.#cachedElements[iteration];
         if (!cache.animationLine) {
-            cache.animationLine = this.createLine(parentElement, 'animation-line');
+            cache.animationLine = this.#createLine(parentElement, 'animation-line');
         }
         if (!cache.animationLine) {
             return;
         }
-        cache.animationLine.setAttribute('x2', (this.duration() * this.#timeline.pixelTimeRatio() + Options.AnimationMargin).toFixed(2));
+        cache.animationLine.setAttribute('x2', (this.#duration() * this.#timeline.pixelTimeRatio() + Options.AnimationMargin).toFixed(2));
     }
-    drawDelayLine(parentElement) {
+    #drawDelayLine(parentElement) {
         if (!this.#delayLine || !this.#endDelayLine) {
-            this.#delayLine = this.createLine(parentElement, 'animation-delay-line');
-            this.#endDelayLine = this.createLine(parentElement, 'animation-delay-line');
+            this.#delayLine = this.#createLine(parentElement, 'animation-delay-line');
+            this.#endDelayLine = this.#createLine(parentElement, 'animation-delay-line');
         }
         const fill = this.#animation.source().fill();
         this.#delayLine.classList.toggle('animation-fill', fill === 'backwards' || fill === 'both');
         const margin = Options.AnimationMargin;
         this.#delayLine.setAttribute('x1', margin.toString());
-        this.#delayLine.setAttribute('x2', (this.delayOrStartTime() * this.#timeline.pixelTimeRatio() + margin).toFixed(2));
+        this.#delayLine.setAttribute('x2', (this.#delayOrStartTime() * this.#timeline.pixelTimeRatio() + margin).toFixed(2));
         const forwardsFill = fill === 'forwards' || fill === 'both';
         this.#endDelayLine.classList.toggle('animation-fill', forwardsFill);
-        const leftMargin = Math.min(this.#timeline.width(), (this.delayOrStartTime() + this.duration() * this.#animation.source().iterations()) *
+        const leftMargin = Math.min(this.#timeline.width(), (this.#delayOrStartTime() + this.#duration() * this.#animation.source().iterations()) *
             this.#timeline.pixelTimeRatio());
         this.#endDelayLine.style.transform = 'translateX(' + leftMargin.toFixed(2) + 'px)';
         this.#endDelayLine.setAttribute('x1', margin.toString());
         this.#endDelayLine.setAttribute('x2', forwardsFill ? (this.#timeline.width() - leftMargin + margin).toFixed(2) :
             (this.#animation.source().endDelay() * this.#timeline.pixelTimeRatio() + margin).toFixed(2));
     }
-    drawPoint(iteration, parentElement, x, keyframeIndex, attachEvents) {
+    #drawPoint(iteration, parentElement, x, keyframeIndex, attachEvents) {
         if (this.#cachedElements[iteration].keyframePoints[keyframeIndex]) {
             this.#cachedElements[iteration].keyframePoints[keyframeIndex].setAttribute('cx', x.toFixed(2));
             return;
@@ -163,11 +163,11 @@ export class AnimationUI {
             eventType = "KeyframeMove" /* Events.KEYFRAME_MOVE */;
         }
         if (!this.animation().viewOrScrollTimeline()) {
-            UI.UIUtils.installDragHandle(circle, this.mouseDown.bind(this, eventType, keyframeIndex), this.mouseMove.bind(this), this.mouseUp.bind(this), 'ew-resize');
-            AnimationUI.installDragHandleKeyboard(circle, this.keydownMove.bind(this, eventType, keyframeIndex));
+            UI.UIUtils.installDragHandle(circle, this.#mouseDown.bind(this, eventType, keyframeIndex), this.#mouseMove.bind(this), this.#mouseUp.bind(this), 'ew-resize');
+            AnimationUI.installDragHandleKeyboard(circle, this.#keydownMove.bind(this, eventType, keyframeIndex));
         }
     }
-    renderKeyframe(iteration, keyframeIndex, parentElement, leftDistance, width, easing) {
+    #renderKeyframe(iteration, keyframeIndex, parentElement, leftDistance, width, easing) {
         function createStepLine(parentElement, x, strokeColor) {
             const line = UI.UIUtils.createSVGChild(parentElement, 'line');
             line.setAttribute('x1', x.toString());
@@ -212,28 +212,28 @@ export class AnimationUI {
         const maxWidth = this.#timeline.width() - Options.AnimationMargin;
         this.#svg.setAttribute('width', (maxWidth + 2 * Options.AnimationMargin).toFixed(2));
         this.#activeIntervalGroup.style.transform =
-            'translateX(' + (this.delayOrStartTime() * this.#timeline.pixelTimeRatio()).toFixed(2) + 'px)';
+            'translateX(' + (this.#delayOrStartTime() * this.#timeline.pixelTimeRatio()).toFixed(2) + 'px)';
         this.#nameElement.style.transform = 'translateX(' +
-            (Math.max(this.delayOrStartTime(), 0) * this.#timeline.pixelTimeRatio() + Options.AnimationMargin).toFixed(2) +
+            (Math.max(this.#delayOrStartTime(), 0) * this.#timeline.pixelTimeRatio() + Options.AnimationMargin).toFixed(2) +
             'px)';
-        this.#nameElement.style.width = (this.duration() * this.#timeline.pixelTimeRatio()).toFixed(2) + 'px';
-        this.drawDelayLine(this.#svg);
+        this.#nameElement.style.width = (this.#duration() * this.#timeline.pixelTimeRatio()).toFixed(2) + 'px';
+        this.#drawDelayLine(this.#svg);
         if (this.#animation.type() === 'CSSTransition') {
-            this.renderTransition();
+            this.#renderTransition();
             return;
         }
-        this.renderIteration(this.#activeIntervalGroup, 0);
+        this.#renderIteration(this.#activeIntervalGroup, 0);
         if (!this.#tailGroup) {
             this.#tailGroup = UI.UIUtils.createSVGChild(this.#activeIntervalGroup, 'g', 'animation-tail-iterations');
         }
-        const iterationWidth = this.duration() * this.#timeline.pixelTimeRatio();
+        const iterationWidth = this.#duration() * this.#timeline.pixelTimeRatio();
         let iteration;
         // Some iterations are getting rendered in an invisible area if the delay is negative.
-        const invisibleAreaWidth = this.delayOrStartTime() < 0 ? -this.delayOrStartTime() * this.#timeline.pixelTimeRatio() : 0;
+        const invisibleAreaWidth = this.#delayOrStartTime() < 0 ? -this.#delayOrStartTime() * this.#timeline.pixelTimeRatio() : 0;
         for (iteration = 1; iteration < this.#animation.source().iterations() &&
             iterationWidth * (iteration - 1) < invisibleAreaWidth + this.#timeline.width() &&
             (iterationWidth > 0 || this.#animation.source().iterations() !== Infinity); iteration++) {
-            this.renderIteration(this.#tailGroup, iteration);
+            this.#renderIteration(this.#tailGroup, iteration);
         }
         while (iteration < this.#cachedElements.length) {
             const poppedElement = this.#cachedElements.pop();
@@ -242,17 +242,17 @@ export class AnimationUI {
             }
         }
     }
-    renderTransition() {
+    #renderTransition() {
         const activeIntervalGroup = this.#activeIntervalGroup;
         if (!this.#cachedElements[0]) {
             this.#cachedElements[0] = { animationLine: null, keyframePoints: {}, keyframeRender: {}, group: null };
         }
-        this.drawAnimationLine(0, activeIntervalGroup);
-        this.renderKeyframe(0, 0, activeIntervalGroup, Options.AnimationMargin, this.duration() * this.#timeline.pixelTimeRatio(), this.#animation.source().easing());
-        this.drawPoint(0, activeIntervalGroup, Options.AnimationMargin, 0, true);
-        this.drawPoint(0, activeIntervalGroup, this.duration() * this.#timeline.pixelTimeRatio() + Options.AnimationMargin, -1, true);
+        this.#drawAnimationLine(0, activeIntervalGroup);
+        this.#renderKeyframe(0, 0, activeIntervalGroup, Options.AnimationMargin, this.#duration() * this.#timeline.pixelTimeRatio(), this.#animation.source().easing());
+        this.#drawPoint(0, activeIntervalGroup, Options.AnimationMargin, 0, true);
+        this.#drawPoint(0, activeIntervalGroup, this.#duration() * this.#timeline.pixelTimeRatio() + Options.AnimationMargin, -1, true);
     }
-    renderIteration(parentElement, iteration) {
+    #renderIteration(parentElement, iteration) {
         if (!this.#cachedElements[iteration]) {
             this.#cachedElements[iteration] = {
                 animationLine: null,
@@ -266,28 +266,28 @@ export class AnimationUI {
             return;
         }
         group.style.transform =
-            'translateX(' + (iteration * this.duration() * this.#timeline.pixelTimeRatio()).toFixed(2) + 'px)';
-        this.drawAnimationLine(iteration, group);
+            'translateX(' + (iteration * this.#duration() * this.#timeline.pixelTimeRatio()).toFixed(2) + 'px)';
+        this.#drawAnimationLine(iteration, group);
         if (this.#keyframes && this.#keyframes.length > 1) {
             for (let i = 0; i < this.#keyframes.length - 1; i++) {
-                const leftDistance = this.offset(i) * this.duration() * this.#timeline.pixelTimeRatio() + Options.AnimationMargin;
-                const width = this.duration() * (this.offset(i + 1) - this.offset(i)) * this.#timeline.pixelTimeRatio();
-                this.renderKeyframe(iteration, i, group, leftDistance, width, this.#keyframes[i].easing());
+                const leftDistance = this.#offset(i) * this.#duration() * this.#timeline.pixelTimeRatio() + Options.AnimationMargin;
+                const width = this.#duration() * (this.#offset(i + 1) - this.#offset(i)) * this.#timeline.pixelTimeRatio();
+                this.#renderKeyframe(iteration, i, group, leftDistance, width, this.#keyframes[i].easing());
                 if (i || (!i && iteration === 0)) {
-                    this.drawPoint(iteration, group, leftDistance, i, iteration === 0);
+                    this.#drawPoint(iteration, group, leftDistance, i, iteration === 0);
                 }
             }
         }
-        this.drawPoint(iteration, group, this.duration() * this.#timeline.pixelTimeRatio() + Options.AnimationMargin, -1, iteration === 0);
+        this.#drawPoint(iteration, group, this.#duration() * this.#timeline.pixelTimeRatio() + Options.AnimationMargin, -1, iteration === 0);
     }
-    delayOrStartTime() {
+    #delayOrStartTime() {
         let delay = this.#animation.delayOrStartTime();
         if (this.#mouseEventType === "AnimationDrag" /* Events.ANIMATION_DRAG */ || this.#mouseEventType === "StartEndpointMove" /* Events.START_ENDPOINT_MOVE */) {
             delay += this.#movementInMs;
         }
         return delay;
     }
-    duration() {
+    #duration() {
         let duration = this.#animation.iterationDuration();
         if (this.#mouseEventType === "FinishEndpointMove" /* Events.FINISH_ENDPOINT_MOVE */) {
             duration += this.#movementInMs;
@@ -297,7 +297,7 @@ export class AnimationUI {
         }
         return Math.max(0, duration);
     }
-    offset(i) {
+    #offset(i) {
         if (!this.#keyframes) {
             throw new Error('Unable to calculate offset; keyframes do not exist');
         }
@@ -310,7 +310,7 @@ export class AnimationUI {
         }
         return offset;
     }
-    mouseDown(mouseEventType, keyframeIndex, event) {
+    #mouseDown(mouseEventType, keyframeIndex, event) {
         const mouseEvent = event;
         if (mouseEvent.buttons === 2) {
             return false;
@@ -332,28 +332,28 @@ export class AnimationUI {
         }
         return true;
     }
-    mouseMove(event) {
+    #mouseMove(event) {
         const mouseEvent = event;
-        this.setMovementAndRedraw((mouseEvent.clientX - (this.#downMouseX || 0)) / this.#timeline.pixelTimeRatio());
+        this.#setMovementAndRedraw((mouseEvent.clientX - (this.#downMouseX || 0)) / this.#timeline.pixelTimeRatio());
     }
-    setMovementAndRedraw(movement) {
+    #setMovementAndRedraw(movement) {
         this.#movementInMs = movement;
-        if (this.delayOrStartTime() + this.duration() > this.#timeline.duration() * 0.8) {
+        if (this.#delayOrStartTime() + this.#duration() > this.#timeline.duration() * 0.8) {
             this.#timeline.setDuration(this.#timeline.duration() * 1.2);
         }
         this.redraw();
     }
-    mouseUp(event) {
+    #mouseUp(event) {
         const mouseEvent = event;
         this.#movementInMs = (mouseEvent.clientX - (this.#downMouseX || 0)) / this.#timeline.pixelTimeRatio();
         // Commit changes
         if (this.#mouseEventType === "KeyframeMove" /* Events.KEYFRAME_MOVE */) {
             if (this.#keyframes && this.#keyframeMoved !== null && typeof this.#keyframeMoved !== 'undefined') {
-                this.#keyframes[this.#keyframeMoved].setOffset(this.offset(this.#keyframeMoved));
+                this.#keyframes[this.#keyframeMoved].setOffset(this.#offset(this.#keyframeMoved));
             }
         }
         else {
-            this.#animation.setTiming(this.duration(), this.delayOrStartTime());
+            this.#animation.setTiming(this.#duration(), this.#delayOrStartTime());
         }
         this.#movementInMs = 0;
         this.redraw();
@@ -361,7 +361,7 @@ export class AnimationUI {
         this.#downMouseX = undefined;
         this.#keyframeMoved = undefined;
     }
-    keydownMove(mouseEventType, keyframeIndex, event) {
+    #keydownMove(mouseEventType, keyframeIndex, event) {
         const keyboardEvent = event;
         this.#mouseEventType = mouseEventType;
         this.#keyframeMoved = keyframeIndex;
@@ -379,18 +379,18 @@ export class AnimationUI {
         }
         if (this.#mouseEventType === "KeyframeMove" /* Events.KEYFRAME_MOVE */) {
             if (this.#keyframes && this.#keyframeMoved !== null) {
-                this.#keyframes[this.#keyframeMoved].setOffset(this.offset(this.#keyframeMoved));
+                this.#keyframes[this.#keyframeMoved].setOffset(this.#offset(this.#keyframeMoved));
             }
         }
         else {
-            this.#animation.setTiming(this.duration(), this.delayOrStartTime());
+            this.#animation.setTiming(this.#duration(), this.#delayOrStartTime());
         }
-        this.setMovementAndRedraw(0);
+        this.#setMovementAndRedraw(0);
         this.#mouseEventType = undefined;
         this.#keyframeMoved = undefined;
         event.consume(true);
     }
-    onContextMenu(event) {
+    #onContextMenu(event) {
         function showContextMenu(remoteObject) {
             if (!remoteObject) {
                 return;

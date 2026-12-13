@@ -17,11 +17,13 @@ import { GetTraceFunctionCodeTool } from './GetTraceFunctionCode.js';
 import { GetTraceMainThreadSummaryTool } from './GetTraceMainThreadSummary.js';
 import { GetTraceNetworkSummaryTool } from './GetTraceNetworkSummary.js';
 import { GetTraceResourceContentTool } from './GetTraceResourceContent.js';
+import { GetWebMcpToolDetailsTool } from './GetWebMcpToolDetails.js';
 import { ListCookiesTool } from './ListCookies.js';
 import { ListNetworkRequestsTool } from './ListNetworkRequests.js';
 import { ListPageOriginsTool } from './ListPageOrigins.js';
 import { ListSourcesTool } from './ListSources.js';
 import { ListStorageKeysTool } from './ListStorageKeys.js';
+import { ListWebMcpToolsTool } from './ListWebMcpTools.js';
 import { RecordPerformanceTraceTool } from './RecordPerformanceTrace.js';
 import { ResolveDevtoolsNodePathTool } from './ResolveDevtoolsNodePath.js';
 import { RunLighthouseTool } from './RunLighthouse.js';
@@ -59,6 +61,8 @@ export const TOOLS = {
     ["getInsightDetails" /* ToolName.GET_INSIGHT_DETAILS */]: new GetInsightDetailsTool(),
     ["getStorageBreakdown" /* ToolName.GET_STORAGE_BREAKDOWN */]: new GetStorageBreakdownTool(),
     ["setElementStyles" /* ToolName.SET_ELEMENT_STYLES */]: new SetElementStylesTool(),
+    ["listWebMcpTools" /* ToolName.LIST_WEBMCP_TOOLS */]: new ListWebMcpToolsTool(),
+    ["getWebMcpToolDetails" /* ToolName.GET_WEBMCP_TOOL_DETAILS */]: new GetWebMcpToolDetailsTool(),
 };
 /**
  * Registry class for registering and querying AI Assistance Tools.

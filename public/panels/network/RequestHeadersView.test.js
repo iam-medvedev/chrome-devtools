@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, beforeEach, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
@@ -12,9 +12,12 @@ import * as Persistence from '../../models/persistence/persistence.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { assertScreenshot, dispatchCopyEvent, dispatchKeyDownEvent, getCleanTextContentFromElements, raf, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
 import { cleanTestDOM } from '../../testing/DOMHooks.js';
-import { describeWithEnvironment, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
+import { updateHostConfig } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
-import { createWorkspaceProject, setUpEnvironment } from '../../testing/OverridesHelpers.js';
+import { createWorkspaceProject } from '../../testing/OverridesHelpers.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { createFileSystemUISourceCode } from '../../testing/UISourceCodeHelpers.js';
 import { recordedMetricsContain, resetRecordedMetrics, setupUserMetricHooks, } from '../../testing/UserMetricsHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
@@ -96,12 +99,15 @@ const getRowHighlightStatus = (container) => {
         return element?.classList.contains('header-highlight') || false;
     });
 };
-describeWithEnvironment('RequestHeadersView', () => {
+describe('RequestHeadersView', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     setupUserMetricHooks();
     let component = null;
     let backendLinking;
     beforeEach(() => {
-        setUpEnvironment();
+        void env.universe.networkPersistenceManager;
         resetRecordedMetrics();
         updateHostConfig({
             devToolsNetworkBackendLinking: { enabled: true },

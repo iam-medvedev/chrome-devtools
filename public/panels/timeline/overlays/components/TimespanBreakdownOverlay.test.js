@@ -2,14 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import { assertScreenshot, getCleanTextContentFromElements, raf, renderElementIntoDOM, } from '../../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
 import { microsecondsTraceWindow, } from '../../../../testing/TraceHelpers.js';
 import * as Lit from '../../../../ui/lit/lit.js';
 import * as Components from './components.js';
 const { html } = Lit;
-describeWithEnvironment('TimespanBreakdownOverlay', () => {
+describe('TimespanBreakdownOverlay', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders the sections with the labels and time', async () => {
         const component = new Components.TimespanBreakdownOverlay.TimespanBreakdownOverlay();
         const sections = [

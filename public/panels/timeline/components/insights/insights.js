@@ -385,7 +385,7 @@ var DEFAULT_VIEW = (input, _output, target) => {
       active: selected
     });
     return html2`
-      <div class=${containerClasses2} inert>
+      <div class=${containerClasses2} inert aria-hidden="true">
         <devtools-button .data=${{
       variant: Buttons.Button.Variant.ICON,
       iconName: "chevron-down",
@@ -1617,7 +1617,7 @@ var DuplicatedJavaScript = class extends BaseInsightComponent {
       return;
     }
     if (!this.#treemapData) {
-      this.#treemapData = Utils2.Treemap.createTreemapData({ scripts: this.model.scripts }, this.model.duplication);
+      this.#treemapData = Trace6.Extras.Treemap.createTreemapData({ scripts: this.model.scripts }, this.model.duplication);
     }
     const windowNameSuffix = this.insightSetKey ?? "devtools";
     Utils2.Treemap.openTreemap(this.#treemapData, this.model.mainDocumentUrl, windowNameSuffix);

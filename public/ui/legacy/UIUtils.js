@@ -1619,7 +1619,7 @@ export function maybeCreateNewBadge(promotionId) {
     }
     return undefined;
 }
-export function bindToAction(actionName) {
+export function bindToAction(actionName, options) {
     const action = ActionRegistry.instance().getAction(actionName);
     let setEnabled;
     let toggled;
@@ -1636,13 +1636,13 @@ export function bindToAction(actionName) {
             return;
         }
         setEnabled = enabled => {
-            e.disabled = !enabled;
+            e.disabled = Boolean(options?.disabled) || !enabled;
         };
         action.addEventListener("Enabled" /* ActionRegistration.Events.ENABLED */, actionEnabledChanged);
         const toggleable = action.toggleable();
         const title = action.title();
         const iconName = action.icon() ?? '';
-        const jslogContext = action.id();
+        const jslogContext = e.hasAttribute('jslog') ? undefined : action.id();
         const toggledIconName = action.toggledIcon() ?? iconName;
         const toggleType = action.toggleWithRedColor() ? "red-toggle" /* Buttons.Button.ToggleType.RED */ : "primary-toggle" /* Buttons.Button.ToggleType.PRIMARY */;
         const hasContentChildren = Array.from(e.childNodes)
@@ -2281,12 +2281,30 @@ export const bindToSetting = (setting, optionsOrValidator) => {
             setValue(setting.get());
         });
     }
-    if (typeof setting.defaultValue === 'string') {
+    if (setting.type() === "enum" /* Common.Settings.SettingType.ENUM */ || typeof setting.defaultValue === 'string') {
         return Directives.ref(e => {
             if (e === undefined) {
                 setting.removeChangeListener(settingChanged);
                 cleanup?.();
                 cleanup = undefined;
+                return;
+            }
+            if (e instanceof HTMLSelectElement) {
+                if (jslog) {
+                    e.setAttribute('jslog', VisualLogging.dropDown(setting.name).track({ change: true }).toString());
+                }
+                setting.addChangeListener(settingChanged);
+                const changeListener = () => {
+                    setting.set(e.value);
+                };
+                e.addEventListener('change', changeListener);
+                cleanup = () => {
+                    e.removeEventListener('change', changeListener);
+                };
+                setValue = (value) => {
+                    e.value = String(value);
+                };
+                setValue(setting.get());
                 return;
             }
             if (jslogBuilder) {

@@ -2,10 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import * as Platform from '../../../core/platform/platform.js';
 import { assertScreenshot, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../../testing/ViewFunctionHelpers.js';
 import * as NetworkForward from '../forward/forward.js';
 import * as NetworkComponents from './components.js';
@@ -17,7 +18,9 @@ async function renderRequestHeaderSection(request) {
     await view.nextInput;
     return { view, widget };
 }
-describeWithEnvironment('RequestHeaderSection', () => {
+describe('RequestHeaderSection', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders provisional headers warning', async () => {
         const request = {
             cachedInMemory: () => true,

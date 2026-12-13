@@ -377,6 +377,70 @@ describe('ListSourcesTool', () => {
         assert.strictEqual(AiAssistance.ListSources.ListSourcesTool.lastSourceId, 1);
         assert.strictEqual(AiAssistance.ListSources.ListSourcesTool.uiSourceCodeId.get(uiSourceCodes[1]), 1);
     });
+    it('excludes Fetch and XHR files without allocating IDs', async () => {
+        const { uiSourceCodes } = createContentProviderUISourceCodes({
+            items: [
+                {
+                    url: urlString `https://example.com/api/data.json`,
+                    mimeType: 'application/json',
+                    resourceType: Common.ResourceType.resourceTypes.Fetch,
+                },
+                {
+                    url: urlString `https://example.com/api/status.txt`,
+                    mimeType: 'text/plain',
+                    resourceType: Common.ResourceType.resourceTypes.XHR,
+                },
+                {
+                    url: urlString `https://example.com/app.js`,
+                    mimeType: 'application/javascript',
+                    resourceType: Common.ResourceType.resourceTypes.Script,
+                },
+            ],
+            projectType: Workspace.Workspace.projectTypes.Network,
+            universe,
+        });
+        const origin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
+        const response = await tool.handler({}, { getOriginLock: () => ({ status: 'ESTABLISHED_ORIGIN', origin }) });
+        assertIsResult(response);
+        assert.strictEqual(response.result, [
+            'id;name',
+            '1;/app.js',
+        ].join('\n'));
+        assert.strictEqual(AiAssistance.ListSources.ListSourcesTool.lastSourceId, 1);
+        assert.isFalse(AiAssistance.ListSources.ListSourcesTool.uiSourceCodeId.has(uiSourceCodes[0]));
+        assert.isFalse(AiAssistance.ListSources.ListSourcesTool.uiSourceCodeId.has(uiSourceCodes[1]));
+        assert.strictEqual(AiAssistance.ListSources.ListSourcesTool.uiSourceCodeId.get(uiSourceCodes[2]), 1);
+    });
+    it('does not count binary Fetch or XHR files in the omitted-binary footer', async () => {
+        createContentProviderUISourceCodes({
+            items: [
+                {
+                    url: urlString `https://example.com/api/blob`,
+                    mimeType: 'application/octet-stream',
+                    resourceType: Common.ResourceType.resourceTypes.Fetch,
+                },
+                {
+                    url: urlString `https://example.com/api/preview.png`,
+                    mimeType: 'image/png',
+                    resourceType: Common.ResourceType.resourceTypes.XHR,
+                },
+                {
+                    url: urlString `https://example.com/app.js`,
+                    mimeType: 'application/javascript',
+                    resourceType: Common.ResourceType.resourceTypes.Script,
+                },
+            ],
+            projectType: Workspace.Workspace.projectTypes.Network,
+            universe,
+        });
+        const origin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
+        const response = await tool.handler({}, { getOriginLock: () => ({ status: 'ESTABLISHED_ORIGIN', origin }) });
+        assertIsResult(response);
+        assert.strictEqual(response.result, [
+            'id;name',
+            '1;/app.js',
+        ].join('\n'));
+    });
     function expectSingleWidget(widgets, name) {
         assert.exists(widgets);
         assert.lengthOf(widgets, 1);
@@ -449,6 +513,131 @@ describe('ListSourcesTool', () => {
         const response = await tool.handler({}, { getOriginLock: () => ({ status: 'ESTABLISHED_ORIGIN', origin }) });
         assertIsResult(response);
         assert.isUndefined(response.widgets);
+    });
+    it('places vendor paths after first-party sources while preserving relative order', async () => {
+        const origin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
+        const { project, uiSourceCodes } = createContentProviderUISourceCodes({
+            items: [
+                {
+                    url: urlString `node_modules/pkg/a.js`,
+                    mimeType: 'application/javascript',
+                    resourceType: Common.ResourceType.resourceTypes.SourceMapScript,
+                },
+                {
+                    url: urlString `https://example.com/app.js`,
+                    mimeType: 'application/javascript',
+                    resourceType: Common.ResourceType.resourceTypes.Script,
+                },
+                {
+                    url: urlString `webpack:///~/core-js/b.js`,
+                    mimeType: 'application/javascript',
+                    resourceType: Common.ResourceType.resourceTypes.SourceMapScript,
+                },
+                {
+                    url: urlString `https://example.com/.vite/deps/c.js`,
+                    mimeType: 'application/javascript',
+                    resourceType: Common.ResourceType.resourceTypes.Script,
+                },
+                {
+                    url: urlString `https://example.com/utils.js`,
+                    mimeType: 'application/javascript',
+                    resourceType: Common.ResourceType.resourceTypes.Script,
+                },
+            ],
+            projectType: Workspace.Workspace.projectTypes.Network,
+            universe,
+        });
+        sinon.stub(project, 'securityOrigin').returns(origin);
+        const response = await tool.handler({}, { getOriginLock: () => ({ status: 'ESTABLISHED_ORIGIN', origin }) });
+        assertIsResult(response);
+        assert.strictEqual(response.result, [
+            'id;name',
+            '2;/app.js',
+            '5;/utils.js',
+            '1;/node_modules/pkg/a.js',
+            '3;webpack:///~/core-js/b.js',
+            '4;/.vite/deps/c.js',
+        ].join('\n'));
+        const widget = expectSingleWidget(response.widgets, 'SOURCE_FILES_LIST');
+        assert.sameOrderedMembers(widget.data.uiSourceCodes, [
+            uiSourceCodes[1],
+            uiSourceCodes[4],
+            uiSourceCodes[0],
+            uiSourceCodes[2],
+            uiSourceCodes[3],
+        ]);
+    });
+    it('does not classify a first-party URL as vendor when node_modules appears only in the query string', async () => {
+        universe.ignoreListManager.enableIgnoreListing = false;
+        const origin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
+        const { uiSourceCodes } = createContentProviderUISourceCodes({
+            items: [
+                {
+                    url: urlString `https://example.com/app.js?from=/node_modules/pkg/a.js`,
+                    mimeType: 'application/javascript',
+                    resourceType: Common.ResourceType.resourceTypes.Script,
+                },
+                {
+                    url: urlString `https://example.com/.vite/deps/c.js`,
+                    mimeType: 'application/javascript',
+                    resourceType: Common.ResourceType.resourceTypes.Script,
+                },
+                {
+                    url: urlString `https://example.com/utils.js`,
+                    mimeType: 'application/javascript',
+                    resourceType: Common.ResourceType.resourceTypes.Script,
+                },
+            ],
+            projectType: Workspace.Workspace.projectTypes.Network,
+            universe,
+        });
+        const response = await tool.handler({}, { getOriginLock: () => ({ status: 'ESTABLISHED_ORIGIN', origin }) });
+        assertIsResult(response);
+        assert.strictEqual(response.result, [
+            'id;name',
+            '1;/app.js?from=/node_modules/pkg/a.js',
+            '3;/utils.js',
+            '2;/.vite/deps/c.js',
+        ].join('\n'));
+        const widget = expectSingleWidget(response.widgets, 'SOURCE_FILES_LIST');
+        assert.sameOrderedMembers(widget.data.uiSourceCodes, [
+            uiSourceCodes[0],
+            uiSourceCodes[2],
+            uiSourceCodes[1],
+        ]);
+    });
+    it('places sources marked as known third-party after first-party sources', async () => {
+        universe.ignoreListManager.unIgnoreListThirdParty();
+        const origin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
+        const { uiSourceCodes } = createContentProviderUISourceCodes({
+            items: [
+                {
+                    url: urlString `https://example.com/lib.js`,
+                    mimeType: 'application/javascript',
+                    resourceType: Common.ResourceType.resourceTypes.Script,
+                },
+                {
+                    url: urlString `https://example.com/app.js`,
+                    mimeType: 'application/javascript',
+                    resourceType: Common.ResourceType.resourceTypes.Script,
+                },
+            ],
+            projectType: Workspace.Workspace.projectTypes.Network,
+            universe,
+        });
+        uiSourceCodes[0].markKnownThirdParty();
+        const response = await tool.handler({}, { getOriginLock: () => ({ status: 'ESTABLISHED_ORIGIN', origin }) });
+        assertIsResult(response);
+        assert.strictEqual(response.result, [
+            'id;name',
+            '2;/app.js',
+            '1;/lib.js',
+        ].join('\n'));
+        const widget = expectSingleWidget(response.widgets, 'SOURCE_FILES_LIST');
+        assert.sameOrderedMembers(widget.data.uiSourceCodes, [
+            uiSourceCodes[1],
+            uiSourceCodes[0],
+        ]);
     });
     describe('getUISourceCodes and getSourceById', () => {
         it('filters sources by established origin in getUISourceCodes', () => {
@@ -763,6 +952,89 @@ describe('ListSourcesTool', () => {
                 origin: SDK.SecurityOrigin.SecurityOrigin.create('https://example.com'),
             };
             assert.strictEqual(AiAssistance.ListSources.ListSourcesTool.getSourceById(1, originLock), uiSourceCodes[0]);
+        });
+        it('assigns an ID to a readable Fetch source', () => {
+            const { uiSourceCodes } = createContentProviderUISourceCodes({
+                items: [
+                    {
+                        url: urlString `https://example.com/api/data.json`,
+                        mimeType: 'application/json',
+                        resourceType: Common.ResourceType.resourceTypes.Fetch,
+                    },
+                ],
+                projectType: Workspace.Workspace.projectTypes.Network,
+                universe,
+            });
+            assert.strictEqual(AiAssistance.ListSources.ListSourcesTool.registerSource(uiSourceCodes[0]), 1);
+            const originLock = {
+                status: 'ESTABLISHED_ORIGIN',
+                origin: SDK.SecurityOrigin.SecurityOrigin.create('https://example.com'),
+            };
+            assert.strictEqual(AiAssistance.ListSources.ListSourcesTool.getSourceById(1, originLock), uiSourceCodes[0]);
+        });
+    });
+    describe('formatSourceName', () => {
+        function createSource(url) {
+            const { uiSourceCodes } = createContentProviderUISourceCodes({
+                items: [
+                    {
+                        url,
+                        mimeType: 'application/javascript',
+                        resourceType: Common.ResourceType.resourceTypes.Script,
+                    },
+                ],
+                projectType: Workspace.Workspace.projectTypes.Network,
+                universe,
+            });
+            return uiSourceCodes[0];
+        }
+        it('leaves paths and queries at the length caps unchanged', () => {
+            const path = `/${'a'.repeat(299)}`;
+            const query = `?${'q'.repeat(99)}`;
+            const file = createSource(urlString `https://example.com${path}${query}`);
+            const origin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
+            const formatted = AiAssistance.ListSources.formatSourceName(file, origin);
+            assert.strictEqual(formatted, `${path}${query}`);
+            assert.lengthOf(formatted, 400);
+            assert.notInclude(formatted, '…');
+        });
+        it('middle-truncates paths exceeding the path cap while preserving prefix and tail', () => {
+            const prefix = '/_/boq/static/js/';
+            const tail = '/m=Eaeprc';
+            const path = `${prefix}${'x'.repeat(350 - prefix.length - tail.length)}${tail}`;
+            const file = createSource(urlString `https://example.com${path}`);
+            const origin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
+            const formatted = AiAssistance.ListSources.formatSourceName(file, origin);
+            assert.lengthOf(formatted, 300);
+            assert.isTrue(formatted.startsWith(prefix));
+            assert.include(formatted, '…');
+            assert.isTrue(formatted.endsWith(tail));
+        });
+        it('tail-truncates query suffixes exceeding the query cap', () => {
+            const path = '/cdn-cgi/zaraz/s.js';
+            const query = `?z=${'v'.repeat(147)}`;
+            const file = createSource(urlString `https://example.com${path}${query}`);
+            const origin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
+            const formatted = AiAssistance.ListSources.formatSourceName(file, origin);
+            assert.strictEqual(formatted, `${path}${query.slice(0, 99)}…`);
+        });
+        it('truncates both path and query independently when both exceed their caps', () => {
+            const prefix = '/_/boq/static/js/';
+            const tail = '/m=foo';
+            const path = `${prefix}${'x'.repeat(350 - prefix.length - tail.length)}${tail}`;
+            const query = `?ver=${'1'.repeat(145)}`;
+            const file = createSource(urlString `https://example.com${path}${query}`);
+            const origin = SDK.SecurityOrigin.SecurityOrigin.create('https://example.com');
+            const formatted = AiAssistance.ListSources.formatSourceName(file, origin);
+            const queryIndex = formatted.indexOf('?');
+            assert.strictEqual(queryIndex, 300);
+            assert.lengthOf(formatted, 400);
+            const formattedPath = formatted.slice(0, queryIndex);
+            const formattedQuery = formatted.slice(queryIndex);
+            assert.isTrue(formattedPath.startsWith(prefix));
+            assert.include(formattedPath, '…');
+            assert.isTrue(formattedPath.endsWith(tail));
+            assert.strictEqual(formattedQuery, `${query.slice(0, 99)}…`);
         });
     });
 });

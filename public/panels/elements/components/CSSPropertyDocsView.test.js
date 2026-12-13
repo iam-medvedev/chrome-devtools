@@ -2,10 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
-import { describeWithEnvironment } from '../../../testing/EnvironmentHelpers.js';
+import { describe, it } from 'mocha';
+import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as ElementsComponents from './components.js';
-describeWithEnvironment('CSSPropertyDocsView', () => {
+describe('CSSPropertyDocsView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders every section', () => {
         const cssProperty = {
             name: 'display',

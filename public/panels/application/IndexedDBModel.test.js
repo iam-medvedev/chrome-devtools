@@ -5,11 +5,15 @@ import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import * as Resources from './application.js';
-describeWithEnvironment('IndexedDBModel', () => {
+describe('IndexedDBModel', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let indexedDBModel;
     let target;
     let connection;

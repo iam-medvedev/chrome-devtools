@@ -60,18 +60,18 @@ export class AccessibilitySidebarView extends UI.Widget.VBox {
     #node;
     #axNode;
     #showAriaSubPane = true;
-    skipNextPullNode;
-    toggleAction;
+    #skipNextPullNode;
+    #toggleAction;
     constructor(view = DEFAULT_VIEW) {
         super();
         this.#view = view;
         this.#node = null;
         this.#axNode = null;
-        this.skipNextPullNode = false;
-        this.toggleAction = UI.ActionRegistry.ActionRegistry.instance().getAction('elements.toggle-a11y-tree');
-        this.toggleAction.addEventListener("Toggled" /* UI.ActionRegistration.Events.TOGGLED */, this.requestUpdate, this);
-        UI.Context.Context.instance().addFlavorChangeListener(SDK.DOMModel.DOMNode, this.pullNode, this);
-        this.pullNode();
+        this.#skipNextPullNode = false;
+        this.#toggleAction = UI.ActionRegistry.ActionRegistry.instance().getAction('elements.toggle-a11y-tree');
+        this.#toggleAction.addEventListener("Toggled" /* UI.ActionRegistration.Events.TOGGLED */, this.requestUpdate, this);
+        UI.Context.Context.instance().addFlavorChangeListener(SDK.DOMModel.DOMNode, this.#pullNode, this);
+        this.#pullNode();
     }
     static instance(opts) {
         if (!accessibilitySidebarViewInstance || opts?.forceNew) {
@@ -86,7 +86,7 @@ export class AccessibilitySidebarView extends UI.Widget.VBox {
         return this.#axNode;
     }
     setNode(node, fromAXTree) {
-        this.skipNextPullNode = Boolean(fromAXTree);
+        this.#skipNextPullNode = Boolean(fromAXTree);
         this.#node = node;
         this.requestUpdate();
     }
@@ -103,8 +103,8 @@ export class AccessibilitySidebarView extends UI.Widget.VBox {
     performUpdate() {
         void this.#updateSubPanes(this.node());
         this.#view({
-            isToggled: this.toggleAction.toggled(),
-            onToggleChange: this.onToggleChange,
+            isToggled: this.#toggleAction.toggled(),
+            onToggleChange: this.#onToggleChange,
             node: this.node(),
             axNode: this.#axNode,
             showAriaSubPane: this.#showAriaSubPane,
@@ -126,29 +126,29 @@ export class AccessibilitySidebarView extends UI.Widget.VBox {
         super.wasShown();
         // Pull down the latest data for this node.
         this.requestUpdate();
-        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.AttrModified, this.onNodeChange, this, { scoped: true });
-        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.AttrRemoved, this.onNodeChange, this, { scoped: true });
-        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.CharacterDataModified, this.onNodeChange, this, { scoped: true });
-        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.ChildNodeCountUpdated, this.onNodeChange, this, { scoped: true });
+        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.AttrModified, this.#onNodeChange, this, { scoped: true });
+        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.AttrRemoved, this.#onNodeChange, this, { scoped: true });
+        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.CharacterDataModified, this.#onNodeChange, this, { scoped: true });
+        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.ChildNodeCountUpdated, this.#onNodeChange, this, { scoped: true });
     }
     willHide() {
         super.willHide();
-        SDK.TargetManager.TargetManager.instance().removeModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.AttrModified, this.onNodeChange, this);
-        SDK.TargetManager.TargetManager.instance().removeModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.AttrRemoved, this.onNodeChange, this);
-        SDK.TargetManager.TargetManager.instance().removeModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.CharacterDataModified, this.onNodeChange, this);
-        SDK.TargetManager.TargetManager.instance().removeModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.ChildNodeCountUpdated, this.onNodeChange, this);
+        SDK.TargetManager.TargetManager.instance().removeModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.AttrModified, this.#onNodeChange, this);
+        SDK.TargetManager.TargetManager.instance().removeModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.AttrRemoved, this.#onNodeChange, this);
+        SDK.TargetManager.TargetManager.instance().removeModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.CharacterDataModified, this.#onNodeChange, this);
+        SDK.TargetManager.TargetManager.instance().removeModelListener(SDK.DOMModel.DOMModel, SDK.DOMModel.Events.ChildNodeCountUpdated, this.#onNodeChange, this);
     }
-    pullNode() {
-        if (this.skipNextPullNode) {
-            this.skipNextPullNode = false;
+    #pullNode() {
+        if (this.#skipNextPullNode) {
+            this.#skipNextPullNode = false;
             return;
         }
         this.setNode(UI.Context.Context.instance().flavor(SDK.DOMModel.DOMNode));
     }
-    onToggleChange = (_event) => {
-        void this.toggleAction.execute();
+    #onToggleChange = (_event) => {
+        void this.#toggleAction.execute();
     };
-    onNodeChange(event) {
+    #onNodeChange(event) {
         if (!this.node()) {
             return;
         }

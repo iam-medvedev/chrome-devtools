@@ -10,36 +10,40 @@ import * as Platform from '../../core/platform/platform.js';
 import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
-import * as Bindings from '../../models/bindings/bindings.js';
 import * as IssuesManager from '../../models/issues_manager/issues_manager.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { getAxeViolations } from '../../testing/AxeHelpers.js';
+import { createStackTrace } from '../../testing/ConsoleHelpers.js';
 import { findMenuItemWithLabel, getContextMenuForElement, getMenuItemLabels } from '../../testing/ContextMenuHelpers.js';
 import { assertScreenshot, dispatchPasteEvent, doubleRaf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment, registerNoopActions, updateHostConfig, } from '../../testing/EnvironmentHelpers.js';
+import { createTarget, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
 import { expectCall, expectCalled } from '../../testing/ExpectStubCall.js';
 import { stubFileManager } from '../../testing/FileManagerHelpers.js';
+import { registerNoopActions, setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { dispatchEvent } from '../../testing/MockConnection.js';
-import { TestUniverse } from '../../testing/TestUniverse.js';
+import { getInitializedResourceTreeModel, MAIN_FRAME_ID, mockResourceTree } from '../../testing/ResourceTreeHelpers.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import * as TextEditor from '../../ui/components/text_editor/text_editor.js';
+import * as ObjectUI from '../../ui/legacy/components/object_ui/object_ui.js';
 import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Settings from '../../ui/settings/settings.js';
 import { AiCodeCompletionSummaryToolbar } from '../common/common.js';
 import * as Console from './console.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('ConsoleView', () => {
+describe('ConsoleView', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     let consoleView;
     let universe;
     beforeEach(async () => {
-        universe = new TestUniverse();
-        sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
-            .returns(universe.debuggerWorkspaceBinding);
-        sinon.stub(Bindings.CSSWorkspaceBinding.CSSWorkspaceBinding, 'instance').returns(universe.cssWorkspaceBinding);
-        sinon.stub(Workspace.IgnoreListManager.IgnoreListManager, 'instance').returns(universe.ignoreListManager);
-        sinon.stub(SDK.TargetManager.TargetManager, 'instance').returns(universe.targetManager);
-        sinon.stub(IssuesManager.IssuesManager.IssuesManager, 'instance').returns(universe.issuesManager);
-        sinon.stub(Common.Settings.Settings, 'instance').returns(universe.settings);
+        universe = env.universe;
+        void universe.debuggerWorkspaceBinding;
+        void universe.cssWorkspaceBinding;
+        void universe.issuesManager;
         sinon.stub(Workspace.Workspace.WorkspaceImpl, 'instance').returns(universe.workspace);
         registerNoopActions(['console.clear', 'console.clear.history', 'console.create-pin']);
         consoleView = Console.ConsoleView.ConsoleView.instance({ forceNew: true, viewportThrottlerTimeout: 0 });
@@ -823,6 +827,93 @@ describeWithEnvironment('ConsoleView', () => {
             assert.deepEqual(rendered.map(m => m.repeatCount), [null, null, null, null]);
         });
     });
+    describe('group click handling', () => {
+        function getRenderedGroupMessages() {
+            const messagesElement = consoleView.element.querySelector('#console-messages');
+            assert.exists(messagesElement);
+            return [...messagesElement.querySelectorAll('.console-message-wrapper')].map(wrapper => ({
+                wrapper,
+                isGroupTitle: wrapper.classList.contains('console-group-title'),
+                iconName: wrapper.querySelector('.expand-group-icon')?.getAttribute('name') ?? null,
+                text: wrapper.querySelector('.console-message-text')?.deepTextContent().trim() ?? null,
+            }));
+        }
+        it('expands a collapsed group and inline object on click without collapsing the group', async () => {
+            const target = universe.createTarget();
+            universe.targetManager.setScopeTarget(target);
+            const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+            assert.exists(consoleModel);
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            renderElementIntoDOM(consoleView, { height: 400 });
+            const groupMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, 'group with object', {
+                type: "startGroupCollapsed" /* Protocol.Runtime.ConsoleAPICalledEventType.StartGroupCollapsed */,
+                parameters: ['group with object', SDK.RemoteObject.RemoteObject.fromLocalObject({ x: 1 })],
+            });
+            groupMessage.timestamp = ++globalMessageTimestamp;
+            consoleModel.addMessage(groupMessage);
+            addMessage(consoleModel, target, 'Message inside group', "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */, "info" /* Protocol.Log.LogEntryLevel.Info */);
+            addMessage(consoleModel, target, '', "endGroup" /* Protocol.Runtime.ConsoleAPICalledEventType.EndGroup */, "info" /* Protocol.Log.LogEntryLevel.Info */);
+            await consoleView.getScheduledRefreshPromiseForTest();
+            await UI.Widget.Widget.allUpdatesComplete;
+            await doubleRaf();
+            const beforeMessages = getRenderedGroupMessages();
+            assert.deepEqual(beforeMessages.map(({ isGroupTitle, iconName, text }) => ({ isGroupTitle, iconName, text })), [
+                {
+                    isGroupTitle: true,
+                    iconName: 'triangle-right',
+                    text: 'group with object {x: 1}',
+                },
+            ]);
+            const objectWidgetEl = beforeMessages[0].wrapper.querySelector('.console-view-object-properties-section');
+            assert.exists(objectWidgetEl);
+            const section = UI.Widget.Widget.get(objectWidgetEl);
+            assert.instanceOf(section, ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget);
+            assert.exists(section.objectTree);
+            assert.isFalse(section.objectTree.expanded);
+            beforeMessages[0].wrapper.click();
+            await consoleView.getScheduledRefreshPromiseForTest();
+            await UI.Widget.Widget.allUpdatesComplete;
+            await doubleRaf();
+            const afterGroupClick = getRenderedGroupMessages();
+            assert.deepEqual(afterGroupClick.map(({ isGroupTitle, iconName, text }) => ({ isGroupTitle, iconName, text })), [
+                {
+                    isGroupTitle: true,
+                    iconName: 'triangle-down',
+                    text: 'group with object {x: 1}',
+                },
+                {
+                    isGroupTitle: false,
+                    iconName: null,
+                    text: 'Message inside group',
+                },
+            ]);
+            assert.isFalse(section.objectTree.expanded);
+            const tree = afterGroupClick[0].wrapper.querySelector('devtools-tree');
+            assert.exists(tree?.shadowRoot);
+            const consoleObject = tree.shadowRoot.querySelector('.console-object');
+            assert.exists(consoleObject);
+            const expandedChanged = section.objectTree.once("expanded-changed" /* ObjectUI.ObjectPropertiesSection.ObjectTreeNodeBase.Events.EXPANDED_CHANGED */);
+            consoleObject.click();
+            await expandedChanged;
+            await UI.Widget.Widget.allUpdatesComplete;
+            await doubleRaf();
+            assert.isTrue(section.objectTree.expanded);
+            const afterObjectClick = getRenderedGroupMessages();
+            assert.deepEqual(afterObjectClick.map(({ isGroupTitle, iconName, text }) => ({ isGroupTitle, iconName, text })), [
+                {
+                    isGroupTitle: true,
+                    iconName: 'triangle-down',
+                    text: 'group with object {x: 1}x: 1',
+                },
+                {
+                    isGroupTitle: false,
+                    iconName: null,
+                    text: 'Message inside group',
+                },
+            ]);
+        });
+    });
     describe('collapse all and expand all', () => {
         let target;
         let consoleModel;
@@ -1068,16 +1159,7 @@ describeWithEnvironment('ConsoleView', () => {
         });
     });
     it('renders console messages with invalid stacktraces', async () => {
-        const targetManager = SDK.TargetManager.TargetManager.instance();
-        const resourceMapping = new Bindings.ResourceMapping.ResourceMapping(targetManager, Workspace.Workspace.WorkspaceImpl.instance());
-        const ignoreListManager = Workspace.IgnoreListManager.IgnoreListManager.instance({ forceNew: true });
-        Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance({
-            forceNew: true,
-            resourceMapping,
-            targetManager,
-            ignoreListManager,
-            workspace: Workspace.Workspace.WorkspaceImpl.instance(),
-        });
+        void env.universe.debuggerWorkspaceBinding;
         const target = createTarget();
         const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
         assert.exists(consoleModel);
@@ -1157,6 +1239,85 @@ describeWithEnvironment('ConsoleView', () => {
         itemElement = consoleView.itemElement(0);
         timestampElement = itemElement.contentElement().querySelector('.console-timestamp');
         assert.isNull(timestampElement);
+    });
+    it('updates search match ranges and active highlight when toggling timestamps', async () => {
+        const target = createTarget();
+        SDK.TargetManager.TargetManager.instance().setScopeTarget(target);
+        consoleView.markAsRoot();
+        renderElementIntoDOM(consoleView);
+        const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+        assert.exists(consoleModel);
+        const timestampsSetting = Common.Settings.Settings.instance().resolve(Settings.ConsoleSettings.consoleTimestampsEnabledSettingDescriptor);
+        timestampsSetting.set(true);
+        try {
+            const timestamp = 1400000000789;
+            const message = new SDK.ConsoleModel.ConsoleMessage(target.model(SDK.RuntimeModel.RuntimeModel), "javascript" /* Protocol.Log.LogEntrySource.Javascript */, "info" /* Protocol.Log.LogEntryLevel.Info */, 'Message 789', {
+                type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
+                timestamp,
+            });
+            consoleModel.addMessage(message);
+            await consoleView.getScheduledRefreshPromiseForTest();
+            await UI.Widget.Widget.allUpdatesComplete;
+            const itemElement = consoleView.itemElement(0);
+            assert.exists(itemElement);
+            consoleView.performSearch(new UI.SearchableView.SearchConfig('789', false, false, false), true);
+            assert.strictEqual(itemElement.searchCount(), 2);
+            assert.isTrue(itemElement.searchHighlightNode(0).classList.contains('current-search-result'));
+            consoleView.jumpToNextSearchResult();
+            assert.isFalse(itemElement.searchHighlightNode(0).classList.contains('current-search-result'));
+            assert.isTrue(itemElement.searchHighlightNode(1).classList.contains('current-search-result'));
+            // Disabling timestamps shrinks regexMatchRanges from 2 to 1 while currentMatchRangeIndex is 1.
+            timestampsSetting.set(false);
+            assert.strictEqual(itemElement.searchCount(), 1);
+            assert.isTrue(itemElement.searchHighlightNode(0).classList.contains('current-search-result'));
+            timestampsSetting.set(true);
+            assert.strictEqual(itemElement.searchCount(), 2);
+            assert.isTrue(itemElement.searchHighlightNode(0).classList.contains('current-search-result'));
+            consoleView.jumpToNextSearchResult();
+            assert.isFalse(itemElement.searchHighlightNode(0).classList.contains('current-search-result'));
+            assert.isTrue(itemElement.searchHighlightNode(1).classList.contains('current-search-result'));
+        }
+        finally {
+            timestampsSetting.set(false);
+        }
+    });
+    it('preserves active search highlight when toggling a stack trace', async () => {
+        const target = createTarget();
+        SDK.TargetManager.TargetManager.instance().setScopeTarget(target);
+        consoleView.markAsRoot();
+        renderElementIntoDOM(consoleView);
+        const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+        assert.exists(consoleModel);
+        const stackTrace = {
+            callFrames: [
+                {
+                    functionName: 'foo',
+                    scriptId: '1',
+                    url: 'http://example.com/a.js',
+                    lineNumber: 0,
+                    columnNumber: 0,
+                },
+            ],
+        };
+        const message = new SDK.ConsoleModel.ConsoleMessage(target.model(SDK.RuntimeModel.RuntimeModel), "javascript" /* Protocol.Log.LogEntrySource.Javascript */, "error" /* Protocol.Log.LogEntryLevel.Error */, 'First 789 and second 789', {
+            type: "error" /* Protocol.Runtime.ConsoleAPICalledEventType.Error */,
+            stackTrace,
+        });
+        consoleModel.addMessage(message);
+        await consoleView.getScheduledRefreshPromiseForTest();
+        await UI.Widget.Widget.allUpdatesComplete;
+        const itemElement = consoleView.itemElement(0);
+        assert.exists(itemElement);
+        consoleView.performSearch(new UI.SearchableView.SearchConfig('789', false, false, false), true);
+        assert.strictEqual(itemElement.searchCount(), 2);
+        consoleView.jumpToNextSearchResult();
+        assert.isFalse(itemElement.searchHighlightNode(0).classList.contains('current-search-result'));
+        assert.isTrue(itemElement.searchHighlightNode(1).classList.contains('current-search-result'));
+        const stackTraceToggle = itemElement.contentElement().querySelector('.console-message-stack-trace-wrapper > div');
+        assert.exists(stackTraceToggle);
+        stackTraceToggle.click();
+        assert.isFalse(itemElement.searchHighlightNode(0).classList.contains('current-search-result'));
+        assert.isTrue(itemElement.searchHighlightNode(1).classList.contains('current-search-result'));
     });
     it('verifies viewport stick-to-bottom behavior when Console is opened', async () => {
         const tabTarget = createTarget({ type: SDK.Target.Type.TAB });
@@ -1740,6 +1901,358 @@ describeWithEnvironment('ConsoleView', () => {
             await consoleView.updateComplete;
             sinon.assert.calledOnce(requestUpdateSpy);
             assert.include(issueCounter.title, 'Click to view');
+        });
+    });
+    describe('clearing console messages', () => {
+        afterEach(() => {
+            UI.Context.Context.instance().setFlavor(SDK.RuntimeModel.ExecutionContext, null);
+        });
+        it('clears console messages via clearConsole and sends CDP clear commands', async () => {
+            const connection = new MockCDPConnection([]);
+            mockResourceTree(connection);
+            const logClearSpy = sinon.spy();
+            const discardEntriesSpy = sinon.spy();
+            const releaseObjectGroupSpy = sinon.spy();
+            connection.setSuccessHandler('Log.clear', params => {
+                logClearSpy(params);
+                return {};
+            });
+            connection.setSuccessHandler('Runtime.discardConsoleEntries', params => {
+                discardEntriesSpy(params);
+                return {};
+            });
+            connection.setSuccessHandler('Runtime.releaseObjectGroup', params => {
+                releaseObjectGroupSpy(params);
+                return {};
+            });
+            const target = universe.createTarget({ connection });
+            await getInitializedResourceTreeModel(target);
+            universe.targetManager.setScopeTarget(target);
+            const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+            assert.exists(consoleModel);
+            const scriptUrl = 'http://localhost:8000/devtools/console/console-clear.js';
+            connection.dispatchEvent('Runtime.executionContextCreated', {
+                context: {
+                    id: 1,
+                    origin: 'http://localhost:8000',
+                    name: 'top',
+                    uniqueId: 'c1',
+                    auxData: { frameId: MAIN_FRAME_ID, isDefault: true },
+                },
+            }, target.sessionId);
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            const executionContext = runtimeModel.executionContext(1);
+            assert.exists(executionContext);
+            UI.Context.Context.instance().setFlavor(SDK.RuntimeModel.ExecutionContext, executionContext);
+            connection.dispatchEvent('Debugger.scriptParsed', {
+                scriptId: '1',
+                url: scriptUrl,
+                startLine: 0,
+                startColumn: 0,
+                endLine: 30,
+                endColumn: 0,
+                executionContextId: 1,
+                hash: '',
+                buildId: '',
+            }, target.sessionId);
+            consoleView.markAsRoot();
+            renderElementIntoDOM(consoleView, { width: 800, height: 600 });
+            for (const [index, text] of ['one', 'two', 'three'].entries()) {
+                connection.dispatchEvent('Runtime.consoleAPICalled', {
+                    type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
+                    args: [{ type: "string" /* Protocol.Runtime.RemoteObjectType.String */, value: text }],
+                    executionContextId: 1,
+                    timestamp: index + 1,
+                    stackTrace: createStackTrace([`1::::${scriptUrl}::${15 + index}::12`]),
+                }, target.sessionId);
+            }
+            await consoleView.getScheduledRefreshPromiseForTest();
+            await universe.debuggerWorkspaceBinding.pendingLiveLocationChangesPromise();
+            await UI.Widget.Widget.allUpdatesComplete;
+            await doubleRaf();
+            const readRenderedMessages = () => [...consoleView.element.querySelectorAll('#console-messages .console-message-wrapper')].map(element => element.deepTextContent().replace(/\u200b/g, ''));
+            assert.lengthOf(consoleModel.messages(), 3);
+            assert.strictEqual(consoleView.itemCount(), 3);
+            assert.deepEqual(readRenderedMessages(), [
+                'console-clear.js:16 one',
+                'console-clear.js:17 two',
+                'console-clear.js:18 three',
+            ]);
+            consoleView.clearConsole();
+            await consoleView.getScheduledRefreshPromiseForTest();
+            await UI.Widget.Widget.allUpdatesComplete;
+            await doubleRaf();
+            assert.lengthOf(consoleModel.messages(), 0);
+            assert.strictEqual(consoleView.itemCount(), 0);
+            assert.deepEqual(readRenderedMessages(), []);
+            sinon.assert.calledOnce(logClearSpy);
+            sinon.assert.calledOnce(discardEntriesSpy);
+            sinon.assert.calledOnceWithExactly(releaseObjectGroupSpy, { objectGroup: 'live-expression' });
+        });
+    });
+    describe('copying truncated text from selections', () => {
+        const LONG_URL = 'www.' +
+            'z123456789'.repeat(15) + '.com';
+        const TRUNCATED_LONG_URL = 'www.' +
+            'z123456789'.repeat(7) + 'z\u2026' +
+            'z123456789'.repeat(7) + '.com';
+        const SHORT_URL = 'www.bar.com';
+        const MIXED_URL = `${LONG_URL} ${SHORT_URL} ${LONG_URL}`;
+        const SHORT_URL_WITH_HASHES = 'www.' +
+            '0123456789'.repeat(2) + 'zfoobarz' +
+            '0123456789'.repeat(2);
+        const TRUNCATED_SHORT_URL_WITH_HASHES = 'www.0123456\u2026zfoobarz0123456\u2026';
+        const URL_WITH_HASHES = 'www.' +
+            '0123456789'.repeat(2) + 'z'.repeat(150) + '0123456789'.repeat(2);
+        const TRUNCATED_URL_WITH_HASHES = 'www.0123456\u2026' +
+            'z'.repeat(51) + '\u2026' +
+            'z'.repeat(54) + '0123456\u2026';
+        const HIGHLIGHTED_URL = 'www.' +
+            'z'.repeat(200) + '.com';
+        async function setupTruncatedUrlMessages(texts = [
+            LONG_URL,
+            SHORT_URL,
+            LONG_URL,
+            MIXED_URL,
+            SHORT_URL_WITH_HASHES,
+            URL_WITH_HASHES,
+            HIGHLIGHTED_URL,
+        ]) {
+            universe.settings.resolve(Settings.ConsoleSettings.consoleGroupSimilarSettingDescriptor).set(false);
+            const target = universe.createTarget();
+            const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+            assert.exists(consoleModel);
+            renderElementIntoDOM(consoleView);
+            const sourceUrl = urlString `http://example.test/truncation.js`;
+            texts.forEach((text, index) => {
+                const message = new SDK.ConsoleModel.ConsoleMessage(target.model(SDK.RuntimeModel.RuntimeModel), "javascript" /* Protocol.Log.LogEntrySource.Javascript */, "info" /* Protocol.Log.LogEntryLevel.Info */, text, {
+                    type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
+                    url: sourceUrl,
+                    line: index,
+                    column: 0,
+                });
+                message.timestamp = ++globalMessageTimestamp;
+                consoleModel.addMessage(message);
+            });
+            await consoleView.getScheduledRefreshPromiseForTest();
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.strictEqual(consoleView.itemCount(), texts.length);
+        }
+        function messageTextContent(index) {
+            const item = consoleView.itemElement(index);
+            assert.exists(item);
+            const textEl = item.element().querySelector('.console-message-text');
+            assert.exists(textEl);
+            return textEl.deepTextContent();
+        }
+        function selectionContainerAndOffset(container, targetOffset) {
+            const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+            let charCount = 0;
+            let current = walker.nextNode();
+            while (current) {
+                const length = current.textContent?.length ?? 0;
+                if (charCount + length >= targetOffset) {
+                    return { node: current, offset: targetOffset - charCount };
+                }
+                charCount += length;
+                current = walker.nextNode();
+            }
+            throw new Error(`Offset ${targetOffset} exceeds container text length ${charCount}`);
+        }
+        function copySelectionBetweenMessages(fromMessageIndex, fromTextOffset, toMessageIndex, toTextOffset) {
+            const fromItem = consoleView.itemElement(fromMessageIndex);
+            const toItem = consoleView.itemElement(toMessageIndex);
+            assert.exists(fromItem);
+            assert.exists(toItem);
+            const fromElement = fromItem.element();
+            const toElement = toItem.element();
+            const fromAnchor = fromElement.querySelector('.console-message-anchor');
+            const toAnchor = toElement.querySelector('.console-message-anchor');
+            const startOffset = fromTextOffset + (fromAnchor ? fromAnchor.deepTextContent().length : 0);
+            const endOffset = toTextOffset + (toAnchor ? toAnchor.deepTextContent().length : 0);
+            const fromPoint = selectionContainerAndOffset(fromElement, startOffset);
+            const toPoint = selectionContainerAndOffset(toElement, endOffset);
+            const selection = window.getSelection();
+            assert.exists(selection);
+            selection.setBaseAndExtent(fromPoint.node, fromPoint.offset, toPoint.node, toPoint.offset);
+            const messagesElement = consoleView.element.querySelector('#console-messages');
+            assert.exists(messagesElement);
+            const clipboardData = new DataTransfer();
+            const copyEvent = new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData });
+            messagesElement.dispatchEvent(copyEvent);
+            assert.isTrue(copyEvent.defaultPrevented);
+            return clipboardData.getData('text/plain');
+        }
+        afterEach(() => {
+            window.getSelection()?.removeAllRanges();
+        });
+        it('copies single and cross-message truncated URLs', async () => {
+            await setupTruncatedUrlMessages();
+            const longUrlDomText = messageTextContent(0);
+            assert.strictEqual(longUrlDomText, TRUNCATED_LONG_URL);
+            assert.lengthOf(longUrlDomText, 150);
+            // Single truncated URL boundaries around the middle ellipsis (offset 75..76).
+            assert.strictEqual(copySelectionBetweenMessages(0, 0, 0, 75), 'www.' +
+                'z123456789'.repeat(7) + 'z');
+            assert.strictEqual(copySelectionBetweenMessages(0, 0, 0, 76), 'www.' +
+                'z123456789'.repeat(8));
+            assert.strictEqual(copySelectionBetweenMessages(0, 0, 0, 150), LONG_URL);
+            assert.strictEqual(copySelectionBetweenMessages(0, 75, 0, 76), '123456789');
+            assert.strictEqual(copySelectionBetweenMessages(0, 75, 0, 150), '123456789' +
+                'z123456789'.repeat(7) + '.com');
+            assert.strictEqual(copySelectionBetweenMessages(0, 76, 0, 150), 'z123456789'.repeat(7) + '.com');
+            // Across truncated URL message -> short URL message.
+            assert.strictEqual(copySelectionBetweenMessages(0, 0, 1, 11), `${LONG_URL}\nexample.test/truncation.js:2 ${SHORT_URL}`);
+            assert.strictEqual(copySelectionBetweenMessages(0, 75, 1, 11), `${'123456789' +
+                'z123456789'.repeat(7) + '.com'}\nexample.test/truncation.js:2 ${SHORT_URL}`);
+            assert.strictEqual(copySelectionBetweenMessages(0, 76, 1, 11), `${'z123456789'.repeat(7) + '.com'}\nexample.test/truncation.js:2 ${SHORT_URL}`);
+            // Across truncated URL -> short URL -> second truncated URL.
+            assert.strictEqual(copySelectionBetweenMessages(0, 0, 2, 75), `${LONG_URL}\nexample.test/truncation.js:2 ${SHORT_URL}\nexample.test/truncation.js:3 ${'www.' +
+                'z123456789'.repeat(7) + 'z'}`);
+            assert.strictEqual(copySelectionBetweenMessages(0, 0, 2, 76), `${LONG_URL}\nexample.test/truncation.js:2 ${SHORT_URL}\nexample.test/truncation.js:3 ${'www.' +
+                'z123456789'.repeat(8)}`);
+            assert.strictEqual(copySelectionBetweenMessages(0, 0, 2, 150), `${LONG_URL}\nexample.test/truncation.js:2 ${SHORT_URL}\nexample.test/truncation.js:3 ${LONG_URL}`);
+        });
+        it('copies selections within a message containing multiple truncated URLs', async () => {
+            await setupTruncatedUrlMessages();
+            const expectedByPair = [
+                [
+                    0,
+                    75,
+                    'www.' +
+                        'z123456789'.repeat(7) + 'z',
+                ],
+                [
+                    0,
+                    76,
+                    'www.' +
+                        'z123456789'.repeat(8),
+                ],
+                [0, 163, `${LONG_URL} ${SHORT_URL} `],
+                [
+                    0,
+                    238,
+                    `${LONG_URL} ${SHORT_URL} ${'www.' +
+                        'z123456789'.repeat(7) + 'z'}`,
+                ],
+                [
+                    0,
+                    239,
+                    `${LONG_URL} ${SHORT_URL} ${'www.' +
+                        'z123456789'.repeat(8)}`,
+                ],
+                [0, 313, MIXED_URL],
+                [75, 76, '123456789'],
+                [
+                    75,
+                    163,
+                    `${'123456789' +
+                        'z123456789'.repeat(7) + '.com'} ${SHORT_URL} `,
+                ],
+                [
+                    75,
+                    238,
+                    `${'123456789' +
+                        'z123456789'.repeat(7) + '.com'} ${SHORT_URL} ${'www.' +
+                        'z123456789'.repeat(7) + 'z'}`,
+                ],
+                [
+                    75,
+                    239,
+                    `${'123456789' +
+                        'z123456789'.repeat(7) + '.com'} ${SHORT_URL} ${'www.' +
+                        'z123456789'.repeat(8)}`,
+                ],
+                [
+                    75,
+                    313,
+                    `${'123456789' +
+                        'z123456789'.repeat(7) + '.com'} ${SHORT_URL} ${LONG_URL}`,
+                ],
+                [76, 163, `${'z123456789'.repeat(7) + '.com'} ${SHORT_URL} `],
+                [
+                    76,
+                    238,
+                    `${'z123456789'.repeat(7) + '.com'} ${SHORT_URL} ${'www.' +
+                        'z123456789'.repeat(7) + 'z'}`,
+                ],
+                [
+                    76,
+                    239,
+                    `${'z123456789'.repeat(7) + '.com'} ${SHORT_URL} ${'www.' +
+                        'z123456789'.repeat(8)}`,
+                ],
+                [76, 313, `${'z123456789'.repeat(7) + '.com'} ${SHORT_URL} ${LONG_URL}`],
+                [
+                    163,
+                    238,
+                    'www.' +
+                        'z123456789'.repeat(7) + 'z',
+                ],
+                [
+                    163,
+                    239,
+                    'www.' +
+                        'z123456789'.repeat(8),
+                ],
+                [163, 313, LONG_URL],
+                [238, 239, '123456789'],
+                [
+                    238,
+                    313,
+                    '123456789' +
+                        'z123456789'.repeat(7) + '.com',
+                ],
+                [239, 313, 'z123456789'.repeat(7) + '.com'],
+            ];
+            for (const [start, end, expected] of expectedByPair) {
+                assert.strictEqual(copySelectionBetweenMessages(3, start, 3, end), expected, `Selection (3, ${start}, 3, ${end})`);
+            }
+        });
+        it('copies truncated URLs containing hashes from selections', async () => {
+            await setupTruncatedUrlMessages();
+            assert.strictEqual(messageTextContent(4), TRUNCATED_SHORT_URL_WITH_HASHES);
+            assert.lengthOf(messageTextContent(4), 28);
+            assert.strictEqual(messageTextContent(5), TRUNCATED_URL_WITH_HASHES);
+            assert.lengthOf(messageTextContent(5), 126);
+            // Short URL with two hashes (displayed length 28, midpoint 14).
+            assert.strictEqual(copySelectionBetweenMessages(4, 0, 4, 14), 'www.01234567890123456789zf');
+            assert.strictEqual(copySelectionBetweenMessages(4, 0, 4, 28), SHORT_URL_WITH_HASHES);
+            assert.strictEqual(copySelectionBetweenMessages(4, 14, 4, 28), 'oobarz01234567890123456789');
+            // Long URL with two hashes + middle ellipsis (displayed length 126, midpoint 63).
+            assert.strictEqual(copySelectionBetweenMessages(5, 0, 5, 63), 'www.01234567890123456789' +
+                'z'.repeat(51));
+            assert.strictEqual(copySelectionBetweenMessages(5, 0, 5, 64), 'www.01234567890123456789' +
+                'z'.repeat(96));
+            assert.strictEqual(copySelectionBetweenMessages(5, 0, 5, 126), URL_WITH_HASHES);
+            assert.strictEqual(copySelectionBetweenMessages(5, 63, 5, 64), 'z'.repeat(45));
+            assert.strictEqual(copySelectionBetweenMessages(5, 63, 5, 126), 'z'.repeat(99) + '01234567890123456789');
+            assert.strictEqual(copySelectionBetweenMessages(5, 64, 5, 126), 'z'.repeat(54) + '01234567890123456789');
+        });
+        it('copies truncated URLs with highlighted search matches', async () => {
+            await setupTruncatedUrlMessages([HIGHLIGHTED_URL]);
+            const item = consoleView.itemElement(0);
+            assert.exists(item);
+            const searchQueries = [
+                { query: 'www.', expectedHighlightedCount: 1 },
+                { query: 'zzzzz', expectedHighlightedCount: 28 },
+                { query: '.com', expectedHighlightedCount: 1 },
+            ];
+            for (const { query, expectedHighlightedCount } of searchQueries) {
+                window.getSelection()?.removeAllRanges();
+                consoleView.performSearch(new UI.SearchableView.SearchConfig(query, false, false, false), true);
+                assert.strictEqual(item.searchCount(), expectedHighlightedCount, `Query "${query}" match count`);
+                assert.strictEqual(item.element().querySelector('.highlighted-search-result')?.textContent, query, `Query "${query}" highlight node`);
+                assert.strictEqual(copySelectionBetweenMessages(0, 0, 0, 75), 'www.' +
+                    'z'.repeat(71), `Query "${query}" (0..75)`);
+                assert.strictEqual(copySelectionBetweenMessages(0, 0, 0, 76), 'www.' +
+                    'z'.repeat(130), `Query "${query}" (0..76)`);
+                assert.strictEqual(copySelectionBetweenMessages(0, 0, 0, 150), HIGHLIGHTED_URL, `Query "${query}" (0..150)`);
+                assert.strictEqual(copySelectionBetweenMessages(0, 75, 0, 76), 'z'.repeat(59), `Query "${query}" (75..76)`);
+                assert.strictEqual(copySelectionBetweenMessages(0, 75, 0, 150), 'z'.repeat(129) + '.com', `Query "${query}" (75..150)`);
+                assert.strictEqual(copySelectionBetweenMessages(0, 76, 0, 150), 'z'.repeat(70) + '.com', `Query "${query}" (76..150)`);
+            }
         });
     });
 });

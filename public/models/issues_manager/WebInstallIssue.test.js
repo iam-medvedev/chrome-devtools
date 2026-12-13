@@ -18,6 +18,22 @@ describe('WebInstallIssue', () => {
             "ManifestParsingOrNetworkError" /* Protocol.Audits.WebInstallIssueReason.ManifestParsingOrNetworkError */,
             'webInstallManifestParsingOrNetworkError.md',
         ],
+        [
+            "ManifestNetworkError" /* Protocol.Audits.WebInstallIssueReason.ManifestNetworkError */,
+            'webInstallManifestNetworkError.md',
+        ],
+        [
+            "ManifestParsingError" /* Protocol.Audits.WebInstallIssueReason.ManifestParsingError */,
+            'webInstallManifestParsingError.md',
+        ],
+        [
+            "ManifestInvalidContentType" /* Protocol.Audits.WebInstallIssueReason.ManifestInvalidContentType */,
+            'webInstallManifestInvalidContentType.md',
+        ],
+        [
+            "ManifestRedirectNotAllowed" /* Protocol.Audits.WebInstallIssueReason.ManifestRedirectNotAllowed */,
+            'webInstallManifestRedirectNotAllowed.md',
+        ],
         ["StartUrlInvalid" /* Protocol.Audits.WebInstallIssueReason.StartUrlInvalid */, 'webInstallStartUrlInvalid.md'],
         [
             "ManifestMissingNameOrShortName" /* Protocol.Audits.WebInstallIssueReason.ManifestMissingNameOrShortName */,
@@ -54,6 +70,21 @@ describe('WebInstallIssue', () => {
         assert.strictEqual(issues[0].getDescription()?.file, 'webInstallNoManifest.md');
         assert.deepEqual(issues[0].requests(), []);
         assert.strictEqual(issues[0].primaryKey(), JSON.stringify({ reason: "NoManifest" /* Protocol.Audits.WebInstallIssueReason.NoManifest */ }));
+    });
+    it('uses distinct primary keys for the same URL with different reasons and equal keys for repeated details', () => {
+        const create = (reason) => new IssuesManager.WebInstallIssue.WebInstallIssue({ manifestUrl, reason }, mockModel);
+        const network = create("ManifestNetworkError" /* Protocol.Audits.WebInstallIssueReason.ManifestNetworkError */);
+        const parsing = create("ManifestParsingError" /* Protocol.Audits.WebInstallIssueReason.ManifestParsingError */);
+        const contentType = create("ManifestInvalidContentType" /* Protocol.Audits.WebInstallIssueReason.ManifestInvalidContentType */);
+        const redirect = create("ManifestRedirectNotAllowed" /* Protocol.Audits.WebInstallIssueReason.ManifestRedirectNotAllowed */);
+        assert.notStrictEqual(network.primaryKey(), parsing.primaryKey());
+        assert.notStrictEqual(network.primaryKey(), contentType.primaryKey());
+        assert.notStrictEqual(parsing.primaryKey(), contentType.primaryKey());
+        assert.notStrictEqual(redirect.primaryKey(), network.primaryKey());
+        assert.notStrictEqual(redirect.primaryKey(), parsing.primaryKey());
+        assert.notStrictEqual(redirect.primaryKey(), contentType.primaryKey());
+        assert.strictEqual(network.primaryKey(), create("ManifestNetworkError" /* Protocol.Audits.WebInstallIssueReason.ManifestNetworkError */).primaryKey());
+        assert.strictEqual(network.primaryKey(), JSON.stringify({ manifestUrl, reason: "ManifestNetworkError" /* Protocol.Audits.WebInstallIssueReason.ManifestNetworkError */ }));
     });
     it('rejects an issue without details', () => {
         const inspectorIssue = {

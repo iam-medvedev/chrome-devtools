@@ -2,8 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { describe, it } from 'mocha';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Timeline from './timeline.js';
 const { createHiddenTracksOverlay } = Timeline.TrackConfigBanner;
@@ -20,7 +21,9 @@ const NO_OP_CALLBACKS = {
 function overlayIsBottomBar(overlay) {
     return overlay?.type === 'BOTTOM_INFO_BAR' && overlay?.infobar instanceof UI.Infobar.Infobar;
 }
-describeWithEnvironment('TrackConfigBanner', () => {
+describe('TrackConfigBanner', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('creates the overlay if the user has not seen it for this trace', async () => {
         const trace = fakeParsedTrace();
         const maybeOverlay = createHiddenTracksOverlay(trace, NO_OP_CALLBACKS);

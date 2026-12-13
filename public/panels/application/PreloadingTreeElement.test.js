@@ -2,12 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as Application from './application.js';
-describeWithEnvironment('PreloadingTreeElement', () => {
+describe('PreloadingTreeElement', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('shows view even if initialization happens after selection', () => {
         const target = createTarget();
         const model = target.model(SDK.PreloadingModel.PreloadingModel);

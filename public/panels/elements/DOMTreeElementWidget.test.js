@@ -7,21 +7,21 @@ import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
 import * as Platform from '../../core/platform/platform.js';
-import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
 import * as Badges from '../../models/badges/badges.js';
-import * as Bindings from '../../models/bindings/bindings.js';
 import * as IssuesManager from '../../models/issues_manager/issues_manager.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { findMenuItemWithLabel } from '../../testing/ContextMenuHelpers.js';
 import { assertScreenshot, raf, renderElementIntoDOM, setTestUniverseForWidgets } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment, registerActions, updateHostConfig, } from '../../testing/EnvironmentHelpers.js';
+import { createTarget, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
+import { registerActions, setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { dispatchEvent } from '../../testing/MockConnection.js';
 import { MockIssuesModel } from '../../testing/MockIssuesModel.js';
-import { TestUniverse } from '../../testing/TestUniverse.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as Highlighting from '../../ui/components/highlighting/highlighting.js';
 import * as Components from '../../ui/legacy/components/utils/utils.js';
@@ -122,14 +122,15 @@ describe('DOMTreeElementWidget', () => {
         await assertScreenshot('elements/gutter_decorations.png');
     });
 });
-describeWithEnvironment('DOMTreeElementWidget', () => {
+describe('DOMTreeElementWidget', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     let universe;
     beforeEach(() => {
-        universe = new TestUniverse();
+        universe = env.universe;
         setTestUniverseForWidgets(universe);
-        sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
-            .returns(universe.debuggerWorkspaceBinding);
-        sinon.stub(Bindings.CSSWorkspaceBinding.CSSWorkspaceBinding, 'instance').returns(universe.cssWorkspaceBinding);
+        void universe.debuggerWorkspaceBinding;
         registerActions([{
                 actionId: 'freestyler.element-panel-context',
                 title: () => 'Debug with AI',
@@ -817,7 +818,10 @@ describeWithEnvironment('DOMTreeElementWidget', () => {
         });
     });
 });
-describeWithEnvironment('DOMTreeElementWidget highlighting', () => {
+describe('DOMTreeElementWidget highlighting', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     let domModel;
     let domTree;
     let containerNode;
@@ -883,11 +887,8 @@ describeWithEnvironment('DOMTreeElementWidget highlighting', () => {
         assert.fail(`No ElementsTreeWidget rendered for ${node.nodeName()}`);
     }
     beforeEach(async () => {
-        const universe = new TestUniverse();
+        const universe = env.universe;
         setTestUniverseForWidgets(universe);
-        sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
-            .returns(universe.debuggerWorkspaceBinding);
-        sinon.stub(Bindings.CSSWorkspaceBinding.CSSWorkspaceBinding, 'instance').returns(universe.cssWorkspaceBinding);
         const target = universe.createTarget();
         domModel = target.model(SDK.DOMModel.DOMModel);
         sinon.stub(domModel, 'requestDocument').resolves(null);
@@ -1073,7 +1074,10 @@ describeWithEnvironment('DOMTreeElementWidget highlighting', () => {
         assert.strictEqual(highlight?.size ?? 0, 0);
     });
 });
-describeWithEnvironment('DOMTreeElementWidget in Snapshot Mode', () => {
+describe('DOMTreeElementWidget in Snapshot Mode', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     let target;
     let domModel;
     let node;
@@ -1087,11 +1091,8 @@ describeWithEnvironment('DOMTreeElementWidget in Snapshot Mode', () => {
         return widget;
     }
     beforeEach(() => {
-        const universe = new TestUniverse();
+        const universe = env.universe;
         setTestUniverseForWidgets(universe);
-        sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
-            .returns(universe.debuggerWorkspaceBinding);
-        sinon.stub(Bindings.CSSWorkspaceBinding.CSSWorkspaceBinding, 'instance').returns(universe.cssWorkspaceBinding);
         target = universe.createTarget();
         domModel = target.model(SDK.DOMModel.DOMModel);
         node = new SDK.DOMModel.DOMNode(domModel);
@@ -1180,10 +1181,9 @@ describeWithEnvironment('DOMTreeElementWidget in Snapshot Mode', () => {
             const adorners = widget.contentElement.querySelectorAll('devtools-adorner');
             const mediaAdorner = Array.from(adorners).find(a => a.name === 'media');
             assert.exists(mediaAdorner);
-            const viewManager = UI.ViewManager.ViewManager.instance();
-            const showViewSpy = sinon.spy(viewManager, 'showView');
+            const revealSpy = sinon.spy(Common.Revealer.RevealerRegistry.instance(), 'reveal');
             mediaAdorner.dispatchEvent(new Event('click'));
-            sinon.assert.notCalled(showViewSpy);
+            sinon.assert.notCalled(revealSpy);
         });
         it('popover adorner click is no-op', async () => {
             widget.updateAdorners();
@@ -1198,8 +1198,7 @@ describeWithEnvironment('DOMTreeElementWidget in Snapshot Mode', () => {
         });
         it('interest adorner click is no-op', async () => {
             // Force allow interest for test
-            const originalDevToolsAllowInterestForcing = Root.Runtime.hostConfig.devToolsAllowInterestForcing;
-            Root.Runtime.hostConfig.devToolsAllowInterestForcing = { enabled: true };
+            updateHostConfig({ devToolsAllowInterestForcing: { enabled: true } });
             widget.updateAdorners();
             widget.requestUpdate();
             await widget.updateComplete;
@@ -1209,8 +1208,6 @@ describeWithEnvironment('DOMTreeElementWidget in Snapshot Mode', () => {
             const agentSpy = sinon.spy(domModel.agent, 'invoke_forceShowInterest');
             interestAdorner.dispatchEvent(new Event('click'));
             sinon.assert.notCalled(agentSpy);
-            // Restore
-            Root.Runtime.hostConfig.devToolsAllowInterestForcing = originalDevToolsAllowInterestForcing;
         });
         it('top-layer adorner click is no-op', async () => {
             widget.updateAdorners();
@@ -1283,8 +1280,7 @@ describeWithEnvironment('DOMTreeElementWidget in Snapshot Mode', () => {
         });
     });
     it('triggers invoke_forceShowInterest on interest adorner click', async () => {
-        const originalDevToolsAllowInterestForcing = Root.Runtime.hostConfig.devToolsAllowInterestForcing;
-        Root.Runtime.hostConfig.devToolsAllowInterestForcing = { enabled: true };
+        updateHostConfig({ devToolsAllowInterestForcing: { enabled: true } });
         sinon.stub(node, 'attributes').returns([{ name: 'interestfor', value: 'my-tooltip' }]);
         widget = createSnapshotWidget(node, /* disableEdits= */ false);
         widget.onbind();
@@ -1297,11 +1293,12 @@ describeWithEnvironment('DOMTreeElementWidget in Snapshot Mode', () => {
         const agentSpy = sinon.spy(domModel.agent, 'invoke_forceShowInterest');
         interestAdorner.dispatchEvent(new Event('click'));
         sinon.assert.calledWith(agentSpy, { nodeId: node.id, enable: true });
-        // Restore
-        Root.Runtime.hostConfig.devToolsAllowInterestForcing = originalDevToolsAllowInterestForcing;
     });
 });
-describeWithEnvironment('DOMTreeElementWidget issue management', () => {
+describe('DOMTreeElementWidget issue management', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     let universe;
     let target;
     let testDomModel;
@@ -1311,11 +1308,8 @@ describeWithEnvironment('DOMTreeElementWidget issue management', () => {
     let widget;
     let mockModel;
     beforeEach(() => {
-        universe = new TestUniverse();
+        universe = env.universe;
         setTestUniverseForWidgets(universe);
-        sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
-            .returns(universe.debuggerWorkspaceBinding);
-        sinon.stub(Bindings.CSSWorkspaceBinding.CSSWorkspaceBinding, 'instance').returns(universe.cssWorkspaceBinding);
         target = universe.createTarget();
         testDomModel = target.model(SDK.DOMModel.DOMModel);
         domIssuesManager = universe.domIssuesManager;
@@ -1905,7 +1899,55 @@ describeWithEnvironment('DOMTreeElementWidget issue management', () => {
         });
     });
 });
-describeWithEnvironment('DOMTreeElementWidget Change Tracking', () => {
+describe('DOMTreeElementWidget media adorner', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
+    it('reveals the media node when clicked in normal mode', async () => {
+        const universe = env.universe;
+        setTestUniverseForWidgets(universe);
+        sinon.stub(Workspace.Workspace.WorkspaceImpl, 'instance').returns(universe.workspace);
+        sinon.stub(SDK.TargetManager.TargetManager, 'instance').returns(universe.targetManager);
+        sinon.stub(Workspace.IgnoreListManager.IgnoreListManager, 'instance').returns(universe.ignoreListManager);
+        const target = universe.createTarget({ connection: new MockCDPConnection() });
+        const domModel = target.model(SDK.DOMModel.DOMModel);
+        const videoNode = SDK.DOMModel.DOMNode.create(domModel, null, false, {
+            nodeId: 2,
+            backendNodeId: 42,
+            nodeType: Node.ELEMENT_NODE,
+            nodeName: 'VIDEO',
+            localName: 'video',
+            nodeValue: '',
+            childNodeCount: 0,
+            attributes: [],
+        });
+        const widget = new Elements.DOMTreeElementWidget.DOMTreeElementWidget();
+        widget.node = videoNode;
+        renderElementIntoDOM(widget);
+        try {
+            await widget.updateComplete;
+            const adorners = widget.contentElement.querySelectorAll('devtools-adorner');
+            const mediaAdorner = Array.from(adorners).find(a => a.name === 'media');
+            assert.exists(mediaAdorner);
+            const revealStub = sinon.stub(Common.Revealer.RevealerRegistry.instance(), 'reveal').resolves();
+            const clickEvent = new Event('click', { bubbles: true });
+            const stopPropagationSpy = sinon.spy(clickEvent, 'stopPropagation');
+            mediaAdorner.dispatchEvent(clickEvent);
+            sinon.assert.calledOnce(stopPropagationSpy);
+            sinon.assert.calledOnce(revealStub);
+            const [revealable] = revealStub.firstCall.args;
+            assert.instanceOf(revealable, SDK.DOMModel.RevealableMediaNode);
+            assert.strictEqual(revealable.node, videoNode);
+        }
+        finally {
+            widget.detach();
+        }
+    });
+});
+describe('DOMTreeElementWidget Change Tracking', () => {
+    setupLocaleHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     let target;
     let testDomModel;
     let universe;
@@ -1975,13 +2017,10 @@ describeWithEnvironment('DOMTreeElementWidget Change Tracking', () => {
                 enabled: true,
             },
         });
-        universe = new TestUniverse();
+        universe = env.universe;
         universe.commentManager.setAgentAttached(true);
         tracker = universe.changeTracker;
         setTestUniverseForWidgets(universe);
-        sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
-            .returns(universe.debuggerWorkspaceBinding);
-        sinon.stub(Bindings.CSSWorkspaceBinding.CSSWorkspaceBinding, 'instance').returns(universe.cssWorkspaceBinding);
         target = universe.createTarget();
         testDomModel = target.model(SDK.DOMModel.DOMModel);
         const rootNode = SDK.DOMModel.DOMNode.create(testDomModel, null, false, {

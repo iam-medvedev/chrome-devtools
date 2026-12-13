@@ -38,22 +38,13 @@ interface LocationsViewInput {
     onRemoveLocation: (index: number) => void;
     activeDialog?: LocationDialogInput;
 }
-export type ViewOutput = undefined;
-export declare const DEFAULT_VIEW: (input: LocationsViewInput, _output: ViewOutput, target: HTMLElement) => void;
+export declare const DEFAULT_VIEW: (input: LocationsViewInput, _output: undefined, target: HTMLElement) => void;
 export type View = typeof DEFAULT_VIEW;
 export declare class LocationsSettingsTab extends UI.Widget.VBox {
     #private;
-    private readonly customSetting;
     constructor(element?: HTMLElement, view?: View);
     wasShown(): void;
     performUpdate(): void;
-    private locationsUpdated;
-    private addButtonClicked;
-    private editLocationClicked;
-    private removeLocationClicked;
-    private saveDialog;
-    private closeDialog;
-    private updateDialogErrors;
 }
 export type LocationDescription = SettingsUI.EmulationSettings.LocationDescription;
 export declare function validateTitle(value: string): string | null;

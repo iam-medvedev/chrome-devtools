@@ -207,22 +207,22 @@ var UIStrings2 = {
 var str_2 = i18n3.i18n.registerUIStrings("models/persistence/IsolatedFileSystem.ts", UIStrings2);
 var i18nString2 = i18n3.i18n.getLocalizedString.bind(void 0, str_2);
 var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
-  manager;
+  #manager;
   #embedderPath;
-  domFileSystem;
-  excludedFoldersSetting;
+  #domFileSystem;
+  #excludedFoldersSetting;
   #excludedFolders;
-  excludedEmbedderFolders = [];
+  #excludedEmbedderFolders = [];
   #initialFilePaths = /* @__PURE__ */ new Set();
   #initialGitFolders = /* @__PURE__ */ new Set();
-  fileLocks = /* @__PURE__ */ new Map();
+  #fileLocks = /* @__PURE__ */ new Map();
   constructor(manager, path, embedderPath, domFileSystem, type, automatic, settings) {
     super(path, type, automatic);
-    this.manager = manager;
+    this.#manager = manager;
     this.#embedderPath = embedderPath;
-    this.domFileSystem = domFileSystem;
-    this.excludedFoldersSetting = settings.createLocalSetting("workspace-excluded-folders", {});
-    this.#excludedFolders = new Set(this.excludedFoldersSetting.get()[path] || []);
+    this.#domFileSystem = domFileSystem;
+    this.#excludedFoldersSetting = settings.createLocalSetting("workspace-excluded-folders", {});
+    this.#excludedFolders = new Set(this.#excludedFoldersSetting.get()[path] || []);
   }
   static async create(manager, path, embedderPath, type, name, rootURL, automatic, settings) {
     const domFileSystem = Host.InspectorFrontendHost.InspectorFrontendHostInstance.isolatedFileSystem(name, rootURL);
@@ -230,7 +230,7 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
       return null;
     }
     const fileSystem = new _IsolatedFileSystem(manager, path, embedderPath, domFileSystem, type, automatic, settings);
-    return await fileSystem.initializeFilePaths().then(() => fileSystem).catch((error) => {
+    return await fileSystem.#initializeFilePaths().then(() => fileSystem).catch((error) => {
       console.error(error);
       return null;
     });
@@ -238,14 +238,14 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
   static errorMessage(error) {
     return i18nString2(UIStrings2.fileSystemErrorS, { PH1: error.message });
   }
-  serializedFileOperation(path, operation) {
-    const promise = Promise.resolve(this.fileLocks.get(path)).then(() => operation.call(null));
-    this.fileLocks.set(path, promise);
+  #serializedFileOperation(path, operation) {
+    const promise = Promise.resolve(this.#fileLocks.get(path)).then(() => operation.call(null));
+    this.#fileLocks.set(path, promise);
     return promise;
   }
   getMetadata(path) {
     const { promise, resolve } = Promise.withResolvers();
-    this.domFileSystem.root.getFile(
+    this.#domFileSystem.root.getFile(
       Common2.ParsedURL.ParsedURL.encodedPathToRawPathString(path),
       void 0,
       fileEntryLoaded,
@@ -270,12 +270,10 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
   embedderPath() {
     return this.#embedderPath;
   }
-  initializeFilePaths() {
+  #initializeFilePaths() {
     return new Promise((fulfill) => {
       let pendingRequests = 1;
-      const boundInnerCallback = innerCallback.bind(this);
-      this.requestEntries(Platform2.DevToolsPath.EmptyRawPathString, boundInnerCallback);
-      function innerCallback(entries) {
+      const innerCallback = (entries) => {
         for (let i = 0; i < entries.length; ++i) {
           const entry = entries[i];
           if (!entry.isDirectory) {
@@ -309,24 +307,25 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
                   entry.fullPath
                 )
               );
-              this.excludedEmbedderFolders.push(
+              this.#excludedEmbedderFolders.push(
                 Common2.ParsedURL.ParsedURL.urlToRawPathString(url, Host.Platform.isWin())
               );
               continue;
             }
             ++pendingRequests;
-            this.requestEntries(entry.fullPath, boundInnerCallback);
+            this.#requestEntries(entry.fullPath, innerCallback);
           }
         }
         if (--pendingRequests === 0) {
           fulfill();
         }
-      }
+      };
+      this.#requestEntries(Platform2.DevToolsPath.EmptyRawPathString, innerCallback);
     });
   }
-  async createFoldersIfNotExist(folderPath) {
+  async #createFoldersIfNotExist(folderPath) {
     let dirEntry = await new Promise(
-      (resolve) => this.domFileSystem.root.getDirectory(folderPath, void 0, resolve, () => resolve(null))
+      (resolve) => this.#domFileSystem.root.getDirectory(folderPath, void 0, resolve, () => resolve(null))
     );
     if (dirEntry) {
       return dirEntry;
@@ -344,8 +343,8 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
   }
   #createFolderIfNeeded(path) {
     return new Promise((resolve) => {
-      this.domFileSystem.root.getDirectory(path, { create: true }, (dirEntry) => resolve(dirEntry), (error) => {
-        this.domFileSystem.root.getFile(
+      this.#domFileSystem.root.getDirectory(path, { create: true }, (dirEntry) => resolve(dirEntry), (error) => {
+        this.#domFileSystem.root.getFile(
           path,
           void 0,
           () => this.dispatchEventToListeners(
@@ -364,11 +363,11 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
     });
   }
   async createFile(path, name) {
-    const dirEntry = await this.createFoldersIfNotExist(Common2.ParsedURL.ParsedURL.encodedPathToRawPathString(path));
+    const dirEntry = await this.#createFoldersIfNotExist(Common2.ParsedURL.ParsedURL.encodedPathToRawPathString(path));
     if (!dirEntry) {
       return null;
     }
-    const fileEntry = await this.serializedFileOperation(
+    const fileEntry = await this.#serializedFileOperation(
       path,
       createFileCandidate.bind(this, name || "NewFile")
     );
@@ -397,7 +396,7 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
   }
   deleteFile(path) {
     const { promise, resolve } = Promise.withResolvers();
-    this.domFileSystem.root.getFile(
+    this.#domFileSystem.root.getFile(
       Common2.ParsedURL.ParsedURL.encodedPathToRawPathString(path),
       void 0,
       fileEntryLoaded.bind(this),
@@ -418,7 +417,7 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
   }
   deleteDirectoryRecursively(path) {
     const { promise, resolve } = Promise.withResolvers();
-    this.domFileSystem.root.getDirectory(
+    this.#domFileSystem.root.getDirectory(
       Common2.ParsedURL.ParsedURL.encodedPathToRawPathString(path),
       void 0,
       dirEntryLoaded.bind(this),
@@ -439,9 +438,14 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
   }
   requestFileBlob(path) {
     return new Promise((resolve) => {
-      this.domFileSystem.root.getFile(Common2.ParsedURL.ParsedURL.encodedPathToRawPathString(path), void 0, (entry) => {
-        entry.file(resolve, errorHandler.bind(this));
-      }, errorHandler.bind(this));
+      this.#domFileSystem.root.getFile(
+        Common2.ParsedURL.ParsedURL.encodedPathToRawPathString(path),
+        void 0,
+        (entry) => {
+          entry.file(resolve, errorHandler.bind(this));
+        },
+        errorHandler.bind(this)
+      );
       function errorHandler(error) {
         if (error.name === "NotFoundError") {
           resolve(null);
@@ -454,9 +458,9 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
     });
   }
   requestFileContent(path) {
-    return this.serializedFileOperation(path, () => this.innerRequestFileContent(path));
+    return this.#serializedFileOperation(path, () => this.#innerRequestFileContent(path));
   }
-  async innerRequestFileContent(path) {
+  async #innerRequestFileContent(path) {
     const blob = await this.requestFileBlob(path);
     if (!blob) {
       return { error: i18nString2(UIStrings2.blobCouldNotBeLoaded) };
@@ -488,7 +492,7 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
       const promise = new Promise((x) => {
         resolve = x;
       });
-      this.domFileSystem.root.getFile(
+      this.#domFileSystem.root.getFile(
         Common2.ParsedURL.ParsedURL.encodedPathToRawPathString(path),
         { create: true },
         fileEntryLoaded.bind(this),
@@ -496,7 +500,7 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
       );
       return promise;
     };
-    void this.serializedFileOperation(path, innerSetFileContent);
+    void this.#serializedFileOperation(path, innerSetFileContent);
     function fileEntryLoaded(entry) {
       entry.createWriter(fileWriterCreated.bind(this), errorHandler.bind(this));
     }
@@ -529,7 +533,7 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
     }
     let fileEntry;
     let dirEntry;
-    this.domFileSystem.root.getFile(
+    this.#domFileSystem.root.getFile(
       Common2.ParsedURL.ParsedURL.encodedPathToRawPathString(path),
       void 0,
       fileEntryLoaded.bind(this),
@@ -566,7 +570,7 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
       callback(false);
     }
   }
-  readDirectory(dirEntry, callback) {
+  #readDirectory(dirEntry, callback) {
     const dirReader = dirEntry.createReader();
     let entries = [];
     function innerCallback(results) {
@@ -587,42 +591,44 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
       callback([]);
     }
   }
-  requestEntries(path, callback) {
-    this.domFileSystem.root.getDirectory(path, void 0, innerCallback.bind(this), errorHandler);
-    function innerCallback(dirEntry) {
-      this.readDirectory(dirEntry, callback);
-    }
+  #requestEntries(path, callback) {
+    this.#domFileSystem.root.getDirectory(
+      path,
+      void 0,
+      (dirEntry) => this.#readDirectory(dirEntry, callback),
+      errorHandler
+    );
     function errorHandler(error) {
       const errorMessage = _IsolatedFileSystem.errorMessage(error);
       console.error(errorMessage + " when requesting entry '" + path + "'");
       callback([]);
     }
   }
-  saveExcludedFolders() {
-    const settingValue = this.excludedFoldersSetting.get();
+  #saveExcludedFolders() {
+    const settingValue = this.#excludedFoldersSetting.get();
     settingValue[this.path()] = [...this.#excludedFolders];
-    this.excludedFoldersSetting.set(settingValue);
+    this.#excludedFoldersSetting.set(settingValue);
   }
   addExcludedFolder(path) {
     this.#excludedFolders.add(path);
-    this.saveExcludedFolders();
-    this.manager.dispatchEventToListeners("ExcludedFolderAdded" /* ExcludedFolderAdded */, path);
+    this.#saveExcludedFolders();
+    this.#manager.dispatchEventToListeners("ExcludedFolderAdded" /* ExcludedFolderAdded */, path);
   }
   removeExcludedFolder(path) {
     this.#excludedFolders.delete(path);
-    this.saveExcludedFolders();
-    this.manager.dispatchEventToListeners("ExcludedFolderRemoved" /* ExcludedFolderRemoved */, path);
+    this.#saveExcludedFolders();
+    this.#manager.dispatchEventToListeners("ExcludedFolderRemoved" /* ExcludedFolderRemoved */, path);
   }
   fileSystemRemoved() {
-    const settingValue = this.excludedFoldersSetting.get();
+    const settingValue = this.#excludedFoldersSetting.get();
     delete settingValue[this.path()];
-    this.excludedFoldersSetting.set(settingValue);
+    this.#excludedFoldersSetting.set(settingValue);
   }
   isFileExcluded(folderPath) {
     if (this.#excludedFolders.has(folderPath)) {
       return true;
     }
-    const regex = this.manager.workspaceFolderExcludePatternSetting().asRegExp();
+    const regex = this.#manager.workspaceFolderExcludePatternSetting().asRegExp();
     return Boolean(regex?.test(Common2.ParsedURL.ParsedURL.encodedPathToRawPathString(folderPath)));
   }
   excludedFolders() {
@@ -630,7 +636,7 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
   }
   searchInPath(query, progress) {
     return new Promise((resolve) => {
-      const requestId = this.manager.registerCallback(innerCallback);
+      const requestId = this.#manager.registerCallback(innerCallback);
       Host.InspectorFrontendHost.InspectorFrontendHostInstance.searchInPath(requestId, this.#embedderPath, query);
       function innerCallback(files) {
         resolve(files.map((path) => Common2.ParsedURL.ParsedURL.rawPathToUrlString(path)));
@@ -640,11 +646,11 @@ var IsolatedFileSystem = class _IsolatedFileSystem extends PlatformFileSystem {
   }
   indexContent(progress) {
     progress.totalWork = 1;
-    const requestId = this.manager.registerProgress(progress);
+    const requestId = this.#manager.registerProgress(progress);
     Host.InspectorFrontendHost.InspectorFrontendHostInstance.indexPath(
       requestId,
       this.#embedderPath,
-      JSON.stringify(this.excludedEmbedderFolders)
+      JSON.stringify(this.#excludedEmbedderFolders)
     );
   }
   mimeFromPath(path) {
@@ -1489,7 +1495,7 @@ var PersistenceImpl = class _PersistenceImpl extends Common5.ObjectWrapper.Objec
     this.#workspace = workspace;
     this.#breakpointManager = breakpointManager;
     this.#breakpointManager.addUpdateBindingsCallback(this.#setupBindings.bind(this));
-    this.#mapping = new Automapping(this.#workspace, this.onStatusAdded.bind(this), this.onStatusRemoved.bind(this));
+    this.#mapping = new Automapping(this.#workspace, this.#onStatusAdded.bind(this), this.#onStatusRemoved.bind(this));
   }
   static instance() {
     if (!Root2.DevToolsContext.globalInstance().has(_PersistenceImpl)) {
@@ -1538,33 +1544,37 @@ var PersistenceImpl = class _PersistenceImpl extends Common5.ObjectWrapper.Objec
     binding.fileSystem.forceLoadOnCheckContent();
     binding.network.addEventListener(
       Workspace3.UISourceCode.Events.WorkingCopyCommitted,
-      this.onWorkingCopyCommitted,
+      this.#onWorkingCopyCommitted,
       this
     );
     binding.fileSystem.addEventListener(
       Workspace3.UISourceCode.Events.WorkingCopyCommitted,
-      this.onWorkingCopyCommitted,
+      this.#onWorkingCopyCommitted,
       this
     );
-    binding.network.addEventListener(Workspace3.UISourceCode.Events.WorkingCopyChanged, this.onWorkingCopyChanged, this);
+    binding.network.addEventListener(
+      Workspace3.UISourceCode.Events.WorkingCopyChanged,
+      this.#onWorkingCopyChanged,
+      this
+    );
     binding.fileSystem.addEventListener(
       Workspace3.UISourceCode.Events.WorkingCopyChanged,
-      this.onWorkingCopyChanged,
+      this.#onWorkingCopyChanged,
       this
     );
     this.#filePathPrefixesToBindingCount.add(binding.fileSystem.url());
-    await this.moveBreakpoints(binding.fileSystem, binding.network);
+    await this.#moveBreakpoints(binding.fileSystem, binding.network);
     console.assert(!binding.fileSystem.isDirty() || !binding.network.isDirty());
     if (binding.fileSystem.isDirty()) {
-      this.syncWorkingCopy(binding.fileSystem);
+      this.#syncWorkingCopy(binding.fileSystem);
     } else if (binding.network.isDirty() && !binding.network.workingCopyIsPageDriven()) {
-      this.syncWorkingCopy(binding.network);
+      this.#syncWorkingCopy(binding.network);
     } else if (binding.network.hasCommits() && binding.network.content() !== binding.fileSystem.content()) {
       binding.network.setWorkingCopy(binding.network.content());
-      this.syncWorkingCopy(binding.network);
+      this.#syncWorkingCopy(binding.network);
     }
-    this.notifyBindingEvent(binding.network);
-    this.notifyBindingEvent(binding.fileSystem);
+    this.#notifyBindingEvent(binding.network);
+    this.#notifyBindingEvent(binding.fileSystem);
     this.dispatchEventToListeners("BindingCreated" /* BindingCreated */, binding);
   }
   async #removeBinding(binding) {
@@ -1579,44 +1589,44 @@ var PersistenceImpl = class _PersistenceImpl extends Common5.ObjectWrapper.Objec
     bindings.delete(binding.fileSystem);
     binding.network.removeEventListener(
       Workspace3.UISourceCode.Events.WorkingCopyCommitted,
-      this.onWorkingCopyCommitted,
+      this.#onWorkingCopyCommitted,
       this
     );
     binding.fileSystem.removeEventListener(
       Workspace3.UISourceCode.Events.WorkingCopyCommitted,
-      this.onWorkingCopyCommitted,
+      this.#onWorkingCopyCommitted,
       this
     );
     binding.network.removeEventListener(
       Workspace3.UISourceCode.Events.WorkingCopyChanged,
-      this.onWorkingCopyChanged,
+      this.#onWorkingCopyChanged,
       this
     );
     binding.fileSystem.removeEventListener(
       Workspace3.UISourceCode.Events.WorkingCopyChanged,
-      this.onWorkingCopyChanged,
+      this.#onWorkingCopyChanged,
       this
     );
     this.#filePathPrefixesToBindingCount.remove(binding.fileSystem.url());
     await this.#breakpointManager.copyBreakpoints(binding.network, binding.fileSystem);
-    this.notifyBindingEvent(binding.network);
-    this.notifyBindingEvent(binding.fileSystem);
+    this.#notifyBindingEvent(binding.network);
+    this.#notifyBindingEvent(binding.fileSystem);
     this.dispatchEventToListeners("BindingRemoved" /* BindingRemoved */, binding);
   }
-  onStatusAdded(status) {
+  #onStatusAdded(status) {
     const binding = new PersistenceBinding(status.network, status.fileSystem);
     statusBindings.set(status, binding);
     return this.#addBinding(binding);
   }
-  async onStatusRemoved(status) {
+  async #onStatusRemoved(status) {
     const binding = statusBindings.get(status);
     await this.#removeBinding(binding);
   }
-  onWorkingCopyChanged(event) {
+  #onWorkingCopyChanged(event) {
     const uiSourceCode = event.data;
-    this.syncWorkingCopy(uiSourceCode);
+    this.#syncWorkingCopy(uiSourceCode);
   }
-  syncWorkingCopy(uiSourceCode) {
+  #syncWorkingCopy(uiSourceCode) {
     const binding = bindings.get(uiSourceCode);
     if (!binding || mutedWorkingCopies.has(binding)) {
       return;
@@ -1653,7 +1663,7 @@ var PersistenceImpl = class _PersistenceImpl extends Common5.ObjectWrapper.Objec
       this.contentSyncedForTest();
     }
   }
-  onWorkingCopyCommitted(event) {
+  #onWorkingCopyCommitted(event) {
     const uiSourceCode = event.data.uiSourceCode;
     const newContent = event.data.content;
     this.syncContent(uiSourceCode, newContent, Boolean(event.data.encoded));
@@ -1704,7 +1714,7 @@ var PersistenceImpl = class _PersistenceImpl extends Common5.ObjectWrapper.Objec
   }
   contentSyncedForTest() {
   }
-  async moveBreakpoints(from, to) {
+  async #moveBreakpoints(from, to) {
     const breakpoints = this.#breakpointManager.breakpointLocationsForUISourceCode(from).map(
       (breakpointLocation) => breakpointLocation.breakpoint
     );
@@ -1752,7 +1762,7 @@ var PersistenceImpl = class _PersistenceImpl extends Common5.ObjectWrapper.Objec
   unsubscribeFromBindingEvent(uiSourceCode, listener) {
     this.#subscribedBindingEventListeners.delete(uiSourceCode, listener);
   }
-  notifyBindingEvent(uiSourceCode) {
+  #notifyBindingEvent(uiSourceCode) {
     if (!this.#subscribedBindingEventListeners.has(uiSourceCode)) {
       return;
     }
@@ -1775,11 +1785,11 @@ var PersistenceImpl = class _PersistenceImpl extends Common5.ObjectWrapper.Objec
 };
 var FilePathPrefixesBindingCounts = class {
   #prefixCounts = /* @__PURE__ */ new Map();
-  getPlatformCanonicalFilePath(path) {
+  #getPlatformCanonicalFilePath(path) {
     return Host4.Platform.isWin() ? Common5.ParsedURL.ParsedURL.toLowerCase(path) : path;
   }
   add(filePath) {
-    filePath = this.getPlatformCanonicalFilePath(filePath);
+    filePath = this.#getPlatformCanonicalFilePath(filePath);
     let relative = "";
     for (const token of filePath.split("/")) {
       relative += token + "/";
@@ -1788,7 +1798,7 @@ var FilePathPrefixesBindingCounts = class {
     }
   }
   remove(filePath) {
-    filePath = this.getPlatformCanonicalFilePath(filePath);
+    filePath = this.#getPlatformCanonicalFilePath(filePath);
     let relative = "";
     for (const token of filePath.split("/")) {
       relative += token + "/";
@@ -1801,7 +1811,7 @@ var FilePathPrefixesBindingCounts = class {
     }
   }
   hasBindingPrefix(filePath) {
-    filePath = this.getPlatformCanonicalFilePath(filePath);
+    filePath = this.#getPlatformCanonicalFilePath(filePath);
     if (!filePath.endsWith("/")) {
       filePath = Common5.ParsedURL.ParsedURL.concatenate(filePath, "/");
     }
@@ -3221,7 +3231,19 @@ var Audits;
     WebInstallIssueReason2["ManifestMissingNameOrShortName"] = "ManifestMissingNameOrShortName";
     WebInstallIssueReason2["ManifestMissingId"] = "ManifestMissingId";
     WebInstallIssueReason2["NoManifest"] = "NoManifest";
+    WebInstallIssueReason2["ManifestNetworkError"] = "ManifestNetworkError";
+    WebInstallIssueReason2["ManifestParsingError"] = "ManifestParsingError";
+    WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
+    WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let WebMCPToolRejectionReason;
+  ((WebMCPToolRejectionReason2) => {
+    WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
+    WebMCPToolRejectionReason2["Security"] = "Security";
+    WebMCPToolRejectionReason2["Throttling"] = "Throttling";
+    WebMCPToolRejectionReason2["Quality"] = "Quality";
+    WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
+  })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -3256,6 +3278,7 @@ var Audits;
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
+    InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -3284,38 +3307,6 @@ var BackgroundService;
     ServiceName2["PeriodicBackgroundSync"] = "periodicBackgroundSync";
   })(ServiceName = BackgroundService2.ServiceName || (BackgroundService2.ServiceName = {}));
 })(BackgroundService || (BackgroundService = {}));
-var BluetoothEmulation;
-((BluetoothEmulation2) => {
-  let CentralState;
-  ((CentralState2) => {
-    CentralState2["Absent"] = "absent";
-    CentralState2["PoweredOff"] = "powered-off";
-    CentralState2["PoweredOn"] = "powered-on";
-  })(CentralState = BluetoothEmulation2.CentralState || (BluetoothEmulation2.CentralState = {}));
-  let GATTOperationType;
-  ((GATTOperationType2) => {
-    GATTOperationType2["Connection"] = "connection";
-    GATTOperationType2["Discovery"] = "discovery";
-  })(GATTOperationType = BluetoothEmulation2.GATTOperationType || (BluetoothEmulation2.GATTOperationType = {}));
-  let CharacteristicWriteType;
-  ((CharacteristicWriteType2) => {
-    CharacteristicWriteType2["WriteDefaultDeprecated"] = "write-default-deprecated";
-    CharacteristicWriteType2["WriteWithResponse"] = "write-with-response";
-    CharacteristicWriteType2["WriteWithoutResponse"] = "write-without-response";
-  })(CharacteristicWriteType = BluetoothEmulation2.CharacteristicWriteType || (BluetoothEmulation2.CharacteristicWriteType = {}));
-  let CharacteristicOperationType;
-  ((CharacteristicOperationType2) => {
-    CharacteristicOperationType2["Read"] = "read";
-    CharacteristicOperationType2["Write"] = "write";
-    CharacteristicOperationType2["SubscribeToNotifications"] = "subscribe-to-notifications";
-    CharacteristicOperationType2["UnsubscribeFromNotifications"] = "unsubscribe-from-notifications";
-  })(CharacteristicOperationType = BluetoothEmulation2.CharacteristicOperationType || (BluetoothEmulation2.CharacteristicOperationType = {}));
-  let DescriptorOperationType;
-  ((DescriptorOperationType2) => {
-    DescriptorOperationType2["Read"] = "read";
-    DescriptorOperationType2["Write"] = "write";
-  })(DescriptorOperationType = BluetoothEmulation2.DescriptorOperationType || (BluetoothEmulation2.DescriptorOperationType = {}));
-})(BluetoothEmulation || (BluetoothEmulation = {}));
 var Browser;
 ((Browser2) => {
   let WindowState;
@@ -3556,16 +3547,6 @@ var DOMDebugger;
     CSPViolationType2["TrustedtypePolicyViolation"] = "trustedtype-policy-violation";
   })(CSPViolationType = DOMDebugger2.CSPViolationType || (DOMDebugger2.CSPViolationType = {}));
 })(DOMDebugger || (DOMDebugger = {}));
-var DigitalCredentials;
-((DigitalCredentials2) => {
-  let VirtualWalletAction;
-  ((VirtualWalletAction2) => {
-    VirtualWalletAction2["Respond"] = "respond";
-    VirtualWalletAction2["Decline"] = "decline";
-    VirtualWalletAction2["Wait"] = "wait";
-    VirtualWalletAction2["Clear"] = "clear";
-  })(VirtualWalletAction = DigitalCredentials2.VirtualWalletAction || (DigitalCredentials2.VirtualWalletAction = {}));
-})(DigitalCredentials || (DigitalCredentials = {}));
 var Emulation;
 ((Emulation2) => {
   let ScreenOrientationType;
@@ -3669,32 +3650,6 @@ var Extensions;
     StorageArea2["Managed"] = "managed";
   })(StorageArea = Extensions2.StorageArea || (Extensions2.StorageArea = {}));
 })(Extensions || (Extensions = {}));
-var FedCm;
-((FedCm2) => {
-  let LoginState;
-  ((LoginState2) => {
-    LoginState2["SignIn"] = "SignIn";
-    LoginState2["SignUp"] = "SignUp";
-  })(LoginState = FedCm2.LoginState || (FedCm2.LoginState = {}));
-  let DialogType;
-  ((DialogType2) => {
-    DialogType2["AccountChooser"] = "AccountChooser";
-    DialogType2["AutoReauthn"] = "AutoReauthn";
-    DialogType2["ConfirmIdpLogin"] = "ConfirmIdpLogin";
-    DialogType2["Error"] = "Error";
-  })(DialogType = FedCm2.DialogType || (FedCm2.DialogType = {}));
-  let DialogButton;
-  ((DialogButton2) => {
-    DialogButton2["ConfirmIdpLoginContinue"] = "ConfirmIdpLoginContinue";
-    DialogButton2["ErrorGotIt"] = "ErrorGotIt";
-    DialogButton2["ErrorMoreDetails"] = "ErrorMoreDetails";
-  })(DialogButton = FedCm2.DialogButton || (FedCm2.DialogButton = {}));
-  let AccountUrlType;
-  ((AccountUrlType2) => {
-    AccountUrlType2["TermsOfService"] = "TermsOfService";
-    AccountUrlType2["PrivacyPolicy"] = "PrivacyPolicy";
-  })(AccountUrlType = FedCm2.AccountUrlType || (FedCm2.AccountUrlType = {}));
-})(FedCm || (FedCm = {}));
 var Fetch;
 ((Fetch2) => {
   let RequestStage;
@@ -3714,15 +3669,6 @@ var Fetch;
     AuthChallengeResponseResponse2["ProvideCredentials"] = "ProvideCredentials";
   })(AuthChallengeResponseResponse = Fetch2.AuthChallengeResponseResponse || (Fetch2.AuthChallengeResponseResponse = {}));
 })(Fetch || (Fetch = {}));
-var HeadlessExperimental;
-((HeadlessExperimental2) => {
-  let ScreenshotParamsFormat;
-  ((ScreenshotParamsFormat2) => {
-    ScreenshotParamsFormat2["Jpeg"] = "jpeg";
-    ScreenshotParamsFormat2["Png"] = "png";
-    ScreenshotParamsFormat2["Webp"] = "webp";
-  })(ScreenshotParamsFormat = HeadlessExperimental2.ScreenshotParamsFormat || (HeadlessExperimental2.ScreenshotParamsFormat = {}));
-})(HeadlessExperimental || (HeadlessExperimental = {}));
 var IndexedDB;
 ((IndexedDB2) => {
   let KeyType;
@@ -4366,14 +4312,6 @@ var Overlay;
     InspectMode2["None"] = "none";
   })(InspectMode = Overlay2.InspectMode || (Overlay2.InspectMode = {}));
 })(Overlay || (Overlay = {}));
-var PWA;
-((PWA2) => {
-  let DisplayMode;
-  ((DisplayMode2) => {
-    DisplayMode2["Standalone"] = "standalone";
-    DisplayMode2["Browser"] = "browser";
-  })(DisplayMode = PWA2.DisplayMode || (PWA2.DisplayMode = {}));
-})(PWA || (PWA = {}));
 var Page;
 ((Page2) => {
   let AdFrameType;
@@ -4448,6 +4386,7 @@ var Page;
     PermissionsPolicyFeature2["ComputePressure"] = "compute-pressure";
     PermissionsPolicyFeature2["ControlledFrame"] = "controlled-frame";
     PermissionsPolicyFeature2["CrossOriginIsolated"] = "cross-origin-isolated";
+    PermissionsPolicyFeature2["CrossOriginStorage"] = "cross-origin-storage";
     PermissionsPolicyFeature2["DeferredFetch"] = "deferred-fetch";
     PermissionsPolicyFeature2["DeferredFetchMinimal"] = "deferred-fetch-minimal";
     PermissionsPolicyFeature2["DeviceAttributes"] = "device-attributes";
@@ -4822,11 +4761,27 @@ var Page;
     SetRPHRegistrationModeRequestMode2["AutoAccept"] = "autoAccept";
     SetRPHRegistrationModeRequestMode2["AutoReject"] = "autoReject";
   })(SetRPHRegistrationModeRequestMode = Page2.SetRPHRegistrationModeRequestMode || (Page2.SetRPHRegistrationModeRequestMode = {}));
+  let SetInterceptFileChooserDialogRequestMode;
+  ((SetInterceptFileChooserDialogRequestMode2) => {
+    SetInterceptFileChooserDialogRequestMode2["Handle"] = "handle";
+    SetInterceptFileChooserDialogRequestMode2["Cancel"] = "cancel";
+  })(SetInterceptFileChooserDialogRequestMode = Page2.SetInterceptFileChooserDialogRequestMode || (Page2.SetInterceptFileChooserDialogRequestMode = {}));
+  let HandleFileChooserRequestAction;
+  ((HandleFileChooserRequestAction2) => {
+    HandleFileChooserRequestAction2["Accept"] = "accept";
+    HandleFileChooserRequestAction2["Cancel"] = "cancel";
+  })(HandleFileChooserRequestAction = Page2.HandleFileChooserRequestAction || (Page2.HandleFileChooserRequestAction = {}));
   let FileChooserOpenedEventMode;
   ((FileChooserOpenedEventMode2) => {
     FileChooserOpenedEventMode2["SelectSingle"] = "selectSingle";
     FileChooserOpenedEventMode2["SelectMultiple"] = "selectMultiple";
   })(FileChooserOpenedEventMode = Page2.FileChooserOpenedEventMode || (Page2.FileChooserOpenedEventMode = {}));
+  let FileChooserOpenedEventType;
+  ((FileChooserOpenedEventType2) => {
+    FileChooserOpenedEventType2["OpenFile"] = "openFile";
+    FileChooserOpenedEventType2["SaveFile"] = "saveFile";
+    FileChooserOpenedEventType2["Directory"] = "directory";
+  })(FileChooserOpenedEventType = Page2.FileChooserOpenedEventType || (Page2.FileChooserOpenedEventType = {}));
   let FrameDetachedEventReason;
   ((FrameDetachedEventReason2) => {
     FrameDetachedEventReason2["Remove"] = "remove";
@@ -5076,72 +5031,6 @@ var ServiceWorker;
     ServiceWorkerRouterSourceType2["SourceDict"] = "sourceDict";
   })(ServiceWorkerRouterSourceType = ServiceWorker2.ServiceWorkerRouterSourceType || (ServiceWorker2.ServiceWorkerRouterSourceType = {}));
 })(ServiceWorker || (ServiceWorker = {}));
-var SmartCardEmulation;
-((SmartCardEmulation2) => {
-  let ResultCode;
-  ((ResultCode2) => {
-    ResultCode2["Success"] = "success";
-    ResultCode2["RemovedCard"] = "removed-card";
-    ResultCode2["ResetCard"] = "reset-card";
-    ResultCode2["UnpoweredCard"] = "unpowered-card";
-    ResultCode2["UnresponsiveCard"] = "unresponsive-card";
-    ResultCode2["UnsupportedCard"] = "unsupported-card";
-    ResultCode2["ReaderUnavailable"] = "reader-unavailable";
-    ResultCode2["SharingViolation"] = "sharing-violation";
-    ResultCode2["NotTransacted"] = "not-transacted";
-    ResultCode2["NoSmartcard"] = "no-smartcard";
-    ResultCode2["ProtoMismatch"] = "proto-mismatch";
-    ResultCode2["SystemCancelled"] = "system-cancelled";
-    ResultCode2["NotReady"] = "not-ready";
-    ResultCode2["Cancelled"] = "cancelled";
-    ResultCode2["InsufficientBuffer"] = "insufficient-buffer";
-    ResultCode2["InvalidHandle"] = "invalid-handle";
-    ResultCode2["InvalidParameter"] = "invalid-parameter";
-    ResultCode2["InvalidValue"] = "invalid-value";
-    ResultCode2["NoMemory"] = "no-memory";
-    ResultCode2["Timeout"] = "timeout";
-    ResultCode2["UnknownReader"] = "unknown-reader";
-    ResultCode2["UnsupportedFeature"] = "unsupported-feature";
-    ResultCode2["NoReadersAvailable"] = "no-readers-available";
-    ResultCode2["ServiceStopped"] = "service-stopped";
-    ResultCode2["NoService"] = "no-service";
-    ResultCode2["CommError"] = "comm-error";
-    ResultCode2["InternalError"] = "internal-error";
-    ResultCode2["ServerTooBusy"] = "server-too-busy";
-    ResultCode2["Unexpected"] = "unexpected";
-    ResultCode2["Shutdown"] = "shutdown";
-    ResultCode2["UnknownCard"] = "unknown-card";
-    ResultCode2["Unknown"] = "unknown";
-  })(ResultCode = SmartCardEmulation2.ResultCode || (SmartCardEmulation2.ResultCode = {}));
-  let ShareMode;
-  ((ShareMode2) => {
-    ShareMode2["Shared"] = "shared";
-    ShareMode2["Exclusive"] = "exclusive";
-    ShareMode2["Direct"] = "direct";
-  })(ShareMode = SmartCardEmulation2.ShareMode || (SmartCardEmulation2.ShareMode = {}));
-  let Disposition;
-  ((Disposition2) => {
-    Disposition2["LeaveCard"] = "leave-card";
-    Disposition2["ResetCard"] = "reset-card";
-    Disposition2["UnpowerCard"] = "unpower-card";
-    Disposition2["EjectCard"] = "eject-card";
-  })(Disposition = SmartCardEmulation2.Disposition || (SmartCardEmulation2.Disposition = {}));
-  let ConnectionState;
-  ((ConnectionState2) => {
-    ConnectionState2["Absent"] = "absent";
-    ConnectionState2["Present"] = "present";
-    ConnectionState2["Swallowed"] = "swallowed";
-    ConnectionState2["Powered"] = "powered";
-    ConnectionState2["Negotiable"] = "negotiable";
-    ConnectionState2["Specific"] = "specific";
-  })(ConnectionState = SmartCardEmulation2.ConnectionState || (SmartCardEmulation2.ConnectionState = {}));
-  let Protocol;
-  ((Protocol2) => {
-    Protocol2["T0"] = "t0";
-    Protocol2["T1"] = "t1";
-    Protocol2["Raw"] = "raw";
-  })(Protocol = SmartCardEmulation2.Protocol || (SmartCardEmulation2.Protocol = {}));
-})(SmartCardEmulation || (SmartCardEmulation = {}));
 var Storage;
 ((Storage2) => {
   let StorageType;
@@ -5580,24 +5469,24 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
     this.#isolatedFileSystemManager = isolatedFileSystemManager;
     this.#multitargetNetworkManager = multitargetNetworkManager;
     this.#enabledSetting = this.#settings.resolve(persistenceNetworkOverridesEnabledSettingDescriptor);
-    this.#enabledSetting.addChangeListener(this.enabledChanged, this);
-    this.#interceptionHandlerBound = this.interceptionHandler.bind(this);
+    this.#enabledSetting.addChangeListener(this.#enabledChanged, this);
+    this.#interceptionHandlerBound = this.#interceptionHandler.bind(this);
     this.#workspace.addEventListener(Workspace9.Workspace.Events.ProjectAdded, (event) => {
-      void this.onProjectAdded(event.data);
+      void this.#onProjectAdded(event.data);
     });
     this.#workspace.addEventListener(Workspace9.Workspace.Events.ProjectRemoved, (event) => {
-      void this.onProjectRemoved(event.data);
+      void this.#onProjectRemoved(event.data);
     });
-    this.#persistence.addNetworkInterceptor(this.canHandleNetworkUISourceCode.bind(this));
-    this.#breakpointManager.addUpdateBindingsCallback(this.networkUISourceCodeAdded.bind(this));
-    void this.enabledChanged();
+    this.#persistence.addNetworkInterceptor(this.#canHandleNetworkUISourceCode.bind(this));
+    this.#breakpointManager.addUpdateBindingsCallback(this.#networkUISourceCodeAdded.bind(this));
+    void this.#enabledChanged();
     this.#targetManager.observeTargets(this);
   }
   targetAdded() {
-    void this.updateActiveProject();
+    void this.#updateActiveProject();
   }
   targetRemoved() {
-    void this.updateActiveProject();
+    void this.#updateActiveProject();
   }
   static instance(opts = { forceNew: null, workspace: null }) {
     const { forceNew, workspace } = opts;
@@ -5643,7 +5532,7 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
     const fileSystemUISourceCode = binding.fileSystem;
     return this.#originalResponseContentPromises.get(fileSystemUISourceCode) || null;
   }
-  async enabledChanged() {
+  async #enabledChanged() {
     if (this.#enabled === this.#enabledSetting.get()) {
       return;
     }
@@ -5654,46 +5543,46 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
         this.#workspace.addEventListener(
           Workspace9.Workspace.Events.UISourceCodeRenamed,
           (event) => {
-            void this.uiSourceCodeRenamedListener(event);
+            void this.#uiSourceCodeRenamedListener(event);
           }
         ),
         this.#workspace.addEventListener(
           Workspace9.Workspace.Events.UISourceCodeAdded,
           (event) => {
-            void this.uiSourceCodeAdded(event);
+            void this.#uiSourceCodeAdded(event);
           }
         ),
         this.#workspace.addEventListener(
           Workspace9.Workspace.Events.UISourceCodeRemoved,
           (event) => {
-            void this.uiSourceCodeRemovedListener(event);
+            void this.#uiSourceCodeRemovedListener(event);
           }
         ),
         this.#workspace.addEventListener(
           Workspace9.Workspace.Events.WorkingCopyCommitted,
-          (event) => this.onUISourceCodeWorkingCopyCommitted(event.data.uiSourceCode)
+          (event) => this.#onUISourceCodeWorkingCopyCommitted(event.data.uiSourceCode)
         )
       ];
-      await this.updateActiveProject();
+      await this.#updateActiveProject();
     } else {
       Host8.userMetrics.actionTaken(Host8.UserMetrics.Action.PersistenceNetworkOverridesDisabled);
       Common9.EventTarget.removeEventListeners(this.#eventDescriptors);
-      await this.updateActiveProject();
+      await this.#updateActiveProject();
     }
     this.dispatchEventToListeners("LocalOverridesProjectUpdated" /* LOCAL_OVERRIDES_PROJECT_UPDATED */, this.#enabled);
   }
-  async uiSourceCodeRenamedListener(event) {
+  async #uiSourceCodeRenamedListener(event) {
     const uiSourceCode = event.data.uiSourceCode;
-    await this.onUISourceCodeRemoved(uiSourceCode);
-    await this.onUISourceCodeAdded(uiSourceCode);
+    await this.#onUISourceCodeRemoved(uiSourceCode);
+    await this.#onUISourceCodeAdded(uiSourceCode);
   }
-  async uiSourceCodeRemovedListener(event) {
-    await this.onUISourceCodeRemoved(event.data);
+  async #uiSourceCodeRemovedListener(event) {
+    await this.#onUISourceCodeRemoved(event.data);
   }
-  async uiSourceCodeAdded(event) {
-    await this.onUISourceCodeAdded(event.data);
+  async #uiSourceCodeAdded(event) {
+    await this.#onUISourceCodeAdded(event.data);
   }
-  async updateActiveProject() {
+  async #updateActiveProject() {
     const wasActive = this.#active;
     this.#active = Boolean(this.#enabledSetting.get() && this.#targetManager.rootTarget() && this.#project);
     if (this.#active === wasActive) {
@@ -5701,17 +5590,17 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
     }
     if (this.#active && this.#project) {
       await Promise.all(
-        [...this.#project.uiSourceCodes()].map((uiSourceCode) => this.filesystemUISourceCodeAdded(uiSourceCode))
+        [...this.#project.uiSourceCodes()].map((uiSourceCode) => this.#filesystemUISourceCodeAdded(uiSourceCode))
       );
       const networkProjects = this.#workspace.projectsForType(Workspace9.Workspace.projectTypes.Network);
       for (const networkProject of networkProjects) {
         await Promise.all(
-          [...networkProject.uiSourceCodes()].map((uiSourceCode) => this.networkUISourceCodeAdded(uiSourceCode))
+          [...networkProject.uiSourceCodes()].map((uiSourceCode) => this.#networkUISourceCodeAdded(uiSourceCode))
         );
       }
     } else if (this.#project) {
       await Promise.all(
-        [...this.#project.uiSourceCodes()].map((uiSourceCode) => this.filesystemUISourceCodeRemoved(uiSourceCode))
+        [...this.#project.uiSourceCodes()].map((uiSourceCode) => this.#filesystemUISourceCodeRemoved(uiSourceCode))
       );
       this.#networkUISourceCodeForEncodedPath.clear();
     }
@@ -5847,9 +5736,9 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
     if (!firstPart) {
       return "";
     }
-    return this.decodeLocalPathToUrlPath(this.decodeLocalPathToUrlPath(firstPart));
+    return this.#decodeLocalPathToUrlPath(this.#decodeLocalPathToUrlPath(firstPart));
   }
-  decodeLocalPathToUrlPath(path) {
+  #decodeLocalPathToUrlPath(path) {
     try {
       return unescape(path);
     } catch (e) {
@@ -5911,7 +5800,7 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
     const { content, isEncoded } = TextUtils6.ContentData.ContentData.asDeferredContent(contentDataOrError);
     this.#persistence.syncContent(uiSourceCodeOfTruth, content || "", isEncoded);
   }
-  onUISourceCodeWorkingCopyCommitted(uiSourceCode) {
+  #onUISourceCodeWorkingCopyCommitted(uiSourceCode) {
     void this.saveUISourceCodeForOverrides(uiSourceCode);
     this.updateInterceptionPatterns();
   }
@@ -6031,7 +5920,7 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
   }
   fileCreatedForTest(_path, _fileName) {
   }
-  patternForFileSystemUISourceCode(uiSourceCode) {
+  #patternForFileSystemUISourceCode(uiSourceCode) {
     const relativePathParts = FileSystemWorkspaceBinding.relativePath(uiSourceCode);
     if (relativePathParts.length < 2) {
       return "";
@@ -6042,7 +5931,7 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
       }
       return "http?://" + relativePathParts[0] + "/*";
     }
-    const path = this.decodeLocalPathToUrlPath(this.decodeLocalPathToUrlPath(relativePathParts.join("/")));
+    const path = this.#decodeLocalPathToUrlPath(this.#decodeLocalPathToUrlPath(relativePathParts.join("/")));
     if (path.startsWith("file:/")) {
       return "file:///" + path.substring("file:/".length);
     }
@@ -6051,9 +5940,9 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
   // 'chrome://'-URLs and the Chrome Web Store are privileged URLs. We don't want users
   // to be able to override those. Ideally we'd have a similar check in the backend,
   // because the fix here has no effect on non-DevTools CDP clients.
-  isForbiddenFileUrl(uiSourceCode) {
+  #isForbiddenFileUrl(uiSourceCode) {
     const relativePathParts = FileSystemWorkspaceBinding.relativePath(uiSourceCode);
-    const host = this.decodeLocalPathToUrlPath(this.decodeLocalPathToUrlPath(relativePathParts[0] || "")).toLowerCase();
+    const host = this.#decodeLocalPathToUrlPath(this.#decodeLocalPathToUrlPath(relativePathParts[0] || "")).toLowerCase();
     return ["chrome:", "data:", "blob:", "javascript:", "about:", "mailto:", "vbscript:", ".", ".."].includes(host) || forbiddenUrls.includes(host);
   }
   static isForbiddenNetworkUrl(urlString) {
@@ -6070,15 +5959,15 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
     }
     return !["http", "https", "file"].includes(url.scheme) || forbiddenUrls.includes(url.host);
   }
-  async onUISourceCodeAdded(uiSourceCode) {
-    await this.networkUISourceCodeAdded(uiSourceCode);
-    await this.filesystemUISourceCodeAdded(uiSourceCode);
+  async #onUISourceCodeAdded(uiSourceCode) {
+    await this.#networkUISourceCodeAdded(uiSourceCode);
+    await this.#filesystemUISourceCodeAdded(uiSourceCode);
   }
-  canHandleNetworkUISourceCode(uiSourceCode) {
+  #canHandleNetworkUISourceCode(uiSourceCode) {
     return this.#active && !Common9.ParsedURL.schemeIs(uiSourceCode.url(), "snippet:") && !_NetworkPersistenceManager.isForbiddenNetworkUrl(uiSourceCode.url());
   }
-  async networkUISourceCodeAdded(uiSourceCode) {
-    if (uiSourceCode.project().type() !== Workspace9.Workspace.projectTypes.Network || !this.canHandleNetworkUISourceCode(uiSourceCode)) {
+  async #networkUISourceCodeAdded(uiSourceCode) {
+    if (uiSourceCode.project().type() !== Workspace9.Workspace.projectTypes.Network || !this.#canHandleNetworkUISourceCode(uiSourceCode)) {
       return;
     }
     const url = Common9.ParsedURL.ParsedURL.urlWithoutHash(uiSourceCode.url());
@@ -6090,7 +5979,7 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
     }
     this.#maybeDispatchRequestsForHeaderOverridesFileChanged(uiSourceCode);
   }
-  async filesystemUISourceCodeAdded(uiSourceCode) {
+  async #filesystemUISourceCodeAdded(uiSourceCode) {
     if (!this.#active || uiSourceCode.project() !== this.#project) {
       return;
     }
@@ -6117,8 +6006,8 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
     return headerOverrides;
   }
   #doubleDecodeEncodedPathString(relativePath) {
-    const singlyDecodedPath = this.decodeLocalPathToUrlPath(relativePath);
-    const decodedPath = this.decodeLocalPathToUrlPath(singlyDecodedPath);
+    const singlyDecodedPath = this.#decodeLocalPathToUrlPath(relativePath);
+    const decodedPath = this.#decodeLocalPathToUrlPath(singlyDecodedPath);
     return { singlyDecodedPath, decodedPath };
   }
   async generateHeaderPatterns(uiSourceCode) {
@@ -6219,10 +6108,10 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
     }
     let patterns = /* @__PURE__ */ new Set();
     for (const uiSourceCode of this.#project.uiSourceCodes()) {
-      if (this.isForbiddenFileUrl(uiSourceCode)) {
+      if (this.#isForbiddenFileUrl(uiSourceCode)) {
         continue;
       }
-      const pattern = this.patternForFileSystemUISourceCode(uiSourceCode);
+      const pattern = this.#patternForFileSystemUISourceCode(uiSourceCode);
       if (uiSourceCode.name() === HEADERS_FILENAME) {
         const { headerPatterns, path, overridesWithRegex } = await this.generateHeaderPatterns(uiSourceCode);
         if (headerPatterns.size > 0) {
@@ -6242,11 +6131,11 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
       this.#interceptionHandlerBound
     );
   }
-  async onUISourceCodeRemoved(uiSourceCode) {
-    await this.networkUISourceCodeRemoved(uiSourceCode);
-    await this.filesystemUISourceCodeRemoved(uiSourceCode);
+  async #onUISourceCodeRemoved(uiSourceCode) {
+    await this.#networkUISourceCodeRemoved(uiSourceCode);
+    await this.#filesystemUISourceCodeRemoved(uiSourceCode);
   }
-  async networkUISourceCodeRemoved(uiSourceCode) {
+  async #networkUISourceCodeRemoved(uiSourceCode) {
     if (uiSourceCode.project().type() === Workspace9.Workspace.projectTypes.Network) {
       await this.#unbind(uiSourceCode);
       this.#sourceCodeToBindProcessMutex.delete(uiSourceCode);
@@ -6304,7 +6193,7 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
     }
     return false;
   }
-  async filesystemUISourceCodeRemoved(uiSourceCode) {
+  async #filesystemUISourceCodeRemoved(uiSourceCode) {
     if (uiSourceCode.project() !== this.#project) {
       return;
     }
@@ -6318,19 +6207,19 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
     }
     if (this.#project) {
       await Promise.all(
-        [...this.#project.uiSourceCodes()].map((uiSourceCode) => this.filesystemUISourceCodeRemoved(uiSourceCode))
+        [...this.#project.uiSourceCodes()].map((uiSourceCode) => this.#filesystemUISourceCodeRemoved(uiSourceCode))
       );
     }
     this.#project = project;
     if (this.#project) {
       await Promise.all(
-        [...this.#project.uiSourceCodes()].map((uiSourceCode) => this.filesystemUISourceCodeAdded(uiSourceCode))
+        [...this.#project.uiSourceCodes()].map((uiSourceCode) => this.#filesystemUISourceCodeAdded(uiSourceCode))
       );
     }
-    await this.updateActiveProject();
+    await this.#updateActiveProject();
     this.dispatchEventToListeners("ProjectChanged" /* PROJECT_CHANGED */, this.#project);
   }
-  async onProjectAdded(project) {
+  async #onProjectAdded(project) {
     if (project.type() !== Workspace9.Workspace.projectTypes.FileSystem || FileSystemWorkspaceBinding.fileSystemType(project) !== "overrides") {
       return;
     }
@@ -6343,9 +6232,9 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
     }
     await this.setProject(project);
   }
-  async onProjectRemoved(project) {
+  async #onProjectRemoved(project) {
     for (const uiSourceCode of project.uiSourceCodes()) {
-      await this.networkUISourceCodeRemoved(uiSourceCode);
+      await this.#networkUISourceCodeRemoved(uiSourceCode);
     }
     if (project === this.#project) {
       await this.setProject(null);
@@ -6383,7 +6272,7 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
   #maybeMergeHeadersForPathSegment(path, requestUrl, headers) {
     const headerOverrides = this.#headerOverridesMap.get(path) || [];
     for (const headerOverride of headerOverrides) {
-      const requestUrlWithLongUrlReplacement = this.decodeLocalPathToUrlPath(this.rawPathFromUrl(requestUrl));
+      const requestUrlWithLongUrlReplacement = this.#decodeLocalPathToUrlPath(this.rawPathFromUrl(requestUrl));
       if (headerOverride.applyToRegex.test(requestUrlWithLongUrlReplacement)) {
         headers = this.mergeHeaders(headers, headerOverride.headers);
       }
@@ -6412,7 +6301,7 @@ var NetworkPersistenceManager = class _NetworkPersistenceManager extends Common9
     }
     return result;
   }
-  async interceptionHandler(interceptedRequest) {
+  async #interceptionHandler(interceptedRequest) {
     const method = interceptedRequest.request.method;
     if (!this.#active || method === "OPTIONS") {
       return;

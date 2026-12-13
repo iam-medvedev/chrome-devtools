@@ -2,15 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, describe, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
+import sinon from 'sinon';
+import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { TestUniverse } from '../../testing/TestUniverse.js';
 import * as Platform from '../platform/platform.js';
 import * as SDK from './sdk.js';
 const { urlString } = Platform.DevToolsPath;
 describe('ExecutionContext', () => {
+    setupRuntimeHooks();
     let universe;
     beforeEach(() => {
         universe = new TestUniverse();
+    });
+    afterEach(() => {
+        universe.dispose();
     });
     function createExecutionContext(target, name, isDefault) {
         const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
@@ -42,6 +49,181 @@ describe('ExecutionContext', () => {
         const executionContextA = createExecutionContext(target, /* name=*/ 'a');
         const executionContextB = createExecutionContext(target, /* name=*/ 'b');
         assert.strictEqual(SDK.RuntimeModel.ExecutionContext.comparator(executionContextA, executionContextB), -1);
+    });
+    describe('evaluateWithSelectedFrameFallback', () => {
+        it('routes evaluation to DebuggerModel.evaluateOnSelectedCallFrame when paused on a call frame', async () => {
+            const connection = new MockCDPConnection();
+            connection.setSuccessHandler('Debugger.enable', () => ({ debuggerId: 'debugger-id' }));
+            let capturedRequest;
+            connection.setSuccessHandler('Debugger.evaluateOnCallFrame', request => {
+                capturedRequest = request;
+                return {
+                    result: { type: "number" /* Protocol.Runtime.RemoteObjectType.Number */, value: 2012 },
+                };
+            });
+            const runtimeEvaluate = sinon.stub().returns({
+                result: { type: "number" /* Protocol.Runtime.RemoteObjectType.Number */, value: 0 },
+            });
+            connection.setSuccessHandler('Runtime.evaluate', runtimeEvaluate);
+            const target = universe.createTarget({ connection });
+            const debuggerModel = target.model(SDK.DebuggerModel.DebuggerModel);
+            assert.exists(debuggerModel);
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            if (!debuggerModel.isReadyToPause()) {
+                await debuggerModel.once(SDK.DebuggerModel.Events.DebuggerIsReadyToPause);
+            }
+            const scriptId = '1';
+            connection.dispatchEvent('Runtime.executionContextCreated', {
+                context: {
+                    id: 1,
+                    origin: 'http://example.com',
+                    name: '',
+                    uniqueId: 'ctx-1',
+                    auxData: { isDefault: true, type: 'default' },
+                },
+            }, target.sessionId);
+            connection.dispatchEvent('Debugger.scriptParsed', {
+                scriptId,
+                url: 'http://example.com/test.js',
+                startLine: 0,
+                startColumn: 0,
+                endLine: 3,
+                endColumn: 0,
+                executionContextId: 1,
+                hash: '',
+                buildId: '',
+                hasSourceURL: false,
+            }, target.sessionId);
+            const callFrameSelected = debuggerModel.once(SDK.DebuggerModel.Events.CallFrameSelected);
+            connection.dispatchEvent('Debugger.paused', {
+                callFrames: [{
+                        callFrameId: 'frame-0',
+                        functionName: 'testFunction',
+                        location: { scriptId, lineNumber: 1, columnNumber: 2 },
+                        url: 'http://example.com/test.js',
+                        scopeChain: [],
+                        this: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */ },
+                    }],
+                reason: "other" /* Protocol.Debugger.PausedEventReason.Other */,
+            }, target.sessionId);
+            await callFrameSelected;
+            const executionContext = runtimeModel.executionContext(1);
+            assert.exists(executionContext);
+            assert.strictEqual(debuggerModel.selectedCallFrame()?.id, 'frame-0');
+            const result = await executionContext.evaluateWithSelectedFrameFallback({
+                expression: 'foo',
+                objectGroup: 'console',
+                includeCommandLineAPI: true,
+                silent: false,
+                returnByValue: false,
+                generatePreview: true,
+                throwOnSideEffect: true,
+                timeout: 500,
+                scopeNumber: 1,
+                allowUnsafeEvalBlockedByCSP: false,
+            }, true, true);
+            sinon.assert.notCalled(runtimeEvaluate);
+            assert.deepEqual(capturedRequest, {
+                callFrameId: 'frame-0',
+                expression: 'foo',
+                objectGroup: 'console',
+                includeCommandLineAPI: true,
+                silent: false,
+                returnByValue: false,
+                generatePreview: true,
+                throwOnSideEffect: true,
+                timeout: 500,
+                scopeNumber: 1,
+            });
+            if ('error' in result) {
+                assert.fail(`Unexpected evaluation error: ${result.error}`);
+            }
+            assert.strictEqual(result.object.value, 2012);
+            assert.isUndefined(result.exceptionDetails);
+        });
+        it('falls back to Runtime.evaluate and forwards options when no call frame is selected', async () => {
+            const connection = new MockCDPConnection();
+            let capturedRequest;
+            connection.setSuccessHandler('Runtime.evaluate', request => {
+                capturedRequest = request;
+                return {
+                    result: { type: "number" /* Protocol.Runtime.RemoteObjectType.Number */, value: 42 },
+                };
+            });
+            const debuggerEvaluate = sinon.stub().returns({
+                result: { type: "number" /* Protocol.Runtime.RemoteObjectType.Number */, value: 0 },
+            });
+            connection.setSuccessHandler('Debugger.evaluateOnCallFrame', debuggerEvaluate);
+            const target = universe.createTarget({ connection });
+            const debuggerModel = target.model(SDK.DebuggerModel.DebuggerModel);
+            assert.exists(debuggerModel);
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            connection.dispatchEvent('Runtime.executionContextCreated', {
+                context: {
+                    id: 1,
+                    origin: 'http://example.com',
+                    name: '',
+                    uniqueId: 'ctx-1',
+                    auxData: { isDefault: true, type: 'default' },
+                },
+            }, target.sessionId);
+            const executionContext = runtimeModel.executionContext(1);
+            assert.exists(executionContext);
+            assert.isNull(debuggerModel.selectedCallFrame());
+            const result = await executionContext.evaluateWithSelectedFrameFallback({
+                expression: '1+2',
+                objectGroup: 'console',
+                includeCommandLineAPI: false,
+                silent: true,
+                returnByValue: true,
+                generatePreview: false,
+                throwOnSideEffect: true,
+                timeout: 1000,
+                disableBreaks: true,
+                replMode: true,
+                allowUnsafeEvalBlockedByCSP: false,
+            }, true, true);
+            sinon.assert.notCalled(debuggerEvaluate);
+            assert.deepEqual(capturedRequest, {
+                expression: '1+2',
+                objectGroup: 'console',
+                includeCommandLineAPI: false,
+                silent: true,
+                returnByValue: true,
+                generatePreview: false,
+                userGesture: true,
+                awaitPromise: true,
+                throwOnSideEffect: true,
+                timeout: 1000,
+                disableBreaks: true,
+                replMode: true,
+                allowUnsafeEvalBlockedByCSP: false,
+                uniqueContextId: 'ctx-1',
+            });
+            if ('error' in result) {
+                assert.fail(`Unexpected evaluation error: ${result.error}`);
+            }
+            assert.strictEqual(result.object.value, 42);
+            assert.isUndefined(result.exceptionDetails);
+        });
+    });
+});
+describe('RuntimeModel', () => {
+    it('removes customFormatters setting listener when disposed via Symbol.dispose', () => {
+        const universe = new TestUniverse();
+        const target = universe.createTarget();
+        const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+        assert.exists(runtimeModel);
+        const setFormatterSpy = sinon.stub(target.runtimeAgent(), 'invoke_setCustomObjectFormatterEnabled');
+        const setting = universe.settings.resolve(SDK.SDKSettings.customFormattersSettingDescriptor);
+        setting.set(true);
+        sinon.assert.calledOnce(setFormatterSpy);
+        setFormatterSpy.resetHistory();
+        runtimeModel[Symbol.dispose]();
+        setting.set(false);
+        sinon.assert.notCalled(setFormatterSpy);
     });
 });
 //# sourceMappingURL=RuntimeModel.test.js.map

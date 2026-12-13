@@ -2,13 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Platform from '../../../../core/platform/platform.js';
 import * as SDK from '../../../../core/sdk/sdk.js';
 import * as Logs from '../../../../models/logs/logs.js';
 import { assertScreenshot, getCleanTextContentFromElements, renderElementIntoDOM, } from '../../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
 import * as PreloadingComponents from './components.js';
 const { urlString } = Platform.DevToolsPath;
 const zip2 = (xs, ys) => {
@@ -25,7 +26,9 @@ const renderPreloadingDetailsReportView = async (data, renderOptions) => {
 };
 // Note that testing Inspect/Activate buttons requires setup for targets.
 // These are tested in test/unittests/front_end/panels/application/preloading/PreloadingView.test.ts.
-describeWithEnvironment('PreloadingDetailsReportView', () => {
+describe('PreloadingDetailsReportView', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders place holder if not selected', async () => {
         const data = null;
         const component = await renderPreloadingDetailsReportView(data);

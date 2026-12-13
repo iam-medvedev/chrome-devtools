@@ -8,7 +8,9 @@ import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as LighthouseModel from '../../models/lighthouse/lighthouse.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as SettingsUI from '../../ui/settings/settings.js';
 function createCategory(id) {
     return {
@@ -47,7 +49,9 @@ function createRunnerResult() {
         fatal: false,
     };
 }
-describeWithEnvironment('LighthouseController', () => {
+describe('LighthouseController', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     // eslint-disable-next-line @typescript-eslint/naming-convention
     let Lighthouse;
     let target;

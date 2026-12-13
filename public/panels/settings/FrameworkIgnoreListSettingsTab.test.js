@@ -2,16 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import * as Common from '../../core/common/common.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { getAxeViolations } from '../../testing/AxeHelpers.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
-import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as Settings from './settings.js';
-describeWithEnvironment('FrameworkIgnoreListSettingsTab', () => {
-    setupSettingsHooks();
+describe('FrameworkIgnoreListSettingsTab', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let tab;
     let container;
     beforeEach(() => {

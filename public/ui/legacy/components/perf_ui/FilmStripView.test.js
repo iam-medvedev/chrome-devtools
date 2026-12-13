@@ -5,10 +5,13 @@ import { assert } from 'chai';
 import { describe, it } from 'mocha';
 import * as Trace from '../../../../models/trace/trace.js';
 import { dispatchClickEvent, dispatchKeyDownEvent, querySelectorErrorOnMissing, raf, renderElementIntoDOM, } from '../../../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
 import { TraceLoader } from '../../../../testing/TraceLoader.js';
 import * as PerfUI from './perf_ui.js';
-describeWithEnvironment('FilmStripView', function () {
+describe('FilmStripView', function () {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     async function renderView(filmStripData) {
         const filmStripView = new PerfUI.FilmStripView.FilmStripView();
         filmStripView.setModel(filmStripData);

@@ -6,9 +6,13 @@ import { before, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
 import { assertScreenshot, doubleRaf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { expectCalled } from '../../testing/ExpectStubCall.js';
-describeWithEnvironment('WebAuthn pane', () => {
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+describe('WebAuthn pane', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     // eslint-disable-next-line @typescript-eslint/naming-convention
     let Webauthn;
     before(async () => {

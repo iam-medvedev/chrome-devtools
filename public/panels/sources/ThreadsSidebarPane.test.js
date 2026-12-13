@@ -8,13 +8,15 @@ import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import { getAxeViolations } from '../../testing/AxeHelpers.js';
 import { assertScreenshot, raf, renderElementIntoDOM, setTestUniverseForWidgets } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockDebuggerBackend } from '../../testing/MockScopeChain.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Sources from './sources.js';
-describeWithEnvironment('ThreadsSidebarPane', () => {
+describe('ThreadsSidebarPane', () => {
+    setupGlobalTestUniverseHooks();
     const { ThreadsSidebarPane } = Sources.ThreadsSidebarPane;
     let threadsSidebarPane;
     let view;

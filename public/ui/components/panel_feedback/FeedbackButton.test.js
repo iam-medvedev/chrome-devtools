@@ -8,7 +8,6 @@ import * as Host from '../../../core/host/host.js';
 import * as Platform from '../../../core/platform/platform.js';
 import { dispatchClickEvent, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
 import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
-import * as RenderCoordinator from '../render_coordinator/render_coordinator.js';
 import * as PanelFeedback from './panel_feedback.js';
 const { urlString } = Platform.DevToolsPath;
 describe('Feedback button', () => {
@@ -20,7 +19,6 @@ describe('Feedback button', () => {
             feedbackUrl: urlString `https://feedbackurl.com`,
         };
         renderElementIntoDOM(component);
-        await RenderCoordinator.done();
         const button = component.shadowRoot.querySelector('devtools-button');
         assert.instanceOf(button, HTMLElement);
         dispatchClickEvent(button);

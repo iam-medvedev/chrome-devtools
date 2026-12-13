@@ -559,7 +559,19 @@ var Audits;
     WebInstallIssueReason2["ManifestMissingNameOrShortName"] = "ManifestMissingNameOrShortName";
     WebInstallIssueReason2["ManifestMissingId"] = "ManifestMissingId";
     WebInstallIssueReason2["NoManifest"] = "NoManifest";
+    WebInstallIssueReason2["ManifestNetworkError"] = "ManifestNetworkError";
+    WebInstallIssueReason2["ManifestParsingError"] = "ManifestParsingError";
+    WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
+    WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let WebMCPToolRejectionReason;
+  ((WebMCPToolRejectionReason2) => {
+    WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
+    WebMCPToolRejectionReason2["Security"] = "Security";
+    WebMCPToolRejectionReason2["Throttling"] = "Throttling";
+    WebMCPToolRejectionReason2["Quality"] = "Quality";
+    WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
+  })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -594,6 +606,7 @@ var Audits;
     InspectorIssueCode2["LazyLoadImageIssue"] = "LazyLoadImageIssue";
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
+    InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -622,38 +635,6 @@ var BackgroundService;
     ServiceName2["PeriodicBackgroundSync"] = "periodicBackgroundSync";
   })(ServiceName = BackgroundService2.ServiceName || (BackgroundService2.ServiceName = {}));
 })(BackgroundService || (BackgroundService = {}));
-var BluetoothEmulation;
-((BluetoothEmulation2) => {
-  let CentralState;
-  ((CentralState2) => {
-    CentralState2["Absent"] = "absent";
-    CentralState2["PoweredOff"] = "powered-off";
-    CentralState2["PoweredOn"] = "powered-on";
-  })(CentralState = BluetoothEmulation2.CentralState || (BluetoothEmulation2.CentralState = {}));
-  let GATTOperationType;
-  ((GATTOperationType2) => {
-    GATTOperationType2["Connection"] = "connection";
-    GATTOperationType2["Discovery"] = "discovery";
-  })(GATTOperationType = BluetoothEmulation2.GATTOperationType || (BluetoothEmulation2.GATTOperationType = {}));
-  let CharacteristicWriteType;
-  ((CharacteristicWriteType2) => {
-    CharacteristicWriteType2["WriteDefaultDeprecated"] = "write-default-deprecated";
-    CharacteristicWriteType2["WriteWithResponse"] = "write-with-response";
-    CharacteristicWriteType2["WriteWithoutResponse"] = "write-without-response";
-  })(CharacteristicWriteType = BluetoothEmulation2.CharacteristicWriteType || (BluetoothEmulation2.CharacteristicWriteType = {}));
-  let CharacteristicOperationType;
-  ((CharacteristicOperationType2) => {
-    CharacteristicOperationType2["Read"] = "read";
-    CharacteristicOperationType2["Write"] = "write";
-    CharacteristicOperationType2["SubscribeToNotifications"] = "subscribe-to-notifications";
-    CharacteristicOperationType2["UnsubscribeFromNotifications"] = "unsubscribe-from-notifications";
-  })(CharacteristicOperationType = BluetoothEmulation2.CharacteristicOperationType || (BluetoothEmulation2.CharacteristicOperationType = {}));
-  let DescriptorOperationType;
-  ((DescriptorOperationType2) => {
-    DescriptorOperationType2["Read"] = "read";
-    DescriptorOperationType2["Write"] = "write";
-  })(DescriptorOperationType = BluetoothEmulation2.DescriptorOperationType || (BluetoothEmulation2.DescriptorOperationType = {}));
-})(BluetoothEmulation || (BluetoothEmulation = {}));
 var Browser;
 ((Browser2) => {
   let WindowState;
@@ -894,16 +875,6 @@ var DOMDebugger;
     CSPViolationType2["TrustedtypePolicyViolation"] = "trustedtype-policy-violation";
   })(CSPViolationType = DOMDebugger2.CSPViolationType || (DOMDebugger2.CSPViolationType = {}));
 })(DOMDebugger || (DOMDebugger = {}));
-var DigitalCredentials;
-((DigitalCredentials2) => {
-  let VirtualWalletAction;
-  ((VirtualWalletAction2) => {
-    VirtualWalletAction2["Respond"] = "respond";
-    VirtualWalletAction2["Decline"] = "decline";
-    VirtualWalletAction2["Wait"] = "wait";
-    VirtualWalletAction2["Clear"] = "clear";
-  })(VirtualWalletAction = DigitalCredentials2.VirtualWalletAction || (DigitalCredentials2.VirtualWalletAction = {}));
-})(DigitalCredentials || (DigitalCredentials = {}));
 var Emulation;
 ((Emulation2) => {
   let ScreenOrientationType;
@@ -1007,32 +978,6 @@ var Extensions;
     StorageArea2["Managed"] = "managed";
   })(StorageArea = Extensions2.StorageArea || (Extensions2.StorageArea = {}));
 })(Extensions || (Extensions = {}));
-var FedCm;
-((FedCm2) => {
-  let LoginState;
-  ((LoginState2) => {
-    LoginState2["SignIn"] = "SignIn";
-    LoginState2["SignUp"] = "SignUp";
-  })(LoginState = FedCm2.LoginState || (FedCm2.LoginState = {}));
-  let DialogType;
-  ((DialogType2) => {
-    DialogType2["AccountChooser"] = "AccountChooser";
-    DialogType2["AutoReauthn"] = "AutoReauthn";
-    DialogType2["ConfirmIdpLogin"] = "ConfirmIdpLogin";
-    DialogType2["Error"] = "Error";
-  })(DialogType = FedCm2.DialogType || (FedCm2.DialogType = {}));
-  let DialogButton;
-  ((DialogButton2) => {
-    DialogButton2["ConfirmIdpLoginContinue"] = "ConfirmIdpLoginContinue";
-    DialogButton2["ErrorGotIt"] = "ErrorGotIt";
-    DialogButton2["ErrorMoreDetails"] = "ErrorMoreDetails";
-  })(DialogButton = FedCm2.DialogButton || (FedCm2.DialogButton = {}));
-  let AccountUrlType;
-  ((AccountUrlType2) => {
-    AccountUrlType2["TermsOfService"] = "TermsOfService";
-    AccountUrlType2["PrivacyPolicy"] = "PrivacyPolicy";
-  })(AccountUrlType = FedCm2.AccountUrlType || (FedCm2.AccountUrlType = {}));
-})(FedCm || (FedCm = {}));
 var Fetch;
 ((Fetch2) => {
   let RequestStage;
@@ -1052,15 +997,6 @@ var Fetch;
     AuthChallengeResponseResponse2["ProvideCredentials"] = "ProvideCredentials";
   })(AuthChallengeResponseResponse = Fetch2.AuthChallengeResponseResponse || (Fetch2.AuthChallengeResponseResponse = {}));
 })(Fetch || (Fetch = {}));
-var HeadlessExperimental;
-((HeadlessExperimental2) => {
-  let ScreenshotParamsFormat;
-  ((ScreenshotParamsFormat2) => {
-    ScreenshotParamsFormat2["Jpeg"] = "jpeg";
-    ScreenshotParamsFormat2["Png"] = "png";
-    ScreenshotParamsFormat2["Webp"] = "webp";
-  })(ScreenshotParamsFormat = HeadlessExperimental2.ScreenshotParamsFormat || (HeadlessExperimental2.ScreenshotParamsFormat = {}));
-})(HeadlessExperimental || (HeadlessExperimental = {}));
 var IndexedDB;
 ((IndexedDB2) => {
   let KeyType;
@@ -1704,14 +1640,6 @@ var Overlay;
     InspectMode2["None"] = "none";
   })(InspectMode = Overlay2.InspectMode || (Overlay2.InspectMode = {}));
 })(Overlay || (Overlay = {}));
-var PWA;
-((PWA2) => {
-  let DisplayMode;
-  ((DisplayMode2) => {
-    DisplayMode2["Standalone"] = "standalone";
-    DisplayMode2["Browser"] = "browser";
-  })(DisplayMode = PWA2.DisplayMode || (PWA2.DisplayMode = {}));
-})(PWA || (PWA = {}));
 var Page;
 ((Page2) => {
   let AdFrameType;
@@ -1786,6 +1714,7 @@ var Page;
     PermissionsPolicyFeature2["ComputePressure"] = "compute-pressure";
     PermissionsPolicyFeature2["ControlledFrame"] = "controlled-frame";
     PermissionsPolicyFeature2["CrossOriginIsolated"] = "cross-origin-isolated";
+    PermissionsPolicyFeature2["CrossOriginStorage"] = "cross-origin-storage";
     PermissionsPolicyFeature2["DeferredFetch"] = "deferred-fetch";
     PermissionsPolicyFeature2["DeferredFetchMinimal"] = "deferred-fetch-minimal";
     PermissionsPolicyFeature2["DeviceAttributes"] = "device-attributes";
@@ -2160,11 +2089,27 @@ var Page;
     SetRPHRegistrationModeRequestMode2["AutoAccept"] = "autoAccept";
     SetRPHRegistrationModeRequestMode2["AutoReject"] = "autoReject";
   })(SetRPHRegistrationModeRequestMode = Page2.SetRPHRegistrationModeRequestMode || (Page2.SetRPHRegistrationModeRequestMode = {}));
+  let SetInterceptFileChooserDialogRequestMode;
+  ((SetInterceptFileChooserDialogRequestMode2) => {
+    SetInterceptFileChooserDialogRequestMode2["Handle"] = "handle";
+    SetInterceptFileChooserDialogRequestMode2["Cancel"] = "cancel";
+  })(SetInterceptFileChooserDialogRequestMode = Page2.SetInterceptFileChooserDialogRequestMode || (Page2.SetInterceptFileChooserDialogRequestMode = {}));
+  let HandleFileChooserRequestAction;
+  ((HandleFileChooserRequestAction2) => {
+    HandleFileChooserRequestAction2["Accept"] = "accept";
+    HandleFileChooserRequestAction2["Cancel"] = "cancel";
+  })(HandleFileChooserRequestAction = Page2.HandleFileChooserRequestAction || (Page2.HandleFileChooserRequestAction = {}));
   let FileChooserOpenedEventMode;
   ((FileChooserOpenedEventMode2) => {
     FileChooserOpenedEventMode2["SelectSingle"] = "selectSingle";
     FileChooserOpenedEventMode2["SelectMultiple"] = "selectMultiple";
   })(FileChooserOpenedEventMode = Page2.FileChooserOpenedEventMode || (Page2.FileChooserOpenedEventMode = {}));
+  let FileChooserOpenedEventType;
+  ((FileChooserOpenedEventType2) => {
+    FileChooserOpenedEventType2["OpenFile"] = "openFile";
+    FileChooserOpenedEventType2["SaveFile"] = "saveFile";
+    FileChooserOpenedEventType2["Directory"] = "directory";
+  })(FileChooserOpenedEventType = Page2.FileChooserOpenedEventType || (Page2.FileChooserOpenedEventType = {}));
   let FrameDetachedEventReason;
   ((FrameDetachedEventReason2) => {
     FrameDetachedEventReason2["Remove"] = "remove";
@@ -2414,72 +2359,6 @@ var ServiceWorker;
     ServiceWorkerRouterSourceType2["SourceDict"] = "sourceDict";
   })(ServiceWorkerRouterSourceType = ServiceWorker2.ServiceWorkerRouterSourceType || (ServiceWorker2.ServiceWorkerRouterSourceType = {}));
 })(ServiceWorker || (ServiceWorker = {}));
-var SmartCardEmulation;
-((SmartCardEmulation2) => {
-  let ResultCode;
-  ((ResultCode2) => {
-    ResultCode2["Success"] = "success";
-    ResultCode2["RemovedCard"] = "removed-card";
-    ResultCode2["ResetCard"] = "reset-card";
-    ResultCode2["UnpoweredCard"] = "unpowered-card";
-    ResultCode2["UnresponsiveCard"] = "unresponsive-card";
-    ResultCode2["UnsupportedCard"] = "unsupported-card";
-    ResultCode2["ReaderUnavailable"] = "reader-unavailable";
-    ResultCode2["SharingViolation"] = "sharing-violation";
-    ResultCode2["NotTransacted"] = "not-transacted";
-    ResultCode2["NoSmartcard"] = "no-smartcard";
-    ResultCode2["ProtoMismatch"] = "proto-mismatch";
-    ResultCode2["SystemCancelled"] = "system-cancelled";
-    ResultCode2["NotReady"] = "not-ready";
-    ResultCode2["Cancelled"] = "cancelled";
-    ResultCode2["InsufficientBuffer"] = "insufficient-buffer";
-    ResultCode2["InvalidHandle"] = "invalid-handle";
-    ResultCode2["InvalidParameter"] = "invalid-parameter";
-    ResultCode2["InvalidValue"] = "invalid-value";
-    ResultCode2["NoMemory"] = "no-memory";
-    ResultCode2["Timeout"] = "timeout";
-    ResultCode2["UnknownReader"] = "unknown-reader";
-    ResultCode2["UnsupportedFeature"] = "unsupported-feature";
-    ResultCode2["NoReadersAvailable"] = "no-readers-available";
-    ResultCode2["ServiceStopped"] = "service-stopped";
-    ResultCode2["NoService"] = "no-service";
-    ResultCode2["CommError"] = "comm-error";
-    ResultCode2["InternalError"] = "internal-error";
-    ResultCode2["ServerTooBusy"] = "server-too-busy";
-    ResultCode2["Unexpected"] = "unexpected";
-    ResultCode2["Shutdown"] = "shutdown";
-    ResultCode2["UnknownCard"] = "unknown-card";
-    ResultCode2["Unknown"] = "unknown";
-  })(ResultCode = SmartCardEmulation2.ResultCode || (SmartCardEmulation2.ResultCode = {}));
-  let ShareMode;
-  ((ShareMode2) => {
-    ShareMode2["Shared"] = "shared";
-    ShareMode2["Exclusive"] = "exclusive";
-    ShareMode2["Direct"] = "direct";
-  })(ShareMode = SmartCardEmulation2.ShareMode || (SmartCardEmulation2.ShareMode = {}));
-  let Disposition;
-  ((Disposition2) => {
-    Disposition2["LeaveCard"] = "leave-card";
-    Disposition2["ResetCard"] = "reset-card";
-    Disposition2["UnpowerCard"] = "unpower-card";
-    Disposition2["EjectCard"] = "eject-card";
-  })(Disposition = SmartCardEmulation2.Disposition || (SmartCardEmulation2.Disposition = {}));
-  let ConnectionState;
-  ((ConnectionState2) => {
-    ConnectionState2["Absent"] = "absent";
-    ConnectionState2["Present"] = "present";
-    ConnectionState2["Swallowed"] = "swallowed";
-    ConnectionState2["Powered"] = "powered";
-    ConnectionState2["Negotiable"] = "negotiable";
-    ConnectionState2["Specific"] = "specific";
-  })(ConnectionState = SmartCardEmulation2.ConnectionState || (SmartCardEmulation2.ConnectionState = {}));
-  let Protocol;
-  ((Protocol2) => {
-    Protocol2["T0"] = "t0";
-    Protocol2["T1"] = "t1";
-    Protocol2["Raw"] = "raw";
-  })(Protocol = SmartCardEmulation2.Protocol || (SmartCardEmulation2.Protocol = {}));
-})(SmartCardEmulation || (SmartCardEmulation = {}));
 var Storage;
 ((Storage2) => {
   let StorageType;
@@ -2950,7 +2829,7 @@ var EmulatedDevice = class _EmulatedDevice {
   #showByDefault = true;
   static fromJSONV1(json) {
     try {
-      let parseValue = function(object, key, type2, defaultValue) {
+      let parseValue2 = function(object, key, type2, defaultValue) {
         if (typeof object !== "object" || object === null || !Object.prototype.hasOwnProperty.call(object, key)) {
           if (typeof defaultValue !== "undefined") {
             return defaultValue;
@@ -2962,99 +2841,100 @@ var EmulatedDevice = class _EmulatedDevice {
           throw new Error("Emulated device property '" + key + "' has wrong type '" + typeof value + "'");
         }
         return value;
-      }, parseIntValue = function(object, key) {
-        const value = parseValue(object, key, "number");
+      }, parseIntValue2 = function(object, key) {
+        const value = parseValue2(object, key, "number");
         if (value !== Math.abs(value)) {
           throw new Error("Emulated device value '" + key + "' must be integer");
         }
         return value;
-      }, parseInsets = function(json2) {
+      }, parseInsets2 = function(json2) {
         return new Insets(
-          parseIntValue(json2, "left"),
-          parseIntValue(json2, "top"),
-          parseIntValue(json2, "right"),
-          parseIntValue(json2, "bottom")
+          parseIntValue2(json2, "left"),
+          parseIntValue2(json2, "top"),
+          parseIntValue2(json2, "right"),
+          parseIntValue2(json2, "bottom")
         );
-      }, parseCutoutShape = function(json2) {
-        const shape = parseValue(json2, "shape", "string");
+      }, parseCutoutShape2 = function(json2) {
+        const shape = parseValue2(json2, "shape", "string");
         if (shape !== "pill" /* PILL */ && shape !== "notch" /* NOTCH */ && shape !== "circle" /* CIRCLE */ && shape !== "rectangle" /* RECTANGLE */) {
           throw new Error("Emulated device mode has unsupported cutout shape: " + shape);
         }
         return shape;
-      }, parseRGBA = function(json2) {
+      }, parseRGBA2 = function(json2) {
         const result2 = {};
-        result2.r = parseIntValue(json2, "r");
+        result2.r = parseIntValue2(json2, "r");
         if (result2.r < 0 || result2.r > 255) {
           throw new Error("color has wrong r value: " + result2.r);
         }
-        result2.g = parseIntValue(json2, "g");
+        result2.g = parseIntValue2(json2, "g");
         if (result2.g < 0 || result2.g > 255) {
           throw new Error("color has wrong g value: " + result2.g);
         }
-        result2.b = parseIntValue(json2, "b");
+        result2.b = parseIntValue2(json2, "b");
         if (result2.b < 0 || result2.b > 255) {
           throw new Error("color has wrong b value: " + result2.b);
         }
-        result2.a = parseValue(json2, "a", "number");
+        result2.a = parseValue2(json2, "a", "number");
         if (result2.a < 0 || result2.a > 1) {
           throw new Error("color has wrong a value: " + result2.a);
         }
         return result2;
-      }, parseHinge = function(json2) {
+      }, parseHinge2 = function(json2) {
         const result2 = {};
-        result2.width = parseIntValue(json2, "width");
+        result2.width = parseIntValue2(json2, "width");
         if (result2.width < 0 || result2.width > MaxDeviceSize) {
           throw new Error("Emulated device has wrong hinge width: " + result2.width);
         }
-        result2.height = parseIntValue(json2, "height");
+        result2.height = parseIntValue2(json2, "height");
         if (result2.height < 0 || result2.height > MaxDeviceSize) {
           throw new Error("Emulated device has wrong hinge height: " + result2.height);
         }
-        result2.x = parseIntValue(json2, "x");
+        result2.x = parseIntValue2(json2, "x");
         if (result2.x < 0 || result2.x > MaxDeviceSize) {
           throw new Error("Emulated device has wrong x offset: " + result2.height);
         }
-        result2.y = parseIntValue(json2, "y");
+        result2.y = parseIntValue2(json2, "y");
         if (result2.x < 0 || result2.x > MaxDeviceSize) {
           throw new Error("Emulated device has wrong y offset: " + result2.height);
         }
         const jsonObject = json2;
         if (jsonObject["contentColor"]) {
-          result2.contentColor = parseRGBA(jsonObject["contentColor"]);
+          result2.contentColor = parseRGBA2(jsonObject["contentColor"]);
         }
         if (jsonObject["outlineColor"]) {
-          result2.outlineColor = parseRGBA(jsonObject["outlineColor"]);
+          result2.outlineColor = parseRGBA2(jsonObject["outlineColor"]);
         }
         return result2;
-      }, parseOrientation = function(json2) {
+      }, parseOrientation2 = function(json2) {
         const result2 = {};
-        result2.width = parseIntValue(json2, "width");
+        result2.width = parseIntValue2(json2, "width");
         if (result2.width < 0 || result2.width > MaxDeviceSize || result2.width < MinDeviceSize) {
           throw new Error("Emulated device has wrong width: " + result2.width);
         }
-        result2.height = parseIntValue(json2, "height");
+        result2.height = parseIntValue2(json2, "height");
         if (result2.height < 0 || result2.height > MaxDeviceSize || result2.height < MinDeviceSize) {
           throw new Error("Emulated device has wrong height: " + result2.height);
         }
         const jsonObject = json2;
         if (jsonObject["hinge"]) {
-          result2.hinge = parseHinge(parseValue(json2, "hinge", "object", void 0));
+          result2.hinge = parseHinge2(parseValue2(json2, "hinge", "object", void 0));
         }
         return result2;
       };
+      var parseValue = parseValue2, parseIntValue = parseIntValue2, parseInsets = parseInsets2, parseCutoutShape = parseCutoutShape2, parseRGBA = parseRGBA2, parseHinge = parseHinge2, parseOrientation = parseOrientation2;
       const result = new _EmulatedDevice();
-      result.title = parseValue(json, "title", "string");
-      const type = parseValue(json, "type", "string");
+      result.title = parseValue2(json, "title", "string");
+      const type = parseValue2(json, "type", "string");
       if (!Object.values(Type).includes(type)) {
         throw new Error("Emulated device has wrong type: " + type);
       }
       result.type = type;
-      result.order = parseValue(json, "order", "number", 0);
-      const rawUserAgent = parseValue(json, "user-agent", "string");
+      result.order = parseValue2(json, "order", "number", 0);
+      const rawUserAgent = parseValue2(json, "user-agent", "string");
       result.userAgent = SDK.NetworkManager.MultitargetNetworkManager.patchUserAgentWithChromeVersion(rawUserAgent);
-      const userAgentMetadata = parseValue(json, "user-agent-metadata", "object", null);
+      const userAgentMetadata = parseValue2(json, "user-agent-metadata", "object", null);
       result.userAgentMetadata = result.userAgent ? userAgentMetadata : null;
-      const capabilities = parseValue(json, "capabilities", "object", []);
+      const capabilities = parseValue2(json, "capabilities", "object", []);
       if (!Array.isArray(capabilities)) {
         throw new Error("Emulated device capabilities must be an array");
       }
@@ -3066,22 +2946,22 @@ var EmulatedDevice = class _EmulatedDevice {
         result.capabilities.push(capabilities[i]);
       }
       const screen = json["screen"];
-      result.deviceScaleFactor = parseValue(screen, "device-pixel-ratio", "number");
+      result.deviceScaleFactor = parseValue2(screen, "device-pixel-ratio", "number");
       if (result.deviceScaleFactor < 0 || result.deviceScaleFactor > 100) {
         throw new Error("Emulated device has wrong deviceScaleFactor: " + result.deviceScaleFactor);
       }
-      result.vertical = parseOrientation(parseValue(screen, "vertical", "object"));
-      result.horizontal = parseOrientation(parseValue(screen, "horizontal", "object"));
-      result.isDualScreen = parseValue(json, "dual-screen", "boolean", false);
-      result.isFoldableScreen = parseValue(json, "foldable-screen", "boolean", false);
+      result.vertical = parseOrientation2(parseValue2(screen, "vertical", "object"));
+      result.horizontal = parseOrientation2(parseValue2(screen, "horizontal", "object"));
+      result.isDualScreen = parseValue2(json, "dual-screen", "boolean", false);
+      result.isFoldableScreen = parseValue2(json, "foldable-screen", "boolean", false);
       if (result.isDualScreen || result.isFoldableScreen) {
-        result.verticalSpanned = parseOrientation(parseValue(screen, "vertical-spanned", "object", null));
-        result.horizontalSpanned = parseOrientation(parseValue(screen, "horizontal-spanned", "object", null));
+        result.verticalSpanned = parseOrientation2(parseValue2(screen, "vertical-spanned", "object", null));
+        result.horizontalSpanned = parseOrientation2(parseValue2(screen, "horizontal-spanned", "object", null));
       }
       if ((result.isDualScreen || result.isFoldableScreen) && (!result.verticalSpanned || !result.horizontalSpanned)) {
         throw new Error("Emulated device '" + result.title + "'has dual screen without spanned orientations");
       }
-      const modes = parseValue(json, "modes", "object", [
+      const modes = parseValue2(json, "modes", "object", [
         { title: "default", orientation: "vertical" },
         { title: "default", orientation: "horizontal" }
       ]);
@@ -3091,40 +2971,40 @@ var EmulatedDevice = class _EmulatedDevice {
       result.modes = [];
       for (let i = 0; i < modes.length; ++i) {
         const mode = {};
-        mode.title = parseValue(modes[i], "title", "string");
-        mode.orientation = parseValue(modes[i], "orientation", "string");
+        mode.title = parseValue2(modes[i], "title", "string");
+        mode.orientation = parseValue2(modes[i], "orientation", "string");
         if (mode.orientation !== Vertical && mode.orientation !== Horizontal && mode.orientation !== VerticalSpanned && mode.orientation !== HorizontalSpanned) {
           throw new Error("Emulated device mode has wrong orientation '" + mode.orientation + "'");
         }
-        const safeAreaInsets = parseValue(modes[i], "safe-area-insets", "object", null);
+        const safeAreaInsets = parseValue2(modes[i], "safe-area-insets", "object", null);
         if (safeAreaInsets) {
-          mode.safeAreaInsets = parseInsets(safeAreaInsets);
+          mode.safeAreaInsets = parseInsets2(safeAreaInsets);
         }
-        const cutout = parseValue(modes[i], "cutout", "object", null);
+        const cutout = parseValue2(modes[i], "cutout", "object", null);
         if (cutout) {
-          const shape = parseCutoutShape(cutout);
+          const shape = parseCutoutShape2(cutout);
           const baseCutout = {
-            x: parseIntValue(cutout, "x"),
-            y: parseIntValue(cutout, "y"),
-            width: parseIntValue(cutout, "width"),
-            height: parseIntValue(cutout, "height")
+            x: parseIntValue2(cutout, "x"),
+            y: parseIntValue2(cutout, "y"),
+            width: parseIntValue2(cutout, "width"),
+            height: parseIntValue2(cutout, "height")
           };
           if (shape === "pill" /* PILL */) {
-            mode.cutout = { shape, ...baseCutout, borderRadius: parseIntValue(cutout, "border-radius") };
+            mode.cutout = { shape, ...baseCutout, borderRadius: parseIntValue2(cutout, "border-radius") };
           } else if (shape === "notch" /* NOTCH */) {
             mode.cutout = {
               shape,
               ...baseCutout,
-              upperRadius: parseIntValue(cutout, "upper-radius"),
-              lowerRadius: parseIntValue(cutout, "lower-radius")
+              upperRadius: parseIntValue2(cutout, "upper-radius"),
+              lowerRadius: parseIntValue2(cutout, "lower-radius")
             };
           } else if (shape === "circle" /* CIRCLE */) {
             mode.cutout = {
               shape,
               ...baseCutout,
-              cx: parseIntValue(cutout, "cx"),
-              cy: parseIntValue(cutout, "cy"),
-              radius: parseIntValue(cutout, "radius")
+              cx: parseIntValue2(cutout, "cx"),
+              cy: parseIntValue2(cutout, "cy"),
+              radius: parseIntValue2(cutout, "radius")
             };
           } else {
             mode.cutout = { shape, ...baseCutout };
@@ -3132,8 +3012,8 @@ var EmulatedDevice = class _EmulatedDevice {
         }
         result.modes.push(mode);
       }
-      result.#showByDefault = parseValue(json, "show-by-default", "boolean", void 0);
-      const show = parseValue(json, "show", "string", "Default" /* Default */);
+      result.#showByDefault = parseValue2(json, "show-by-default", "boolean", void 0);
+      const show = parseValue2(json, "show", "string", "Default" /* Default */);
       if (!Object.values(Show).includes(show)) {
         throw new Error("Emulated device has wrong show mode: " + show);
       }
@@ -4960,7 +4840,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
     if (!this.#scaleSetting.get()) {
       this.#scaleSetting.set(1);
     }
-    this.#scaleSetting.addChangeListener(this.scaleSettingChanged, this);
+    this.#scaleSetting.addChangeListener(this.#scaleSettingChanged, this);
     this.#scale = 1;
     this.#autoAdjustScaleSetting = this.#settings.createSetting("emulation.auto-adjust-scale", true);
     this.#deviceScaleMapSetting = this.#settings.createSetting("emulation.device-scale-map", {});
@@ -4973,7 +4853,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
     if (this.#widthSetting.get() > MaxDeviceSize) {
       this.#widthSetting.set(MaxDeviceSize);
     }
-    this.#widthSetting.addChangeListener(this.widthSettingChanged, this);
+    this.#widthSetting.addChangeListener(this.#widthSettingChanged, this);
     this.#heightSetting = this.#settings.createSetting("emulation.device-height", 0);
     if (this.#heightSetting.get() && this.#heightSetting.get() < MinDeviceSize) {
       this.#heightSetting.set(MinDeviceSize);
@@ -4981,11 +4861,11 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
     if (this.#heightSetting.get() > MaxDeviceSize) {
       this.#heightSetting.set(MaxDeviceSize);
     }
-    this.#heightSetting.addChangeListener(this.heightSettingChanged, this);
+    this.#heightSetting.addChangeListener(this.#heightSettingChanged, this);
     this.#uaSetting = this.#settings.createSetting("emulation.device-ua", "Mobile" /* MOBILE */);
-    this.#uaSetting.addChangeListener(this.uaSettingChanged, this);
+    this.#uaSetting.addChangeListener(this.#uaSettingChanged, this);
     this.#deviceScaleFactorSetting = this.#settings.createSetting("emulation.device-scale-factor", 0);
-    this.#deviceScaleFactorSetting.addChangeListener(this.deviceScaleFactorSettingChanged, this);
+    this.#deviceScaleFactorSetting.addChangeListener(this.#deviceScaleFactorSettingChanged, this);
     this.#toolbarControlsEnabledSetting = this.#settings.createSetting(
       "emulation.toolbar-controls-enabled",
       true,
@@ -5097,9 +4977,9 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
   #updateFitScale() {
     if (this.#type === "Device" /* Device */ && this.#device && this.#mode) {
       const orientation = this.#device.orientationByName(this.#mode.orientation);
-      this.#scaleSetting.set(this.calculateFitScale(orientation.width, orientation.height));
+      this.#scaleSetting.set(this.#calculateFitScale(orientation.width, orientation.height));
     } else if (this.#type === "Responsive" /* Responsive */) {
-      this.#scaleSetting.set(this.calculateFitScale(this.#widthSetting.get(), this.#heightSetting.get()));
+      this.#scaleSetting.set(this.#calculateFitScale(this.#widthSetting.get(), this.#heightSetting.get()));
     }
   }
   #saveScaleForCurrentDevice() {
@@ -5131,7 +5011,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
       this.#autoFitScaleOnInitialize = false;
       this.#updateFitScale();
     }
-    this.calculateAndEmulate(false);
+    this.#calculateAndEmulate(false);
   }
   emulate(type, device, mode, scale) {
     const resetPageScaleFactor = this.#type !== type || this.#device !== device || this.#mode !== mode;
@@ -5192,29 +5072,29 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
     } else {
       this.#revokeLastScreenshotBlobUrl();
     }
-    this.calculateAndEmulate(resetPageScaleFactor);
+    this.#calculateAndEmulate(resetPageScaleFactor);
   }
   setWidth(width) {
-    const max = Math.min(MaxDeviceSize, this.preferredScaledWidth());
+    const max = Math.min(MaxDeviceSize, this.#preferredScaledWidth());
     width = Math.max(Math.min(width, max), 1);
     this.#widthSetting.set(width);
   }
   setWidthAndScaleToFit(width) {
     width = Math.max(Math.min(width, MaxDeviceSize), 1);
-    this.#scaleSetting.set(this.calculateFitScale(width, this.#heightSetting.get()));
+    this.#scaleSetting.set(this.#calculateFitScale(width, this.#heightSetting.get()));
     this.#widthSetting.set(width);
   }
   setHeight(height) {
-    const max = Math.min(MaxDeviceSize, this.preferredScaledHeight());
+    const max = Math.min(MaxDeviceSize, this.#preferredScaledHeight());
     height = Math.max(Math.min(height, max), 0);
-    if (height === this.preferredScaledHeight()) {
+    if (height === this.#preferredScaledHeight()) {
       height = 0;
     }
     this.#heightSetting.set(height);
   }
   setHeightAndScaleToFit(height) {
     height = Math.max(Math.min(height, MaxDeviceSize), 0);
-    this.#scaleSetting.set(this.calculateFitScale(this.#widthSetting.get(), height));
+    this.#scaleSetting.set(this.#calculateFitScale(this.#widthSetting.get(), height));
     this.#heightSetting.set(height);
   }
   setScale(scale) {
@@ -5302,13 +5182,13 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
       }
       emulationModel.addEventListener(
         SDK2.EmulationModel.EmulationModelEvents.SCREEN_ORIENTATION_LOCK_CHANGED,
-        this.onScreenOrientationLockChanged,
+        this.#onScreenOrientationLockChanged,
         this
       );
       const resourceTreeModel = emulationModel.target().model(SDK2.ResourceTreeModel.ResourceTreeModel);
       if (resourceTreeModel) {
-        resourceTreeModel.addEventListener(SDK2.ResourceTreeModel.Events.FrameResized, this.onFrameChange, this);
-        resourceTreeModel.addEventListener(SDK2.ResourceTreeModel.Events.FrameNavigated, this.onFrameNavigated, this);
+        resourceTreeModel.addEventListener(SDK2.ResourceTreeModel.Events.FrameResized, this.#onFrameChange, this);
+        resourceTreeModel.addEventListener(SDK2.ResourceTreeModel.Events.FrameNavigated, this.#onFrameNavigated, this);
       }
     } else {
       void emulationModel.emulateTouch(this.#touchEnabled, this.#touchMobile);
@@ -5318,13 +5198,17 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
     if (this.#emulationModel === emulationModel) {
       emulationModel.removeEventListener(
         SDK2.EmulationModel.EmulationModelEvents.SCREEN_ORIENTATION_LOCK_CHANGED,
-        this.onScreenOrientationLockChanged,
+        this.#onScreenOrientationLockChanged,
         this
       );
       const resourceTreeModel = emulationModel.target().model(SDK2.ResourceTreeModel.ResourceTreeModel);
       if (resourceTreeModel) {
-        resourceTreeModel.removeEventListener(SDK2.ResourceTreeModel.Events.FrameResized, this.onFrameChange, this);
-        resourceTreeModel.removeEventListener(SDK2.ResourceTreeModel.Events.FrameNavigated, this.onFrameNavigated, this);
+        resourceTreeModel.removeEventListener(SDK2.ResourceTreeModel.Events.FrameResized, this.#onFrameChange, this);
+        resourceTreeModel.removeEventListener(
+          SDK2.ResourceTreeModel.Events.FrameNavigated,
+          this.#onFrameNavigated,
+          this
+        );
       }
       this.#emulationModel = null;
       this.#screenOrientationLocked = false;
@@ -5335,27 +5219,27 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
   inspectedURL() {
     return this.#emulationModel ? this.#emulationModel.target().inspectedURL() : null;
   }
-  onFrameChange() {
+  #onFrameChange() {
     const overlayModel = this.#emulationModel ? this.#emulationModel.overlayModel() : null;
     if (!overlayModel) {
       return;
     }
-    this.showDeviceOverlaysIfApplicable(overlayModel);
+    this.#showDeviceOverlaysIfApplicable(overlayModel);
   }
-  onFrameNavigated(event) {
+  #onFrameNavigated(event) {
     if (event.data.isMainFrame()) {
       this.#revokeLastScreenshotBlobUrl();
     }
-    this.onFrameChange();
+    this.#onFrameChange();
   }
-  onScreenOrientationLockChanged(event) {
+  #onScreenOrientationLockChanged(event) {
     this.#screenOrientationLocked = event.data.locked;
     if (event.data.locked && event.data.orientation) {
-      this.applyOrientationLock(event.data.orientation);
+      this.#applyOrientationLock(event.data.orientation);
     }
     this.dispatchEventToListeners("Updated" /* UPDATED */);
   }
-  applyOrientationLock(orientation) {
+  #applyOrientationLock(orientation) {
     const wantsLandscape = orientation.type === Emulation.ScreenOrientationType.LandscapePrimary || orientation.type === Emulation.ScreenOrientationType.LandscapeSecondary;
     if (this.#type === "Device" /* Device */ && this.#device && this.#mode) {
       const isCurrentlyLandscape = this.#mode.orientation === Horizontal || this.#mode.orientation === HorizontalSpanned;
@@ -5376,28 +5260,28 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
   isScreenOrientationLocked() {
     return this.#screenOrientationLocked;
   }
-  scaleSettingChanged() {
-    this.calculateAndEmulate(false);
+  #scaleSettingChanged() {
+    this.#calculateAndEmulate(false);
   }
-  widthSettingChanged() {
-    this.calculateAndEmulate(false);
+  #widthSettingChanged() {
+    this.#calculateAndEmulate(false);
   }
-  heightSettingChanged() {
-    this.calculateAndEmulate(false);
+  #heightSettingChanged() {
+    this.#calculateAndEmulate(false);
   }
-  uaSettingChanged() {
-    this.calculateAndEmulate(true);
+  #uaSettingChanged() {
+    this.#calculateAndEmulate(true);
   }
-  deviceScaleFactorSettingChanged() {
-    this.calculateAndEmulate(false);
+  #deviceScaleFactorSettingChanged() {
+    this.#calculateAndEmulate(false);
   }
-  preferredScaledWidth() {
+  #preferredScaledWidth() {
     return Math.floor(this.#preferredSize.width / (this.#scaleSetting.get() || 1));
   }
-  preferredScaledHeight() {
+  #preferredScaledHeight() {
     return Math.floor(this.#preferredSize.height / (this.#scaleSetting.get() || 1));
   }
-  currentSafeAreaInsets() {
+  #currentSafeAreaInsets() {
     if (!Root2.Runtime.hostConfig.devToolsMobileSafeAreaEmulation?.enabled) {
       return null;
     }
@@ -5406,7 +5290,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
     }
     return this.#mode.safeAreaInsets ?? null;
   }
-  applySafeAreaInsets(insets) {
+  #applySafeAreaInsets(insets) {
     if (!this.#emulationModel) {
       return;
     }
@@ -5418,7 +5302,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
       void this.#emulationModel.setSafeAreaInsets({});
     }
   }
-  getScreenOrientationType() {
+  #getScreenOrientationType() {
     if (!this.#mode) {
       throw new Error("Mode required to get orientation type.");
     }
@@ -5432,52 +5316,52 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
         return Emulation.ScreenOrientationType.LandscapePrimary;
     }
   }
-  calculateAndEmulate(resetPageScaleFactor) {
+  #calculateAndEmulate(resetPageScaleFactor) {
     if (!this.#emulationModel) {
-      this.#onModelAvailable = this.calculateAndEmulate.bind(this, resetPageScaleFactor);
+      this.#onModelAvailable = this.#calculateAndEmulate.bind(this, resetPageScaleFactor);
     }
     const mobile = this.isMobile();
     const overlayModel = this.#emulationModel ? this.#emulationModel.overlayModel() : null;
     if (overlayModel) {
-      this.showDeviceOverlaysIfApplicable(overlayModel);
+      this.#showDeviceOverlaysIfApplicable(overlayModel);
     }
     if (this.#type === "Device" /* Device */ && this.#device && this.#mode) {
       const orientation = this.#device.orientationByName(this.#mode.orientation);
-      this.#fitScale = this.calculateFitScale(orientation.width, orientation.height);
+      this.#fitScale = this.#calculateFitScale(orientation.width, orientation.height);
       if (mobile) {
         this.#appliedUserAgentType = this.#device.touch() ? "Mobile" /* MOBILE */ : "Mobile (no touch)" /* MOBILE_NO_TOUCH */;
       } else {
         this.#appliedUserAgentType = this.#device.touch() ? "Desktop (touch)" /* DESKTOP_TOUCH */ : "Desktop" /* DESKTOP */;
       }
-      this.applyDeviceMetrics(
+      this.#applyDeviceMetrics(
         new Platform.Size(orientation.width, orientation.height),
         this.#scaleSetting.get(),
         this.#device.deviceScaleFactor,
         mobile,
-        this.getScreenOrientationType(),
+        this.#getScreenOrientationType(),
         resetPageScaleFactor
       );
-      this.applyUserAgent(this.#device.userAgent, this.#device.userAgentMetadata);
-      this.applyTouch(this.#device.touch(), mobile);
+      this.#applyUserAgent(this.#device.userAgent, this.#device.userAgentMetadata);
+      this.#applyTouch(this.#device.touch(), mobile);
     } else if (this.#type === "None" /* None */) {
-      this.#fitScale = this.calculateFitScale(this.#availableSize.width, this.#availableSize.height);
+      this.#fitScale = this.#calculateFitScale(this.#availableSize.width, this.#availableSize.height);
       this.#appliedUserAgentType = "Desktop" /* DESKTOP */;
-      this.applyDeviceMetrics(this.#availableSize, 1, 0, mobile, null, resetPageScaleFactor);
-      this.applyUserAgent("", null);
-      this.applyTouch(false, false);
+      this.#applyDeviceMetrics(this.#availableSize, 1, 0, mobile, null, resetPageScaleFactor);
+      this.#applyUserAgent("", null);
+      this.#applyTouch(false, false);
     } else if (this.#type === "Responsive" /* Responsive */) {
       let screenWidth = this.#widthSetting.get();
-      if (!screenWidth || screenWidth > this.preferredScaledWidth()) {
-        screenWidth = this.preferredScaledWidth();
+      if (!screenWidth || screenWidth > this.#preferredScaledWidth()) {
+        screenWidth = this.#preferredScaledWidth();
       }
       let screenHeight = this.#heightSetting.get();
-      if (!screenHeight || screenHeight > this.preferredScaledHeight()) {
-        screenHeight = this.preferredScaledHeight();
+      if (!screenHeight || screenHeight > this.#preferredScaledHeight()) {
+        screenHeight = this.#preferredScaledHeight();
       }
       const defaultDeviceScaleFactor = mobile ? defaultMobileScaleFactor : 0;
-      this.#fitScale = this.calculateFitScale(this.#widthSetting.get(), this.#heightSetting.get());
+      this.#fitScale = this.#calculateFitScale(this.#widthSetting.get(), this.#heightSetting.get());
       this.#appliedUserAgentType = this.#uaSetting.get();
-      this.applyDeviceMetrics(
+      this.#applyDeviceMetrics(
         new Platform.Size(screenWidth, screenHeight),
         this.#scaleSetting.get(),
         this.#deviceScaleFactorSetting.get() || defaultDeviceScaleFactor,
@@ -5485,11 +5369,11 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
         screenHeight >= screenWidth ? Emulation.ScreenOrientationType.PortraitPrimary : Emulation.ScreenOrientationType.LandscapePrimary,
         resetPageScaleFactor
       );
-      this.applyUserAgent(
+      this.#applyUserAgent(
         mobile ? _DeviceModeModel.defaultMobileUserAgent() : "",
         mobile ? _DeviceModeModel.defaultMobileUserAgentMetadata() : null
       );
-      this.applyTouch(
+      this.#applyTouch(
         this.#uaSetting.get() === "Desktop (touch)" /* DESKTOP_TOUCH */ || this.#uaSetting.get() === "Mobile" /* MOBILE */,
         this.#uaSetting.get() === "Mobile" /* MOBILE */
       );
@@ -5497,24 +5381,24 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
     if (overlayModel) {
       overlayModel.setShowViewportSizeOnResize(this.#type === "None" /* None */);
     }
-    this.applySafeAreaInsets(this.currentSafeAreaInsets());
+    this.#applySafeAreaInsets(this.#currentSafeAreaInsets());
     this.dispatchEventToListeners("Updated" /* UPDATED */);
   }
-  calculateFitScale(screenWidth, screenHeight) {
+  #calculateFitScale(screenWidth, screenHeight) {
     const scaleW = screenWidth ? Math.floor(this.#preferredSize.width * 100 / screenWidth) : 100;
     const scaleH = screenHeight ? Math.floor(this.#preferredSize.height * 100 / screenHeight) : 100;
     const scale = Math.min(scaleW, scaleH, 100);
     return Math.max(scale, 1) / 100;
   }
   setSizeAndScaleToFit(width, height) {
-    this.#scaleSetting.set(this.calculateFitScale(width, height));
+    this.#scaleSetting.set(this.#calculateFitScale(width, height));
     this.setWidth(width);
     this.setHeight(height);
   }
-  applyUserAgent(userAgent, userAgentMetadata) {
+  #applyUserAgent(userAgent, userAgentMetadata) {
     this.#multitargetNetworkManager.setUserAgentOverride(userAgent, userAgent ? userAgentMetadata : null);
   }
-  applyDeviceMetrics(screenSize, scale, deviceScaleFactor, mobile, screenOrientation, resetPageScaleFactor) {
+  #applyDeviceMetrics(screenSize, scale, deviceScaleFactor, mobile, screenOrientation, resetPageScaleFactor) {
     screenSize.width = Math.max(1, Math.floor(screenSize.width));
     screenSize.height = Math.max(1, Math.floor(screenSize.height));
     let pageWidth = screenSize.width;
@@ -5537,7 +5421,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
       Math.min(pageHeight * scale, this.#availableSize.height - this.#screenRect.top - positionY * scale)
     );
     this.#scale = scale;
-    const displayFeature = this.getDisplayFeature();
+    const displayFeature = this.#getDisplayFeature();
     if (!displayFeature) {
       if (scale === 1 && this.#availableSize.width >= screenSize.width && this.#availableSize.height >= screenSize.height) {
         pageWidth = 0;
@@ -5612,7 +5496,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
         deviceScaleFactor: this.#device.deviceScaleFactor,
         mobile: this.isMobile()
       };
-      const dispFeature = this.getDisplayFeature();
+      const dispFeature = this.#getDisplayFeature();
       if (dispFeature) {
         deviceMetrics.displayFeature = dispFeature;
       }
@@ -5628,7 +5512,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
       if (screenshot !== null) {
         void Platform.HostRuntime.HOST_RUNTIME.copyScreenshot({
           base64Png: screenshot,
-          fileName: this.getScreenshotFileName()
+          fileName: this.#getScreenshotFileName()
         }).then(() => {
           this.dispatchEventToListeners("ScreenshotCopied" /* SCREENSHOT_COPIED */);
         }).catch(() => {
@@ -5639,10 +5523,10 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
     } finally {
       await this.#emulationModel?.emulateDevice(null);
       overlayModel?.setShowViewportSizeOnResize(this.#type === "None" /* None */);
-      this.calculateAndEmulate(false);
+      this.#calculateAndEmulate(false);
     }
   }
-  getScreenshotFileName() {
+  #getScreenshotFileName() {
     const url = this.inspectedURL();
     let fileName = "";
     if (url) {
@@ -5662,7 +5546,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
     }
     await Platform.HostRuntime.HOST_RUNTIME.saveScreenshot({
       base64Png: screenshot,
-      fileName: this.getScreenshotFileName(),
+      fileName: this.#getScreenshotFileName(),
       clip: {
         screenRectWidth: this.screenRect().width,
         screenRectHeight: this.screenRect().height,
@@ -5688,20 +5572,20 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
   async saveScreenshot(screenshot) {
     await Platform.HostRuntime.HOST_RUNTIME.saveScreenshot({
       base64Png: screenshot,
-      fileName: this.getScreenshotFileName()
+      fileName: this.#getScreenshotFileName()
     });
   }
   #revokeLastScreenshotBlobUrl() {
     Platform.HostRuntime.HOST_RUNTIME.revokeLastScreenshotUrl();
   }
-  applyTouch(touchEnabled, mobile) {
+  #applyTouch(touchEnabled, mobile) {
     this.#touchEnabled = touchEnabled;
     this.#touchMobile = mobile;
     for (const emulationModel of this.#targetManager.models(SDK2.EmulationModel.EmulationModel)) {
       void emulationModel.emulateTouch(touchEnabled, mobile);
     }
   }
-  showDeviceOverlaysIfApplicable(overlayModel) {
+  #showDeviceOverlaysIfApplicable(overlayModel) {
     const orientation = this.#device && this.#mode ? this.#device.orientationByName(this.#mode.orientation) : null;
     if (orientation?.hinge) {
       overlayModel.showHingeForDualScreen(orientation.hinge);
@@ -5709,10 +5593,10 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
       overlayModel.showHingeForDualScreen(null);
     }
     overlayModel.showDisplayCutout(
-      Root2.Runtime.hostConfig.devToolsMobileSafeAreaEmulation?.enabled ? this.currentDisplayCutout() : null
+      Root2.Runtime.hostConfig.devToolsMobileSafeAreaEmulation?.enabled ? this.#currentDisplayCutout() : null
     );
   }
-  currentDisplayCutout() {
+  #currentDisplayCutout() {
     if (!Root2.Runtime.hostConfig.devToolsMobileSafeAreaEmulation?.enabled) {
       return null;
     }
@@ -5723,7 +5607,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
     }
     const cutout = mode.cutout;
     if (cutout) {
-      return this.toDisplayCutout(cutout);
+      return this.#toDisplayCutout(cutout);
     }
     if (mode.orientation !== Horizontal) {
       return null;
@@ -5735,7 +5619,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
     }
     const orientation = device.orientationByName(mode.orientation);
     if (rotatedCutout.shape === "circle" /* CIRCLE */) {
-      return this.toDisplayCutout({
+      return this.#toDisplayCutout({
         ...rotatedCutout,
         x: orientation.width - rotatedCutout.y - rotatedCutout.height,
         y: rotatedCutout.x,
@@ -5745,7 +5629,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
         cy: rotatedCutout.cx
       });
     }
-    return this.toDisplayCutout({
+    return this.#toDisplayCutout({
       ...rotatedCutout,
       x: orientation.width - rotatedCutout.y - rotatedCutout.height,
       y: rotatedCutout.x,
@@ -5753,7 +5637,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
       height: rotatedCutout.width
     });
   }
-  toDisplayCutout(cutout) {
+  #toDisplayCutout(cutout) {
     const { shape, ...rest } = cutout;
     return {
       ...rest,
@@ -5761,7 +5645,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
       contentColor: { r: 0, g: 0, b: 0, a: 1 }
     };
   }
-  getDisplayFeatureOrientation() {
+  #getDisplayFeatureOrientation() {
     if (!this.#mode) {
       throw new Error("Mode required to get display feature orientation.");
     }
@@ -5775,7 +5659,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
         return Emulation.DisplayFeatureOrientation.Horizontal;
     }
   }
-  getDisplayFeature() {
+  #getDisplayFeature() {
     if (!this.#device || !this.#mode || this.#mode.orientation !== VerticalSpanned && this.#mode.orientation !== HorizontalSpanned) {
       return null;
     }
@@ -5785,7 +5669,7 @@ var DeviceModeModel = class _DeviceModeModel extends Common2.ObjectWrapper.Objec
     }
     const hinge = orientation.hinge;
     return {
-      orientation: this.getDisplayFeatureOrientation(),
+      orientation: this.#getDisplayFeatureOrientation(),
       offset: this.#mode.orientation === VerticalSpanned ? hinge.x : hinge.y,
       maskLength: this.#mode.orientation === VerticalSpanned ? hinge.width : hinge.height
     };

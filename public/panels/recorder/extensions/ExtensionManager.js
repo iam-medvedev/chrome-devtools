@@ -2,15 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import * as Common from '../../../core/common/common.js';
+import * as Root from '../../../core/root/root.js';
 import * as Extensions from '../../../models/extensions/extensions.js';
 import * as PanelCommon from '../../common/common.js';
-let instance = null;
 export class ExtensionManager extends Common.ObjectWrapper.ObjectWrapper {
     static instance() {
-        if (!instance) {
-            instance = new ExtensionManager();
+        if (!Root.DevToolsContext.globalInstance().has(ExtensionManager)) {
+            Root.DevToolsContext.globalInstance().set(ExtensionManager, new ExtensionManager());
         }
-        return instance;
+        return Root.DevToolsContext.globalInstance().get(ExtensionManager);
     }
     #views = new Map();
     constructor() {

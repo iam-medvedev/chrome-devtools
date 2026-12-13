@@ -2,16 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, beforeEach, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
+import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as LighthouseModel from '../../models/lighthouse/lighthouse.js';
 import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
+import * as SettingsUI from '../../ui/settings/settings.js';
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('LighthousePanel', () => {
+describe('LighthousePanel', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     // eslint-disable-next-line @typescript-eslint/naming-convention
     let Lighthouse;
     let target;
@@ -90,9 +96,9 @@ describeWithEnvironment('LighthousePanel', () => {
     it('stores the report in the UI Context when done', async () => {
         const context = UI.Context.Context.instance();
         const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
-        assert.isNull(context.flavor(Lighthouse.LighthousePanel.ActiveLighthouseReport));
+        assert.isNull(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport));
         await instance.handleCompleteRun();
-        assert.instanceOf(context.flavor(Lighthouse.LighthousePanel.ActiveLighthouseReport), Lighthouse.LighthousePanel.ActiveLighthouseReport);
+        assert.instanceOf(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport), LighthouseModel.ReporterTypes.ActiveLighthouseReport);
     });
     it('linkifies report nodes on render and re-linkifies on primary target load', async () => {
         const linkifyStub = sinon.stub(Lighthouse.LighthouseReportRenderer.LighthouseReportRenderer, 'linkifyNodeDetails').resolves();
@@ -228,9 +234,9 @@ describeWithEnvironment('LighthousePanel', () => {
         });
         await instance.handleCompleteRun();
         const context = UI.Context.Context.instance();
-        assert.strictEqual(context.flavor(Lighthouse.LighthousePanel.ActiveLighthouseReport)?.report, secondReport);
+        assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, secondReport);
         instance.selectReport(LH_REPORT.lhr);
-        assert.strictEqual(context.flavor(Lighthouse.LighthousePanel.ActiveLighthouseReport)?.report, LH_REPORT.lhr);
+        assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, LH_REPORT.lhr);
     });
     it('focuses the report topbar URL after the report widget finishes rendering', async () => {
         const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
@@ -289,12 +295,270 @@ describeWithEnvironment('LighthousePanel', () => {
         instance.selectReport(firstReport);
         instance.selectReport(secondReport);
         const context = UI.Context.Context.instance();
-        assert.strictEqual(context.flavor(Lighthouse.LighthousePanel.ActiveLighthouseReport)?.report, secondReport);
+        assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, secondReport);
         instance.selectReport(firstReport);
-        const clearButton = instance.element.querySelector('[aria-label="Clear all"]');
+        const clearButton = instance.contentElement.querySelector('devtools-button[title="Clear all"]');
         assert.exists(clearButton);
         clearButton.click();
-        assert.isNull(context.flavor(Lighthouse.LighthousePanel.ActiveLighthouseReport));
+        assert.isNull(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport));
+        instance.detach();
+    });
+    describe('ActiveLighthouseReport primary page navigation clearing', () => {
+        function dispatchPrimaryPageChanged(eventTarget, navigationUrl, securityOrigin = SDK.SecurityOrigin.SecurityOrigin.create(navigationUrl)) {
+            const resourceTreeModel = eventTarget.model(SDK.ResourceTreeModel.ResourceTreeModel);
+            assert.exists(resourceTreeModel);
+            const mockFrame = sinon.createStubInstance(SDK.ResourceTreeModel.ResourceTreeFrame);
+            mockFrame.resourceTreeModel.returns(resourceTreeModel);
+            sinon.stub(mockFrame, 'url').get(() => urlString `${navigationUrl}`);
+            mockFrame.securityOrigin.returns(securityOrigin);
+            resourceTreeModel.dispatchEventToListeners(SDK.ResourceTreeModel.Events.PrimaryPageChanged, {
+                frame: mockFrame,
+                type: "Navigation" /* SDK.ResourceTreeModel.PrimaryPageChangeType.NAVIGATION */,
+            });
+        }
+        it('clears ActiveLighthouseReport on cross-origin primary page navigation while keeping rendered UI visible', async () => {
+            const context = UI.Context.Context.instance();
+            const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+            renderElementIntoDOM(instance);
+            await instance.handleCompleteRun();
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, LH_REPORT.lhr);
+            assert.exists(instance.contentElement.querySelector('.lh-topbar__url'));
+            dispatchPrimaryPageChanged(target, 'https://victim.example/');
+            assert.isNull(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport));
+            assert.exists(instance.contentElement.querySelector('.lh-topbar__url'));
+            instance.detach();
+        });
+        it('preserves ActiveLighthouseReport on same-origin primary page navigation', async () => {
+            const context = UI.Context.Context.instance();
+            const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+            await instance.handleCompleteRun();
+            assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, LH_REPORT.lhr);
+            dispatchPrimaryPageChanged(target, `${URL}/other-page`);
+            assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, LH_REPORT.lhr);
+        });
+        it('ignores PrimaryPageChanged events from non-primary targets', async () => {
+            const context = UI.Context.Context.instance();
+            const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+            await instance.handleCompleteRun();
+            assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, LH_REPORT.lhr);
+            dispatchPrimaryPageChanged(prerenderTarget, 'https://victim.example/');
+            assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, LH_REPORT.lhr);
+        });
+        it('does not clear ActiveLighthouseReport while a Lighthouse run is in progress', async () => {
+            const context = UI.Context.Context.instance();
+            const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+            await instance.handleCompleteRun();
+            assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, LH_REPORT.lhr);
+            sinon.stub(controller, 'getCurrentRun').returns({
+                inspectedURL: urlString `${URL}`,
+                categoryIDs: ['accessibility'],
+                flags: { formFactor: 'desktop', mode: 'navigation' },
+                isAIControlled: false,
+            });
+            dispatchPrimaryPageChanged(target, 'https://victim.example/');
+            assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, LH_REPORT.lhr);
+        });
+        it('preserves ActiveLighthouseReport on cross-origin navigation when the report is imported', () => {
+            const context = UI.Context.Context.instance();
+            Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+            const importedReport = {
+                ...LH_REPORT.lhr,
+                isImported: true,
+            };
+            context.setFlavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport, new LighthouseModel.ReporterTypes.ActiveLighthouseReport(importedReport));
+            dispatchPrimaryPageChanged(target, 'https://victim.example/');
+            assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, importedReport);
+        });
+        it('clears ActiveLighthouseReport on navigation when the live report has no verified origin', () => {
+            const context = UI.Context.Context.instance();
+            Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+            const unregisteredReport = {
+                ...LH_REPORT.lhr,
+            };
+            context.setFlavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport, new LighthouseModel.ReporterTypes.ActiveLighthouseReport(unregisteredReport));
+            dispatchPrimaryPageChanged(target, `${URL}/same-origin-page`);
+            assert.isNull(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport));
+        });
+        it('clears ActiveLighthouseReport when navigating to an opaque URL such as about:blank', async () => {
+            const context = UI.Context.Context.instance();
+            const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+            await instance.handleCompleteRun();
+            assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, LH_REPORT.lhr);
+            dispatchPrimaryPageChanged(target, 'about:blank');
+            assert.isNull(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport));
+        });
+        it('removes the previous panel listener on forceNew so the replaced panel cannot clear the flavor', async () => {
+            const context = UI.Context.Context.instance();
+            const oldController = new Lighthouse.LighthouseController.LighthouseController(protocolService);
+            Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller: oldController });
+            const newInstance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+            await newInstance.handleCompleteRun();
+            assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, LH_REPORT.lhr);
+            // New panel has an active run while oldController does not.
+            sinon.stub(controller, 'getCurrentRun').returns({
+                inspectedURL: urlString `${URL}`,
+                categoryIDs: ['accessibility'],
+                flags: { formFactor: 'desktop', mode: 'navigation' },
+                isAIControlled: false,
+            });
+            dispatchPrimaryPageChanged(target, 'https://victim.example/');
+            assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, LH_REPORT.lhr);
+        });
+        it('preserves ActiveLighthouseReport on same-file file:// navigation and clears on different file:// path', () => {
+            const context = UI.Context.Context.instance();
+            Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+            const fileReport = {
+                ...LH_REPORT.lhr,
+                finalDisplayedUrl: 'file:///tmp/page.html',
+            };
+            LighthouseModel.ReportOriginTracker.ReportOriginTracker.instance().registerReportOrigin(fileReport, SDK.SecurityOrigin.SecurityOrigin.create('file:///tmp/page.html'));
+            context.setFlavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport, new LighthouseModel.ReporterTypes.ActiveLighthouseReport(fileReport));
+            // Chromium CDP reports securityOrigin as 'file://' (opaque) for local files.
+            dispatchPrimaryPageChanged(target, 'file:///tmp/page.html', SDK.SecurityOrigin.SecurityOrigin.create('file://'));
+            assert.strictEqual(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport)?.report, fileReport);
+            dispatchPrimaryPageChanged(target, 'file:///tmp/other.html', SDK.SecurityOrigin.SecurityOrigin.create('file://'));
+            assert.isNull(context.flavor(LighthouseModel.ReporterTypes.ActiveLighthouseReport));
+        });
+    });
+    it('updates settings toolbar on throttling changes while shown and stops after detach', async () => {
+        const throttlingSetting = Common.Settings.Settings.instance().resolve(SettingsUI.LighthouseSettings.throttlingSettingDescriptor);
+        throttlingSetting.set('simulate');
+        const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+        renderElementIntoDOM(instance);
+        await UI.Widget.Widget.allUpdatesComplete;
+        const select = instance.contentElement.querySelector('.lighthouse-settings-toolbar select');
+        assert.instanceOf(select, HTMLSelectElement);
+        assert.strictEqual(select.value, 'simulate');
+        throttlingSetting.set('devtools');
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.strictEqual(select.value, 'devtools');
+        instance.detach();
+        throttlingSetting.set('simulate');
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.strictEqual(select.value, 'devtools');
+    });
+    it('toggles the settings pane via the toolbar button and setting while shown, and stops after detach', async () => {
+        const showSettingsSetting = Common.Settings.Settings.instance().createSetting('lighthouse-show-settings-toolbar', false);
+        showSettingsSetting.set(false);
+        const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+        renderElementIntoDOM(instance);
+        await UI.Widget.Widget.allUpdatesComplete;
+        const settingsPane = instance.contentElement.querySelector('.lighthouse-settings-pane');
+        const settingsButton = [...instance.contentElement.querySelectorAll('devtools-button')].find(button => button.accessibleLabel === 'Lighthouse settings');
+        assert.instanceOf(settingsPane, HTMLElement);
+        assert.exists(settingsButton);
+        assert.isTrue(settingsPane.hidden);
+        settingsButton.click();
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.isTrue(showSettingsSetting.get());
+        assert.isFalse(settingsPane.hidden);
+        showSettingsSetting.set(false);
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.isTrue(settingsPane.hidden);
+        instance.detach();
+        showSettingsSetting.set(true);
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.isTrue(settingsPane.hidden);
+    });
+    it('hides the right toolbar and settings pane when showing a report and restores start view on new report click', async () => {
+        const showSettingsSetting = Common.Settings.Settings.instance().createSetting('lighthouse-show-settings-toolbar', false);
+        showSettingsSetting.set(true);
+        const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+        renderElementIntoDOM(instance);
+        await UI.Widget.Widget.allUpdatesComplete;
+        const toolbars = instance.contentElement.querySelectorAll('devtools-toolbar[role="presentation"]');
+        const rightToolbar = toolbars[1];
+        const settingsPane = instance.contentElement.querySelector('.lighthouse-settings-pane');
+        assert.exists(rightToolbar);
+        assert.exists(settingsPane);
+        assert.isFalse(rightToolbar.hidden);
+        assert.isFalse(settingsPane.hidden);
+        await instance.handleCompleteRun();
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.isTrue(rightToolbar.hidden);
+        assert.isTrue(settingsPane.hidden);
+        const newReportButton = [...instance.contentElement.querySelectorAll('devtools-button')].find(button => button.accessibleLabel === 'Perform an audit…');
+        assert.exists(newReportButton);
+        newReportButton.click();
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.isFalse(rightToolbar.hidden);
+        assert.isFalse(settingsPane.hidden);
+        instance.detach();
+    });
+    it('styles the report selector as a direct toolbar select item without shrinking relative to a wrapper', async () => {
+        protocolService.collectLighthouseResults.resolves({
+            ...LH_REPORT,
+            lhr: {
+                ...LH_REPORT.lhr,
+                finalDisplayedUrl: 'http://very-long-example-domain-name-for-testing.example.com',
+            },
+        });
+        const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+        renderElementIntoDOM(instance, { includeCommonStyles: true });
+        await instance.handleCompleteRun();
+        await UI.Widget.Widget.allUpdatesComplete;
+        const toolbar = instance.element.querySelector('devtools-toolbar');
+        assert.exists(toolbar);
+        const select = toolbar.querySelector('select.lighthouse-report');
+        assert.exists(select);
+        const clearButton = toolbar.querySelector('devtools-button[title="Clear all"]');
+        assert.exists(clearButton);
+        const style = window.getComputedStyle(select);
+        const height = style.height;
+        const borderTopStyle = style.borderTopStyle;
+        const selectRect = select.getBoundingClientRect();
+        const clearButtonRect = clearButton.getBoundingClientRect();
+        instance.detach();
+        assert.strictEqual(height, '20px');
+        assert.strictEqual(borderTopStyle, 'none');
+        assert.strictEqual(selectRect.width, 176);
+        assert.strictEqual(clearButtonRect.left, selectRect.right);
+    });
+    function getStartButton(panel) {
+        for (const el of panel.contentElement.querySelectorAll('*')) {
+            const button = el.shadowRoot?.querySelector('.lighthouse-start-button-container devtools-button');
+            if (button) {
+                return button;
+            }
+        }
+        assert.fail('Could not find Lighthouse start button');
+    }
+    it('starts a complete run when StartView triggers start in navigation mode', async () => {
+        const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+        const completeRunStub = sinon.stub(instance, 'handleCompleteRun').resolves({ status: 'cancelled' });
+        const timespanStartStub = sinon.stub(instance, 'handleTimespanStart').resolves();
+        renderElementIntoDOM(instance);
+        await UI.Widget.Widget.allUpdatesComplete;
+        getStartButton(instance).click();
+        sinon.assert.calledOnce(completeRunStub);
+        sinon.assert.notCalled(timespanStartStub);
+        instance.detach();
+    });
+    it('starts a timespan run when StartView triggers start in timespan mode', async () => {
+        controller.getFlags.returns({ formFactor: 'desktop', mode: 'timespan' });
+        const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+        const completeRunStub = sinon.stub(instance, 'handleCompleteRun').resolves({ status: 'cancelled' });
+        const timespanStartStub = sinon.stub(instance, 'handleTimespanStart').resolves();
+        renderElementIntoDOM(instance);
+        await UI.Widget.Widget.allUpdatesComplete;
+        getStartButton(instance).click();
+        sinon.assert.calledOnce(timespanStartStub);
+        sinon.assert.notCalled(completeRunStub);
+        instance.detach();
+    });
+    it('recomputes page auditability when shown on the start view', async () => {
+        const recomputeSpy = sinon.spy(controller, 'recomputePageAuditability');
+        const instance = Lighthouse.LighthousePanel.LighthousePanel.instance({ forceNew: true, protocolService, controller });
+        sinon.assert.calledOnce(recomputeSpy);
+        recomputeSpy.resetHistory();
+        renderElementIntoDOM(instance);
+        sinon.assert.calledOnce(recomputeSpy);
+        await instance.handleCompleteRun();
+        instance.detach();
+        recomputeSpy.resetHistory();
+        renderElementIntoDOM(instance);
+        sinon.assert.notCalled(recomputeSpy);
         instance.detach();
     });
 });

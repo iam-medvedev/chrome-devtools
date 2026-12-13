@@ -2,11 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
-import { describeWithEnvironment } from '../../../../testing/EnvironmentHelpers.js';
+import { beforeEach, describe, it } from 'mocha';
+import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
 import { render } from '../../../lit/lit.js';
 import * as ObjectUI from './object_ui.js';
-describeWithEnvironment('RemoteObjectPreviewFormatter', () => {
+describe('RemoteObjectPreviewFormatter', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let formatter;
     beforeEach(() => {
         formatter = new ObjectUI.RemoteObjectPreviewFormatter.RemoteObjectPreviewFormatter();

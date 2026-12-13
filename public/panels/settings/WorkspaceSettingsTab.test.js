@@ -8,14 +8,17 @@ import * as Platform from '../../core/platform/platform.js';
 import * as Persistence from '../../models/persistence/persistence.js';
 import { getAxeViolations } from '../../testing/AxeHelpers.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createFakeRegExpSetting, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
-import { setUpEnvironment } from '../../testing/OverridesHelpers.js';
+import { createFakeRegExpSetting } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Settings from './settings.js';
 const { DEFAULT_VIEW, WorkspaceSettingsTab } = Settings.WorkspaceSettingsTab;
 const { urlString } = Platform.DevToolsPath;
-describeWithEnvironment('WorkspaceSettingsTab view', () => {
+describe('WorkspaceSettingsTab view', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('renders the exclude regex setting and one card per mapped file system', async () => {
         const target = document.createElement('div');
         renderElementIntoDOM(target, { includeCommonStyles: true });
@@ -31,14 +34,16 @@ describeWithEnvironment('WorkspaceSettingsTab view', () => {
         await assertScreenshot('persistence/workspace_settings_tab.png');
     });
 });
-describeWithEnvironment('WorkspaceSettingsTab widget', () => {
+describe('WorkspaceSettingsTab widget', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     function createStubFileSystem(path) {
         const fileSystem = sinon.createStubInstance(Persistence.IsolatedFileSystem.IsolatedFileSystem);
         fileSystem.path.returns(urlString(path));
         return fileSystem;
     }
     async function setup(initialFileSystemPaths = []) {
-        const fileSystemManager = Persistence.IsolatedFileSystemManager.IsolatedFileSystemManager.instance({ forceNew: true });
+        const fileSystemManager = Persistence.IsolatedFileSystemManager.IsolatedFileSystemManager.instance();
         const fileSystems = initialFileSystemPaths.map(createStubFileSystem);
         sinon.stub(fileSystemManager, 'fileSystems').returns(fileSystems);
         const addFileSystemStub = sinon.stub(fileSystemManager, 'addFileSystem');
@@ -112,8 +117,7 @@ describeWithEnvironment('WorkspaceSettingsTab widget', () => {
     });
     describe('accessibility', () => {
         it('has no aXe violations', async () => {
-            setUpEnvironment();
-            const fileSystemManager = Persistence.IsolatedFileSystemManager.IsolatedFileSystemManager.instance({ forceNew: true });
+            const fileSystemManager = Persistence.IsolatedFileSystemManager.IsolatedFileSystemManager.instance();
             const fileSystem = createStubFileSystem('file:///this/is/a/test');
             fileSystem.excludedFolders.returns(new Set());
             fileSystemManager.addPlatformFileSystem(fileSystem.path(), fileSystem);

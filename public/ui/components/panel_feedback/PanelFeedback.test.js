@@ -6,7 +6,6 @@ import { describe, it } from 'mocha';
 import * as Platform from '../../../core/platform/platform.js';
 import { renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
 import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
-import * as RenderCoordinator from '../render_coordinator/render_coordinator.js';
 import * as PanelFeedback from './panel_feedback.js';
 const { urlString } = Platform.DevToolsPath;
 describe('Panel Feedback', () => {
@@ -19,7 +18,6 @@ describe('Panel Feedback', () => {
             quickStartLinkText: 'quick start link text',
         };
         renderElementIntoDOM(component);
-        await RenderCoordinator.done();
         return component;
     }
     it('uses the correct href for the feedback link', async () => {

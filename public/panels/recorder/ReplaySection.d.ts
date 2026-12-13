@@ -20,8 +20,7 @@ interface ViewInput {
     onButtonClick: () => void;
     onItemSelected: (item: string) => void;
 }
-export type ViewOutput = undefined;
-export declare const DEFAULT_VIEW: (input: ViewInput, _output: ViewOutput, target: HTMLElement) => void;
+export declare const DEFAULT_VIEW: (input: ViewInput, _output: undefined, target: HTMLElement) => void;
 /**
  * This presenter combines built-in replay speeds and extensions into a single
  * select menu + a button.

@@ -36,7 +36,6 @@ import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
 import * as i18n from '../../core/i18n/i18n.js';
 import * as Platform from '../../core/platform/platform.js';
-import { assertNotNullOrUndefined } from '../../core/platform/platform.js';
 import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
@@ -408,7 +407,6 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
     sectionBlocks = [];
     #allKnownBlocks = new Map();
     #lastNode = null;
-    idleCallbackManager = null;
     needsForceUpdate = false;
     isSuppressingResets = false;
     resizeThrottler = new Common.Throttler.Throttler(100);
@@ -799,12 +797,12 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
                 renderCurrentView();
             }
         }) : undefined;
-        if (rebuildCascade) {
+        if (postRebuild) {
             this.#completedCascadeGeneration = Math.max(this.#completedCascadeGeneration, targetCascadeGeneration);
         }
         renderCurrentView();
         postRebuild?.();
-        if (rebuildCascade) {
+        if (postRebuild) {
             // Hide all popovers when scrolling.
             // Styles and Computed panels both have popover (e.g. imagePreviewPopover),
             // so we need to bind both scroll events.
@@ -844,13 +842,16 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
         signal?.throwIfAborted();
         const postRebuildSections = await this.innerRebuildUpdate(signal, this.matchedStyles, computedStyles, parentsComputedStyles, computedStyleExtraFields);
         signal?.throwIfAborted();
+        if (!postRebuildSections) {
+            return undefined;
+        }
         const isInitialUpdate = !this.initialUpdateCompleted;
         if (isInitialUpdate) {
             this.initialUpdateCompleted = true;
             this.#toolbarItems.push(this.createRenderingShortcuts());
         }
         return () => {
-            postRebuildSections?.();
+            postRebuildSections();
             if (isInitialUpdate) {
                 this.dispatchEventToListeners("InitialUpdateCompleted" /* Events.INITIAL_UPDATE_COMPLETED */);
             }
@@ -1152,10 +1153,7 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
         // ElementsSidebarPane's throttler schedules this method. Usually,
         // rebuild is suppressed while editing (see onCSSModelChanged()), but we need a
         // 'force' flag since the currently running throttler process cannot be canceled.
-        if (this.needsForceUpdate) {
-            this.needsForceUpdate = false;
-        }
-        else if (this.isEditingStyle || this.userOperation) {
+        if (!this.needsForceUpdate && (this.isEditingStyle || this.userOperation)) {
             return;
         }
         const focusedIndex = this.focusedSectionIndex();
@@ -1171,13 +1169,15 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
         const prevSections = this.sectionBlocks.map(block => block.sections).flat();
         this.hasMatchedStyles = matchedStyles !== null && node !== null;
         if (!this.hasMatchedStyles) {
+            this.needsForceUpdate = false;
             this.sectionBlocks = [];
             this.#showSpinner = false;
             this.#showNoMatches = true;
-            return;
+            return () => { };
         }
         const blocks = await this.rebuildSectionsForMatchedStyleRules(signal, matchedStyles, computedStyles, parentsComputedStyles, computedStyleExtraFields);
         signal?.throwIfAborted();
+        this.needsForceUpdate = false;
         this.sectionBlocks = blocks;
         // Style sections maybe re-created when flexbox editor is activated.
         // With the following code we re-bind the flexbox editor to the new
@@ -1278,10 +1278,6 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
         return this.rebuildSectionsForMatchedStyleRules(undefined, matchedStyles, computedStyles, parentsComputedStyles, computedStyleExtraFields);
     }
     async rebuildSectionsForMatchedStyleRules(signal, matchedStyles, computedStyles, parentsComputedStyles, computedStyleExtraFields) {
-        if (this.idleCallbackManager) {
-            this.idleCallbackManager.discard();
-        }
-        this.idleCallbackManager = new IdleCallbackManager();
         const blocks = [new SectionBlock(null, undefined, undefined, 'main')];
         let sectionIdx = 0;
         let lastParentNode = null;
@@ -1326,20 +1322,18 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
             if (parentNode && parentNode !== lastParentNode) {
                 lastParentNode = parentNode;
                 const block = await SectionBlock.createInheritedNodeBlock(lastParentNode);
+                if (signal?.aborted) {
+                    return [];
+                }
                 lastLayerParent = block;
                 blocks.push(block);
             }
             addLayerSeparator(style);
             const lastBlock = blocks[blocks.length - 1];
             if (lastBlock && (!isTransitionOrAnimationStyle || style.allProperties().length > 0)) {
-                this.idleCallbackManager.schedule(() => {
-                    if (signal?.aborted) {
-                        return;
-                    }
-                    const section = new StylePropertiesSection(this, matchedStyles, style, sectionIdx, computedStyles, parentsComputedStyles, computedStyleExtraFields);
-                    sectionIdx++;
-                    lastBlock.sections.push(section);
-                });
+                const section = new StylePropertiesSection(this, matchedStyles, style, sectionIdx, computedStyles, parentsComputedStyles, computedStyleExtraFields);
+                sectionIdx++;
+                lastBlock.sections.push(section);
             }
         }
         lastLayerParent = undefined;
@@ -1381,6 +1375,9 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
                     lastLayers = null;
                     if (parentNode) {
                         const block = await SectionBlock.createInheritedPseudoTypeBlock(pseudo.pseudoType, pseudo.highlightName, parentNode);
+                        if (signal?.aborted) {
+                            return [];
+                        }
                         lastLayerParent = block;
                         blocks.push(block);
                     }
@@ -1393,26 +1390,16 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
                 lastParentNode = parentNode;
                 addLayerSeparator(style);
                 const lastBlock = blocks[blocks.length - 1];
-                this.idleCallbackManager.schedule(() => {
-                    if (signal?.aborted) {
-                        return;
-                    }
-                    const section = new HighlightPseudoStylePropertiesSection(this, matchedStyles, style, sectionIdx, computedStyles, parentsComputedStyles, computedStyleExtraFields);
-                    sectionIdx++;
-                    lastBlock.sections.push(section);
-                });
+                const section = new HighlightPseudoStylePropertiesSection(this, matchedStyles, style, sectionIdx, computedStyles, parentsComputedStyles, computedStyleExtraFields);
+                sectionIdx++;
+                lastBlock.sections.push(section);
             }
         }
         for (const keyframesRule of matchedStyles.keyframes()) {
             const block = SectionBlock.createKeyframesBlock(keyframesRule.name().text);
             for (const keyframe of keyframesRule.keyframes()) {
-                this.idleCallbackManager.schedule(() => {
-                    if (signal?.aborted) {
-                        return;
-                    }
-                    block.sections.push(new KeyframePropertiesSection(this, matchedStyles, keyframe.style, sectionIdx));
-                    sectionIdx++;
-                });
+                block.sections.push(new KeyframePropertiesSection(this, matchedStyles, keyframe.style, sectionIdx));
+                sectionIdx++;
             }
             blocks.push(block);
         }
@@ -1421,38 +1408,23 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
             const expandedByDefault = atRules.length <= MIN_FOLDED_SECTIONS_COUNT;
             const block = SectionBlock.createAtRuleBlock(expandedByDefault);
             for (const atRule of atRules) {
-                this.idleCallbackManager.schedule(() => {
-                    if (signal?.aborted) {
-                        return;
-                    }
-                    block.sections.push(new AtRuleSection(this, matchedStyles, atRule.style, sectionIdx, expandedByDefault));
-                    sectionIdx++;
-                });
+                block.sections.push(new AtRuleSection(this, matchedStyles, atRule.style, sectionIdx, expandedByDefault));
+                sectionIdx++;
             }
             blocks.push(block);
         }
         for (const positionTryRule of matchedStyles.positionTryRules()) {
             const block = SectionBlock.createPositionTryBlock(positionTryRule.name().text);
-            this.idleCallbackManager.schedule(() => {
-                if (signal?.aborted) {
-                    return;
-                }
-                block.sections.push(new PositionTryRuleSection(this, matchedStyles, positionTryRule.style, sectionIdx, positionTryRule.active()));
-                sectionIdx++;
-            });
+            block.sections.push(new PositionTryRuleSection(this, matchedStyles, positionTryRule.style, sectionIdx, positionTryRule.active()));
+            sectionIdx++;
             blocks.push(block);
         }
         if (matchedStyles.registeredProperties().length > 0) {
             const expandedByDefault = matchedStyles.registeredProperties().length <= MIN_FOLDED_SECTIONS_COUNT;
             const block = SectionBlock.createRegisteredPropertiesBlock(expandedByDefault);
             for (const propertyRule of matchedStyles.registeredProperties()) {
-                this.idleCallbackManager.schedule(() => {
-                    if (signal?.aborted) {
-                        return;
-                    }
-                    block.sections.push(new RegisteredPropertiesSection(this, matchedStyles, propertyRule.style(), sectionIdx, propertyRule.propertyName(), expandedByDefault));
-                    sectionIdx++;
-                });
+                block.sections.push(new RegisteredPropertiesSection(this, matchedStyles, propertyRule.style(), sectionIdx, propertyRule.propertyName(), expandedByDefault));
+                sectionIdx++;
             }
             blocks.push(block);
         }
@@ -1460,13 +1432,8 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
             const expandedByDefault = matchedStyles.functionRules().length <= MIN_FOLDED_SECTIONS_COUNT;
             const block = SectionBlock.createFunctionBlock(expandedByDefault);
             for (const functionRule of matchedStyles.functionRules()) {
-                this.idleCallbackManager.schedule(() => {
-                    if (signal?.aborted) {
-                        return;
-                    }
-                    block.sections.push(new FunctionRuleSection(this, matchedStyles, functionRule.style, functionRule.children(), sectionIdx, functionRule.nameWithParameters(), expandedByDefault));
-                    sectionIdx++;
-                });
+                block.sections.push(new FunctionRuleSection(this, matchedStyles, functionRule.style, functionRule.children(), sectionIdx, functionRule.nameWithParameters(), expandedByDefault));
+                sectionIdx++;
             }
             blocks.push(block);
         }
@@ -1480,7 +1447,6 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
             // we ensure that the layers view is not currently toggled.
             ElementsPanel.instance().showToolbarPane(null, LayersWidget.ButtonProvider.instance().item());
         }
-        await this.idleCallbackManager.awaitDone();
         const showInactiveCSSRules = Common.Settings.Settings.instance()
             .resolve(SettingsUI.ElementsSettings.showInactiveCSSRulesSettingDescriptor)
             .get();
@@ -1566,7 +1532,12 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
             blankSection.startEditingSelector();
             void this.updateComplete.then(() => {
                 if (blankSection.element.isConnected) {
-                    blankSection.element.querySelector('[contenteditable]')?.focus();
+                    const editable = blankSection.element.querySelector('[contenteditable]');
+                    if (editable) {
+                        editable.scrollIntoViewIfNeeded(false);
+                        editable.focus();
+                        editable.getComponentSelection()?.selectAllChildren(editable);
+                    }
                 }
             });
         }
@@ -1894,7 +1865,7 @@ export class SectionBlock {
             return;
         }
         this.#expanded = expand;
-        this.sections.forEach(section => section.element.classList.toggle('hidden', !expand));
+        this.sections.forEach(section => section.setVisible(expand));
         this.onExpandedChanged?.();
     }
     static createPseudoTypeBlock(pseudoType, pseudoArgument) {
@@ -1966,47 +1937,6 @@ export class SectionBlock {
             return null;
         }
         return `${this.title.text}${this.title.layerName ?? ''}`;
-    }
-}
-export class IdleCallbackManager {
-    discarded;
-    promises;
-    queue;
-    constructor() {
-        this.discarded = false;
-        this.promises = [];
-        this.queue = [];
-    }
-    discard() {
-        this.discarded = true;
-    }
-    schedule(fn) {
-        if (this.discarded) {
-            return;
-        }
-        const promise = new Promise((resolve, reject) => {
-            this.queue.push({ fn, resolve, reject });
-        });
-        this.promises.push(promise);
-        this.scheduleIdleCallback(/* timeout=*/ 100);
-    }
-    scheduleIdleCallback(timeout) {
-        window.requestIdleCallback(() => {
-            const next = this.queue.shift();
-            assertNotNullOrUndefined(next);
-            try {
-                if (!this.discarded) {
-                    next.fn();
-                }
-                next.resolve();
-            }
-            catch (err) {
-                next.reject(err);
-            }
-        }, { timeout });
-    }
-    awaitDone() {
-        return Promise.all(this.promises);
     }
 }
 export function quoteFamilyName(familyName) {

@@ -2,16 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
+import { updateHostConfig } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as NetworkForward from '../network/forward/forward.js';
 import * as Settings from './settings.js';
 const { BackendLinkingSettingsTab, DEFAULT_VIEW } = Settings.BackendLinkingSettingsTab;
-describeWithEnvironment('BackendLinkingSettingsTab presenter', () => {
+describe('BackendLinkingSettingsTab presenter', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     beforeEach(() => {
         updateHostConfig({
             devToolsNetworkBackendLinking: { enabled: true },
@@ -86,7 +92,10 @@ describeWithEnvironment('BackendLinkingSettingsTab presenter', () => {
         assert.deepEqual(view.input.rules, []);
     });
 });
-describeWithEnvironment('BackendLinkingSettingsTab view', () => {
+describe('BackendLinkingSettingsTab view', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     it('invokes modifiers on create, edit, and delete events', () => {
         const target = document.createElement('div');
         renderElementIntoDOM(target, { includeCommonStyles: true });

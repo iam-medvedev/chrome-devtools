@@ -8,7 +8,8 @@ import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as ComputedStyle from '../../models/computed_style/computed_style.js';
 import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createStubbedDomNodeWithModels } from '../../testing/StyleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as Buttons from '../../ui/components/buttons/buttons.js';
@@ -80,7 +81,9 @@ async function getDisplayedProperties(widgetOrTreeData) {
     }
     return matchedPropertyNames;
 }
-describeWithEnvironment('ComputedStyleWidget', () => {
+describe('ComputedStyleWidget', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let computedStyleWidget;
     afterEach(() => {
         computedStyleWidget?.detach();

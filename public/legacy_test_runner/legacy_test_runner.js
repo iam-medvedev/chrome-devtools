@@ -9,8 +9,5 @@ if (self.testRunner) {
     // @ts-expect-error
     testRunner.waitUntilDone();
 }
-void (async () => {
-    await import('../entrypoints/devtools_app/devtools_app.js');
-    await import('./test_runner/test_runner.js');
-})();
+void import('./legacy_test_runner_bootstrap.js');
 //# sourceMappingURL=legacy_test_runner.js.map

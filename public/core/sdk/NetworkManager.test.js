@@ -9,7 +9,7 @@ import * as Persistence from '../../models/persistence/persistence.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
-import { createWorkspaceProject, tearDownEnvironment } from '../../testing/OverridesHelpers.js';
+import { createWorkspaceProject } from '../../testing/OverridesHelpers.js';
 import { getMainFrame, navigate } from '../../testing/ResourceTreeHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
@@ -1269,11 +1269,11 @@ describe('NetworkManager', () => {
          * context for FRAME_ID, then dispatches `Network.requestWillBeSent` for a
          * GET fetch of https://example.test/data.json issued by that frame.
          */
-        async function createFetchRequest(connection, headers, extraHeaders) {
+        async function createFetchRequest(connection, headers, options) {
             const universe = new TestUniverse();
             const networkManager = new SDK.NetworkManager.NetworkManager(universe.createTarget({ connection }));
-            if (extraHeaders) {
-                networkManager.target().targetManager().getNetworkManager().setExtraHTTPHeaders(extraHeaders);
+            if (options?.extraHeaders) {
+                networkManager.target().targetManager().getNetworkManager().setExtraHTTPHeaders(options.extraHeaders);
             }
             const runtimeModel = networkManager.target().model(SDK.RuntimeModel.RuntimeModel);
             assert.exists(runtimeModel);
@@ -1300,7 +1300,7 @@ describe('NetworkManager', () => {
                 timestamp: 1,
                 wallTime: 1,
                 initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
-                type: "Fetch" /* Protocol.Network.ResourceType.Fetch */,
+                type: options?.type ?? "Fetch" /* Protocol.Network.ResourceType.Fetch */,
                 redirectHasExtraInfo: false,
             });
             const { request } = await requestStartedPromise;
@@ -1310,7 +1310,7 @@ describe('NetworkManager', () => {
          * Dispatches `Network.responseReceived` for the request created by
          * createFetchRequest, which applies any pending ExtraInfo to it.
          */
-        function receiveResponse(networkManager, { hasExtraInfo, requestHeaders }) {
+        function receiveResponse(networkManager, { hasExtraInfo, requestHeaders, mimeType = 'application/json' }) {
             networkManager.dispatcher.responseReceived({
                 requestId: REQUEST_ID,
                 loaderId: 'loader-1',
@@ -1322,7 +1322,7 @@ describe('NetworkManager', () => {
                     statusText: 'OK',
                     headers: {},
                     requestHeaders,
-                    mimeType: 'application/json',
+                    mimeType,
                     charset: 'utf-8',
                     connectionReused: false,
                     connectionId: 1,
@@ -1444,7 +1444,7 @@ describe('NetworkManager', () => {
         it('does not replay extra HTTP headers that were set at request time and later cleared', async () => {
             const connection = new MockCDPConnection();
             connection.setSuccessHandler('Network.setExtraHTTPHeaders', () => ({}));
-            const request = await createFetchRequest(connection, { accept: 'application/json', 'X-Extension-Token': 'secret' }, { 'x-extension-token': 'secret' });
+            const request = await createFetchRequest(connection, { accept: 'application/json', 'X-Extension-Token': 'secret' }, { extraHeaders: { 'x-extension-token': 'secret' } });
             const networkManager = SDK.NetworkManager.NetworkManager.forRequest(request);
             assert.exists(networkManager);
             networkManager.target().targetManager().getNetworkManager().setExtraHTTPHeaders({});
@@ -1459,6 +1459,50 @@ describe('NetworkManager', () => {
             const evaluateParams = await resendAndCaptureEvaluate(connection, request);
             assert.exists(evaluateParams);
             assert.strictEqual(evaluateParams.expression, 'fetch("https://example.test/data.json", {"method":"GET","headers":[["authorization","Bearer page-token"]],' +
+                '"credentials":"include"})');
+        });
+        it('replays a page-set Authorization header for a Fetch request with an application/wasm response', async () => {
+            const connection = new MockCDPConnection();
+            const request = await createFetchRequest(connection, { authorization: 'Bearer page-token' });
+            const networkManager = SDK.NetworkManager.NetworkManager.forRequest(request);
+            assert.exists(networkManager);
+            receiveResponse(networkManager, { hasExtraInfo: false, mimeType: 'application/wasm' });
+            assert.strictEqual(request.resourceType(), Common.ResourceType.resourceTypes.Wasm);
+            const evaluateParams = await resendAndCaptureEvaluate(connection, request);
+            assert.exists(evaluateParams);
+            assert.strictEqual(evaluateParams.expression, 'fetch("https://example.test/data.json", {"method":"GET","headers":[["authorization","Bearer page-token"]],' +
+                '"credentials":"include"})');
+        });
+        it('replays a page-set Authorization header for an XHR request with an application/wasm response', async () => {
+            const connection = new MockCDPConnection();
+            const request = await createFetchRequest(connection, { authorization: 'Bearer page-token' }, { type: "XHR" /* Protocol.Network.ResourceType.XHR */ });
+            const networkManager = SDK.NetworkManager.NetworkManager.forRequest(request);
+            assert.exists(networkManager);
+            receiveResponse(networkManager, { hasExtraInfo: false, mimeType: 'application/wasm' });
+            assert.strictEqual(request.resourceType(), Common.ResourceType.resourceTypes.Wasm);
+            const evaluateParams = await resendAndCaptureEvaluate(connection, request);
+            assert.exists(evaluateParams);
+            assert.strictEqual(evaluateParams.expression, 'fetch("https://example.test/data.json", {"method":"GET","headers":[["authorization","Bearer page-token"]],' +
+                '"credentials":"include"})');
+        });
+        it('excludes Proxy-Authorization and X-Client-Data even when present in requestWillBeSent', async () => {
+            const connection = new MockCDPConnection();
+            const request = await createFetchRequest(connection, {
+                accept: 'application/json',
+                'Proxy-Authorization': 'Basic cHJveHk6cGFzcw==',
+                'X-Client-Data': 'CIX+yQE=',
+            });
+            const evaluateParams = await resendAndCaptureEvaluate(connection, request);
+            assert.exists(evaluateParams);
+            assert.strictEqual(evaluateParams.expression, 'fetch("https://example.test/data.json", {"method":"GET","headers":[["accept","application/json"]],' +
+                '"credentials":"include"})');
+        });
+        it('excludes Authorization from requestWillBeSent for non-Fetch resource types', async () => {
+            const connection = new MockCDPConnection();
+            const request = await createFetchRequest(connection, { accept: 'application/json', Authorization: 'Basic dXNlcjpwYXNz' }, { type: "Script" /* Protocol.Network.ResourceType.Script */ });
+            const evaluateParams = await resendAndCaptureEvaluate(connection, request);
+            assert.exists(evaluateParams);
+            assert.strictEqual(evaluateParams.expression, 'fetch("https://example.test/data.json", {"method":"GET","headers":[["accept","application/json"]],' +
                 '"credentials":"include"})');
         });
         it('refuses to resend when the frame navigated to a different origin with the same frameId', async () => {
@@ -2467,6 +2511,20 @@ describe('MultitargetNetworkManager', () => {
         sinon.assert.calledTwice(changedEventStub);
         assert.deepEqual(requestConditions.conditions.toArray(), [condition2, condition3, condition1]);
     });
+    it('disables cache when interception patterns are added', async () => {
+        const cacheDisabledSetting = universe.settings.resolve(SDK.SDKSettings.cacheDisabledSettingDescriptor);
+        assert.isFalse(cacheDisabledSetting.get());
+        await universe.multitargetNetworkManager.setInterceptionHandlerForPatterns([{ urlPattern: '*', requestStage: "Response" /* Protocol.Fetch.RequestStage.Response */ }], () => Promise.resolve());
+        assert.isTrue(cacheDisabledSetting.get());
+    });
+    it('does not disable cache when interception patterns are cleared', async () => {
+        const cacheDisabledSetting = universe.settings.resolve(SDK.SDKSettings.cacheDisabledSettingDescriptor);
+        const handler = () => Promise.resolve();
+        await universe.multitargetNetworkManager.setInterceptionHandlerForPatterns([{ urlPattern: '*', requestStage: "Response" /* Protocol.Fetch.RequestStage.Response */ }], handler);
+        cacheDisabledSetting.set(false);
+        await universe.multitargetNetworkManager.setInterceptionHandlerForPatterns([], handler);
+        assert.isFalse(cacheDisabledSetting.get());
+    });
 });
 describe('RequestURLPattern', () => {
     it('successfully upgrades url block patterns from wildcards', () => {
@@ -3216,6 +3274,8 @@ describe('InterceptedRequest', () => {
         sinon.stub(SDK.TargetManager.TargetManager, 'instance').returns(targetManager);
         sinon.stub(Common.Settings.Settings, 'instance').returns(settings);
         sinon.stub(SDK.NetworkManager.MultitargetNetworkManager, 'instance').returns(universe.multitargetNetworkManager);
+        sinon.stub(Persistence.NetworkPersistenceManager.NetworkPersistenceManager, 'instance')
+            .returns(universe.networkPersistenceManager);
         settings.resolve(Persistence.NetworkPersistenceManager.persistenceNetworkOverridesEnabledSettingDescriptor)
             .set(true);
         target = universe.createTarget({});
@@ -3376,7 +3436,7 @@ describe('InterceptedRequest', () => {
         await networkPersistenceManager.updateInterceptionPatternsForTests();
     });
     afterEach(() => {
-        tearDownEnvironment();
+        universe.dispose();
     });
     it('can override headers-only for a status 200 request', async () => {
         const responseCode = 200;
@@ -3905,6 +3965,95 @@ describe('InterceptedRequest', () => {
             const noThrottlingPreset = SDK.NetworkManager.getRecommendedNetworkPreset(59);
             assert.isNull(noThrottlingPreset, 'RTT 59 should be null');
         });
+    });
+    describe('bypass-service-worker setting', () => {
+        function setupBypassServiceWorkerTest(initialBypass = false) {
+            const universe = new TestUniverse();
+            const setting = universe.settings.createSetting('bypass-service-worker', false);
+            if (initialBypass) {
+                setting.set(true);
+            }
+            const connection = new MockCDPConnection();
+            const setBypassSpy = sinon.spy();
+            connection.setSuccessHandler('Network.setBypassServiceWorker', params => {
+                setBypassSpy(params);
+                return {};
+            });
+            const target = universe.createTarget({ connection });
+            return { setting, setBypassSpy, target };
+        }
+        it('forwards setting changes to Network.setBypassServiceWorker', () => {
+            const { setting, setBypassSpy } = setupBypassServiceWorkerTest();
+            sinon.assert.notCalled(setBypassSpy);
+            setting.set(true);
+            sinon.assert.calledOnceWithExactly(setBypassSpy, { bypass: true });
+            setting.set(false);
+            sinon.assert.calledTwice(setBypassSpy);
+            sinon.assert.calledWithExactly(setBypassSpy.secondCall, { bypass: false });
+        });
+        it('applies enabled setting on NetworkManager construction', () => {
+            const { setBypassSpy } = setupBypassServiceWorkerTest(true);
+            sinon.assert.calledOnceWithExactly(setBypassSpy, { bypass: true });
+        });
+        it('stops forwarding setting changes after dispose', () => {
+            const { setting, setBypassSpy, target } = setupBypassServiceWorkerTest();
+            setting.set(true);
+            sinon.assert.calledOnceWithExactly(setBypassSpy, { bypass: true });
+            target.dispose('test');
+            setBypassSpy.resetHistory();
+            setting.set(false);
+            sinon.assert.notCalled(setBypassSpy);
+        });
+    });
+});
+describe('NetworkManager disposal', () => {
+    it('disposes NetworkDispatcher listeners when NetworkManager is disposed', () => {
+        const universe = new TestUniverse();
+        const target = universe.createTarget();
+        const networkManager = target.model(SDK.NetworkManager.NetworkManager);
+        assert.exists(networkManager);
+        const multitargetNetworkManager = universe.multitargetNetworkManager;
+        assert.isTrue(multitargetNetworkManager.hasEventListeners("RequestIntercepted" /* SDK.NetworkManager.MultitargetNetworkManager.Events.REQUEST_INTERCEPTED */));
+        networkManager[Symbol.dispose]();
+        assert.isFalse(multitargetNetworkManager.hasEventListeners("RequestIntercepted" /* SDK.NetworkManager.MultitargetNetworkManager.Events.REQUEST_INTERCEPTED */));
+    });
+    it('removes setting and condition listeners when RequestConditions is disposed', () => {
+        const universe = new TestUniverse();
+        const requestConditions = new SDK.NetworkManager.RequestConditions(universe.settings);
+        const condition = SDK.NetworkManager.RequestCondition.createFromSetting({ url: 'https://example.test/*', enabled: true }, universe.settings);
+        requestConditions.add(condition);
+        const listener = sinon.spy();
+        requestConditions.addEventListener("request-conditions-changed" /* SDK.NetworkManager.RequestConditions.Events.REQUEST_CONDITIONS_CHANGED */, listener);
+        requestConditions[Symbol.dispose]();
+        // Disposal is idempotent.
+        requestConditions[Symbol.dispose]();
+        universe.settings.resolve(SDK.SDKSettings.requestBlockingEnabledSettingDescriptor).set(false);
+        condition.enabled = false;
+        sinon.assert.notCalled(listener);
+    });
+    it('clears collections and cancels queued interception updates when MultitargetNetworkManager is disposed', async () => {
+        const universe = new TestUniverse();
+        const target = universe.createTarget();
+        const multitargetNetworkManager = universe.multitargetNetworkManager;
+        const fetchEnableSpy = sinon.stub(target.fetchAgent(), 'invoke_enable');
+        const userAgentSpy = sinon.stub(target.networkAgent(), 'invoke_setUserAgentOverride');
+        const cacheDisabledSetting = universe.settings.resolve(SDK.SDKSettings.cacheDisabledSettingDescriptor);
+        cacheDisabledSetting.set(false);
+        const request = SDK.NetworkRequest.NetworkRequest.create('req-1', urlString `https://example.test/`, urlString `https://example.test/`, null, null, null);
+        multitargetNetworkManager.inflightMainResourceRequests.set('req-1', request);
+        const updatePromise = multitargetNetworkManager.setInterceptionHandlerForPatterns([{ urlPattern: '*', requestStage: "Request" /* Protocol.Fetch.RequestStage.Request */ }], async () => { });
+        assert.isTrue(multitargetNetworkManager.isIntercepting());
+        // Dispose before TargetManager and before the queued microtask runs.
+        multitargetNetworkManager[Symbol.dispose]();
+        await updatePromise;
+        assert.isFalse(multitargetNetworkManager.isIntercepting());
+        assert.strictEqual(multitargetNetworkManager.inflightMainResourceRequests.size, 0);
+        assert.isFalse(cacheDisabledSetting.get());
+        sinon.assert.notCalled(fetchEnableSpy);
+        // Cleared #networkAgents means subsequent overrides do not call stale agents.
+        userAgentSpy.resetHistory();
+        multitargetNetworkManager.setCustomUserAgentOverride('AfterDispose');
+        sinon.assert.notCalled(userAgentSpy);
     });
 });
 //# sourceMappingURL=NetworkManager.test.js.map

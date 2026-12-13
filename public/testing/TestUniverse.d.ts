@@ -42,16 +42,23 @@ export interface CreationOptions extends Partial<Foundation.Universe.CreationOpt
  * Registered settings can be passed via constructor, but by default `TestUniverse`
  * uses an empty list and will not read the global registered settings (on purpose).
  */
-export declare class TestUniverse implements Foundation.Universe.Universe {
+export declare class TestUniverse implements Foundation.Universe.Universe, Disposable {
     #private;
     readonly supportsEmulation = true;
     readonly initAutomaticFilesystem: boolean;
     constructor(options?: CreationOptions);
     get<T>(ctor: Root.DevToolsContext.ConstructorT<T>): T;
     /**
+     * A context that resolves, and creates on demand, all instances through this universe. Install it
+     * with `Root.DevToolsContext.setGlobalInstance()` so that legacy `Foo.instance()` accessors return
+     * this universe's instances. Prefer `setupGlobalTestUniverseHooks()`, which also cleans up.
+     */
+    get globalContextForTest(): Root.DevToolsContext.WritableDevToolsContext;
+    /**
      * Convenience shortcut for `createTarget({targetManager: testUniverse.targetManager})`
      */
     createTarget(options?: Parameters<typeof createTarget>[0]): SDK.Target.Target;
+    [Symbol.dispose](): void;
     dispose(): void;
     get aiHistoryStorage(): AiAssistance.AiHistoryStorage.AiHistoryStorage;
     get builtInAi(): AiAssistance.BuiltInAi.BuiltInAi;

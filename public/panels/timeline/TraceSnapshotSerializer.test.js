@@ -2,17 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, it } from 'mocha';
-import { describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
-import { setupIgnoreListManagerEnvironment } from '../../testing/TraceHelpers.js';
+import { beforeEach, describe, it } from 'mocha';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { TraceLoader } from '../../testing/TraceLoader.js';
 import * as SettingsUI from '../../ui/settings/settings.js';
 // eslint-disable-next-line @devtools/es-modules-import
 import { captureTraceSnapshot } from './TraceSnapshotSerializer.js';
-describeWithEnvironment('TraceSnapshotSerializer', function () {
+describe('TraceSnapshotSerializer', function () {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     beforeEach(() => {
         SettingsUI.SettingUIRegistration.register(SettingsUI.TimelineSettings.timelineCaptureSelectorStatsSettingDescriptor, {});
-        setupIgnoreListManagerEnvironment();
     });
     it('captures engine insights, flamechart, decorateEntry canvas calls, details, and trees', async function () {
         const parsedTrace = await TraceLoader.traceEngine(this, 'one-second-interaction.json.gz', { withModificationsManager: true });

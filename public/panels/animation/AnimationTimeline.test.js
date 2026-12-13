@@ -7,8 +7,9 @@ import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
 import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { cleanTestDOM } from '../../testing/DOMHooks.js';
-import { createTarget, describeWithEnvironment, waitFor } from '../../testing/EnvironmentHelpers.js';
+import { createTarget, waitFor } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
@@ -86,7 +87,9 @@ const stubAnimationDOMNode = () => {
         removeScrollEventListener,
     };
 };
-describeWithEnvironment('AnimationTimeline', () => {
+describe('AnimationTimeline', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     let view;
     beforeEach(() => {
@@ -952,7 +955,9 @@ describeWithEnvironment('AnimationTimeline', () => {
         });
     });
 });
-describeWithEnvironment('AnimationTimeline', () => {
+describe('AnimationTimeline', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     it('shows placeholder showing that the panel is waiting for animations', async () => {
         const view = Animation.AnimationTimeline.AnimationTimeline.instance({ forceNew: true });
         // Render into document in order to see the computed styles.

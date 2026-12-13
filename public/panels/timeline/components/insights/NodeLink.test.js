@@ -2,11 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../../../core/sdk/sdk.js';
 import { raf, renderElementIntoDOM } from '../../../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
+import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../../../testing/MockCDPConnection.js';
 import { html } from '../../../../ui/lit/lit.js';
 import * as PanelsCommon from '../../../common/common.js';
@@ -14,7 +16,9 @@ import * as Insights from './insights.js';
 function nodeId(x) {
     return x;
 }
-describeWithEnvironment('NodeLink', () => {
+describe('NodeLink', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let target;
     it('renders a node link', async () => {
         const linkifyStub = sinon.stub(PanelsCommon.DOMLinkifier.Linkifier.instance(), 'linkify').callsFake(() => {

@@ -4,51 +4,20 @@
 import { assert } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
-import * as Common from '../../core/common/common.js';
 import * as i18n from '../../core/i18n/i18n.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as EmulationModel from '../../models/emulation/emulation.js';
 import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
-import { createTarget, describeWithEnvironment } from '../../testing/EnvironmentHelpers.js';
+import { createTarget } from '../../testing/EnvironmentHelpers.js';
+import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Emulation from './emulation.js';
-function createFakeSetting(defaultValue) {
-    let value = defaultValue;
-    const listeners = [];
-    return {
-        get: () => value,
-        set: (v) => {
-            const isChanged = JSON.stringify(value) !== JSON.stringify(v);
-            value = v;
-            if (isChanged) {
-                for (const { listener, thisObject } of listeners) {
-                    listener.call(thisObject, { data: v });
-                }
-            }
-        },
-        addChangeListener: (listener, thisObject) => {
-            listeners.push({ listener, thisObject });
-            return { listener, thisObject };
-        },
-        removeChangeListener: (listener, thisObject) => {
-            const index = listeners.findIndex(l => l.listener === listener && l.thisObject === thisObject);
-            if (index >= 0) {
-                listeners.splice(index, 1);
-            }
-        },
-        setTitle: () => { },
-        title: () => '',
-        asRegExp: () => null,
-        type: () => "boolean" /* Common.Settings.SettingType.BOOLEAN */,
-        getAsArray: () => [],
-        name: 'fake',
-    };
-}
-describeWithEnvironment('DeviceModeToolbar', () => {
+describe('DeviceModeToolbar', () => {
     setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
     let tabTarget;
     let target;
     let deviceModeModel;
@@ -62,29 +31,10 @@ describeWithEnvironment('DeviceModeToolbar', () => {
                 lookupClosestDevToolsLocale: () => 'en-US',
             },
         });
-        const fakeSettings = new Map();
-        const getOrCreateFakeSetting = (name, defaultValue) => {
-            let setting = fakeSettings.get(name);
-            if (!setting) {
-                setting = createFakeSetting(defaultValue);
-                fakeSettings.set(name, setting);
-            }
-            return setting;
-        };
-        sinon.stub(Common.Settings.Settings, 'instance').returns({
-            createSetting: (name, defaultValue) => getOrCreateFakeSetting(name, defaultValue),
-            createLocalSetting: (name, defaultValue) => getOrCreateFakeSetting(name, defaultValue),
-            resolve: (descriptor) => {
-                if (descriptor.name === 'custom-network-conditions') {
-                    return createFakeSetting([]);
-                }
-                return createFakeSetting(false);
-            },
-        });
         tabTarget = createTarget({ type: SDK.Target.Type.TAB });
         createTarget({ parentTarget: tabTarget, subtype: 'prerender' });
         target = createTarget({ parentTarget: tabTarget });
-        deviceModeModel = EmulationModel.DeviceModeModel.DeviceModeModel.instance({ forceNew: true });
+        deviceModeModel = EmulationModel.DeviceModeModel.DeviceModeModel.instance();
         toolbar = new Emulation.DeviceModeToolbar.DeviceModeToolbar();
         toolbar.model = deviceModeModel;
     });

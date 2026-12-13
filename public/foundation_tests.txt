@@ -73,6 +73,7 @@ core/sdk/Cookie.test.js
 core/sdk/CookieModel.test.js
 core/sdk/CookieParser.test.js
 core/sdk/CrashReportContextModel.test.js
+core/sdk/DOMDebuggerModel.test.js
 core/sdk/DOMModel.test.js
 core/sdk/DOMStorageModel.test.js
 core/sdk/DebuggerModel.test.js
@@ -185,11 +186,13 @@ models/ai_assistance/tools/GetTraceFunctionCode.test.js
 models/ai_assistance/tools/GetTraceMainThreadSummary.test.js
 models/ai_assistance/tools/GetTraceNetworkSummary.test.js
 models/ai_assistance/tools/GetTraceResourceContent.test.js
+models/ai_assistance/tools/GetWebMcpToolDetails.test.js
 models/ai_assistance/tools/ListCookies.test.js
 models/ai_assistance/tools/ListNetworkRequests.test.js
 models/ai_assistance/tools/ListPageOrigins.test.js
 models/ai_assistance/tools/ListSources.test.js
 models/ai_assistance/tools/ListStorageKeys.test.js
+models/ai_assistance/tools/ListWebMcpTools.test.js
 models/ai_assistance/tools/RecordPerformanceTrace.test.js
 models/ai_assistance/tools/ResolveDevtoolsNodePath.test.js
 models/ai_assistance/tools/RunLighthouse.test.js
@@ -228,6 +231,7 @@ models/comment_manager/CommentThread.test.js
 models/computed_style/ComputedStyleModel.test.js
 models/cpu_profile/CPUProfileDataModel.test.js
 models/crux-manager/CrUXManager.test.js
+models/devtools_state/State.test.js
 models/devtools_state/StateManager.test.js
 models/devtools_state/providers/CPUThrottlingStateProvider.test.js
 models/devtools_state/providers/LocalOverridesStateProvider.test.js
@@ -274,6 +278,7 @@ models/issues_manager/WebInstallIssue.test.js
 models/javascript_metadata/JavaScriptMetadata.test.js
 models/lighthouse/ReportOriginTracker.test.js
 models/live-metrics/LiveMetrics.test.js
+models/logs/LogManager.test.js
 models/logs/NetworkLog.test.js
 models/logs/RequestResolver.test.js
 models/persistence/Automapping.test.js
@@ -307,6 +312,7 @@ models/trace/extras/StackTraceForEvent.test.js
 models/trace/extras/ThirdParties.test.js
 models/trace/extras/TraceFilter.test.js
 models/trace/extras/TraceTree.test.js
+models/trace/extras/Treemap.test.js
 models/trace/handlers/AnimationFramesHandler.test.js
 models/trace/handlers/AnimationHandler.test.js
 models/trace/handlers/AsyncJSCallsHandler.test.js
