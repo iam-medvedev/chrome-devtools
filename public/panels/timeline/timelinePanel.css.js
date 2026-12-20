@@ -45,8 +45,8 @@ export default `/*
 }
 
 .timeline-settings-toggle {
-  --dot-toggle-top: 16px;
-  --dot-toggle-left: 15px;
+  --dot-toggle-top: var(--sys-size-8);
+  --dot-toggle-left: var(--sys-size-8);
 }
 
 .timeline-settings-pane {
@@ -59,10 +59,10 @@ export default `/*
   border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
 
   & > div {
-    margin-left: 5px;
+    margin-left: var(--sys-size-4);
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: var(--sys-size-4);
   }
 }
 
@@ -108,69 +108,10 @@ export default `/*
   pointer-events: auto;
 }
 
-.timeline-landing-page.legacy > div > p {
-  flex: none;
-  white-space: pre-line;
-  line-height: 18px;
-}
-
 .popover ul {
   margin: 0;
   padding: 0;
   list-style-type: none;
-}
-
-#memory-graphs-canvas-container {
-  overflow: hidden;
-  flex: auto;
-  position: relative;
-
-  .no-events-found {
-    position: absolute;
-    font: var(--sys-typescale-body4-regular);
-    left: var(--sys-size-5);
-    bottom: var(--sys-size-5);
-
-    p {
-      margin: 0;
-    }
-  }
-}
-
-#memory-counters-graph {
-  flex: auto;
-}
-
-#memory-graphs-canvas-container .memory-counter-marker {
-  position: absolute;
-  border-radius: 3px;
-  width: 5px;
-  height: 5px;
-  margin-left: -3px;
-  margin-top: calc(-1 * var(--sys-size-2));
-}
-
-#memory-graphs-container .timeline-memory-header {
-  flex: 0 0 26px;
-  background-color: var(--sys-color-surface2);
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-  justify-content: space-between;
-}
-
-.timeline-memory-toolbar {
-  flex-shrink: 1;
-}
-
-.memory-counter-value {
-  margin: var(--sys-size-5);
-}
-
-#counter-values-bar {
-  flex: 0 0 var(--sys-size-9);
-  border-top: solid var(--sys-size-1) var(--sys-color-divider);
-  width: 100%;
-  overflow: hidden;
-  line-height: 18px;
 }
 
 .timeline-layers-view-properties table {
@@ -194,16 +135,18 @@ button.timeline-filmstrip-preview {
 }
 
 .timeline-filmstrip-preview > img {
-  max-width: 500px;
-  max-height: 300px;
+  max-width: var(--sys-size-34);
+  max-height: var(--sys-size-30);
   cursor: pointer;
   border: var(--sys-size-1) solid var(--sys-color-divider);
 }
 
 .timeline-stack-view-header {
-  height: 27px;
+  /* Match adjacent .timeline-tree-view devtools-toolbar height (toolbar.css
+   * --toolbar-height plus timelineTreeView.css var(--sys-size-1) border-bottom). */
+  height: calc(var(--sys-size-12) - var(--sys-size-2) + var(--sys-size-1));
   background-color: var(--sys-color-cdt-base-container);
-  padding: var(--sys-size-4) 10px;
+  padding: var(--sys-size-4) var(--sys-size-3);
   color: var(--sys-color-on-surface);
   white-space: nowrap;
   border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
@@ -212,19 +155,6 @@ button.timeline-filmstrip-preview {
 .timeline-landing-page {
   position: absolute;
   background-color: var(--sys-color-cdt-base-container);
-}
-
-.timeline-landing-page.legacy {
-  justify-content: center;
-  align-items: center;
-  overflow: auto;
-  font-size: var(--sys-typescale-body3-size);
-  color: var(--sys-color-on-surface-subtle);
-}
-
-.timeline-landing-page.legacy > div {
-  max-width: 450px;
-  margin: 10px;
 }
 
 .timeline-paint-profiler-log-split > div:last-child {
@@ -288,12 +218,12 @@ devtools-toolbar {
     }
 
     & > .content {
-      margin-left: 5px;
-      padding-right: 5px;
+      margin-left: var(--sys-size-4);
+      padding-right: var(--sys-size-4);
       overflow: hidden;
       text-overflow: ellipsis;
       flex: 1 1;
-      min-width: 35px;
+      min-width: var(--sys-size-13);
 
       &::after {
         float: right;

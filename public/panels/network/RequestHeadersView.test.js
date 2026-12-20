@@ -21,7 +21,6 @@ import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { createFileSystemUISourceCode } from '../../testing/UISourceCodeHelpers.js';
 import { recordedMetricsContain, resetRecordedMetrics, setupUserMetricHooks, } from '../../testing/UserMetricsHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
-import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Lit from '../../ui/lit/lit.js';
 import * as NetworkForward from './forward/forward.js';
@@ -70,8 +69,6 @@ async function renderHeadersComponent(request) {
     const component = new Network.RequestHeadersView.RequestHeadersView();
     component.request = request;
     renderElementIntoDOM(component, { includeCommonStyles: true });
-    await UI.Widget.Widget.allUpdatesComplete;
-    await RenderCoordinator.done();
     await UI.Widget.Widget.allUpdatesComplete;
     return component;
 }
@@ -275,7 +272,6 @@ describe('RequestHeadersView', () => {
             backendLink: null,
         }, undefined, container);
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done();
         const rawHeadersDiv = container.querySelector('.raw-headers');
         assert.exists(rawHeadersDiv);
         const rawTextContent = rawHeadersDiv.textContent?.replace(/ {2,}/g, '');
@@ -294,7 +290,6 @@ describe('RequestHeadersView', () => {
             backendLink: null,
         }, undefined, container);
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done();
         const category = container.querySelector('[aria-label="Response headers"]');
         assert.instanceOf(category, HTMLDetailsElement);
         assert.deepEqual(getRowsTextFromCategory(category), [['age', '0'], ['cache-control', 'max-age=600'], ['content-encoding', 'gzip'], ['content-length', '661']]);
@@ -322,7 +317,6 @@ describe('RequestHeadersView', () => {
             backendLink: null,
         }, undefined, container);
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done();
         const responseHeadersCategory = container.querySelector('[aria-label="Response headers"]');
         assert.instanceOf(responseHeadersCategory, HTMLElement);
         const rawHeadersDiv = responseHeadersCategory.querySelector('.raw-headers');
@@ -334,7 +328,6 @@ describe('RequestHeadersView', () => {
         assert.strictEqual(showMoreButton.textContent, 'Show more');
         showMoreButton.click();
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done();
         const noMoreShowMoreButton = responseHeadersCategory.querySelector('devtools-button');
         assert.isNull(noMoreShowMoreButton);
         const fullRawTextContent = rawHeadersDiv.textContent?.replace(/ {2,}/g, '');
@@ -351,7 +344,6 @@ describe('RequestHeadersView', () => {
         assert.deepEqual(getRowsTextFromCategory(responseHeadersCategory), [['originalname', 'originalValue']]);
         request.responseHeaders = [{ name: 'updatedName', value: 'updatedValue' }];
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done();
         await component.updateComplete;
         assert.deepEqual(getRowsTextFromCategory(responseHeadersCategory), [['updatedname', 'updatedValue']]);
     });
@@ -371,7 +363,6 @@ describe('RequestHeadersView', () => {
         assert.deepEqual(getRowHighlightStatus(responseHeadersCategory), [false, false, false]);
         component.revealHeader("Response" /* NetworkForward.UIRequestLocation.UIHeaderSection.RESPONSE */, 'HiGhLiGhTmE');
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done();
         assert.deepEqual(getRowHighlightStatus(responseHeadersCategory), [false, false, true]);
         await assertScreenshot('network/request-headers-view-early-highlight.png');
     });
@@ -391,7 +382,6 @@ describe('RequestHeadersView', () => {
         assert.deepEqual(getRowHighlightStatus(requestHeadersCategory), [false, false, false]);
         component.revealHeader("Request" /* NetworkForward.UIRequestLocation.UIHeaderSection.REQUEST */, 'HiGhLiGhTmE');
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done();
         assert.deepEqual(getRowHighlightStatus(requestHeadersCategory), [false, false, true]);
     });
     it('renders a link to \'.headers\'', async () => {
@@ -483,8 +473,9 @@ describe('RequestHeadersView', () => {
         const pencilButton = headerRow.shadowRoot.querySelector('.enable-editing');
         assert.instanceOf(pencilButton, HTMLElement);
         pencilButton.click();
+        // Enabling header overrides creates/updates the .headers file asynchronously,
+        // which schedules a follow-up widget re-render after the first update settles.
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done();
         await UI.Widget.Widget.allUpdatesComplete;
         checkRow(headerRow.shadowRoot, 'foo', 'bar', true);
         assert.isTrue(recordedMetricsContain("DevTools.ActionTaken" /* Host.InspectorFrontendHostAPI.EnumeratedHistogram.ActionTaken */, Host.UserMetrics.Action.HeaderOverrideEnableEditingClicked));
@@ -509,8 +500,6 @@ describe('RequestHeadersView', () => {
         assert.instanceOf(pencilButton, HTMLElement);
         assert.isFalse(recordedMetricsContain("DevTools.ActionTaken" /* Host.InspectorFrontendHostAPI.EnumeratedHistogram.ActionTaken */, Host.UserMetrics.Action.HeaderOverrideFileCreated));
         pencilButton.click();
-        await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done();
         await UI.Widget.Widget.allUpdatesComplete;
         assert.isTrue(recordedMetricsContain("DevTools.ActionTaken" /* Host.InspectorFrontendHostAPI.EnumeratedHistogram.ActionTaken */, Host.UserMetrics.Action.HeaderOverrideFileCreated));
     });
@@ -573,7 +562,6 @@ describe('RequestHeadersView', () => {
             },
         }, undefined, container);
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done();
         const button = container.querySelector('.backend-link-button');
         assert.exists(button);
         assert.strictEqual(button.innerText.trim(), 'Open with APM Trace');
@@ -598,8 +586,6 @@ describe('RequestHeadersView', () => {
                 url: new URL('http://localhost:8080/apm/trace/123'),
             },
         }, undefined, container);
-        await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done();
         await UI.Widget.Widget.allUpdatesComplete;
         const button = container.querySelector('.backend-link-button');
         assert.exists(button);

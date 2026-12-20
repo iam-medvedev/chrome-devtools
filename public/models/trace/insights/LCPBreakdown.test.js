@@ -83,7 +83,8 @@ describe('LCPBreakdown', function () {
             assert.strictEqual(mainRequestEvent.args.data.requestId, '1000C0FDC0A75327167272FC7438E999');
             delete mainRequestEvent.args.data.timing;
             mainRequestEvent.args.data.headers = [
-                { name: 'X-ResponseMs', value: '1234' },
+                { name: 'X-RequestMs', value: '1234' },
+                { name: 'X-ResponseMs', value: '567' },
             ];
             traceEvents[mainRequestEventIndex] = mainRequestEvent;
             await processor.parse(traceEvents, { isCPUProfile: false, isFreshRecording: true });

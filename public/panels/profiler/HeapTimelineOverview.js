@@ -9,6 +9,7 @@ import * as UI from '../../ui/legacy/legacy.js';
 import * as ThemeSupport from '../../ui/legacy/theme_support/theme_support.js';
 import { Directives, html, render } from '../../ui/lit/lit.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
+import heapProfilerStyles from './heapProfiler.css.js';
 const { ref } = Directives;
 export const DEFAULT_VIEW = (input, output, target) => {
     if (!output.overviewGrid) {
@@ -19,6 +20,7 @@ export const DEFAULT_VIEW = (input, output, target) => {
     }
     // clang-format off
     render(html `
+    <style>${heapProfilerStyles}</style>
     <div class="heap-overview-container" ${ref(el => {
         output.overviewContainer = el instanceof HTMLElement ? el : undefined;
     })}>

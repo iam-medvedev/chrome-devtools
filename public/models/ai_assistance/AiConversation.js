@@ -2,6 +2,7 @@ import * as Host from '../../core/host/host.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
+import * as TextUtils from '../../core/text_utils/text_utils.js';
 import * as AiUtils from '../ai-utils/ai-utils.js';
 import { AccessibilityAgent } from './agents/AccessibilityAgent.js';
 import { ServerSideLoggingPolicy, } from './agents/AiAgent.js';
@@ -18,6 +19,7 @@ import { LighthouseContext } from './contexts/LighthouseContext.js';
 import { PerformanceTraceContext } from './contexts/PerformanceTraceContext.js';
 import { RequestContext } from './contexts/RequestContext.js';
 import { StorageContext } from './contexts/StorageContext.js';
+import { sanitizePageToolName } from './tools/Tool.js';
 import { ToolRegistry } from './tools/ToolRegistry.js';
 export const NOT_FOUND_IMAGE_DATA = '';
 export const CONTEXT_TITLE = 'Analyzing data';
@@ -40,6 +42,36 @@ export function generateContextDetailsMarkdown(details) {
     }
     return detailsMarkdown.join('\n\n');
 }
+function longestBacktickRun(text) {
+    const runs = text.match(/`+/g);
+    return runs ? runs.reduce((max, run) => Math.max(max, run.length), 0) : 0;
+}
+/**
+ * Formats a string as a CommonMark inline code span using a delimiter longer
+ * than any backtick run in `text`.
+ */
+function formatInlineCodeSpan(text) {
+    const delimiter = '`'.repeat(longestBacktickRun(text) + 1);
+    const startsOrEndsWithBacktick = text.startsWith('`') || text.endsWith('`');
+    const wrappedInSpaces = text.startsWith(' ') && text.endsWith(' ') && text.trim().length > 0;
+    const needsPadding = startsOrEndsWithBacktick || wrappedInSpaces;
+    return `${delimiter}${needsPadding ? ` ${text} ` : text}${delimiter}`;
+}
+export function formatStepActionForMarkdown(action) {
+    switch (action.kind) {
+        case 'call':
+        case 'javascript':
+            return `**Code executed:**\n\`\`\`\n${action.code.trim()}\n\`\`\``;
+        case 'page-tool': {
+            const formattedName = formatInlineCodeSpan(sanitizePageToolName(action.name));
+            const args = action.argumentsJson.trim();
+            const fence = '`'.repeat(Math.max(3, longestBacktickRun(args) + 1));
+            return `**Tool called:** ${formattedName} on ${action.origin}\n${fence}json\n${args}\n${fence}`;
+        }
+        default:
+            Platform.assertNever(action, 'Unknown StepAction kind');
+    }
+}
 export class AiConversation {
     /** Restores a read-only conversation with server-side logging disabled. */
     static fromSerializedConversation(serializedConversation) {
@@ -47,10 +79,13 @@ export class AiConversation {
             if (entry.type === "side-effect" /* ResponseType.SIDE_EFFECT */) {
                 return { ...entry, confirm: () => { } };
             }
-            if (entry.type === "action" /* ResponseType.ACTION */ && 'code' in entry) {
-                // Entries saved before `ActionResponse.code` was renamed to `action`.
-                const { code, ...rest } = entry;
-                return { ...rest, action: rest.action ?? code };
+            if (entry.type === "action" /* ResponseType.ACTION */) {
+                // Normalize legacy entries that stored `code: string` or `action: string`
+                // into `StepAction`.
+                const { code, action, ...rest } = entry;
+                const rawAction = action ?? code;
+                const normalizedAction = typeof rawAction === 'string' ? (rawAction ? { kind: 'call', code: rawAction } : undefined) : rawAction;
+                return normalizedAction ? { ...rest, action: normalizedAction } : rest;
             }
             return entry;
         });
@@ -221,7 +256,7 @@ export class AiConversation {
                     break;
                 }
                 case "thought" /* ResponseType.THOUGHT */: {
-                    contentParts.push(`${item.thought}`);
+                    contentParts.push(TextUtils.Markdown.normalizeOverIndentedClosingFences(item.thought));
                     break;
                 }
                 case "action" /* ResponseType.ACTION */: {
@@ -230,14 +265,15 @@ export class AiConversation {
                         break;
                     }
                     if (item.action) {
-                        contentParts.push(`**Code executed:**\n\`\`\`\n${item.action.trim()}\n\`\`\``);
+                        contentParts.push(formatStepActionForMarkdown(item.action));
                     }
                     contentParts.push(`**Data returned:**\n\`\`\`\n${item.output}\n\`\`\``);
                     break;
                 }
                 case "answer" /* ResponseType.ANSWER */: {
                     if (item.complete) {
-                        contentParts.push(`### Answer\n\n${item.text.trim()}`);
+                        const normalizedText = TextUtils.Markdown.normalizeOverIndentedClosingFences(item.text.trim());
+                        contentParts.push(`### Answer\n\n${normalizedText}`);
                     }
                     break;
                 }
@@ -277,6 +313,10 @@ export class AiConversation {
                     }
                     case "side-effect" /* ResponseType.SIDE_EFFECT */: {
                         return { ...item, confirm: undefined };
+                    }
+                    case "error" /* ResponseType.ERROR */: {
+                        // Strip short-lived verification URLs so stale session challenges are not persisted.
+                        return { ...item, validationUrl: undefined };
                     }
                     case "context" /* ResponseType.CONTEXT */: {
                         return { ...item, widgets: undefined, autoLearnedSkills: undefined };

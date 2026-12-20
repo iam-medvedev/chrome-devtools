@@ -3,33 +3,49 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { describe, it } from 'mocha';
-import { assertScreenshot, dispatchInputEvent, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import sinon from 'sinon';
+import { findMenuItemWithLabel, getMenu, getMenuItemLabels } from '../../testing/ContextMenuHelpers.js';
+import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as Media from './media.js';
+const { PlayerMessagesView } = Media.PlayerMessagesView;
 describe('PlayerMessagesView', () => {
     setupLocaleHooks();
     setupGlobalTestUniverseHooks();
+    async function createStubbedView() {
+        const view = createViewFunctionStub(PlayerMessagesView);
+        const widget = new PlayerMessagesView(undefined, view);
+        renderElementIntoDOM(widget);
+        await view.nextInput;
+        return { view, widget };
+    }
+    function getLevelMenuButton(widget) {
+        const button = widget.contentElement.querySelector('button.toolbar-has-dropdown');
+        assert.instanceOf(button, HTMLButtonElement);
+        return button;
+    }
     it('renders messages and errors correctly', async () => {
-        const view = new Media.PlayerMessagesView.PlayerMessagesView();
-        renderElementIntoDOM(view, { includeCommonStyles: true });
-        view.addMessage({
+        const widget = new PlayerMessagesView();
+        renderElementIntoDOM(widget, { includeCommonStyles: true });
+        widget.addMessage({
             level: "info" /* Protocol.Media.PlayerMessageLevel.Info */,
             message: 'This is an info message',
         });
-        view.addMessage({
+        widget.addMessage({
             level: "warning" /* Protocol.Media.PlayerMessageLevel.Warning */,
             message: 'This is a warning message',
         });
-        view.addMessage({
+        widget.addMessage({
             level: "error" /* Protocol.Media.PlayerMessageLevel.Error */,
             message: 'This is an error message',
         });
-        view.addMessage({
+        widget.addMessage({
             level: "debug" /* Protocol.Media.PlayerMessageLevel.Debug */,
             message: 'This is a debug message',
         });
-        view.addError({
+        widget.addError({
             errorType: 'pipeline_error',
             code: 123,
             stack: [
@@ -45,131 +61,189 @@ describe('PlayerMessagesView', () => {
                 }],
             data: { extra: 'info' },
         });
-        view.regenerateMessageDisplayCss([]);
-        view.performUpdate();
+        await widget.updateComplete;
+        const menu = getMenu(() => getLevelMenuButton(widget).click());
+        const allItem = findMenuItemWithLabel(menu.headerSection(), 'All');
+        assert.isDefined(allItem);
+        menu.invokeHandler(allItem.id());
+        await widget.updateComplete;
         await assertScreenshot('media/PlayerMessagesView.png');
     });
-    it('filters messages by log level', () => {
-        const view = new Media.PlayerMessagesView.PlayerMessagesView();
-        renderElementIntoDOM(view);
-        view.addMessage({
+    it('defaults to error, warning, and info and updates levels via presets and toggles', async () => {
+        const { view, widget } = await createStubbedView();
+        assert.strictEqual(view.input.levelSummaryText, 'Default');
+        assert.deepEqual([...view.input.selectedLevels], [
+            "error" /* Protocol.Media.PlayerMessageLevel.Error */,
+            "warning" /* Protocol.Media.PlayerMessageLevel.Warning */,
+            "info" /* Protocol.Media.PlayerMessageLevel.Info */,
+        ]);
+        widget.addMessage({
+            level: "debug" /* Protocol.Media.PlayerMessageLevel.Debug */,
+            message: 'Debug message',
+        });
+        widget.addMessage({
             level: "info" /* Protocol.Media.PlayerMessageLevel.Info */,
-            message: 'First info message',
+            message: 'Info message',
         });
-        view.addMessage({
-            level: "error" /* Protocol.Media.PlayerMessageLevel.Error */,
-            message: 'Critical error message',
-        });
-        const messages = view.contentElement.getElementsByClassName('media-messages-message-container');
-        assert.lengthOf(messages, 2);
-        assert.isFalse(messages[0].classList.contains('media-messages-message-unselected'));
-        assert.isFalse(messages[1].classList.contains('media-messages-message-unselected'));
-        view.regenerateMessageDisplayCss(['info']);
-        assert.isTrue(messages[0].classList.contains('media-messages-message-unselected'));
-        assert.isFalse(messages[1].classList.contains('media-messages-message-unselected'));
-        view.regenerateMessageDisplayCss([]);
-        assert.isFalse(messages[0].classList.contains('media-messages-message-unselected'));
-        assert.isFalse(messages[1].classList.contains('media-messages-message-unselected'));
+        await view.nextInput;
+        assert.isTrue(view.input.items[0].levelHidden);
+        assert.isFalse(view.input.items[1].levelHidden);
+        // Toggle info off -> Custom (error, warning)
+        view.input.onToggleLevel("info" /* Protocol.Media.PlayerMessageLevel.Info */);
+        await view.nextInput;
+        assert.strictEqual(view.input.levelSummaryText, 'Custom');
+        assert.isTrue(view.input.items[1].levelHidden);
+        // Toggle warning off -> single level label (Error)
+        view.input.onToggleLevel("warning" /* Protocol.Media.PlayerMessageLevel.Warning */);
+        await view.nextInput;
+        assert.strictEqual(view.input.levelSummaryText, 'Error');
+        // Toggle error off -> empty selection (Custom)
+        view.input.onToggleLevel("error" /* Protocol.Media.PlayerMessageLevel.Error */);
+        await view.nextInput;
+        assert.strictEqual(view.input.levelSummaryText, 'Custom');
+        assert.strictEqual(view.input.selectedLevels.size, 0);
+        // Toggle error back on -> single level label (Error)
+        view.input.onToggleLevel("error" /* Protocol.Media.PlayerMessageLevel.Error */);
+        await view.nextInput;
+        assert.strictEqual(view.input.levelSummaryText, 'Error');
+        // All preset
+        view.input.onSelectAll();
+        await view.nextInput;
+        assert.strictEqual(view.input.levelSummaryText, 'All');
+        assert.isFalse(view.input.items[0].levelHidden);
+        assert.isFalse(view.input.items[1].levelHidden);
+        // Default preset
+        view.input.onSelectDefault();
+        await view.nextInput;
+        assert.strictEqual(view.input.levelSummaryText, 'Default');
+        assert.isTrue(view.input.items[0].levelHidden);
     });
-    it('filters messages by filter string', () => {
-        const view = new Media.PlayerMessagesView.PlayerMessagesView();
-        renderElementIntoDOM(view);
-        view.addMessage({
+    it('filters messages by filter string', async () => {
+        const { view, widget } = await createStubbedView();
+        widget.addMessage({
             level: "info" /* Protocol.Media.PlayerMessageLevel.Info */,
             message: 'First info message about decoding',
         });
-        view.addMessage({
+        widget.addMessage({
             level: "error" /* Protocol.Media.PlayerMessageLevel.Error */,
             message: 'Critical error message about network',
         });
-        const messages = view.contentElement.getElementsByClassName('media-messages-message-container');
-        assert.lengthOf(messages, 2);
-        assert.isFalse(messages[0].classList.contains('media-messages-message-filtered'));
-        assert.isFalse(messages[1].classList.contains('media-messages-message-filtered'));
-        const filterInput = view.contentElement.querySelector('.toolbar-filter .text-prompt');
-        assert.instanceOf(filterInput, HTMLElement);
-        filterInput.textContent = 'decoding';
-        dispatchInputEvent(filterInput);
-        assert.isFalse(messages[0].classList.contains('media-messages-message-filtered'));
-        assert.isTrue(messages[1].classList.contains('media-messages-message-filtered'));
-        filterInput.textContent = '';
-        dispatchInputEvent(filterInput);
-        assert.isFalse(messages[0].classList.contains('media-messages-message-filtered'));
-        assert.isFalse(messages[1].classList.contains('media-messages-message-filtered'));
+        await view.nextInput;
+        assert.isFalse(view.input.items[0].textFiltered);
+        assert.isFalse(view.input.items[1].textFiltered);
+        view.input.onFilterChanged('decoding');
+        await view.nextInput;
+        assert.isFalse(view.input.items[0].textFiltered);
+        assert.isTrue(view.input.items[1].textFiltered);
+        const callCount = view.callCount;
+        view.input.onFilterChanged('decoding');
+        await widget.updateComplete;
+        sinon.assert.callCount(view, callCount);
+        view.input.onFilterChanged('');
+        await view.nextInput;
+        assert.isFalse(view.input.items[0].textFiltered);
+        assert.isFalse(view.input.items[1].textFiltered);
     });
-    it('filters errors by filter string including causes', () => {
-        const view = new Media.PlayerMessagesView.PlayerMessagesView();
-        renderElementIntoDOM(view);
-        view.addError({
+    it('filters errors by filter string including causes', async () => {
+        const { view, widget } = await createStubbedView();
+        widget.addError({
             errorType: 'pipeline_error',
             code: 123,
-            stack: [
-                { file: 'foo.js', line: 10 },
-            ],
+            stack: [{ file: 'foo.js', line: 10 }],
             cause: [
-                {
-                    errorType: 'decoder_error',
-                    code: 456,
-                    stack: [],
-                    cause: [],
-                    data: { codec: 'h264' },
-                },
-                {
-                    errorType: 'render_error',
-                    code: 789,
-                    stack: [],
-                    cause: [],
-                    data: { renderer: 'somerenderer' },
-                },
+                { errorType: 'decoder_error', code: 456, stack: [], cause: [], data: { codec: 'h264' } },
+                { errorType: 'render_error', code: 789, stack: [], cause: [], data: { renderer: 'somerenderer' } },
             ],
             data: { extra: 'info' },
         });
-        view.addError({
+        widget.addError({
             errorType: 'network_error',
             code: 404,
             stack: [],
             cause: [],
             data: { url: 'example.com' },
         });
-        const messages = view.contentElement.getElementsByClassName('media-messages-message-container');
-        assert.lengthOf(messages, 2);
-        assert.isFalse(messages[0].classList.contains('media-messages-message-filtered'));
-        assert.isFalse(messages[1].classList.contains('media-messages-message-filtered'));
-        // Both causes should be rendered in the DOM
-        assert.include(messages[0].textContent, 'decoder_error');
-        assert.include(messages[0].textContent, 'render_error');
-        const filterInput = view.contentElement.querySelector('.toolbar-filter .text-prompt');
-        assert.instanceOf(filterInput, HTMLElement);
-        // Filter by first cause
-        filterInput.textContent = 'decoder_error';
-        dispatchInputEvent(filterInput);
-        assert.isFalse(messages[0].classList.contains('media-messages-message-filtered'));
-        assert.isTrue(messages[1].classList.contains('media-messages-message-filtered'));
-        // Filter by second cause
-        filterInput.textContent = 'render_error';
-        dispatchInputEvent(filterInput);
-        assert.isFalse(messages[0].classList.contains('media-messages-message-filtered'));
-        assert.isTrue(messages[1].classList.contains('media-messages-message-filtered'));
-        // Filter by data inside second cause
-        filterInput.textContent = 'somerenderer';
-        dispatchInputEvent(filterInput);
-        assert.isFalse(messages[0].classList.contains('media-messages-message-filtered'));
-        assert.isTrue(messages[1].classList.contains('media-messages-message-filtered'));
-        // Filter by error code of second error
-        filterInput.textContent = '404';
-        dispatchInputEvent(filterInput);
-        assert.isTrue(messages[0].classList.contains('media-messages-message-filtered'));
-        assert.isFalse(messages[1].classList.contains('media-messages-message-filtered'));
-        // Filter by string that does not match any of the messages
-        filterInput.textContent = 'success';
-        dispatchInputEvent(filterInput);
-        assert.isTrue(messages[0].classList.contains('media-messages-message-filtered'));
-        assert.isTrue(messages[1].classList.contains('media-messages-message-filtered'));
-        // Reset filter
-        filterInput.textContent = '';
-        dispatchInputEvent(filterInput);
-        assert.isFalse(messages[0].classList.contains('media-messages-message-filtered'));
-        assert.isFalse(messages[1].classList.contains('media-messages-message-filtered'));
+        await view.nextInput;
+        for (const query of ['decoder_error', 'render_error', 'somerenderer']) {
+            view.input.onFilterChanged(query);
+            await view.nextInput;
+            assert.isFalse(view.input.items[0].textFiltered, query);
+            assert.isTrue(view.input.items[1].textFiltered, query);
+        }
+        view.input.onFilterChanged('404');
+        await view.nextInput;
+        assert.isTrue(view.input.items[0].textFiltered);
+        assert.isFalse(view.input.items[1].textFiltered);
+        view.input.onFilterChanged('success');
+        await view.nextInput;
+        assert.isTrue(view.input.items[0].textFiltered);
+        assert.isTrue(view.input.items[1].textFiltered);
+        view.input.onFilterChanged('');
+        await view.nextInput;
+        assert.isFalse(view.input.items[0].textFiltered);
+        assert.isFalse(view.input.items[1].textFiltered);
+    });
+    describe('view', () => {
+        it('wires level menu button and filter input to rendered message visibility', async () => {
+            const widget = new PlayerMessagesView();
+            renderElementIntoDOM(widget);
+            widget.addMessage({
+                level: "info" /* Protocol.Media.PlayerMessageLevel.Info */,
+                message: 'Info decoding message',
+            });
+            widget.addMessage({
+                level: "debug" /* Protocol.Media.PlayerMessageLevel.Debug */,
+                message: 'Debug message',
+            });
+            await widget.updateComplete;
+            const messages = widget.contentElement.getElementsByClassName('media-messages-message-container');
+            assert.isFalse(messages[0].classList.contains('media-messages-message-unselected'));
+            assert.isTrue(messages[1].classList.contains('media-messages-message-unselected'));
+            const button = getLevelMenuButton(widget);
+            const initialMenu = getMenu(() => button.click());
+            assert.deepEqual(getMenuItemLabels(initialMenu.headerSection()), ['Default', 'All']);
+            assert.deepEqual(getMenuItemLabels(initialMenu.defaultSection()), ['Error', 'Warning', 'Info', 'Debug']);
+            assert.isTrue(findMenuItemWithLabel(initialMenu.defaultSection(), 'Error')?.buildDescriptor().checked);
+            assert.isTrue(findMenuItemWithLabel(initialMenu.defaultSection(), 'Warning')?.buildDescriptor().checked);
+            assert.isTrue(findMenuItemWithLabel(initialMenu.defaultSection(), 'Info')?.buildDescriptor().checked);
+            assert.isFalse(findMenuItemWithLabel(initialMenu.defaultSection(), 'Debug')?.buildDescriptor().checked);
+            const allItem = findMenuItemWithLabel(initialMenu.headerSection(), 'All');
+            assert.isDefined(allItem);
+            initialMenu.invokeHandler(allItem.id());
+            await widget.updateComplete;
+            assert.strictEqual(button.textContent?.trim(), 'All');
+            assert.strictEqual(button.title, 'All');
+            assert.strictEqual(button.getAttribute('aria-label'), 'Log level: All');
+            assert.isFalse(messages[1].classList.contains('media-messages-message-unselected'));
+            const allMenu = getMenu(() => button.click());
+            const debugItem = findMenuItemWithLabel(allMenu.defaultSection(), 'Debug');
+            assert.isDefined(debugItem);
+            assert.isTrue(debugItem.buildDescriptor().checked);
+            allMenu.invokeHandler(debugItem.id());
+            await widget.updateComplete;
+            assert.strictEqual(button.textContent?.trim(), 'Default');
+            assert.strictEqual(button.getAttribute('aria-label'), 'Log level: Default');
+            assert.isTrue(messages[1].classList.contains('media-messages-message-unselected'));
+            const updatedMenu = getMenu(() => button.click());
+            assert.isFalse(findMenuItemWithLabel(updatedMenu.defaultSection(), 'Debug')?.buildDescriptor().checked);
+            const errorItem = findMenuItemWithLabel(updatedMenu.defaultSection(), 'Error');
+            assert.isDefined(errorItem);
+            updatedMenu.invokeHandler(errorItem.id());
+            await widget.updateComplete;
+            assert.strictEqual(button.textContent?.trim(), 'Custom');
+            const customMenu = getMenu(() => button.click());
+            const defaultItem = findMenuItemWithLabel(customMenu.headerSection(), 'Default');
+            assert.isDefined(defaultItem);
+            customMenu.invokeHandler(defaultItem.id());
+            await widget.updateComplete;
+            assert.strictEqual(button.textContent?.trim(), 'Default');
+            const filterInput = widget.contentElement.querySelector('devtools-toolbar-input');
+            assert.instanceOf(filterInput, HTMLElement);
+            filterInput.dispatchEvent(new CustomEvent('change', { detail: 'decoding' }));
+            await widget.updateComplete;
+            assert.isFalse(messages[0].classList.contains('media-messages-message-filtered'));
+            assert.isTrue(messages[1].classList.contains('media-messages-message-filtered'));
+        });
     });
 });
 //# sourceMappingURL=PlayerMessagesView.test.js.map

@@ -246,6 +246,10 @@ export class SplitWidget extends SplitWidgetBase {
         else {
             console.error('Could not swap split widget side. Both children widgets contain iframes.');
             this.#secondIsSidebar = !secondIsSidebar;
+            return;
+        }
+        if (this.isShowing()) {
+            this.#forceUpdateLayout();
         }
     }
     resizerElement() {
@@ -865,6 +869,12 @@ export class SplitWidgetElement extends WidgetElement {
             });
             return widget;
         }));
+    }
+    controlsChildWidget(child) {
+        const splitWidget = this.getWidget();
+        const childWidget = Widget.get(child);
+        return Boolean(splitWidget && childWidget &&
+            (splitWidget.mainWidget() === childWidget || splitWidget.sidebarWidget() === childWidget));
     }
     connectedCallback() {
         super.connectedCallback();

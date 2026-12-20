@@ -59,8 +59,11 @@ export default `/*
   display: inline-block;
 }
 
-.data-grid tr.selected span {
+.data-grid tr.selected span,
+.data-grid tr.selected .profile-node-file {
   color: inherit;
+
+  --text-link: currentcolor;
 }
 
 .profiles-toolbar {
@@ -96,6 +99,8 @@ export default `/*
 .profile-node-file {
   float: right;
   color: var(--sys-color-token-subtle);
+
+  --text-link: var(--sys-color-token-subtle);
 }
 
 .profile-warn-marker {

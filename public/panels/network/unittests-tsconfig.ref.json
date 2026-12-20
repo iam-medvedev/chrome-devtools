@@ -101,9 +101,6 @@
       "path": "../../ui/components/lists/bundle-tsconfig.ref.json"
     },
     {
-      "path": "../../ui/components/render_coordinator/bundle-tsconfig.ref.json"
-    },
-    {
       "path": "../../ui/legacy/bundle-tsconfig.ref.json"
     },
     {
@@ -120,6 +117,9 @@
     },
     {
       "path": "../../ui/legacy/components/utils/bundle-tsconfig.ref.json"
+    },
+    {
+      "path": "../../ui/legacy/theme_support/bundle-tsconfig.ref.json"
     },
     {
       "path": "../../ui/lit/bundle-tsconfig.ref.json"

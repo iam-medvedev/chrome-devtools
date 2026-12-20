@@ -3,10 +3,9 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { describe, it } from 'mocha';
-import { renderElementIntoDOM } from '../../../../testing/DOMHelpers.js';
+import { raf, renderElementIntoDOM } from '../../../../testing/DOMHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
-import * as RenderCoordinator from '../../../components/render_coordinator/render_coordinator.js';
 import * as DataGrid from './data_grid.js';
 describe('ViewportDataGrid', () => {
     setupLocaleHooks();
@@ -236,7 +235,7 @@ describe('ViewportDataGrid', () => {
             assert.deepEqual(dumpAndValidateTree(root), [' a', ' b <- selected']);
             root.removeChildren();
             assert.deepEqual(dumpAndValidateTree(root), []);
-            await RenderCoordinator.done();
+            await raf();
         });
         it('updates visible viewport rows across scrolling modes', async () => {
             const { dataGrid, root } = setup300x300ViewportDataGrid();
@@ -287,7 +286,7 @@ describe('ViewportDataGrid', () => {
             // Disabling the stripes.
             dataGrid.setStriped(false);
             assert.strictEqual(dataGrid.element.classList.value, 'data-grid');
-            await RenderCoordinator.done();
+            await raf();
         });
     });
 });

@@ -9,6 +9,7 @@ import * as UI from '../../ui/legacy/legacy.js';
 import * as Lit from '../../ui/lit/lit.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
 import * as Elements from '../elements/elements.js';
+import heapProfilerStyles from './heapProfiler.css.js';
 import { ProfileType, } from './ProfileHeader.js';
 import { WritableProfileHeader } from './WritableProfileHeader.js';
 const { html, render } = Lit;
@@ -49,6 +50,7 @@ const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
 export const DEFAULT_VIEW = (input, _output, target) => {
     // clang-format off
     render(html `
+    <style>${heapProfilerStyles}</style>
     <devtools-data-grid striped class="flex-auto" name=${i18nString(UIStrings.detachedElementsList)}>
       <table>
         <tr>

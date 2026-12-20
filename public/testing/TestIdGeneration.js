@@ -9,13 +9,27 @@ const replacements = {
     '\x07': '_bell_',
 };
 const nonPrintRegex = /[^\x20-\x7E]/ug;
+// Windows wrapper scripts (run_*.bat) pass --isolated-script-test-filter through
+// cmd.exe without quotes when a test ID has no spaces, so escape cmd metacharacters.
+export const SHELL_META_REPLACEMENTS = {
+    '"': '_dblquote_',
+    '<': '_lt_',
+    '>': '_gt_',
+    '&': '_amp_',
+    '|': '_pipe_',
+    '^': '_caret_',
+    '%': '_pct_',
+};
 function replaceNonPrintable(str) {
     return str.replace(nonPrintRegex, match => {
         return replacements[match] !== undefined ? replacements[match] : '';
     });
 }
 export function escapeTestIdBlock(block) {
-    return replaceNonPrintable(block.toLowerCase()).replace(/"/g, '_dblquote_').replace(/\s+/g, '_').replace(/:/g, '_');
+    return replaceNonPrintable(block.toLowerCase())
+        .replace(/["<>&|^%]/g, match => SHELL_META_REPLACEMENTS[match])
+        .replace(/\s+/g, '_')
+        .replace(/:/g, '_');
 }
 /**
  * Build test ID is like the test ID used on the CLI but the path part of it is

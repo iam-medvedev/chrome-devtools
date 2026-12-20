@@ -7,7 +7,7 @@ import sinon from 'sinon';
 import * as Host from '../../../core/host/host.js';
 import * as Platform from '../../../core/platform/platform.js';
 import * as SDK from '../../../core/sdk/sdk.js';
-import { mockAidaClient, MockAidaPayloadLimitError, MockAidaQuotaError } from '../../../testing/AiAssistanceHelpers.js';
+import { MockAidaAbortError, mockAidaClient, MockAidaFetchError, MockAidaPayloadLimitError, MockAidaQuotaError, } from '../../../testing/AiAssistanceHelpers.js';
 import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as AiAssistance from '../ai_assistance.js';
 function mockConversationContext() {
@@ -707,6 +707,21 @@ describe('AiAgent', () => {
                 },
             ]);
         });
+        it('yields validation required error with validationUrl when aida throws AidaValidationRequiredError', async () => {
+            const validationUrl = Platform.DevToolsPath.urlString `https://accounts.google.com/v`;
+            const agent = new AiAgentMock({
+                aidaClient: mockAidaClient([[{ validationRequiredError: true, validationUrl }]]),
+            });
+            const responses = await Array.fromAsync(agent.run('query', { selected: mockConversationContext() }));
+            assert.deepEqual(responses, [
+                { type: "querying" /* AiAssistance.AiAgent.ResponseType.QUERYING */ },
+                {
+                    type: "error" /* AiAssistance.AiAgent.ResponseType.ERROR */,
+                    error: "validation-required" /* AiAssistance.AiAgent.ErrorType.VALIDATION_REQUIRED */,
+                    validationUrl,
+                },
+            ]);
+        });
     });
     describe('ConversationContext', () => {
         function getTestContext(originString) {
@@ -749,6 +764,11 @@ describe('AiAgent', () => {
         class AgentWithFunction extends AiAssistance.AiAgent.AiAgent {
             preamble = 'preamble';
             called = 0;
+            onRunCommittedCount = 0;
+            onRunCommitted() {
+                super.onRunCommitted();
+                this.onRunCommittedCount++;
+            }
             constructor(opts) {
                 super(opts);
                 this.declareFunction('testFn', {
@@ -1046,17 +1066,64 @@ describe('AiAgent', () => {
             assert.isDefined(abortListener);
             sinon.assert.calledWith(removeEventListenerSpy, 'abort', abortListener);
         });
+        it('uses the action returned by the approval result on ACTION events', async () => {
+            const pageToolAction = {
+                kind: 'page-tool',
+                name: 'search_books',
+                origin: 'https://example.com',
+                argumentsJson: '{"query": "dune"}',
+            };
+            const agent = new AiAgentMock({
+                aidaClient: mockAidaClient([
+                    [{ explanation: '', functionCalls: [{ name: 'pageTool', args: {} }] }],
+                    [{ explanation: 'Final answer' }],
+                ]),
+            });
+            agent.declareFunctionForTest('pageTool', {
+                description: 'page tool description',
+                parameters: {
+                    type: 6 /* Host.AidaClient.ParametersTypes.OBJECT */,
+                    description: 'test parameters',
+                    properties: {},
+                    required: [],
+                },
+                displayInfoFromArgs: () => ({ action: { kind: 'call', code: 'fallback()' } }),
+                handler: async (_args, options) => {
+                    if (!options?.approved) {
+                        return { requiresApproval: true, description: 'test approval', action: pageToolAction };
+                    }
+                    return { result: 'success' };
+                },
+            });
+            const responses = [];
+            for await (const response of agent.run('query', { selected: mockConversationContext() })) {
+                responses.push(response);
+                if (response.type === "side-effect" /* AiAssistance.AiAgent.ResponseType.SIDE_EFFECT */) {
+                    response.confirm("allow-once" /* AiAssistance.Tool.PermissionDecision.ALLOW_ONCE */);
+                }
+            }
+            const actions = responses.filter(r => r.type === "action" /* AiAssistance.AiAgent.ResponseType.ACTION */);
+            assert.lengthOf(actions, 2);
+            const [preApprovalAction, resultAction] = actions;
+            assert.isUndefined(preApprovalAction.output);
+            assert.deepEqual(preApprovalAction.action, pageToolAction);
+            assert.strictEqual(resultAction.output, 'success');
+            assert.deepEqual(resultAction.action, pageToolAction);
+        });
         it('should yield MAX_STEPS error and pair the final functionCall in history if the model still does not return a final answer after MAX_STEPS', async () => {
             const agent = new AgentWithFunction({
-                aidaClient: mockAidaClient(Array(AiAssistance.AiAgent.MAX_STEPS).fill([
-                    {
-                        explanation: 'Calling function',
-                        functionCalls: [{
-                                name: 'testFn',
-                                args: {},
-                            }],
-                    },
-                ])),
+                aidaClient: mockAidaClient([
+                    ...Array(AiAssistance.AiAgent.MAX_STEPS).fill([
+                        {
+                            explanation: 'Calling function',
+                            functionCalls: [{
+                                    name: 'testFn',
+                                    args: {},
+                                }],
+                        },
+                    ]),
+                    [{ explanation: '' }],
+                ]),
             });
             const responses = await Array.fromAsync(agent.run('query', { selected: mockConversationContext() }));
             const errorResponse = findFirstErrorResponse(responses);
@@ -1089,6 +1156,109 @@ describe('AiAgent', () => {
                 },
             ]);
         });
+        describe('max steps last step', () => {
+            function makeToolCallSteps(count) {
+                return Array.from({ length: count }, () => [{ explanation: '', functionCalls: [{ name: 'testFn', args: {} }] }]);
+            }
+            async function runAfterMaxSteps(lastStepResponse, step20Response) {
+                const steps = step20Response ?
+                    [...makeToolCallSteps(AiAssistance.AiAgent.MAX_STEPS - 1), step20Response, lastStepResponse] :
+                    [...makeToolCallSteps(AiAssistance.AiAgent.MAX_STEPS), lastStepResponse];
+                const aidaClient = mockAidaClient(steps);
+                const agent = new AgentWithFunction({ aidaClient });
+                const responses = await Array.fromAsync(agent.run('query', { selected: mockConversationContext() }));
+                return { aidaClient, agent, responses };
+            }
+            it('returns a streamed final answer at MAX_STEPS with disableFunctionCalling', async () => {
+                const { aidaClient, agent, responses } = await runAfterMaxSteps([{ explanation: 'Partial ' }, { explanation: 'Partial final answer' }]);
+                const answers = responses.filter((r) => r.type === "answer" /* AiAssistance.AiAgent.ResponseType.ANSWER */);
+                assert.deepEqual(answers.map(r => ({ text: r.text, complete: r.complete })), [
+                    { text: 'Partial', complete: false },
+                    { text: 'Partial final answer', complete: true },
+                ]);
+                sinon.assert.callCount(aidaClient.doConversation, AiAssistance.AiAgent.MAX_STEPS + 1);
+                assert.isUndefined(aidaClient.doConversation.getCall(0).args[1]?.disableFunctionCalling);
+                const lastCall = aidaClient.doConversation.getCall(AiAssistance.AiAgent.MAX_STEPS);
+                assert.isTrue(lastCall.args[1]?.disableFunctionCalling);
+                assert.deepEqual(lastCall.args[0].function_declarations?.map(d => d.name), ['testFn']);
+                assert.strictEqual(lastCall.args[0].current_message.role, Host.AidaClient.Role.ROLE_UNSPECIFIED);
+                const [toolResponsePart, promptPart] = lastCall.args[0].current_message.parts;
+                assert.deepEqual(toolResponsePart, { functionResponse: { name: 'testFn', response: { result: {}, widgets: undefined } } });
+                assert.isTrue(Boolean(promptPart && 'text' in promptPart && promptPart.text.length > 0));
+                assert.lengthOf(agent.history, 2 * AiAssistance.AiAgent.MAX_STEPS + 2);
+                assert.deepEqual(agent.history.slice(-2), [
+                    {
+                        role: Host.AidaClient.Role.ROLE_UNSPECIFIED,
+                        parts: [{ functionResponse: { name: 'testFn', response: { result: {}, widgets: undefined } } }],
+                    },
+                    { role: Host.AidaClient.Role.MODEL, parts: [{ text: 'Partial final answer' }] },
+                ]);
+                assert.strictEqual(agent.onRunCommittedCount, 1);
+            });
+            it('collapses step-20 empty-text suggestFollowUps onto the final answer', async () => {
+                const followUpCall = {
+                    name: AiAssistance.AiAgent.SUGGEST_FOLLOW_UPS_FUNCTION_NAME,
+                    args: { suggestions: ['  Check   layout  ', '', 'Next step'] },
+                    thoughtSignature: 'sig-20',
+                };
+                const { agent, responses } = await runAfterMaxSteps([{ explanation: 'Final summary' }], [{ explanation: '', functionCalls: [followUpCall] }]);
+                const finalAnswer = responses.find((r) => r.type === "answer" /* AiAssistance.AiAgent.ResponseType.ANSWER */ && r.complete);
+                assert.strictEqual(finalAnswer?.text, 'Final summary');
+                assert.deepEqual(finalAnswer?.suggestions, ['Check layout', 'Next step']);
+                // Step 20's empty-text call + final prompt turn are collapsed out and reattached to the final answer.
+                assert.lengthOf(agent.history, 2 * AiAssistance.AiAgent.MAX_STEPS + 1);
+                assert.deepEqual(agent.history.slice(-2), [
+                    { role: Host.AidaClient.Role.MODEL, parts: [{ text: 'Final summary' }, { functionCall: followUpCall }] },
+                    {
+                        role: Host.AidaClient.Role.ROLE_UNSPECIFIED,
+                        parts: [{
+                                functionResponse: {
+                                    name: AiAssistance.AiAgent.SUGGEST_FOLLOW_UPS_FUNCTION_NAME,
+                                    response: { result: 'Suggestions recorded.' },
+                                },
+                            }],
+                    },
+                ]);
+            });
+            const maxStepsFallbackCases = [
+                [
+                    'emits an action tool call',
+                    [{ explanation: 'Trying another tool', functionCalls: [{ name: 'testFn', args: {} }] }],
+                ],
+                ['fails with fetch error', [MockAidaFetchError]],
+            ];
+            for (const [label, lastStepResponse] of maxStepsFallbackCases) {
+                it(`commits step-20 responses and yields MAX_STEPS when last step ${label}`, async () => {
+                    const { agent, responses } = await runAfterMaxSteps(lastStepResponse);
+                    assert.strictEqual(agent.called, AiAssistance.AiAgent.MAX_STEPS);
+                    assert.strictEqual(findFirstErrorResponse(responses).error, "max-steps" /* AiAssistance.AiAgent.ErrorType.MAX_STEPS */);
+                    assert.lengthOf(agent.history, 2 * AiAssistance.AiAgent.MAX_STEPS + 1);
+                    assert.deepEqual(agent.history.at(-1), {
+                        role: Host.AidaClient.Role.ROLE_UNSPECIFIED,
+                        parts: [{ functionResponse: { name: 'testFn', response: { result: {}, widgets: undefined } } }],
+                    });
+                });
+            }
+            const nonCommitErrorCases = [
+                ['aborted', [MockAidaAbortError], "abort" /* AiAssistance.AiAgent.ErrorType.ABORT */],
+                [
+                    'blocked',
+                    [{
+                            explanation: '',
+                            metadata: { attributionMetadata: { attributionAction: Host.AidaClient.RecitationAction.BLOCK, citations: [] } },
+                        }],
+                    "block" /* AiAssistance.AiAgent.ErrorType.BLOCK */,
+                ],
+            ];
+            for (const [label, lastStepResponse, expectedError] of nonCommitErrorCases) {
+                it(`yields ${expectedError} without committing when last step is ${label}`, async () => {
+                    const { agent, responses } = await runAfterMaxSteps(lastStepResponse);
+                    assert.strictEqual(findFirstErrorResponse(responses).error, expectedError);
+                    assert.deepEqual(agent.history, []);
+                    assert.strictEqual(agent.onRunCommittedCount, 0);
+                });
+            }
+        });
         describe('callId', () => {
             function declareTestFn(agent, needsApproval) {
                 agent.declareFunctionForTest('testFn', {
@@ -1099,7 +1269,7 @@ describe('AiAgent', () => {
                         properties: {},
                         required: [],
                     },
-                    displayInfoFromArgs: () => ({ title: 'Running testFn', thought: 'Because', action: 'testFn()' }),
+                    displayInfoFromArgs: () => ({ title: 'Running testFn', thought: 'Because', action: { kind: 'call', code: 'testFn()' } }),
                     handler: async (_args, options) => {
                         if (needsApproval && !options?.approved) {
                             return { requiresApproval: true, description: 'test approval' };
@@ -1521,9 +1691,9 @@ describe('AiAgent', () => {
                 const responses = await Array.fromAsync(agent.run('query', { selected: mockConversationContext() }));
                 assert.notExists(responses.find(r => r.type === "error" /* AiAssistance.AiAgent.ResponseType.ERROR */));
                 const actions = responses.filter(r => r.type === "action" /* AiAssistance.AiAgent.ResponseType.ACTION */);
-                const missingAction = actions.find(action => action.toolName === 'missingFn');
+                const missingAction = actions.find(action => action.output === 'Error: Function missingFn is not found.');
                 assert.exists(missingAction);
-                assert.strictEqual(missingAction.output, 'Error: Function missingFn is not found.');
+                assert.isUndefined(missingAction.toolName);
                 assert.deepEqual(aidaClient.doConversation.getCall(1).args[0].current_message.parts, [
                     {
                         functionResponse: { name: 'missingFn', response: { error: 'Error: Function missingFn is not found.', widgets: undefined } },
@@ -1581,14 +1751,20 @@ describe('AiAgent', () => {
                 ]);
             });
             it('counts model requests, not calls, towards MAX_STEPS', async () => {
-                const aidaClient = mockAidaClient(Array(AiAssistance.AiAgent.MAX_STEPS).fill([{
-                        explanation: '',
-                        functionCalls: [{ name: 'testFn', args: {} }, { name: 'testFn', args: {} }],
-                    }]));
+                const aidaClient = mockAidaClient([
+                    ...Array(AiAssistance.AiAgent.MAX_STEPS).fill([{
+                            explanation: '',
+                            functionCalls: [{ name: 'testFn', args: {} }, { name: 'testFn', args: {} }],
+                        }]),
+                    [{ explanation: 'Wrap-up answer' }],
+                ]);
                 const agent = new AgentWithFunction({ aidaClient });
                 const responses = await Array.fromAsync(agent.run('query', { selected: mockConversationContext() }));
-                assert.strictEqual(findFirstErrorResponse(responses).error, "max-steps" /* AiAssistance.AiAgent.ErrorType.MAX_STEPS */);
-                sinon.assert.callCount(aidaClient.doConversation, AiAssistance.AiAgent.MAX_STEPS);
+                assert.isUndefined(responses.find(r => r.type === "error" /* AiAssistance.AiAgent.ResponseType.ERROR */));
+                const finalAnswer = responses.find((r) => r.type === "answer" /* AiAssistance.AiAgent.ResponseType.ANSWER */ && r.complete);
+                assert.exists(finalAnswer);
+                assert.strictEqual(finalAnswer.text, 'Wrap-up answer');
+                sinon.assert.callCount(aidaClient.doConversation, AiAssistance.AiAgent.MAX_STEPS + 1);
                 assert.strictEqual(agent.called, 2 * AiAssistance.AiAgent.MAX_STEPS);
             });
         });
@@ -1629,7 +1805,7 @@ describe('AiAgent', () => {
                     description: 'test',
                     parameters: { type: 6 /* Host.AidaClient.ParametersTypes.OBJECT */, description: '', properties: {}, required: [] },
                     handler: async () => ({ result: 'ok' }),
-                    displayInfoFromArgs: () => ({ action: 'testFn' }),
+                    displayInfoFromArgs: () => ({ action: { kind: 'call', code: 'testFn' } }),
                 });
                 await Array.fromAsync(agent.run('query 1', { selected: null }));
                 assert.lengthOf(agent.history, 2);
@@ -1646,9 +1822,12 @@ describe('AiAgent', () => {
                 assert.strictEqual(agent.onRunCommittedCount, 1);
             });
             it('commits history and invokes onRunCommitted for MAX_STEPS runs', async () => {
-                const aidaClient = mockAidaClient(Array(AiAssistance.AiAgent.MAX_STEPS).fill([
-                    { explanation: 'step', functionCalls: [{ name: 'testFn', args: {} }] },
-                ]));
+                const aidaClient = mockAidaClient([
+                    ...Array(AiAssistance.AiAgent.MAX_STEPS).fill([
+                        { explanation: 'step', functionCalls: [{ name: 'testFn', args: {} }] },
+                    ]),
+                    [{ explanation: '' }],
+                ]);
                 const agent = new AiAgentMock({ aidaClient });
                 agent.declareFunctionForTest('testFn', {
                     description: 'test',

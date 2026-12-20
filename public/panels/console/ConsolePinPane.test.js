@@ -1,12 +1,14 @@
 // Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
+import '../../ui/components/text_editor/text_editor.js';
 import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Root from '../../core/root/root.js';
-import { dispatchInputEvent, dispatchPasteEvent, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
+import * as SDK from '../../core/sdk/sdk.js';
+import { assertScreenshot, dispatchInputEvent, dispatchPasteEvent, doubleRaf, raf, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import * as Buttons from '../../ui/components/buttons/buttons.js';
@@ -35,6 +37,67 @@ describe('ConsolePinPane', () => {
             return p.querySelector('devtools-text-editor')?.state.doc.toString();
         });
         assert.deepEqual(pinTexts, ['1', '3'], 'Remaining pins should have expressions "1" and "3"');
+    });
+    it('renders live expression pins with normal and error previews', async () => {
+        const schedule = sinon.stub(Common.Throttler.Throttler.prototype, 'schedule').callThrough();
+        const executionContext = sinon.createStubInstance(SDK.RuntimeModel.ExecutionContext);
+        const debuggerModel = sinon.createStubInstance(SDK.DebuggerModel.DebuggerModel);
+        debuggerModel.selectedCallFrame.returns(null);
+        executionContext.runtimeModel = sinon.createStubInstance(SDK.RuntimeModel.RuntimeModel);
+        executionContext.debuggerModel = debuggerModel;
+        const evaluated = Promise.withResolvers();
+        const evaluatedExpressions = new Set();
+        executionContext.evaluateWithSelectedFrameFallback.callsFake(async (options) => {
+            try {
+                switch (options.expression) {
+                    case '\'hello\'':
+                        return { object: SDK.RemoteObject.RemoteObject.fromLocalObject('hello') };
+                    case '1 + 2':
+                        return { object: SDK.RemoteObject.RemoteObject.fromLocalObject(3) };
+                    case 'missingVar':
+                        return {
+                            object: SDK.RemoteObject.RemoteObject.fromLocalObject(undefined),
+                            exceptionDetails: {
+                                exceptionId: 1,
+                                text: 'Uncaught',
+                                lineNumber: 0,
+                                columnNumber: 0,
+                                exception: {
+                                    type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                                    subtype: "error" /* Protocol.Runtime.RemoteObjectSubtype.Error */,
+                                    className: 'ReferenceError',
+                                    description: 'ReferenceError: missingVar is not defined',
+                                },
+                            },
+                        };
+                    default:
+                        return { object: SDK.RemoteObject.RemoteObject.fromLocalObject(undefined) };
+                }
+            }
+            finally {
+                if (options.expression) {
+                    evaluatedExpressions.add(options.expression);
+                    if (evaluatedExpressions.size === 3) {
+                        evaluated.resolve();
+                    }
+                }
+            }
+        });
+        UI.Context.Context.instance().setFlavor(SDK.RuntimeModel.ExecutionContext, executionContext);
+        const consolePinPane = new Console.ConsolePinPane.ConsolePinPane();
+        consolePinPane.addPin('\'hello\'');
+        consolePinPane.addPin('1 + 2');
+        consolePinPane.addPin('missingVar');
+        renderElementIntoDOM(consolePinPane, { includeCommonStyles: true, width: 500, height: 200 });
+        await evaluated.promise;
+        // Stop further 250ms periodic ticks once all 3 pins have evaluated so
+        // assertScreenshot()'s checkForPendingActivity() settles.
+        schedule.resolves();
+        await raf();
+        await UI.Widget.Widget.allUpdatesComplete;
+        await doubleRaf();
+        document.activeElement?.blur();
+        await assertScreenshot('console/console_pin_pane.png');
     });
     describe('keyboard navigation', () => {
         it('does not add a redundant tabindex on the text editor host', async () => {

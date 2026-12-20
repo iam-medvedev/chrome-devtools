@@ -12,7 +12,7 @@ import * as SDK from '../../core/sdk/sdk.js';
 import * as HAR from '../../models/har/har.js';
 import * as Logs from '../../models/logs/logs.js';
 import { findMenuItemWithLabel, getContextMenuForElement, getMenu, getMenuItemLabels, } from '../../testing/ContextMenuHelpers.js';
-import { assertScreenshot, dispatchClickEvent, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import { assertScreenshot, dispatchClickEvent, doubleRaf, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { createTarget, } from '../../testing/EnvironmentHelpers.js';
 import { expectCalled } from '../../testing/ExpectStubCall.js';
 import { stubFileManager } from '../../testing/FileManagerHelpers.js';
@@ -22,7 +22,7 @@ import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { dispatchEvent } from '../../testing/MockConnection.js';
 import { createNetworkRequest } from '../../testing/NetworkRequestHelpers.js';
 import { activate } from '../../testing/ResourceTreeHelpers.js';
-import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import * as DataGrid from '../../ui/legacy/components/data_grid/data_grid.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Settings from '../../ui/settings/settings.js';
@@ -60,7 +60,7 @@ describe('NetworkLogView', () => {
         }
         await raf();
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
     });
     let nextId = 0;
     function createNetworkRequest(url, options) {
@@ -382,7 +382,7 @@ describe('NetworkLogView', () => {
             const blob = new Blob([JSON.stringify(har)], { type: 'text/plain' });
             const file = new File([blob], 'log.har');
             await networkLogView.onLoadFromFile(file);
-            await RenderCoordinator.done({ waitForWork: true });
+            await doubleRaf();
             const rootNode = networkLogView.columns().dataGrid().rootNode();
             assert.deepEqual(rootNode.children.map(n => n.request()?.url()), [URL_1, URL_2]);
             networkLogView.setTextFilterValue('favicon');
@@ -460,11 +460,11 @@ describe('NetworkLogView', () => {
         const request3 = createNetworkRequest('url3', { target: anotherTarget });
         networkLogView = createNetworkLogView();
         renderElementIntoDOM(networkLogView);
-        await RenderCoordinator.done();
+        await doubleRaf();
         const rootNode = networkLogView.columns().dataGrid().rootNode();
         assert.deepEqual(rootNode.children.map(n => n.request()), [request1, request2]);
         SDK.TargetManager.TargetManager.instance().setScopeTarget(anotherTarget);
-        await RenderCoordinator.done();
+        await doubleRaf();
         assert.deepEqual(rootNode.children.map(n => n.request()), preserveLog ? [request1, request2, request3] : [request3]);
     };
     it('replaces requests when switching scope with keep log off', handlesSwitchingScope(false));
@@ -480,11 +480,11 @@ describe('NetworkLogView', () => {
         const request3 = createNetworkRequest('url3', { target: anotherTarget });
         networkLogView = createNetworkLogView();
         renderElementIntoDOM(networkLogView);
-        await RenderCoordinator.done();
+        await doubleRaf();
         const rootNode = networkLogView.columns().dataGrid().rootNode();
         assert.deepEqual(rootNode.children.map(n => n.request()), [request1, request2]);
         activate(target);
-        await RenderCoordinator.done();
+        await doubleRaf();
         assert.deepEqual(rootNode.children.map(n => n.request()), [request1, request2, request3]);
     });
     it('can hide Chrome extension requests', async () => {
@@ -648,19 +648,16 @@ describe('NetworkLogView', () => {
         const dataGrid = columns.dataGrid();
         columns.switchViewMode(true);
         await networkLogView.updateComplete;
-        await raf();
-        await RenderCoordinator.done();
+        await doubleRaf();
         columns.switchViewMode(false);
         await networkLogView.updateComplete;
-        await raf();
-        await RenderCoordinator.done();
+        await doubleRaf();
         dataGrid.keepScrollingToBottom = false;
         dataGrid.scrollContainer.scrollTop = 100;
         assert.strictEqual(dataGrid.scrollContainer.scrollTop, 100);
         columns.switchViewMode(true);
         await networkLogView.updateComplete;
-        await raf();
-        await RenderCoordinator.done();
+        await doubleRaf();
         assert.isTrue(dataGrid.scrollContainer.classList.contains('network-waterfall-v-scroll'));
         assert.strictEqual(dataGrid.scrollContainer.scrollTop, 100);
     });
@@ -770,6 +767,16 @@ describe('NetworkLogView', () => {
             urlContentOverridden,
             urlHeaderAndContentOverridden,
         ]);
+    });
+    it('excludes requests at the larger-than threshold', () => {
+        for (const size of [99, 100, 101]) {
+            createNetworkRequest(`https://example.com/${size}`, { target }).setTransferSize(size);
+        }
+        const filterBar = new UI.FilterBar.FilterBar('network-panel', true);
+        networkLogView = createNetworkLogView(filterBar);
+        networkLogView.setTextFilterValue('larger-than:100');
+        renderElementIntoDOM(networkLogView);
+        assert.deepEqual(networkLogView.flatNodesList().map(node => node.request()?.transferSize), [101]);
     });
     it('can apply filter - is:preloaded', async () => {
         const urlPreloaded = urlString `https://example.com/preloaded`;
@@ -1059,7 +1066,7 @@ Invoke-WebRequest -UseBasicParsing -Uri "https://url-header-and-content-overridd
         async function invokeMenuItem(menu, action) {
             const { networkLogView } = createEnvironment();
             createNetworkRequest('http://foo.com/bar', { target });
-            await RenderCoordinator.done();
+            await doubleRaf();
             networkLogView.columns().dataGrid().rootNode().children[0].select();
             const contextMenu = getContextMenuForElement(networkLogView.columns().dataGrid().element);
             const subMenu = findMenuItemWithLabel(contextMenu.debugSection(), menu);
@@ -1194,7 +1201,7 @@ Invoke-WebRequest -UseBasicParsing -Uri "https://url-header-and-content-overridd
         networkManager.dispatchEventToListeners(SDK.NetworkManager.Events.LoadingFinished, request);
         networkLogView.columns().dataGrid().updateInstantly();
         await assertScreenshot('network-log/throttled-request.png');
-        await RenderCoordinator.done();
+        await doubleRaf();
         const icons = Array.from(networkLogView.element.querySelectorAll('devtools-icon'));
         assert.deepEqual(icons.map(e => e.title), ['Other (throttled to 3G)', 'Request was throttled (3G)']);
         const appliedConditions = SDK.NetworkManager.MultitargetNetworkManager.instance().appliedRequestConditions(request);
@@ -1239,7 +1246,7 @@ Invoke-WebRequest -UseBasicParsing -Uri "https://url-header-and-content-overridd
         }
         networkManager.dispatchEventToListeners(SDK.NetworkManager.Events.RequestUpdated, pendingRequest);
         networkLogView.columns().dataGrid().updateInstantly();
-        await RenderCoordinator.done();
+        await doubleRaf();
         await raf();
         networkLogView.columns().dataGrid().updateInstantly();
         const rows = networkLogView.element.querySelectorAll('tr[data-network-request-id]');
@@ -1250,7 +1257,7 @@ Invoke-WebRequest -UseBasicParsing -Uri "https://url-header-and-content-overridd
     it('preserves selection when a WebSocket frame is received', async () => {
         const { rootNode, networkLogView } = createEnvironment();
         const request = createWebSocketRequest('ws://localhost:8880/echo');
-        await RenderCoordinator.done();
+        await doubleRaf();
         const dataGrid = networkLogView.columns().dataGrid();
         const node = rootNode.children.find(n => n.request() === request);
         assert.exists(node);
@@ -1265,7 +1272,7 @@ Invoke-WebRequest -UseBasicParsing -Uri "https://url-header-and-content-overridd
                 payloadData: 'test',
             },
         });
-        await RenderCoordinator.done();
+        await doubleRaf();
         assert.strictEqual(dataGrid.selectedNode, node);
     });
     it('reveals the linked request when pressing Enter or Space on a focused reveal link', async () => {
@@ -1386,7 +1393,7 @@ describe('Edit and resend as fetch', () => {
         }
         await raf();
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done();
+        await doubleRaf();
     });
     function createRequest(url) {
         const networkManager = target.model(SDK.NetworkManager.NetworkManager);
@@ -1578,12 +1585,12 @@ describe('NetworkLogView placeholder', () => {
         const request = createNetworkRequest({ requestId: 'req1', url: 'https://example.com/' });
         const requestsStub = sinon.stub(Logs.NetworkLog.NetworkLog.instance(), 'requests').returns([request]);
         Logs.NetworkLog.NetworkLog.instance().dispatchEventToListeners(Logs.NetworkLog.Events.RequestAdded, { request });
-        await RenderCoordinator.done({ waitForWork: true });
+        await doubleRaf();
         await networkLogView.updateComplete;
         assert.isNull(networkLogView.element.querySelector('.network-status-pane'));
         requestsStub.returns([]);
         Logs.NetworkLog.NetworkLog.instance().dispatchEventToListeners(Logs.NetworkLog.Events.Reset, { clearIfPreserved: true });
-        await RenderCoordinator.done({ waitForWork: true });
+        await doubleRaf();
         await networkLogView.updateComplete;
         assert.isNotNull(networkLogView.element.querySelector('.network-status-pane'));
         networkLogView.detach();
@@ -1657,6 +1664,99 @@ describe('NetworkLogView', () => {
         await networkLogView.updateComplete;
         assert.isFalse(view.lastCall.args[0].isNodeSelected);
         assert.isTrue(networkLogView.element.classList.contains('no-node-selected'));
+    });
+});
+describe('NetworkLogView calculator boundaries', () => {
+    setupLocaleHooks();
+    setupRuntimeHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupActionRegistry();
+    let connection;
+    let target;
+    let networkLogView;
+    beforeEach(() => {
+        registerNoopActions(['network.toggle-recording', 'inspector-main.reload']);
+        connection = new MockCDPConnection();
+        target = env.universe.createTarget({ connection });
+    });
+    afterEach(() => {
+        networkLogView?.detach();
+        for (const existingTarget of SDK.TargetManager.TargetManager.instance().targets()) {
+            existingTarget.dispose('afterEach');
+        }
+    });
+    it('updates calculator boundaries for both visible and filtered requests', async () => {
+        const filterBar = new UI.FilterBar.FilterBar('network-panel', true);
+        networkLogView = createNetworkLogView(filterBar);
+        renderElementIntoDOM(networkLogView);
+        const xhrCategoryTitle = Common.ResourceType.resourceTypes.XHR.category().title();
+        const xhrFilterButton = filterBar.element.querySelector(`.filter-bitset-filter [role="option"][title="${xhrCategoryTitle}"]`);
+        assert.instanceOf(xhrFilterButton, HTMLElement);
+        assert.strictEqual(xhrFilterButton.getAttribute('aria-selected'), 'false');
+        dispatchClickEvent(xhrFilterButton);
+        assert.strictEqual(xhrFilterButton.getAttribute('aria-selected'), 'true');
+        assert.strictEqual(networkLogView.calculator().minimumBoundary(), -1);
+        assert.strictEqual(networkLogView.calculator().maximumBoundary(), -1);
+        const appendRequest = async (requestId, type, startTime, endTime) => {
+            const requestIndex = env.universe.networkLog.requests().length;
+            const exampleUrl = urlString `http://example.com/`;
+            connection.dispatchEvent('Network.requestWillBeSent', {
+                requestId: requestId,
+                loaderId: 'loaderId',
+                documentURL: exampleUrl,
+                request: {
+                    url: exampleUrl,
+                    method: 'GET',
+                    headers: {},
+                    initialPriority: "High" /* Protocol.Network.ResourcePriority.High */,
+                    referrerPolicy: "strict-origin-when-cross-origin" /* Protocol.Network.RequestReferrerPolicy.StrictOriginWhenCrossOrigin */,
+                },
+                timestamp: startTime,
+                wallTime: startTime,
+                initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+                redirectHasExtraInfo: false,
+                type,
+            }, target.sessionId);
+            connection.dispatchEvent('Network.loadingFinished', {
+                requestId: requestId,
+                timestamp: endTime,
+                encodedDataLength: 0,
+            }, target.sessionId);
+            await doubleRaf();
+            const request = env.universe.networkLog.requests()[requestIndex];
+            assert.exists(request);
+            return request;
+        };
+        const requestA = await appendRequest('a', "Script" /* Protocol.Network.ResourceType.Script */, 1, 2);
+        const nodeA = networkLogView.nodeForRequest(requestA);
+        assert.exists(nodeA);
+        assert.strictEqual(requestA.requestId(), 'a');
+        assert.strictEqual(requestA.resourceType().name(), 'script');
+        assert.isTrue(Network.NetworkLogView.isRequestFilteredOut(nodeA));
+        assert.strictEqual(requestA.startTime, 1);
+        assert.strictEqual(requestA.endTime, 2);
+        assert.strictEqual(networkLogView.calculator().minimumBoundary(), 1);
+        assert.strictEqual(networkLogView.calculator().maximumBoundary(), 2);
+        const requestB = await appendRequest('b', "XHR" /* Protocol.Network.ResourceType.XHR */, 3, 4);
+        const nodeB = networkLogView.nodeForRequest(requestB);
+        assert.exists(nodeB);
+        assert.strictEqual(requestB.requestId(), 'b');
+        assert.strictEqual(requestB.resourceType().name(), 'xhr');
+        assert.isFalse(Network.NetworkLogView.isRequestFilteredOut(nodeB));
+        assert.strictEqual(requestB.startTime, 3);
+        assert.strictEqual(requestB.endTime, 4);
+        assert.strictEqual(networkLogView.calculator().minimumBoundary(), 1);
+        assert.strictEqual(networkLogView.calculator().maximumBoundary(), 4);
+        const requestC = await appendRequest('c', "Script" /* Protocol.Network.ResourceType.Script */, 5, 6);
+        const nodeC = networkLogView.nodeForRequest(requestC);
+        assert.exists(nodeC);
+        assert.strictEqual(requestC.requestId(), 'c');
+        assert.strictEqual(requestC.resourceType().name(), 'script');
+        assert.isTrue(Network.NetworkLogView.isRequestFilteredOut(nodeC));
+        assert.strictEqual(requestC.startTime, 5);
+        assert.strictEqual(requestC.endTime, 6);
+        assert.strictEqual(networkLogView.calculator().minimumBoundary(), 1);
+        assert.strictEqual(networkLogView.calculator().maximumBoundary(), 6);
     });
 });
 describe('MoreFiltersDropDownUI', () => {

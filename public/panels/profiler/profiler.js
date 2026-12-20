@@ -638,6 +638,241 @@ import * as Lit from "../../ui/lit/lit.js";
 import * as VisualLogging from "../../ui/visual_logging/visual_logging.js";
 import * as Elements from "../elements/elements.js";
 
+// gen/front_end/panels/profiler/heapProfiler.css.js
+var heapProfiler_css_default = `/*
+ * Copyright (C) 2009 Google Inc. All rights reserved.
+ * Copyright (C) 2010 Apple Inc. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are
+ * met:
+ *
+ *     * Redistributions of source code must retain the above copyright
+ * notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above
+ * copyright notice, this list of conditions and the following disclaimer
+ * in the documentation and/or other materials provided with the
+ * distribution.
+ *     * Neither the name of Google Inc. nor the names of its
+ * contributors may be used to endorse or promote products derived from
+ * this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+ * A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+ * OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+ * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+ * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+ * DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+ * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+@keyframes fadeInOut {
+  0% {
+    transform: rotate(0);
+  }
+
+  50% {
+    transform: rotate(0.5turn);
+  }
+
+  100% {
+    transform: rotate(1turn);
+  }
+}
+
+@scope to (devtools-widget > *) {
+  :scope.heap-snapshot-view {
+    overflow: hidden;
+  }
+
+  :scope .data-grid {
+    border: none;
+    flex: auto;
+
+    .data-container {
+      overflow-x: scroll;
+    }
+
+    .corner {
+      width: 100%;
+    }
+  }
+
+  :scope .data-grid tr:empty {
+    height: var(--sys-size-8);
+    visibility: hidden;
+  }
+
+  :scope .data-grid span.percent-column {
+    width: var(--sys-size-14) !important; /* stylelint-disable-line declaration-no-important */
+  }
+
+  :scope .object-value-object,
+  .object-value-node {
+    display: inline;
+    position: static;
+  }
+
+  :scope .object-value-string {
+    white-space: nowrap;
+  }
+
+  :scope td.object-column .objects-count {
+    margin-left: var(--sys-size-5);
+    font-size: var(--sys-typescale-body5-size);
+    color: var(--sys-color-token-subtle);
+  }
+
+  :scope tr:not(.selected) .object-value-id {
+    color: var(--sys-color-token-subtle);
+  }
+
+  :scope.heap-tracking-overview {
+    flex: 0 0 var(--sys-size-19);
+    height: var(--sys-size-19);
+  }
+
+  :scope .retaining-paths-view {
+    overflow: hidden;
+  }
+
+  :scope .heap-snapshot-view-resizer {
+    background-color: var(--sys-color-surface1);
+    display: flex;
+    align-items: center;
+    flex: 0 0 var(--sys-size-10);
+  }
+
+  :scope td.object-column > div > span {
+    margin-right: var(--sys-size-4);
+  }
+
+  :scope .heap-snapshot-view-resizer .title {
+    flex: 0 1 auto;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  :scope .heap-snapshot-view-resizer .title > span {
+    margin-left: var(--sys-size-3);
+    margin-right: var(--sys-size-5);
+  }
+
+  :scope .heap-snapshot-view-resizer * {
+    pointer-events: none;
+  }
+
+  :scope tr:not(.selected) td.object-column span.highlight {
+    background-color: inherit;
+  }
+
+  :scope td.object-column span.heap-object-source-link {
+    float: right;
+
+    & > button.text-button.devtools-link {
+      background-color: inherit;
+      outline-offset: calc(-1 * var(--sys-size-1));
+      padding-inline: var(--sys-size-2) !important; /* stylelint-disable-line declaration-no-important */
+    }
+  }
+
+  :scope td.object-column span.heap-object-source-link:empty {
+    animation: fadeInOut 2s infinite;
+  }
+
+  :scope td.object-column span.heap-object-source-link:empty::before {
+    content: "\\b7\\b7";
+    font-weight: bold;
+  }
+
+  :scope td.name-column .profile-node-file {
+    max-width: 75%;
+  }
+
+  .heap-object-tag {
+    height: var(--sys-size-7);
+    width: var(--sys-size-7);
+  }
+
+  :scope tr:not(.selected) td.object-column span.heap-object-tag,
+  :scope tr:not(.selected) td.object-column span.grayed {
+    color: var(--sys-color-token-subtle);
+  }
+
+  :scope tr:not(.selected) .cycled-ancestor-node,
+  :scope tr:not(.selected) .unreachable-ancestor-node {
+    opacity: 60%;
+  }
+
+  .heap-overview-container {
+    overflow: hidden;
+    position: absolute;
+    top: 0;
+    width: 100%;
+    height: var(--sys-size-19);
+  }
+
+  #heap-recording-overview-grid .resources-dividers-label-bar {
+    pointer-events: auto;
+  }
+
+  .heap-recording-overview-canvas {
+    position: absolute;
+    inset: var(--sys-size-9) 0 0;
+  }
+
+  :scope.heap-snapshot-statistics-view {
+    overflow: auto;
+  }
+
+  .heap-snapshot-stats-pie-chart {
+    margin: var(--sys-size-6) var(--sys-size-12);
+    flex-shrink: 0;
+  }
+
+  .heap-allocation-stack .stack-frame {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
+    padding: var(--sys-size-2);
+  }
+
+  .heap-allocation-stack .stack-frame:focus {
+    background-color: var(--sys-color-tonal-container);
+    color: var(--sys-color-on-tonal-container);
+  }
+
+  .heap-allocation-stack .stack-frame:hover:not(:focus) {
+    background-color: var(--sys-color-state-hover-on-subtle);
+  }
+
+  .no-heap-allocation-stack {
+    padding: var(--sys-size-3);
+  }
+
+  @media (forced-colors: active) {
+    .cycled-ancestor-node {
+      opacity: 100%;
+    }
+
+    :scope td.object-column .objects-count,
+    :scope tr:not(.selected) td.object-column span.heap-object-tag,
+    :scope tr:not(.selected) .object-value-id {
+      color: ButtonText;
+    }
+  }
+
+  :scope.detached-elements-view {
+    overflow: auto;
+  }
+}
+
+/*# sourceURL=${import.meta.resolve("./heapProfiler.css")} */`;
+
 // ../../front_end/panels/profiler/ProfileHeader.ts
 var ProfileHeader_exports = {};
 __export(ProfileHeader_exports, {
@@ -859,7 +1094,7 @@ var UIStrings = {
    * @example {example.file} PH1
    * @example {cannot open file} PH2
    */
-  fileSReadErrorS: "File ''{PH1}'' read error: {PH2}",
+  fileSReadErrorS: 'File "{PH1}" read error: {PH2}',
   /**
    * @description Text when something is loading.
    */
@@ -1005,6 +1240,7 @@ var str_2 = i18n3.i18n.registerUIStrings("panels/profiler/HeapDetachedElementsVi
 var i18nString2 = i18n3.i18n.getLocalizedString.bind(void 0, str_2);
 var DEFAULT_VIEW = (input, _output, target) => {
   render(html`
+    <style>${heapProfiler_css_default}</style>
     <devtools-data-grid striped class="flex-auto" name=${i18nString2(UIStrings2.detachedElementsList)}>
       <table>
         <tr>
@@ -1298,245 +1534,6 @@ import * as UI12 from "../../ui/legacy/legacy.js";
 import { Directive, Directives as Directives6, html as html9, noChange, nothing as nothing6, render as render9 } from "../../ui/lit/lit.js";
 import * as VisualLogging8 from "../../ui/visual_logging/visual_logging.js";
 
-// gen/front_end/panels/profiler/heapProfiler.css.js
-var heapProfiler_css_default = `/*
- * Copyright (C) 2009 Google Inc. All rights reserved.
- * Copyright (C) 2010 Apple Inc. All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions are
- * met:
- *
- *     * Redistributions of source code must retain the above copyright
- * notice, this list of conditions and the following disclaimer.
- *     * Redistributions in binary form must reproduce the above
- * copyright notice, this list of conditions and the following disclaimer
- * in the documentation and/or other materials provided with the
- * distribution.
- *     * Neither the name of Google Inc. nor the names of its
- * contributors may be used to endorse or promote products derived from
- * this software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
- * A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
- * OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
- * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
- * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
- * DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
- * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
- * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- */
-
-.heap-snapshot-view {
-  overflow: hidden;
-}
-
-.heap-snapshot-view .data-grid {
-  border: none;
-  flex: auto;
-
-  .data-container {
-    overflow-x: scroll;
-  }
-
-  .corner {
-    width: 100%;
-  }
-}
-
-.heap-snapshot-view .data-grid tr:empty {
-  height: var(--sys-size-8);
-  visibility: hidden;
-}
-
-.heap-snapshot-view .data-grid span.percent-column {
-  width: 35px !important; /* stylelint-disable-line declaration-no-important */
-}
-
-.heap-snapshot-view .object-value-object,
-.object-value-node {
-  display: inline;
-  position: static;
-}
-
-.heap-snapshot-view .object-value-string {
-  white-space: nowrap;
-}
-
-.heap-snapshot-view td.object-column .objects-count {
-  margin-left: 10px;
-  font-size: var(--sys-typescale-body5-size);
-  color: var(--sys-color-token-subtle);
-}
-
-.heap-snapshot-view tr:not(.selected) .object-value-id {
-  color: var(--sys-color-token-subtle);
-}
-
-.profile-view .heap-tracking-overview {
-  flex: 0 0 var(--sys-size-19);
-  height: var(--sys-size-19);
-}
-
-.heap-snapshot-view .retaining-paths-view {
-  overflow: hidden;
-}
-
-.heap-snapshot-view .heap-snapshot-view-resizer {
-  background-color: var(--sys-color-surface1);
-  display: flex;
-  flex: 0 0 21px;
-}
-
-.heap-snapshot-view td.object-column > div > span {
-  margin-right: var(--sys-size-4);
-}
-
-.heap-snapshot-view .heap-snapshot-view-resizer .title {
-  flex: 0 1 auto;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.heap-snapshot-view .heap-snapshot-view-resizer .title > span {
-  display: inline-block;
-  padding-top: 3px;
-  vertical-align: middle;
-  margin-left: var(--sys-size-3);
-  margin-right: var(--sys-size-5);
-}
-
-.heap-snapshot-view .heap-snapshot-view-resizer * {
-  pointer-events: none;
-}
-
-.heap-snapshot-view tr:not(.selected) td.object-column span.highlight {
-  background-color: inherit;
-}
-
-.heap-snapshot-view td.object-column span.heap-object-source-link {
-  float: right;
-
-  & > button.text-button.devtools-link {
-    background-color: inherit;
-    outline-offset: calc(-1 * var(--sys-size-1));
-    padding-inline: var(--sys-size-2) !important;  /* stylelint-disable-line declaration-no-important */
-  }
-}
-
-.heap-snapshot-view td.object-column span.heap-object-source-link:empty {
-  animation: fadeInOut 2s infinite;
-}
-
-.heap-snapshot-view td.object-column span.heap-object-source-link:empty::before {
-  content: "\\b7\\b7";
-  font-weight: bold;
-}
-
-@keyframes fadeInOut {
-  0% {
-    transform: rotate(0);
-  }
-
-  50% {
-    transform: rotate(0.5turn);
-  }
-
-  100% {
-    transform: rotate(1turn);
-  }
-}
-
-.heap-object-tag {
-  height: var(--sys-size-7);
-  width: var(--sys-size-7);
-}
-
-.heap-snapshot-view tr:not(.selected) td.object-column span.heap-object-tag,
-.heap-snapshot-view tr:not(.selected) td.object-column span.grayed {
-  color: var(--sys-color-token-subtle);
-}
-
-.heap-snapshot-view tr:not(.selected) .cycled-ancestor-node,
-.heap-snapshot-view tr:not(.selected) .unreachable-ancestor-node {
-  opacity: 60%;
-}
-
-#heap-recording-view .profile-view {
-  top: var(--sys-size-19);
-}
-
-.heap-overview-container {
-  overflow: hidden;
-  position: absolute;
-  top: 0;
-  width: 100%;
-  height: var(--sys-size-19);
-}
-
-#heap-recording-overview-grid .resources-dividers-label-bar {
-  pointer-events: auto;
-}
-
-.heap-recording-overview-canvas {
-  position: absolute;
-  inset: var(--sys-size-9) 0 0;
-}
-
-.heap-snapshot-statistics-view {
-  overflow: auto;
-}
-
-.heap-snapshot-stats-pie-chart {
-  margin: var(--sys-size-6) 30px;
-  flex-shrink: 0;
-}
-
-.heap-allocation-stack .stack-frame {
-  display: flex;
-  justify-content: space-between;
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-  padding: var(--sys-size-2);
-}
-
-.heap-allocation-stack .stack-frame:focus {
-  background-color: var(--sys-color-tonal-container);
-  color: var(--sys-color-on-tonal-container);
-}
-
-.heap-allocation-stack .stack-frame:hover:not(:focus) {
-  background-color: var(--sys-color-state-hover-on-subtle);
-}
-
-.heap-allocation-stack .stack-frame .devtools-link {
-  color: var(--sys-color-primary);
-}
-
-.no-heap-allocation-stack {
-  padding: 5px;
-}
-
-@media (forced-colors: active) {
-  .cycled-ancestor-node {
-    opacity: 100%;
-  }
-
-  .heap-snapshot-view td.object-column .objects-count,
-  .heap-snapshot-view tr:not(.selected) td.object-column span.heap-object-tag,
-  .heap-snapshot-view tr:not(.selected) .object-value-id {
-    color: ButtonText;
-  }
-}
-
-.detached-elements-view {
-  overflow: auto;
-}
-
-/*# sourceURL=${import.meta.resolve("./heapProfiler.css")} */`;
-
 // ../../front_end/panels/profiler/HeapProfileView.ts
 var HeapProfileView_exports = {};
 __export(HeapProfileView_exports, {
@@ -1597,6 +1594,7 @@ var DEFAULT_VIEW2 = (input, output, target) => {
     output.overviewGrid = overviewGrid;
   }
   render2(html2`
+    <style>${heapProfiler_css_default}</style>
     <div class="heap-overview-container" ${ref((el) => {
     output.overviewContainer = el instanceof HTMLElement ? el : void 0;
   })}>
@@ -2480,8 +2478,11 @@ var profilesPanel_css_default = `/*
   display: inline-block;
 }
 
-.data-grid tr.selected span {
+.data-grid tr.selected span,
+.data-grid tr.selected .profile-node-file {
   color: inherit;
+
+  --text-link: currentcolor;
 }
 
 .profiles-toolbar {
@@ -2517,6 +2518,8 @@ var profilesPanel_css_default = `/*
 .profile-node-file {
   float: right;
   color: var(--sys-color-token-subtle);
+
+  --text-link: var(--sys-color-token-subtle);
 }
 
 .profile-warn-marker {
@@ -2825,7 +2828,6 @@ function renderDataGrid(input) {
     highlightIndex = input.profileDataGridTree.searchResultIndex + 1;
   }
   return html4`
-    <style>${profilesPanel_css_default}</style>
     <devtools-data-grid class="flex-auto" name=${i18nString3(UIStrings3.profiler)} striped autofocus resize="last"
                         highlight=${highlightIndex >= 1 ? highlightIndex : nothing}
                         @deselect=${input.onDeselect} .template=${html4`
@@ -3882,7 +3884,6 @@ import * as Common8 from "../../core/common/common.js";
 import * as i18n11 from "../../core/i18n/i18n.js";
 import * as HeapSnapshotModel3 from "../../models/heap_snapshot/heap_snapshot.js";
 import * as DataGrid3 from "../../ui/legacy/components/data_grid/data_grid.js";
-import * as Components2 from "../../ui/legacy/components/utils/utils.js";
 import * as UI7 from "../../ui/legacy/legacy.js";
 
 // ../../front_end/panels/profiler/HeapSnapshotGridNodes.ts
@@ -3906,6 +3907,7 @@ import * as Platform7 from "../../core/platform/platform.js";
 import * as SDK3 from "../../core/sdk/sdk.js";
 import * as HeapSnapshotModel from "../../models/heap_snapshot/heap_snapshot.js";
 import * as DataGrid from "../../ui/legacy/components/data_grid/data_grid.js";
+import * as Components2 from "../../ui/legacy/components/utils/utils.js";
 import * as UI6 from "../../ui/legacy/legacy.js";
 import { Directives as Directives4, html as html5, nothing as nothing2, render as render5 } from "../../ui/lit/lit.js";
 import * as VisualLogging4 from "../../ui/visual_logging/visual_logging.js";
@@ -3945,7 +3947,7 @@ var UIStrings4 = {
    * @example {SomeClassConstructor} PH1
    * @example {12345} PH2
    */
-  revealObjectSWithIdSInSummary: "Reveal object ''{PH1}'' with id @{PH2} in summary view",
+  revealObjectSWithIdSInSummary: 'Reveal object "{PH1}" with id @{PH2} in summary view',
   /**
    * @description Text to store an HTML element or JavaScript variable or expression result as a global variable.
    */
@@ -4027,19 +4029,6 @@ function renderValueCell(input) {
         <span title=${ifDefined(input.tooltip)}>${input.value}</span>
       </div>`}</td>`;
 }
-function renderTextCell(input) {
-  const classes = {
-    [`${input.columnId}-column`]: true,
-    disclosure: input.disclosure,
-    "numeric-column": input.numeric
-  };
-  return html5`<td class=${classMap(classes)}
-                  style=${ifDefined(input.disclosure && input.indent ? `padding-left: ${input.indent}px` : void 0)}
-                  jslog=${VisualLogging4.tableCell().track({ click: true }).context(
-    Platform7.StringUtilities.toKebabCase(input.columnId)
-  )}>${input.text}${input.objectsCount !== null ? html5`
-      <span class="objects-count">×${input.objectsCount}</span>` : nothing2}</td>`;
-}
 function renderSourceLink(sourceLink) {
   return html5`${until(
     sourceLink.then((link) => link ? html5`<span class="heap-object-source-link">${link}</span>` : nothing2),
@@ -4071,6 +4060,25 @@ function renderObjectCell(input) {
     </div>
   </td>`;
 }
+function renderTextCell(input) {
+  const classes = {
+    [`${input.columnId}-column`]: true,
+    disclosure: input.disclosure,
+    "numeric-column": input.numeric
+  };
+  return html5`<td class=${classMap(classes)}
+                  style=${styleMap({ "padding-left": input.disclosure && input.indent ? `${input.indent}px` : void 0 })}
+                  jslog=${VisualLogging4.tableCell().track({ click: true }).context(
+    Platform7.StringUtilities.toKebabCase(input.columnId)
+  )}>${input.text}${input.objectsCount !== null ? html5`
+      <span class="objects-count">×${input.objectsCount}</span>` : nothing2}</td>`;
+}
+function renderAllocationNameCell(input) {
+  const location = input.scriptLocation;
+  return html5`<td class="name-column disclosure"
+                  style=${styleMap({ "padding-left": input.indent ? `${input.indent}px` : void 0 })}
+                  jslog=${VisualLogging4.tableCell().track({ click: true }).context("name")}>${location ? UI6.Widget.widget(Components2.Linkifier.ScriptLocationLink, location) : nothing2}${input.name}</td>`;
+}
 function renderCell(input) {
   switch (input.type) {
     case "value":
@@ -4079,6 +4087,8 @@ function renderCell(input) {
       return renderObjectCell(input);
     case "text":
       return renderTextCell(input);
+    case "allocation-name":
+      return renderAllocationNameCell(input);
     default:
       Platform7.assertNever(input, `Unknown cell type: ${JSON.stringify(input)}`);
   }
@@ -4183,7 +4193,7 @@ var HeapSnapshotGridNode = class _HeapSnapshotGridNode extends HeapSnapshotGridN
     }
     return null;
   }
-  createCellsWithView(element) {
+  createCells(element) {
     if (!this.dataGrid || !this.parent) {
       DEFAULT_VIEW5({ cells: [] }, void 0, element);
       return;
@@ -4226,44 +4236,6 @@ var HeapSnapshotGridNode = class _HeapSnapshotGridNode extends HeapSnapshotGridN
     }
     const accessibleName = i18nString4(UIStrings4.genericStringsTwoPlaceholders, { PH1: value2, PH2: percent });
     return { type: "value", value: value2, percent, tooltip, accessibleName };
-  }
-  createValueCell(columnId) {
-    const jslog = VisualLogging4.tableCell("numeric-column").track({ click: true });
-    const cell = document.createElement("td");
-    cell.className = "numeric-column";
-    cell.setAttribute("jslog", jslog.toString());
-    const dataGrid = this.dataGrid;
-    if (dataGrid.snapshot && dataGrid.snapshot.totalSize !== 0) {
-      const value2 = this.data[columnId];
-      const percentColumn = columnId + "-percent";
-      const percent = this.data[percentColumn];
-      const tooltipColumn = `${columnId}-tooltip`;
-      const tooltip = this.data[tooltipColumn];
-      if (percent) {
-        render5(
-          html5`
-          <div class="profile-multiple-values">
-            <span aria-hidden="true" title=${Directives4.ifDefined(tooltip)}>${value2}</span>
-            <span class="percent-column" aria-hidden="true">${percent}</span>
-          </div>`,
-          cell
-        );
-        this.setCellAccessibleName(
-          i18nString4(UIStrings4.genericStringsTwoPlaceholders, { PH1: value2, PH2: percent }),
-          cell,
-          columnId
-        );
-      } else {
-        render5(
-          html5`
-          <div>
-            <span title=${Directives4.ifDefined(tooltip)}>${value2}</span>
-          </div>`,
-          cell
-        );
-      }
-    }
-    return cell;
   }
   populate() {
     if (this.populated) {
@@ -4499,9 +4471,6 @@ var HeapSnapshotGenericObjectNode = class extends HeapSnapshotGridNode {
       snapshotNodeIndex: this.snapshotNodeIndex,
       snapshotNodeId: this.snapshotNodeId
     };
-  }
-  createCells(element) {
-    this.createCellsWithView(element);
   }
   cellViewInput(columnId) {
     return columnId !== "object" ? this.valueCellViewInput(columnId) : this.#objectCellViewInput();
@@ -4989,9 +4958,6 @@ var HeapSnapshotConstructorNode = class extends HeapSnapshotGridNode {
   filteredOut(filterValue) {
     return this.nameInternal.toLowerCase().indexOf(filterValue) === -1;
   }
-  createCells(element) {
-    this.createCellsWithView(element);
-  }
   cellViewInput(columnId) {
     if (columnId !== "object") {
       return this.valueCellViewInput(columnId);
@@ -5145,9 +5111,6 @@ var HeapSnapshotDiffNode = class extends HeapSnapshotGridNode {
       this.removedCount
     );
   }
-  createCells(element) {
-    this.createCellsWithView(element);
-  }
   cellViewInput(columnId) {
     return {
       type: "text",
@@ -5220,10 +5183,15 @@ var HeapSnapshotDiffNode = class extends HeapSnapshotGridNode {
 var AllocationGridNode = class _AllocationGridNode extends HeapSnapshotGridNode {
   populated;
   allocationNode;
+  #scriptLocationOptions;
   constructor(dataGrid, data) {
     super(dataGrid, data.hasChildren);
     this.populated = false;
     this.allocationNode = data;
+    this.#scriptLocationOptions = {
+      columnNumber: data.column - 1,
+      className: "profile-node-file"
+    };
     this.data = {
       liveCount: Platform7.NumberUtilities.withThousandsSeparator(data.liveCount),
       count: Platform7.NumberUtilities.withThousandsSeparator(data.count),
@@ -5266,29 +5234,30 @@ var AllocationGridNode = class _AllocationGridNode extends HeapSnapshotGridNode 
       this.children[0].expand();
     }
   }
-  createCell(columnId) {
+  cellViewInput(columnId) {
     if (columnId !== "name") {
-      return this.createValueCell(columnId);
+      return this.valueCellViewInput(columnId);
     }
-    const cell = super.createCell(columnId);
+    return {
+      type: "allocation-name",
+      name: this.data.name,
+      scriptLocation: this.#scriptLocation(),
+      indent: this.leftPadding
+    };
+  }
+  #scriptLocation() {
     const allocationNode = this.allocationNode;
-    const heapProfilerModel = this.dataGridInternal.heapProfilerModel();
-    if (allocationNode.scriptId) {
-      const linkifier = this.dataGridInternal.linkifier;
-      const urlElement = linkifier.linkifyScriptLocation(
-        heapProfilerModel ? heapProfilerModel.target() : null,
-        String(allocationNode.scriptId),
-        allocationNode.scriptName,
-        allocationNode.line - 1,
-        {
-          columnNumber: allocationNode.column - 1,
-          className: "profile-node-file"
-        }
-      );
-      urlElement.style.maxWidth = "75%";
-      cell.insertBefore(urlElement, cell.firstChild);
+    if (!allocationNode.scriptId) {
+      return null;
     }
-    return cell;
+    const heapProfilerModel = this.dataGridInternal.heapProfilerModel();
+    return {
+      target: heapProfilerModel?.target() ?? void 0,
+      scriptId: String(allocationNode.scriptId),
+      sourceURL: allocationNode.scriptName,
+      lineNumber: allocationNode.line - 1,
+      options: this.#scriptLocationOptions
+    };
   }
   allocationNodeId() {
     return this.allocationNode.id;
@@ -6141,7 +6110,6 @@ var HeapSnapshotDiffDataGrid = class extends HeapSnapshotViewportDataGrid {
   }
 };
 var AllocationDataGrid = class extends HeapSnapshotViewportDataGrid {
-  linkifierInternal;
   topNodes;
   constructor(heapProfilerModel, dataDisplayDelegate) {
     const columns = [
@@ -6163,13 +6131,6 @@ var AllocationDataGrid = class extends HeapSnapshotViewportDataGrid {
       dataDisplayDelegate,
       { displayName: i18nString5(UIStrings5.allocation).toString(), columns }
     );
-    this.linkifierInternal = new Components2.Linkifier.Linkifier();
-  }
-  get linkifier() {
-    return this.linkifierInternal;
-  }
-  dispose() {
-    this.linkifierInternal.reset();
   }
   async setDataSource(snapshot, _nodeIndex) {
     this.snapshot = snapshot;
@@ -6767,9 +6728,6 @@ var DEFAULT_VIEW6 = (input, output, target) => {
     const node = currentState.containmentDataGrid.dataGridNodeFromNode(row) || currentState.constructorsDataGrid.dataGridNodeFromNode(row) || currentState.diffDataGrid.dataGridNodeFromNode(row) || currentState.allocationDataGrid?.dataGridNodeFromNode(row) || currentState.retainmentDataGrid.dataGridNodeFromNode(row);
     return node ?? null;
   };
-  output.disposeGrids = () => {
-    currentState.allocationDataGrid?.dispose();
-  };
   const mainWidget = input.perspectiveType === "Statistics" /* STATISTICS */ ? null : input.perspectiveType === "Comparison" /* COMPARISON */ ? currentState.diffWidget : input.perspectiveType === "Containment" /* CONTAINMENT */ ? currentState.containmentWidget : currentState.constructorsWidget;
   const constructorsLog = mainWidget === currentState.constructorsWidget ? VisualLogging5.pane("heap-snapshot.constructors-view").track({ resize: true }) : nothing3;
   const sidebarContent = input.isHeapTimeline && input.hasAllocationStacks ? html6`
@@ -6777,33 +6735,41 @@ var DEFAULT_VIEW6 = (input, output, target) => {
       <devtools-widget id="retainers" label=${i18nString6(UIStrings7.retainers)}
           class="vbox flex-auto retaining-paths-view"
           jslog=${VisualLogging5.pane("heap-snapshot.retaining-paths-view").track({ resize: true })}
-          ${widget3(UI8.Widget.VBox)}>${widget3(UI8.Widget.WrapperWidget, { widget: currentState.retainmentWidget })}</devtools-widget>
+          ${widget3(UI8.Widget.VBox)}>
+        <style>${heapProfiler_css_default}</style>
+        <div ${widget3(UI8.Widget.WrapperWidget, { widget: currentState.retainmentWidget })}></div>
+      </devtools-widget>
       <devtools-widget id="allocation-stack" label=${i18nString6(UIStrings7.allocationStack)}
           ${widget3(HeapAllocationStackView, {
     heapProfilerModel: input.heapProfilerModel,
     frames: input.allocationStackFrames
   })}></devtools-widget>
     </devtools-tabbed-pane>` : html6`
-    <devtools-widget slot="sidebar" ${widget3(UI8.Widget.VBox)}>
+    <div slot="sidebar" class="vbox flex-auto" ${widget3(UI8.Widget.VBox)}>
       <div id="heap-snapshot-details-resizer" class="heap-snapshot-view-resizer">
         <div class="title"><span>${i18nString6(UIStrings7.retainers)}</span></div>
       </div>
-      <devtools-widget class="vbox flex-auto retaining-paths-view"
+      <div class="vbox flex-auto retaining-paths-view"
           jslog=${VisualLogging5.pane("heap-snapshot.retaining-paths-view").track({ resize: true })}
-          ${widget3(UI8.Widget.VBox)}>${widget3(UI8.Widget.WrapperWidget, { widget: currentState.retainmentWidget })}</devtools-widget>
-    </devtools-widget>`;
+          ${widget3(UI8.Widget.VBox)}>
+        <div ${widget3(UI8.Widget.WrapperWidget, { widget: currentState.retainmentWidget })}></div>
+      </div>
+    </div>`;
   const mainSplitView = html6`
     <devtools-split-view direction="row" sidebar-position="second" name="heap-snapshot-split-view-state"
         sidebar-initial-size="200" resizer="heap-snapshot-details-resizer"
         ?hidden=${input.perspectiveType === "Statistics" /* STATISTICS */}>
-      <devtools-widget slot="main" class="vbox flex-auto"
+      <div slot="main" class="vbox flex-auto"
           jslog=${constructorsLog}
-          ${widget3(UI8.Widget.VBox)}>${widget3(UI8.Widget.WrapperWidget, { widget: mainWidget })}</devtools-widget>
+          ${widget3(UI8.Widget.VBox)}>
+        <div ${widget3(UI8.Widget.WrapperWidget, { widget: mainWidget })}></div>
+      </div>
       ${sidebarContent}
     </devtools-split-view>`;
   render6(html6`
+    <style>${heapProfiler_css_default}</style>
     <div class="vbox flex-auto" @scroll=${{ handleEvent: () => input.onScroll(), capture: true }}>
-      <devtools-widget class="vbox flex-auto"
+      <div class="vbox flex-auto"
           ${widget3(UI8.SearchableView.SearchableView, {
     searchProvider: input.searchProvider,
     searchTarget: input.searchTarget,
@@ -6825,17 +6791,17 @@ var DEFAULT_VIEW6 = (input, output, target) => {
           <devtools-split-view direction="row" sidebar-position="second"
               name="heap-snapshot-allocation-split-view-state" sidebar-initial-size="200"
               resizer="heap-snapshot-allocation-resizer">
-            <devtools-widget slot="main" class="vbox flex-auto" ${widget3(UI8.Widget.VBox)}>
-              ${widget3(UI8.Widget.WrapperWidget, { widget: currentState.allocationWidget })}
-            </devtools-widget>
-            <devtools-widget slot="sidebar" ${widget3(UI8.Widget.VBox)}>
+            <div slot="main" class="vbox flex-auto" ${widget3(UI8.Widget.VBox)}>
+              <div ${widget3(UI8.Widget.WrapperWidget, { widget: currentState.allocationWidget })}></div>
+            </div>
+            <div slot="sidebar" class="vbox flex-auto" ${widget3(UI8.Widget.VBox)}>
               <div id="heap-snapshot-allocation-resizer" class="heap-snapshot-view-resizer">
                 <div class="title"><span>${i18nString6(UIStrings7.liveObjects)}</span></div>
               </div>
               ${mainSplitView}
-            </devtools-widget>
+            </div>
           </devtools-split-view>` : mainSplitView}
-      </devtools-widget>
+      </div>
     </div>`, target, { container: { classes: ["heap-snapshot-view"] } });
 };
 var HeapSnapshotView = class _HeapSnapshotView extends UI8.View.SimpleView {
@@ -7576,7 +7542,6 @@ var HeapSnapshotView = class _HeapSnapshotView extends UI8.View.SimpleView {
     this.popoverHelper.dispose();
     ++this.#allocationStackRequestId;
     this.#allocationStackFrames = void 0;
-    this.#viewOutput.disposeGrids?.();
     this.onStopTracking();
     for (const profile of this.#profilesWithTitleListener) {
       profile.removeEventListener("ProfileTitleChanged" /* PROFILE_TITLE_CHANGED */, this.updateControls, this);
@@ -8150,6 +8115,7 @@ var HeapProfileHeader = class extends ProfileHeader {
 };
 var STATISTICS_DEFAULT_VIEW = (input, _output, target) => {
   render6(html6`
+    <style>${heapProfiler_css_default}</style>
     <devtools-perf-piechart
       class="heap-snapshot-stats-pie-chart"
       .data=${input.pieChartData}
@@ -8225,6 +8191,7 @@ var ALLOCATION_STACK_DEFAULT_VIEW = (input, _output, target) => {
   }
   if (input.frames === null) {
     render6(html6`
+      <style>${heapProfiler_css_default}</style>
       <div class="no-heap-allocation-stack">
         ${i18nString6(UIStrings7.stackWasNotRecordedForThisObject)}
       </div>
@@ -8239,6 +8206,7 @@ var ALLOCATION_STACK_DEFAULT_VIEW = (input, _output, target) => {
     }
   };
   render6(html6`
+    <style>${heapProfiler_css_default}</style>
     <div class="heap-allocation-stack" @keydown=${HeapAllocationStackView.onStackViewKeydown}>
       ${input.frames.map((frame, index) => html6`
         <div
@@ -9532,9 +9500,9 @@ li.selected:hover devtools-menu-button {
 var UIStrings11 = {
   /**
    * @description Error message when attempting to load an unsupported profile file format.
-   * @example {'.js', '.json'} PH1
+   * @example {".js", ".json"} PH1
    */
-  cantLoadFileSupportedFile: "Can\u2019t load file. Supported file extensions: ''{PH1}''.",
+  cantLoadFileSupportedFile: "Can\u2019t load file. Supported file extensions: {PH1}.",
   /**
    * @description Error message when trying to load a profile while a recording is currently active.
    */
@@ -9592,7 +9560,6 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
     html9`
     <style>${objectValue_css_default}</style>
     <style>${profilesPanel_css_default}</style>
-    <style>${heapProfiler_css_default}</style>
     <devtools-split-view direction="column" name=${`${input.panelName}-panel-split-view-state`}
                          sidebar-initial-size="200">
       <devtools-widget slot="sidebar" class="panel-sidebar profiles-tree-sidebar"
@@ -9979,7 +9946,7 @@ var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.Panel {
     if (!profileType) {
       const extensions = new Set(this.profileTypes.map((type) => type.fileExtension()).filter((ext) => ext));
       Common12.Console.Console.instance().error(
-        i18nString10(UIStrings11.cantLoadFileSupportedFile, { PH1: Array.from(extensions).join("', '") })
+        i18nString10(UIStrings11.cantLoadFileSupportedFile, { PH1: Array.from(extensions, (ext) => `"${ext}"`).join(", ") })
       );
       return;
     }

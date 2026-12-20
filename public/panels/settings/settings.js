@@ -2625,7 +2625,7 @@ var frameworkIgnoreListSettingsTab_css_default = `/*
   flex: none;
   display: flex;
   flex-direction: row;
-  margin: var(--sys-size-4) 5px;
+  margin: var(--sys-size-4);
   align-items: center;
 }
 
@@ -2641,7 +2641,7 @@ var frameworkIgnoreListSettingsTab_css_default = `/*
   align-items: stretch;
   flex: none;
   background: var(--sys-color-surface1);
-  border-radius: 10px;
+  border-radius: var(--sys-shape-corner-small);
   overflow: hidden;
 }
 
@@ -2653,7 +2653,7 @@ var frameworkIgnoreListSettingsTab_css_default = `/*
 }
 
 .editor-content input {
-  margin-right: 10px;
+  margin-right: var(--sys-size-5);
 }
 
 .editor-content input.error-input {
@@ -2666,13 +2666,13 @@ var frameworkIgnoreListSettingsTab_css_default = `/*
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  padding: 5px;
+  padding: var(--sys-size-4);
   gap: var(--sys-size-6);
 }
 
 .list-widget-input-validation-error {
   color: var(--sys-color-error);
-  margin: 0 5px;
+  margin: 0 var(--sys-size-4);
 }
 
 .editor-container ~ .add-button {
@@ -2736,7 +2736,7 @@ var UIStrings5 = {
    * @description Pattern title in Framework Ignore List settings tab of the Settings.
    * @example {ad.*?} PH1
    */
-  ignoreScriptsWhoseNamesMatchS: "Ignore scripts whose names match ''{PH1}''",
+  ignoreScriptsWhoseNamesMatchS: 'Ignore scripts whose names match "{PH1}"',
   /**
    * @description ARIA accessible name in Framework Ignore List settings tab of the Settings. It labels the input
    * field used to add new or edit existing regular expressions that match file names to ignore in the debugger.

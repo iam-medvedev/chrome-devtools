@@ -5,9 +5,10 @@ import { assert } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
+import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as ComputedStyle from '../../models/computed_style/computed_style.js';
-import { raf, renderElementIntoDOM, setTestUniverseForWidgets } from '../../testing/DOMHelpers.js';
+import { assertScreenshot, doubleRaf, raf, renderElementIntoDOM, setTestUniverseForWidgets, } from '../../testing/DOMHelpers.js';
 import { createTarget, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
 import { expectCall, expectCalled } from '../../testing/ExpectStubCall.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
@@ -401,19 +402,15 @@ describe('ElementsPanel', () => {
     describe('tracking and updating Computed styles', () => {
         const StylesSidebarPane = Elements.StylesSidebarPane.StylesSidebarPane;
         const ComputedStyleModel = ComputedStyle.ComputedStyleModel.ComputedStyleModel;
-        const ComputedStyleWidget = Elements.ComputedStyleWidget.ComputedStyleWidget;
         let computedStyleNodeSpy;
         let computedStyleFetchStylesSpy;
         let computedStyleFetchCascadeSpy;
         let panel;
         let node;
         let cssModel;
-        let computedStylesShowingStub;
         beforeEach(() => {
-            computedStylesShowingStub = sinon.stub(ComputedStyleWidget.prototype, 'isShowing');
             computedStyleFetchStylesSpy = sinon.stub(ComputedStyleModel.prototype, 'fetchComputedStyle').resolves(null);
             computedStyleFetchCascadeSpy = sinon.stub(ComputedStyleModel.prototype, 'fetchMatchedCascade').resolves(null);
-            Common.Debouncer.enableTestOverride();
             const viewManager = UI.ViewManager.ViewManager.instance({ forceNew: true });
             sinon.stub(viewManager, 'showView');
             panel = Elements.ElementsPanel.ElementsPanel.instance({ forceNew: true });
@@ -434,7 +431,6 @@ describe('ElementsPanel', () => {
         afterEach(() => {
             UI.Context.Context.instance().setFlavor(SDK.DOMModel.DOMNode, null);
             UI.Context.Context.instance().setFlavor(StylesSidebarPane, null);
-            Common.Debouncer.disableTestOverride();
             panel.detach();
         });
         it('updates the model when the selected DOM node changes', async () => {
@@ -446,27 +442,48 @@ describe('ElementsPanel', () => {
             await expectCalled(computedStyleFetchStylesSpy);
             await expectCalled(computedStyleFetchCascadeSpy);
         });
-        it('enables tracking when the ComputedStyleWidget is shown', async () => {
+        it('enables tracking when the ComputedStyleWidget is shown', () => {
+            renderElementIntoDOM(panel);
             UI.Context.Context.instance().setFlavor(SDK.DOMModel.DOMNode, node);
-            computedStylesShowingStub.callsFake(() => true);
+            cssModel.trackComputedStyleUpdatesForNode.resetHistory();
             panel.selectAndShowSidebarTab("computed" /* Elements.ElementsPanel.SidebarPaneTabId.COMPUTED */);
-            await expectCall(cssModel.trackComputedStyleUpdatesForNode);
             sinon.assert.calledOnceWithExactly(cssModel.trackComputedStyleUpdatesForNode, node.id);
         });
-        it('stops tracking when the ComputedStyleWidget is removed', async () => {
+        it('stops tracking when the ComputedStyleWidget is removed', () => {
+            renderElementIntoDOM(panel);
             UI.Context.Context.instance().setFlavor(SDK.DOMModel.DOMNode, node);
-            computedStylesShowingStub.callsFake(() => true);
+            cssModel.trackComputedStyleUpdatesForNode.resetHistory();
             panel.selectAndShowSidebarTab("computed" /* Elements.ElementsPanel.SidebarPaneTabId.COMPUTED */);
-            await expectCall(cssModel.trackComputedStyleUpdatesForNode);
             sinon.assert.calledOnceWithExactly(cssModel.trackComputedStyleUpdatesForNode, node.id);
             cssModel.trackComputedStyleUpdatesForNode.resetHistory();
-            computedStylesShowingStub.callsFake(() => false);
             panel.selectAndShowSidebarTab("styles" /* Elements.ElementsPanel.SidebarPaneTabId.STYLES */);
-            await expectCall(cssModel.trackComputedStyleUpdatesForNode);
             sinon.assert.calledOnceWithExactly(cssModel.trackComputedStyleUpdatesForNode, undefined);
         });
-        it('enables tracking with a StylesSidebarPane and the DevToolsAnimationStylesInStylesTab experiment is enabled', async () => {
+        it('stops tracking when the ElementsPanel is hidden while the Computed tab is selected', () => {
+            renderElementIntoDOM(panel);
             UI.Context.Context.instance().setFlavor(SDK.DOMModel.DOMNode, node);
+            cssModel.trackComputedStyleUpdatesForNode.resetHistory();
+            panel.selectAndShowSidebarTab("computed" /* Elements.ElementsPanel.SidebarPaneTabId.COMPUTED */);
+            sinon.assert.calledOnceWithExactly(cssModel.trackComputedStyleUpdatesForNode, node.id);
+            cssModel.trackComputedStyleUpdatesForNode.resetHistory();
+            panel.detach();
+            sinon.assert.calledOnceWithExactly(cssModel.trackComputedStyleUpdatesForNode, undefined);
+        });
+        it('tracks and stops tracking when toggling the Computed sidebar in the Styles tab', () => {
+            renderElementIntoDOM(panel);
+            UI.Context.Context.instance().setFlavor(SDK.DOMModel.DOMNode, node);
+            cssModel.trackComputedStyleUpdatesForNode.resetHistory();
+            const stylesSplitWidget = panel.stylesWidget.parentWidget()?.parentWidget();
+            assert.instanceOf(stylesSplitWidget, UI.SplitWidget.SplitWidget);
+            stylesSplitWidget.showBoth();
+            sinon.assert.calledOnceWithExactly(cssModel.trackComputedStyleUpdatesForNode, node.id);
+            cssModel.trackComputedStyleUpdatesForNode.resetHistory();
+            stylesSplitWidget.hideSidebar();
+            sinon.assert.calledOnceWithExactly(cssModel.trackComputedStyleUpdatesForNode, undefined);
+        });
+        it('enables tracking with a StylesSidebarPane and the DevToolsAnimationStylesInStylesTab experiment is enabled', () => {
+            UI.Context.Context.instance().setFlavor(SDK.DOMModel.DOMNode, node);
+            cssModel.trackComputedStyleUpdatesForNode.resetHistory();
             updateHostConfig({
                 devToolsAnimationStylesInStylesTab: {
                     enabled: true,
@@ -474,11 +491,11 @@ describe('ElementsPanel', () => {
             });
             const stylesSidebarPane = sinon.createStubInstance(StylesSidebarPane);
             UI.Context.Context.instance().setFlavor(StylesSidebarPane, stylesSidebarPane);
-            await expectCall(cssModel.trackComputedStyleUpdatesForNode);
             sinon.assert.calledOnceWithExactly(cssModel.trackComputedStyleUpdatesForNode, node.id);
         });
-        it('stops tracking when the StylesSidebarPane is removed', async () => {
+        it('stops tracking when the StylesSidebarPane is removed', () => {
             UI.Context.Context.instance().setFlavor(SDK.DOMModel.DOMNode, node);
+            cssModel.trackComputedStyleUpdatesForNode.resetHistory();
             updateHostConfig({
                 devToolsAnimationStylesInStylesTab: {
                     enabled: true,
@@ -486,15 +503,14 @@ describe('ElementsPanel', () => {
             });
             const stylesSidebarPane = sinon.createStubInstance(StylesSidebarPane);
             UI.Context.Context.instance().setFlavor(StylesSidebarPane, stylesSidebarPane);
-            await expectCall(cssModel.trackComputedStyleUpdatesForNode);
             sinon.assert.calledOnceWithExactly(cssModel.trackComputedStyleUpdatesForNode, node.id);
             cssModel.trackComputedStyleUpdatesForNode.resetHistory();
             UI.Context.Context.instance().setFlavor(StylesSidebarPane, null);
-            await expectCall(cssModel.trackComputedStyleUpdatesForNode);
             sinon.assert.calledOnceWithExactly(cssModel.trackComputedStyleUpdatesForNode, undefined);
         });
-        it('does not enabled tracking with a StylesSidebarPane but the DevToolsAnimationStylesInStylesTab experiment is disabled', async () => {
+        it('does not enabled tracking with a StylesSidebarPane but the DevToolsAnimationStylesInStylesTab experiment is disabled', () => {
             UI.Context.Context.instance().setFlavor(SDK.DOMModel.DOMNode, node);
+            cssModel.trackComputedStyleUpdatesForNode.resetHistory();
             updateHostConfig({
                 devToolsAnimationStylesInStylesTab: {
                     enabled: false,
@@ -502,7 +518,6 @@ describe('ElementsPanel', () => {
             });
             const stylesSidebarPane = sinon.createStubInstance(StylesSidebarPane);
             UI.Context.Context.instance().setFlavor(StylesSidebarPane, stylesSidebarPane);
-            await expectCall(cssModel.trackComputedStyleUpdatesForNode);
             sinon.assert.calledOnceWithExactly(cssModel.trackComputedStyleUpdatesForNode, undefined);
         });
     });
@@ -823,6 +838,273 @@ describe('ElementsPanel', () => {
         }
         assert.strictEqual(addSpy.getCalls().filter(isStylesUpdateCompleted).length, removeSpy.getCalls().filter(isStylesUpdateCompleted).length);
         panel.detach();
+    });
+    it('initializes vertical sidebar mode without flipping on first show when window is wide', () => {
+        universe.settings.resolve(SettingsUI.MainSettings.sidebarPositionSettingDescriptor).set('auto');
+        sinon.stub(window, 'innerWidth').value(1000);
+        const setVerticalSpy = sinon.spy(UI.SplitWidget.SplitWidget.prototype, 'setVertical');
+        const panel = new Elements.ElementsPanel.ElementsPanel(SDK.TargetManager.TargetManager.instance(), universe.settings);
+        const splitWidget = panel.children()[0];
+        assert.isTrue(splitWidget.isVertical());
+        const container = document.createElement('div');
+        container.style.width = '1000px';
+        container.style.height = '600px';
+        renderElementIntoDOM(container);
+        panel.markAsRoot();
+        setVerticalSpy.resetHistory();
+        panel.show(container);
+        assert.isTrue(splitWidget.isVertical());
+        sinon.assert.notCalled(setVerticalSpy);
+        panel.detach();
+    });
+    it('updates sidebar orientation synchronously when resized across the 680px threshold', () => {
+        universe.settings.resolve(SettingsUI.MainSettings.sidebarPositionSettingDescriptor).set('auto');
+        sinon.stub(window, 'innerWidth').value(1000);
+        const panel = new Elements.ElementsPanel.ElementsPanel(SDK.TargetManager.TargetManager.instance(), universe.settings);
+        const splitWidget = panel.children()[0];
+        const container = document.createElement('div');
+        container.style.width = '1000px';
+        container.style.height = '600px';
+        renderElementIntoDOM(container);
+        panel.markAsRoot();
+        panel.show(container);
+        assert.isTrue(splitWidget.isVertical());
+        container.style.width = '500px';
+        panel.onResize();
+        assert.isFalse(splitWidget.isVertical());
+        container.style.width = '800px';
+        panel.onResize();
+        assert.isTrue(splitWidget.isVertical());
+        panel.detach();
+    });
+    it('renders the DOM tree, breadcrumbs, and styles sidebar', async () => {
+        connection.setHandler('DOM.getDocument', null);
+        connection.setSuccessHandler('DOM.getDocument', () => createDocumentResponse([
+            makeElementNode(8, 'DIV', {
+                attributes: ['id', 'app', 'class', 'container'],
+                children: [
+                    makeElementNode(9, 'SPAN', { parentId: 8, attributes: ['class', 'label'] }),
+                ],
+            }),
+        ]));
+        connection.setSuccessHandler('CSS.getMatchedStylesForNode', () => ({}));
+        connection.setSuccessHandler('CSS.getComputedStyleForNode', () => ({ computedStyle: [], extraFields: { isAppearanceBase: false } }));
+        connection.setSuccessHandler('CSS.getInlineStylesForNode', () => ({}));
+        connection.setSuccessHandler('CSS.getBackgroundColors', () => ({}));
+        connection.setSuccessHandler('CSS.getPlatformFontsForNode', () => ({ fonts: [] }));
+        connection.setSuccessHandler('CSS.trackComputedStyleUpdatesForNode', () => ({}));
+        connection.setSuccessHandler('Overlay.hideHighlight', () => ({}));
+        SDK.TargetManager.TargetManager.instance().setScopeTarget(target);
+        const panel = new Elements.ElementsPanel.ElementsPanel(SDK.TargetManager.TargetManager.instance(), universe.settings);
+        renderElementIntoDOM(panel, { includeCommonStyles: true, width: 800, height: 400 });
+        assert.instanceOf(panel.element.parentElement, HTMLElement);
+        panel.element.parentElement.style.position = 'relative';
+        panel.doResize();
+        const model = target.model(SDK.DOMModel.DOMModel);
+        assert.exists(model);
+        await model.requestDocument();
+        const divNode = model.nodeForId(8);
+        assert.exists(divNode);
+        panel.selectDOMNode(divNode, false);
+        await UI.Widget.Widget.allUpdatesComplete;
+        await doubleRaf();
+        await assertScreenshot('elements/elements_panel.png');
+        panel.detach();
+    });
+    it('selects template content document fragment and sets it as the inspected node', async () => {
+        const inspectedNodeStub = sinon.stub();
+        connection.setSuccessHandler('DOM.setInspectedNode', params => {
+            inspectedNodeStub(params);
+            return {};
+        });
+        connection.setHandler('DOM.getDocument', null);
+        connection.setSuccessHandler('DOM.getDocument', () => createDocumentResponse([
+            makeElementNode(8, 'TEMPLATE', {
+                localName: 'template',
+                attributes: ['id', 'tpl'],
+                templateContent: {
+                    nodeId: 9,
+                    backendNodeId: 109,
+                    nodeType: Node.DOCUMENT_FRAGMENT_NODE,
+                    nodeName: '#document-fragment',
+                    localName: '',
+                    nodeValue: '',
+                    childNodeCount: 1,
+                    children: [
+                        makeElementNode(10, 'DIV', {
+                            parentId: 9,
+                            children: [makeElementNode(11, '#text', {
+                                    parentId: 10,
+                                    nodeType: Node.TEXT_NODE,
+                                    nodeValue: 'Hello!',
+                                })],
+                        }),
+                    ],
+                },
+            }),
+        ]));
+        SDK.TargetManager.TargetManager.instance().setScopeTarget(target);
+        const model = target.model(SDK.DOMModel.DOMModel);
+        const panel = Elements.ElementsPanel.ElementsPanel.instance({ forceNew: true });
+        panel.markAsRoot();
+        renderElementIntoDOM(panel);
+        try {
+            await model.requestDocument();
+            await UI.Widget.Widget.allUpdatesComplete;
+            inspectedNodeStub.resetHistory();
+            const templateNode = model.nodeForId(8);
+            const contentNode = templateNode.templateContent();
+            assert.exists(contentNode);
+            const setInspectedNodeCalled = expectCall(inspectedNodeStub);
+            panel.selectDOMNode(contentNode, true);
+            await setInspectedNodeCalled;
+            await UI.Widget.Widget.allUpdatesComplete;
+            await UI.Widget.Widget.allUpdatesComplete;
+            const domTree = panel.getDOMTreeWidgetForTesting();
+            assert.isTrue(domTree?.isNodeExpanded(templateNode));
+            const tree = domTree?.contentElement.querySelector('devtools-tree');
+            const contentTreeItem = tree?.getInternalTreeOutlineForTest().contentElement.querySelector('li[role="treeitem"][data-backend-node-id="109"]');
+            assert.exists(contentTreeItem);
+            assert.strictEqual(contentTreeItem.querySelector('.webkit-html-fragment')?.textContent, '#document-fragment');
+            assert.strictEqual(panel.selectedDOMNode(), contentNode);
+            assert.strictEqual(UI.Context.Context.instance().flavor(SDK.DOMModel.DOMNode), contentNode);
+            sinon.assert.calledOnceWithExactly(inspectedNodeStub, { nodeId: 9 });
+        }
+        finally {
+            panel.detach();
+        }
+    });
+    describe('DOMNodeRevealer', () => {
+        const NODE_CANNOT_BE_FOUND = 'Node can’t be found in the current page';
+        async function withElementsPanelDocument(getDocument, fn) {
+            connection.setHandler('DOM.getDocument', null);
+            connection.setSuccessHandler('DOM.getDocument', getDocument);
+            connection.setSuccessHandler('Overlay.highlightNode', () => ({}));
+            connection.setSuccessHandler('Overlay.hideHighlight', () => ({}));
+            SDK.TargetManager.TargetManager.instance().setScopeTarget(target);
+            const domModel = target.model(SDK.DOMModel.DOMModel);
+            assert.exists(domModel);
+            const panel = Elements.ElementsPanel.ElementsPanel.instance({ forceNew: true });
+            panel.markAsRoot();
+            renderElementIntoDOM(panel);
+            try {
+                await domModel.requestDocument();
+                await UI.Widget.Widget.allUpdatesComplete;
+                await fn(domModel, panel);
+            }
+            finally {
+                domModel.overlayModel().highlightInOverlay({ clear: true });
+                panel.detach();
+            }
+        }
+        function buildRevealDocumentResponse() {
+            return createDocumentResponse([
+                makeElementNode(8, 'DIV', { attributes: ['id', 'targetnode'] }),
+                makeElementNode(10, 'SPAN', { attributes: ['id', 'toremove'] }),
+                makeElementNode(12, 'DIV', {
+                    attributes: ['id', 'grandparent'],
+                    children: [makeElementNode(14, 'SPAN', {
+                            parentId: 12,
+                            attributes: ['id', 'containertoremove'],
+                            children: [makeElementNode(16, 'SPAN', {
+                                    parentId: 14,
+                                    attributes: ['id', 'child'],
+                                })],
+                        })],
+                }),
+            ]);
+        }
+        function installRemoveNodeHandler(domModel) {
+            connection.setSuccessHandler('DOM.removeNode', ({ nodeId }) => {
+                const node = domModel.nodeForId(nodeId);
+                if (node?.parentNode?.id) {
+                    dispatchEvent(target, 'DOM.childNodeRemoved', {
+                        parentNodeId: node.parentNode.id,
+                        nodeId,
+                    });
+                }
+                return {};
+            });
+        }
+        async function assertRevealRejectedAsDetached(panel, nodeToReveal, expectedSelected) {
+            const showViewStub = sinon.stub(UI.ViewManager.ViewManager.instance(), 'showView').resolves();
+            const revealAndSelectSpy = sinon.spy(panel, 'revealAndSelectNode');
+            const consoleWarnSpy = sinon.spy(Common.Console.Console.instance(), 'warn');
+            let caughtError;
+            try {
+                await new Elements.ElementsPanel.DOMNodeRevealer().reveal(nodeToReveal);
+            }
+            catch (error) {
+                caughtError = error;
+            }
+            assert.deepEqual({
+                isUserVisibleError: Platform.UserVisibleError.isUserVisibleError(caughtError),
+                message: caughtError instanceof Error ? caughtError.message : null,
+                warnCalls: consoleWarnSpy.args,
+                revealAndSelectCalls: revealAndSelectSpy.callCount,
+                showViewCalls: showViewStub.callCount,
+                selectedNode: panel.selectedDOMNode(),
+            }, {
+                isUserVisibleError: true,
+                message: NODE_CANNOT_BE_FOUND,
+                warnCalls: [[NODE_CANNOT_BE_FOUND]],
+                revealAndSelectCalls: 0,
+                showViewCalls: 0,
+                selectedNode: expectedSelected,
+            });
+        }
+        it('reveals an attached DOM node in ElementsPanel', async () => {
+            await withElementsPanelDocument(buildRevealDocumentResponse, async (domModel, panel) => {
+                const targetDiv = domModel.nodeForId(8);
+                assert.exists(targetDiv);
+                assert.strictEqual(targetDiv.getAttribute('id'), 'targetnode');
+                const showViewStub = sinon.stub(UI.ViewManager.ViewManager.instance(), 'showView').resolves();
+                const revealAndSelectSpy = sinon.spy(panel, 'revealAndSelectNode');
+                await new Elements.ElementsPanel.DOMNodeRevealer().reveal(targetDiv);
+                assert.deepEqual({
+                    showViewCalls: showViewStub.args,
+                    revealAndSelectCalls: revealAndSelectSpy.args,
+                    selectedNode: panel.selectedDOMNode(),
+                }, {
+                    showViewCalls: [['elements', false, false]],
+                    revealAndSelectCalls: [[targetDiv, { showPanel: true, focusNode: true }]],
+                    selectedNode: targetDiv,
+                });
+            });
+        });
+        it('rejects and does not reveal a directly removed DOM node', async () => {
+            await withElementsPanelDocument(buildRevealDocumentResponse, async (domModel, panel) => {
+                installRemoveNodeHandler(domModel);
+                const targetDiv = domModel.nodeForId(8);
+                const spanToRemove = domModel.nodeForId(10);
+                assert.exists(targetDiv);
+                assert.exists(spanToRemove);
+                panel.selectDOMNode(targetDiv, true);
+                assert.strictEqual(panel.selectedDOMNode(), targetDiv);
+                await spanToRemove.removeNode();
+                assert.isNull(spanToRemove.parentNode);
+                await assertRevealRejectedAsDetached(panel, spanToRemove, targetDiv);
+            });
+        });
+        it('rejects and does not reveal a DOM node whose ancestor was removed', async () => {
+            await withElementsPanelDocument(buildRevealDocumentResponse, async (domModel, panel) => {
+                installRemoveNodeHandler(domModel);
+                const targetDiv = domModel.nodeForId(8);
+                const containerSpan = domModel.nodeForId(14);
+                const childSpan = domModel.nodeForId(16);
+                assert.exists(targetDiv);
+                assert.exists(containerSpan);
+                assert.exists(childSpan);
+                const containerParent = containerSpan.parentNode;
+                assert.exists(containerParent);
+                panel.selectDOMNode(targetDiv, true);
+                await containerParent.removeNode();
+                assert.isNull(containerParent.parentNode);
+                assert.strictEqual(containerSpan.parentNode, containerParent);
+                assert.strictEqual(childSpan.parentNode, containerSpan);
+                await assertRevealRejectedAsDetached(panel, childSpan, targetDiv);
+            });
+        });
     });
 });
 //# sourceMappingURL=ElementsPanel.test.js.map

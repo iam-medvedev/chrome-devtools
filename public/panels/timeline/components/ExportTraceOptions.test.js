@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, describe, it } from 'mocha';
+import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../../core/common/common.js';
 import * as Host from '../../../core/host/host.js';
@@ -12,16 +12,12 @@ import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { setupSettingsHooks } from '../../../testing/SettingsHelpers.js';
 import { createViewFunctionStub } from '../../../testing/ViewFunctionHelpers.js';
 import * as Dialogs from '../../../ui/components/dialogs/dialogs.js';
-import * as RenderCoordinator from '../../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../../ui/legacy/legacy.js';
 import * as TimelineComponents from './components.js';
 const { ExportTraceOptions } = TimelineComponents.ExportTraceOptions;
 describe('ExportTraceOptions', () => {
     setupLocaleHooks();
     setupSettingsHooks();
-    afterEach(async () => {
-        await RenderCoordinator.done();
-    });
     describe('presenter', () => {
         async function createPresenter(onExport) {
             const view = createViewFunctionStub(ExportTraceOptions);
@@ -115,14 +111,13 @@ describe('ExportTraceOptions', () => {
         exportTraceOptions.annotationsExist = true;
         renderElementIntoDOM(exportTraceOptions);
         await exportTraceOptions.updateComplete;
-        await RenderCoordinator.done();
         return exportTraceOptions;
     }
     async function openDialog(component) {
         const buttonDialog = await waitFor('devtools-button-dialog', component.contentElement);
         assert.instanceOf(buttonDialog, Dialogs.ButtonDialog.ButtonDialog);
         buttonDialog.click();
-        await RenderCoordinator.done();
+        await component.updateComplete;
         assert.isTrue(buttonDialog.open);
         const dialogContent = await waitFor('.export-trace-options-content', component.contentElement);
         assert.instanceOf(dialogContent, HTMLElement);
@@ -138,11 +133,9 @@ describe('ExportTraceOptions', () => {
         assert.instanceOf(buttonDialog, Dialogs.ButtonDialog.ButtonDialog);
         assert.isTrue(buttonDialog.disabled);
         buttonDialog.click();
-        await RenderCoordinator.done();
         assert.isFalse(buttonDialog.open);
         component.buttonEnabled = true;
         await component.updateComplete;
-        await RenderCoordinator.done();
         assert.isFalse(buttonDialog.disabled);
     });
     it('should render all checkbox options', async () => {
@@ -197,7 +190,6 @@ describe('ExportTraceOptions', () => {
         assert.isTrue(settings.settingForTest('export-performance-trace-include-sourcemaps').get());
         checkboxes[1].click();
         await component.updateComplete;
-        await RenderCoordinator.done();
         checkboxes = dialogContent.querySelectorAll('devtools-checkbox');
         assert.isFalse(checkboxes[1].checked);
         assert.isFalse(checkboxes[2].checked);
@@ -214,7 +206,6 @@ describe('ExportTraceOptions', () => {
         assert.lengthOf(checkboxes, 4);
         assert.isTrue(checkboxes[0].checked);
         checkboxes[0].click();
-        await RenderCoordinator.done();
         checkboxes = dialogContent.querySelectorAll('devtools-checkbox');
         assert.isFalse(checkboxes[0].checked);
         assert.isFalse(component.state.includeAnnotations);
@@ -227,7 +218,6 @@ describe('ExportTraceOptions', () => {
         assert.lengthOf(checkboxes, 4);
         assert.isTrue(checkboxes[3].checked);
         checkboxes[3].click();
-        await RenderCoordinator.done();
         checkboxes = dialogContent.querySelectorAll('devtools-checkbox');
         assert.isFalse(checkboxes[3].checked);
         assert.isFalse(component.state.shouldCompress);
@@ -287,7 +277,6 @@ describe('ExportTraceOptions', () => {
         component.annotationsExist = true;
         component.show(container.contentElement);
         await component.updateComplete;
-        await RenderCoordinator.done();
         const buttonDialog = await waitFor('devtools-button-dialog', component.contentElement);
         assert.instanceOf(buttonDialog, Dialogs.ButtonDialog.ButtonDialog);
         buttonDialog.setBoundingElementForTesting(container.element);
@@ -297,9 +286,15 @@ describe('ExportTraceOptions', () => {
         buttonDialog.click();
         await animated;
         await component.updateComplete;
-        await RenderCoordinator.done();
         await doubleRaf();
         await assertScreenshot('timeline/export_trace_options.png');
+    });
+    it('focuses the first checkbox when opening from collapsed state', async () => {
+        const component = await renderExportTraceOptionsDialog();
+        const dialogContent = await openDialog(component);
+        const firstCheckbox = dialogContent.querySelector('devtools-checkbox');
+        assert.exists(firstCheckbox);
+        assert.strictEqual(document.activeElement, firstCheckbox);
     });
 });
 //# sourceMappingURL=ExportTraceOptions.test.js.map

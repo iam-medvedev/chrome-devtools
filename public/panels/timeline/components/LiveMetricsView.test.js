@@ -10,14 +10,13 @@ import * as SDK from '../../../core/sdk/sdk.js';
 import * as CrUXManager from '../../../models/crux-manager/crux-manager.js';
 import * as EmulationModel from '../../../models/emulation/emulation.js';
 import * as LiveMetrics from '../../../models/live-metrics/live-metrics.js';
-import { doubleRaf, raf, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
+import { assertScreenshot, doubleRaf, raf, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
 import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../../testing/MockCDPConnection.js';
 import { mockResourceTree } from '../../../testing/ResourceTreeHelpers.js';
 import { setupRuntimeHooks } from '../../../testing/RuntimeHelpers.js';
 import { registerTestTeardown } from '../../../testing/TestTeardown.js';
 import { TestUniverse } from '../../../testing/TestUniverse.js';
-import * as RenderCoordinator from '../../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../../ui/legacy/legacy.js';
 import * as Components from './components.js';
 function renderLiveMetrics() {
@@ -220,7 +219,7 @@ describe('LiveMetricsView', () => {
         assert.isNotNull(inpChip1);
         const durationEl1 = interactionsEls[0].querySelector('.interaction-duration .metric-value');
         assert.strictEqual(durationEl1.textContent, '500 ms');
-        assert.strictEqual(durationEl1.className, 'metric-value needs-improvement dim');
+        assert.strictEqual(durationEl1.className.trim(), 'metric-value needs-improvement dim');
         const subparts1 = Array
             .from(interactionsEls[0].querySelectorAll('.subpart-table-row:not(.subpart-table-header-row)'))
             .map(el => el.innerText);
@@ -235,7 +234,7 @@ describe('LiveMetricsView', () => {
         assert.isNull(inpChip2);
         const durationEl2 = interactionsEls[1].querySelector('.interaction-duration .metric-value');
         assert.strictEqual(durationEl2.textContent, '30 ms');
-        assert.strictEqual(durationEl2.className, 'metric-value good dim');
+        assert.strictEqual(durationEl2.className.trim(), 'metric-value good dim');
         const subparts2 = Array
             .from(interactionsEls[1].querySelectorAll('.subpart-table-row:not(.subpart-table-header-row)'))
             .map(el => el.innerText);
@@ -334,7 +333,7 @@ describe('LiveMetricsView', () => {
         assert.match(typeEl1.textContent, /keyboard/);
         const durationEl1 = interactionsEls[0].querySelector('.interaction-duration .metric-value');
         assert.strictEqual(durationEl1.textContent, '50 ms');
-        assert.strictEqual(durationEl1.className, 'metric-value good dim');
+        assert.strictEqual(durationEl1.className.trim(), 'metric-value good dim');
         const helpEl1 = interactionsEls[0].querySelector('.interaction-info');
         assert.isNull(helpEl1);
         const typeEl2 = interactionsEls[1].querySelector('.interaction-type');
@@ -343,7 +342,7 @@ describe('LiveMetricsView', () => {
         assert.match(helpEl2.title, /98th percentile/);
         const durationEl2 = interactionsEls[1].querySelector('.interaction-duration .metric-value');
         assert.strictEqual(durationEl2.textContent, '500 ms');
-        assert.strictEqual(durationEl2.className, 'metric-value needs-improvement dim');
+        assert.strictEqual(durationEl2.className.trim(), 'metric-value needs-improvement dim');
     });
     it('should reveal CLS cluster when link clicked', async () => {
         const view = renderLiveMetrics();
@@ -872,7 +871,6 @@ describe('LiveMetricsView', () => {
                 navigationType: 'soft-navigation',
             });
             await view.updateComplete;
-            await RenderCoordinator.done();
             const badge = view.contentElement.querySelector('.live-metrics .badge');
             assert.exists(badge);
             assert.strictEqual(badge.textContent, 'SOFT NAV');
@@ -885,9 +883,99 @@ describe('LiveMetricsView', () => {
                 navigationType: 'navigate',
             });
             await view.updateComplete;
-            await RenderCoordinator.done();
             const badge = view.contentElement.querySelector('.live-metrics .badge');
             assert.notExists(badge);
+        });
+    });
+    describe('screenshots', () => {
+        async function renderLiveMetricsForScreenshot() {
+            const widget = renderElementIntoDOM(new UI.Widget.Widget(), { includeCommonStyles: true });
+            widget.element.style.cssText = 'width: 800px; height: 600px; display: flex;';
+            const view = new Components.LiveMetricsView.LiveMetricsView();
+            view.element.style.cssText = 'width: 100%; height: 100%;';
+            view.show(widget.contentElement);
+            LiveMetrics.LiveMetrics.instance().setStatusForTesting({
+                lcp: {
+                    value: 240,
+                    subparts: {
+                        timeToFirstByte: 40,
+                        resourceLoadDelay: 0,
+                        resourceLoadTime: 0,
+                        elementRenderDelay: 200,
+                    },
+                },
+                cls: {
+                    value: 0.0842,
+                    clusterShiftIds: ['layout-shift-1-1'],
+                },
+                inp: {
+                    value: 48,
+                    subparts: {
+                        inputDelay: 8,
+                        processingDuration: 28,
+                        presentationDelay: 12,
+                    },
+                    interactionId: 'interaction-1-1',
+                },
+                interactions: createInteractionsMap([
+                    {
+                        duration: 48,
+                        startTime: 100,
+                        nextPaintTime: 148,
+                        interactionType: 'pointer',
+                        interactionId: 'interaction-1-1',
+                        eventNames: ['pointerup'],
+                        subparts: {
+                            inputDelay: 8,
+                            processingDuration: 28,
+                            presentationDelay: 12,
+                        },
+                        longAnimationFrameTimings: [],
+                    },
+                    {
+                        duration: 16,
+                        startTime: 200,
+                        nextPaintTime: 216,
+                        interactionType: 'keyboard',
+                        interactionId: 'interaction-1-2',
+                        eventNames: ['keyup'],
+                        subparts: {
+                            inputDelay: 4,
+                            processingDuration: 8,
+                            presentationDelay: 4,
+                        },
+                        longAnimationFrameTimings: [],
+                    },
+                ]),
+                layoutShifts: [
+                    { score: 0.0842, affectedNodeRefs: [], uniqueLayoutShiftId: 'layout-shift-1-1' },
+                ],
+            });
+            await view.updateComplete;
+            await doubleRaf();
+            return view;
+        }
+        it('renders metrics with expanded interactions log', async () => {
+            const view = await renderLiveMetricsForScreenshot();
+            const firstDetails = view.contentElement.querySelector('.interaction details');
+            assert.exists(firstDetails);
+            firstDetails.open = true;
+            const liveMetricsEl = view.contentElement.querySelector('.live-metrics');
+            assert.exists(liveMetricsEl);
+            liveMetricsEl.scrollTop = liveMetricsEl.scrollHeight;
+            await view.updateComplete;
+            await doubleRaf();
+            await assertScreenshot('timeline/live_metrics_view_interactions.png');
+        });
+        it('renders layout shifts tab', async () => {
+            const view = await renderLiveMetricsForScreenshot();
+            selectVisibleLog(view, 'layout-shifts');
+            await view.updateComplete;
+            const liveMetricsEl = view.contentElement.querySelector('.live-metrics');
+            assert.exists(liveMetricsEl);
+            liveMetricsEl.scrollTop = liveMetricsEl.scrollHeight;
+            await doubleRaf();
+            await assertScreenshot('timeline/live_metrics_view_layout_shifts.png');
         });
     });
 });

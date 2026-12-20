@@ -72,10 +72,10 @@ describe('CSSQuery', () => {
         };
         matchedStyles.computeCSSVariable.callsFake((_style, name) => name === '--foo' ? variableValue : null);
         component.parseStyleQueries(matchedStyles, style, node, new Tooltips.Tooltip.IdFactory());
-        const swatch = component.contentElement.querySelector('devtools-link-swatch');
+        const swatch = component.contentElement.querySelector('.link-swatch');
         assert.exists(swatch);
         assert.strictEqual(swatch.innerText, '--foo');
-        swatch.linkElement?.click();
+        swatch.querySelector('button')?.click();
         sinon.assert.calledOnce(clickListener);
     });
     it('resolves style queries when styleQueryContext is set after data', () => {
@@ -99,7 +99,7 @@ describe('CSSQuery', () => {
             containerNode,
             tooltipPrefix: idFactory.subfactory('container', 0),
         };
-        const swatch = component.contentElement.querySelector('devtools-link-swatch');
+        const swatch = component.contentElement.querySelector('.link-swatch');
         assert.exists(swatch);
         assert.strictEqual(swatch.innerText, '--foo');
         assert.exists(component.contentElement.querySelector('devtools-tooltip[id*="container"]'));
@@ -124,7 +124,7 @@ describe('CSSQuery', () => {
             onLinkActivate: () => { },
             jslogContext: 'foo',
         };
-        const swatch = component.contentElement.querySelector('devtools-link-swatch');
+        const swatch = component.contentElement.querySelector('.link-swatch');
         assert.exists(swatch);
         assert.strictEqual(swatch.innerText, '--foo');
     });
@@ -148,9 +148,9 @@ describe('CSSQuery', () => {
             containerNode,
             tooltipPrefix: new Tooltips.Tooltip.IdFactory(),
         };
-        assert.exists(component.contentElement.querySelector('devtools-link-swatch'));
+        assert.exists(component.contentElement.querySelector('.link-swatch'));
         component.styleQueryContext = undefined;
-        assert.isNull(component.contentElement.querySelector('devtools-link-swatch'));
+        assert.isNull(component.contentElement.querySelector('.link-swatch'));
         assert.strictEqual(component.contentElement.querySelector('.query')?.innerText, '@container style(--foo: bar) {');
     });
     it('shows a closing brace when collapsed with a collapse icon', () => {

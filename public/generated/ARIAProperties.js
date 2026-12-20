@@ -945,7 +945,7 @@ export const config = {
                 "aria-expanded"
             ],
             "superclasses": [
-                "select"
+                "input"
             ]
         },
         {
@@ -1420,7 +1420,6 @@ export const config = {
                 "menubar"
             ],
             "superclasses": [
-                "checkbox",
                 "menuitem"
             ]
         },
@@ -1444,8 +1443,7 @@ export const config = {
                 "group"
             ],
             "superclasses": [
-                "menuitemcheckbox",
-                "radio"
+                "menuitem"
             ]
         },
         {
@@ -1598,7 +1596,7 @@ export const config = {
                 "author"
             ],
             "superclasses": [
-                "widget"
+                "structure"
             ]
         },
         {
@@ -2091,7 +2089,7 @@ export const config = {
                 "author"
             ],
             "superclasses": [
-                "contentinfo"
+                "section"
             ]
         },
         {
@@ -2103,7 +2101,7 @@ export const config = {
                 "author"
             ],
             "superclasses": [
-                "banner"
+                "section"
             ]
         },
         {

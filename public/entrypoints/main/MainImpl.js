@@ -42,6 +42,7 @@ import * as Foundation from '../../foundation/foundation.js';
 import * as AiAssistanceModel from '../../models/ai-utils/ai-utils.js';
 import * as CommentManager from '../../models/comment_manager/comment_manager.js';
 import * as CrUXManager from '../../models/crux-manager/crux-manager.js';
+import * as Logs from '../../models/logs/logs.js';
 import * as Persistence from '../../models/persistence/persistence.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import * as PanelCommon from '../../panels/common/common.js';
@@ -118,6 +119,10 @@ const UIStrings = {
      * @description Title of the menu item in the customize and control menu leading to the Chrome DevTools for agents repository.
      */
     getChromeDevToolsForAgents: 'Give your agent access to `DevTools`',
+    /**
+     * @description Announcement text for screen readers when both the Console and Network logs are cleared.
+     */
+    consoleAndNetworkCleared: 'Console and Network cleared',
 };
 const str_ = i18n.i18n.registerUIStrings('entrypoints/main/MainImpl.ts', UIStrings);
 const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
@@ -260,19 +265,20 @@ export class MainImpl {
         });
         // Record the intended locale, regardless whether we are able to fetch it or not.
         Host.userMetrics.language(devToolsLocale.locale);
-        if (devToolsLocale.locale !== 'en-US') {
-            // Always load en-US locale data as a fallback. This is important, newly added
-            // strings won't have a translation. If fetching en-US.json fails, something
-            // is seriously wrong and the exception should bubble up.
-            await i18n.i18n.fetchAndRegisterLocaleData('en-US');
+        const requestedLocale = devToolsLocale.locale;
+        if (requestedLocale === 'en-US') {
+            // en-US strings are already present in each module's UIStrings, so skip fetching en-US.json.
+            i18n.i18n.registerDefaultLocaleData();
+            return;
         }
         try {
-            await i18n.i18n.fetchAndRegisterLocaleData(devToolsLocale.locale);
+            await i18n.i18n.fetchAndRegisterLocaleData(requestedLocale);
         }
         catch (error) {
-            console.warn(`Unable to fetch & register locale data for '${devToolsLocale.locale}', falling back to 'en-US'. Cause: `, error);
+            console.warn(`Unable to fetch & register locale data for '${requestedLocale}', falling back to 'en-US'. Cause: `, error);
             // Loading the actual locale data failed, tell DevTools to use 'en-US'.
             devToolsLocale.forceFallbackLocale();
+            i18n.i18n.registerDefaultLocaleData();
         }
     }
     createSettingsStorage(prefs) {
@@ -895,6 +901,18 @@ export class ReloadActionDelegate {
         switch (actionId) {
             case 'main.debug-reload':
                 Components.Reload.reload();
+                return true;
+        }
+        return false;
+    }
+}
+export class ClearConsoleAndNetworkActionDelegate {
+    handleAction(_context, actionId) {
+        switch (actionId) {
+            case 'main.clear-console-and-network':
+                SDK.ConsoleModel.ConsoleModel.requestClearMessages(SDK.TargetManager.TargetManager.instance());
+                Logs.NetworkLog.NetworkLog.instance().reset(true);
+                UI.ARIAUtils.LiveAnnouncer.alert(i18nString(UIStrings.consoleAndNetworkCleared));
                 return true;
         }
         return false;

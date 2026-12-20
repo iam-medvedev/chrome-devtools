@@ -6,7 +6,7 @@
  * loads and injects all *.js files it finds.
  */
 import '../third_party/chromium/ahem/ahem.js';
-import { afterEach, before, beforeEach } from 'mocha';
+import { after, afterEach, before, beforeEach } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../core/common/common.js';
 import * as Host from '../core/host/host.js';
@@ -14,7 +14,7 @@ import * as Trace from '../models/trace/trace.js';
 import * as TraceSourceMapsResolver from '../models/trace_source_maps_resolver/trace_source_maps_resolver.js';
 import * as UI from '../ui/legacy/legacy.js';
 import * as ThemeSupport from '../ui/legacy/theme_support/theme_support.js';
-import { takeRequestedA11yAudit } from './AxeHelpers.js';
+import { isA11yAuditEnabled, takeRequestedA11yAudit } from './AxeHelpers.js';
 import { assertTestDOMIsAccessible } from './DOMHelpers.js';
 import { cleanTestDOM, setupTestDOM } from './DOMHooks.js';
 import { createFakeSetting, resetHostConfig } from './EnvironmentHelpers.js';
@@ -93,11 +93,11 @@ afterEach(async function () {
             errors.push(err);
         }
     };
-    // Opt-in axe audit of the rendered test DOM (`renderElementIntoDOM(el, {auditA11y: true})`),
-    // only for passing tests and before teardown.
+    // Opt-in axe audit of the rendered test DOM (`./dt test --audit-a11y` or
+    // `renderElementIntoDOM(el, {auditA11y: true})`), only for passing tests and before teardown.
     // axe-core schedules real timers, so settle and restore Sinon fake timers first.
     const requestedAudit = takeRequestedA11yAudit();
-    if (this.currentTest?.state === 'passed' && requestedAudit) {
+    if (this.currentTest?.state === 'passed' && (requestedAudit || isA11yAuditEnabled())) {
         // Raise the shared hook timeout only while auditing, and never re-enable it in debug mode (0).
         const previousTimeout = this.timeout();
         if (previousTimeout > 0 && previousTimeout < A11Y_AUDIT_TIMEOUT_MS) {
@@ -115,6 +115,13 @@ afterEach(async function () {
     // Invariant: everything that can still render (fake timers, DOM cleanup, pending async work)
     // must run while the per-test environment (locale, settings, target manager, actions) is still
     // intact.
+    if (window.collectCssCoverage) {
+        await run(async () => {
+            // Force pending style recalculation before cleanTestDOM() removes test stylesheets.
+            void document.documentElement.offsetHeight;
+            await window.collectCssCoverage?.();
+        });
+    }
     await run(() => cleanTestDOM(title));
     await run(() => sinon.clock?.runToLast());
     await run(() => sinon.clock?.restore());
@@ -149,5 +156,9 @@ afterEach(async function () {
         return;
     }
     throw errors[0];
+});
+after(async function () {
+    this.timeout(0);
+    await window.stopAndSaveCssCoverage?.();
 });
 //# sourceMappingURL=test_setup.js.map

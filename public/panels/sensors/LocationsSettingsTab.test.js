@@ -9,7 +9,6 @@ import { getAxeViolations } from '../../testing/AxeHelpers.js';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
-import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import { render } from '../../ui/lit/lit.js';
 import * as SettingsUI from '../../ui/settings/settings.js';
@@ -168,7 +167,6 @@ function getDialogContent() {
 }
 async function setupLocationDialog(input, target) {
     render(Sensors.LocationsSettingsTab.renderLocationDialog(input), target);
-    await RenderCoordinator.done();
     await UI.Widget.Widget.allUpdatesComplete;
 }
 describe('renderLocationDialog', () => {
@@ -317,7 +315,6 @@ describe('renderLocationDialog screenshots', () => {
         await setupLocationDialog(input, target);
         assert.isTrue(UI.Dialog.Dialog.hasInstance());
         await raf();
-        await RenderCoordinator.done();
     }
     it('renders add location view', async () => {
         await setupAndRenderDialog({

@@ -8,7 +8,6 @@ import { dispatchClickEvent, dispatchInputEvent, raf, renderElementIntoDOM } fro
 import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as Buttons from '../buttons/buttons.js';
-import * as RenderCoordinator from '../render_coordinator/render_coordinator.js';
 import * as Dialogs from './dialogs.js';
 describe('TypeToAllowDialog.matchesPhrase', () => {
     for (const { label, input } of [{ label: 'unquoted phrase', input: 'allow pasting' },
@@ -60,7 +59,6 @@ describe('TypeToAllowDialog', () => {
             typePhrase: i18n.i18n.lockedString('allow pasting'),
             inputPlaceholder: i18n.i18n.lockedString('Type "allow pasting"'),
         });
-        await RenderCoordinator.done();
         await raf();
         const dialogShadowRoot = document.body.querySelector('[data-devtools-glass-pane]')
             ?.shadowRoot?.querySelector('.widget')
@@ -70,7 +68,6 @@ describe('TypeToAllowDialog', () => {
         assert.instanceOf(input, HTMLInputElement);
         input.value = '"allow pasting"';
         dispatchInputEvent(input, { inputType: 'insertText', data: '"allow pasting"', bubbles: true, composed: true });
-        await RenderCoordinator.done();
         await raf();
         const allowButton = dialogShadowRoot.querySelector('.button')?.children[0];
         assert.instanceOf(allowButton, Buttons.Button.Button);

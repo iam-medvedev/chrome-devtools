@@ -1,0 +1,25 @@
+// Copyright 2020 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+import * as Lit from '../../ui/lit/lit.js';
+import cssAngleSwatchStyles from './cssAngleSwatch.css.js';
+import { get2DTranslationsForAngle } from './CSSAngleUtils.js';
+const { html, Directives: { styleMap } } = Lit;
+const SWATCH_WIDTH = 11;
+export function renderCSSAngleSwatch(angle, options) {
+    const { translateX, translateY } = get2DTranslationsForAngle(angle, SWATCH_WIDTH / 4);
+    const miniHandStyle = {
+        transform: `translate(${translateX}px, ${translateY}px) rotate(${angle.value}${angle.unit})`,
+    };
+    // clang-format off
+    return html `
+    <span
+      class="css-angle-swatch"
+      @click=${options?.onClick}
+      @mousedown=${options?.onMousedown}
+      @dblclick=${options?.onDblclick}
+    ><style>${cssAngleSwatchStyles}</style><span class="swatch"><span class="mini-hand" style=${styleMap(miniHandStyle)}></span></span></span>
+  `;
+    // clang-format on
+}
+//# sourceMappingURL=CSSAngleSwatch.js.map

@@ -2852,11 +2852,12 @@ describe('NetworkDispatcher', () => {
     const loadingFinishedEvent = { requestId: 'mockId', timestamp: 42, encodedDataLength: 42 };
     describe('request', () => {
         let universe;
+        let networkManager;
         let networkDispatcher;
         beforeEach(() => {
             universe = new TestUniverse();
             const target = universe.createTarget({});
-            const networkManager = target.model(SDK.NetworkManager.NetworkManager);
+            networkManager = target.model(SDK.NetworkManager.NetworkManager);
             networkDispatcher = networkManager.dispatcher;
         });
         it('is preserved after loadingFinished', () => {
@@ -3019,6 +3020,133 @@ describe('NetworkDispatcher', () => {
                 { name: 'set-cookie', value: 'foo=bar' },
                 { name: 'set-cookie', value: 'color=green' },
             ]);
+        });
+        describe('blocked cookie warnings', () => {
+            setupLocaleHooks();
+            afterEach(() => {
+                universe.dispose();
+            });
+            it('emits MessageGenerated warnings when Set-Cookie exceeds max size', () => {
+                const messages = [];
+                networkManager.addEventListener(SDK.NetworkManager.Events.MessageGenerated, event => {
+                    messages.push(event.data);
+                });
+                const singleUrl = 'http://127.0.0.1:8000/inspector-protocol/network/resources/set-long-cookie.php?length=4097';
+                networkDispatcher.requestWillBeSent({
+                    ...requestWillBeSentEvent,
+                    requestId: 'request-single',
+                    request: { ...requestWillBeSentEvent.request, url: singleUrl },
+                });
+                networkDispatcher.responseReceivedExtraInfo({
+                    requestId: 'request-single',
+                    blockedCookies: [
+                        {
+                            blockedReasons: ["NameValuePairExceedsMaxSize" /* Protocol.Network.SetCookieBlockedReason.NameValuePairExceedsMaxSize */],
+                            cookieLine: 'a'.repeat(4097),
+                        },
+                    ],
+                    headers: {},
+                    resourceIPAddressSpace: "Loopback" /* Protocol.Network.IPAddressSpace.Loopback */,
+                    statusCode: 200,
+                });
+                networkDispatcher.responseReceived({
+                    ...responseReceivedEvent,
+                    requestId: 'request-single',
+                    response: { ...responseReceivedEvent.response, url: singleUrl },
+                });
+                const twoCookiesUrl = 'http://127.0.0.1:8000/inspector-protocol/network/resources/set-two-cookies.php?length=4097';
+                networkDispatcher.requestWillBeSent({
+                    ...requestWillBeSentEvent,
+                    requestId: 'request-two',
+                    request: { ...requestWillBeSentEvent.request, url: twoCookiesUrl },
+                });
+                networkDispatcher.responseReceivedExtraInfo({
+                    requestId: 'request-two',
+                    blockedCookies: [
+                        {
+                            blockedReasons: ["NameValuePairExceedsMaxSize" /* Protocol.Network.SetCookieBlockedReason.NameValuePairExceedsMaxSize */],
+                            cookieLine: 'a'.repeat(4097),
+                        },
+                        {
+                            blockedReasons: ["NameValuePairExceedsMaxSize" /* Protocol.Network.SetCookieBlockedReason.NameValuePairExceedsMaxSize */],
+                            cookieLine: 'b'.repeat(4097),
+                        },
+                    ],
+                    headers: {},
+                    resourceIPAddressSpace: "Loopback" /* Protocol.Network.IPAddressSpace.Loopback */,
+                    statusCode: 200,
+                });
+                networkDispatcher.responseReceived({
+                    ...responseReceivedEvent,
+                    requestId: 'request-two',
+                    response: { ...responseReceivedEvent.response, url: twoCookiesUrl },
+                });
+                assert.deepEqual(messages, [
+                    {
+                        message: '"Set-Cookie" header is ignored in response from URL: http://127.0.0.1:8000/inspector-protocol/network/resources/set-long-cookie.php?length=4097. The combined size of the name and value must be less than or equal to 4096 characters.',
+                        requestId: 'request-single',
+                        warning: true,
+                    },
+                    {
+                        message: '"Set-Cookie" header is ignored in response from URL: http://127.0.0.1:8000/inspector-protocol/network/resources/set-two-cookies.php?length=4097. The combined size of the name and value must be less than or equal to 4096 characters.',
+                        requestId: 'request-two',
+                        warning: true,
+                    },
+                    {
+                        message: '"Set-Cookie" header is ignored in response from URL: http://127.0.0.1:8000/inspector-protocol/network/resources/set-two-cookies.php?length=4097. The combined size of the name and value must be less than or equal to 4096 characters.',
+                        requestId: 'request-two',
+                        warning: true,
+                    },
+                ]);
+            });
+            it('does not emit MessageGenerated warnings when Set-Cookie size is within limit', () => {
+                const messages = [];
+                networkManager.addEventListener(SDK.NetworkManager.Events.MessageGenerated, event => {
+                    messages.push(event.data);
+                });
+                const allowedUrl = 'http://127.0.0.1:8000/inspector-protocol/network/resources/set-long-cookie.php?length=4096';
+                networkDispatcher.requestWillBeSent({
+                    ...requestWillBeSentEvent,
+                    requestId: 'request-allowed',
+                    request: { ...requestWillBeSentEvent.request, url: allowedUrl },
+                });
+                networkDispatcher.responseReceivedExtraInfo({
+                    requestId: 'request-allowed',
+                    blockedCookies: [],
+                    headers: { 'set-cookie': 'a'.repeat(4096) },
+                    resourceIPAddressSpace: "Loopback" /* Protocol.Network.IPAddressSpace.Loopback */,
+                    statusCode: 200,
+                });
+                networkDispatcher.responseReceived({
+                    ...responseReceivedEvent,
+                    requestId: 'request-allowed',
+                    response: { ...responseReceivedEvent.response, url: allowedUrl },
+                });
+                const otherReasonUrl = 'http://127.0.0.1:8000/inspector-protocol/network/resources/set-two-cookies.php?length=3072';
+                networkDispatcher.requestWillBeSent({
+                    ...requestWillBeSentEvent,
+                    requestId: 'request-other-reason',
+                    request: { ...requestWillBeSentEvent.request, url: otherReasonUrl },
+                });
+                networkDispatcher.responseReceivedExtraInfo({
+                    requestId: 'request-other-reason',
+                    blockedCookies: [
+                        {
+                            blockedReasons: ["SecureOnly" /* Protocol.Network.SetCookieBlockedReason.SecureOnly */],
+                            cookieLine: 'b'.repeat(3072),
+                        },
+                    ],
+                    headers: {},
+                    resourceIPAddressSpace: "Loopback" /* Protocol.Network.IPAddressSpace.Loopback */,
+                    statusCode: 200,
+                });
+                networkDispatcher.responseReceived({
+                    ...responseReceivedEvent,
+                    requestId: 'request-other-reason',
+                    response: { ...responseReceivedEvent.response, url: otherReasonUrl },
+                });
+                assert.deepEqual(messages, []);
+            });
         });
         it('Correctly set early hints properties on receivedResponse event', () => {
             const responseReceivedEvent = {

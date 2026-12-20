@@ -19,6 +19,7 @@ __export(AidaClient_exports, {
   AidaQuotaError: () => AidaQuotaError,
   AidaTimeoutError: () => AidaTimeoutError,
   AidaUnknownError: () => AidaUnknownError,
+  AidaValidationRequiredError: () => AidaValidationRequiredError,
   CLIENT_NAME: () => CLIENT_NAME,
   CitationSourceType: () => CitationSourceType,
   ClientFeature: () => ClientFeature,
@@ -26,6 +27,7 @@ __export(AidaClient_exports, {
   Events: () => Events2,
   FunctionalityType: () => FunctionalityType,
   HostConfigTracker: () => HostConfigTracker,
+  JsonObjectStreamParser: () => JsonObjectStreamParser,
   ParametersTypes: () => ParametersTypes,
   Rating: () => Rating,
   Reason: () => Reason,
@@ -199,6 +201,7 @@ __export(AidaErrors_exports, {
   AidaQuotaError: () => AidaQuotaError,
   AidaTimeoutError: () => AidaTimeoutError,
   AidaUnknownError: () => AidaUnknownError,
+  AidaValidationRequiredError: () => AidaValidationRequiredError,
   StreamChunkParseError: () => StreamChunkParseError,
   classifyRequestError: () => classifyRequestError,
   isPayloadTooLargeError: () => isPayloadTooLargeError,
@@ -2462,6 +2465,14 @@ var AidaPayloadTooLargeError = class extends AidaClientError {
 var AidaPermissionDeniedError = class extends AidaClientError {
   name = "AidaPermissionDeniedError";
 };
+var AidaValidationRequiredError = class extends AidaPermissionDeniedError {
+  constructor(message, validationUrl, options) {
+    super(message, options);
+    this.validationUrl = validationUrl;
+  }
+  validationUrl;
+  name = "AidaValidationRequiredError";
+};
 var AidaTimeoutError = class extends AidaClientError {
   name = "AidaTimeoutError";
 };
@@ -2487,6 +2498,33 @@ function isRecord(value) {
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
 }
+var ALLOWED_VALIDATION_HOSTS = /* @__PURE__ */ new Set(["accounts.google.com", "myaccount.google.com"]);
+var ERROR_INFO_TYPE_URL = "type.googleapis.com/google.rpc.ErrorInfo";
+var VALIDATION_REQUIRED_REASON = "VALIDATION_REQUIRED";
+var MAX_VALIDATION_URL_LENGTH = 8192;
+function sanitizeValidationUrl(raw) {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > MAX_VALIDATION_URL_LENGTH || /[\u0000-\u0020\u007f]/.test(raw)) {
+    return void 0;
+  }
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return void 0;
+  }
+  if (url.protocol !== "https:" || !ALLOWED_VALIDATION_HOSTS.has(url.host) || url.username || url.password) {
+    return void 0;
+  }
+  const rawPath = raw.slice(url.origin.length).split(/[?#]/, 1)[0];
+  if (raw.slice(0, url.origin.length).toLowerCase() !== url.origin || (rawPath || "/") !== url.pathname) {
+    return void 0;
+  }
+  return url.href;
+}
+function extractValidationUrl(structured) {
+  const info = Array.isArray(structured?.details) ? structured.details.find((entry) => isRecord(entry) && entry["@type"] === ERROR_INFO_TYPE_URL && entry.reason === VALIDATION_REQUIRED_REASON) : void 0;
+  return isRecord(info) && isRecord(info.metadata) ? sanitizeValidationUrl(info.metadata.validation_url) : void 0;
+}
 function mapError(err, detail) {
   if (err instanceof AidaClientError) {
     return err;
@@ -2501,6 +2539,11 @@ function mapError(err, detail) {
         return new AidaQuotaError("Server responded: quota exceeded");
       }
       if (response.statusCode === 403) {
+        const structured = "detail" in response && typeof response.detail === "string" ? extractStructuredError(response.detail) : null;
+        const validationUrl = extractValidationUrl(structured);
+        if (validationUrl) {
+          return new AidaValidationRequiredError("Server responded: permission denied", validationUrl, { cause: err });
+        }
         return new AidaPermissionDeniedError("Server responded: permission denied");
       }
       if ("netErrorName" in response && response.netErrorName === "net::ERR_TIMED_OUT") {
@@ -2542,7 +2585,12 @@ function mapError(err, detail) {
       return new AidaQuotaError(message ?? "Server responded: quota exceeded", { cause: err });
     }
     if (code === 403 || status === "PERMISSION_DENIED") {
-      return new AidaPermissionDeniedError(message ?? "Server responded: permission denied", { cause: err });
+      const errorMessage = message ?? "Server responded: permission denied";
+      const validationUrl = extractValidationUrl(err);
+      if (validationUrl) {
+        return new AidaValidationRequiredError(errorMessage, validationUrl, { cause: err });
+      }
+      return new AidaPermissionDeniedError(errorMessage, { cause: err });
     }
     if (isPayloadTooLargeError(message, details)) {
       return new AidaPayloadTooLargeError(message ?? "Server responded: payload size exceeds the limit", { cause: err });
@@ -2923,7 +2971,7 @@ function getConversationExperience(clientFeature) {
   }
   return CLIENT_FEATURE_TO_EXPERIENCE[clientFeature];
 }
-function aidaDoConversationRequestToGcaRequest(request) {
+function aidaDoConversationRequestToGcaRequest(request, options) {
   try {
     const contents = [];
     if (request.facts) {
@@ -2943,6 +2991,13 @@ function aidaDoConversationRequestToGcaRequest(request) {
           parameters: convertAidaParamToGcaSchema(fd.parameters)
         }))
       }];
+      if (options?.disableFunctionCalling && request.function_declarations.length > 0) {
+        gcaRequest.toolConfig = {
+          functionCallingConfig: {
+            mode: 3 /* NONE */
+          }
+        };
+      }
     }
     debugLog("Translation succeeded:", JSON.stringify(request), JSON.stringify(gcaRequest));
     return gcaRequest;
@@ -3439,7 +3494,7 @@ var GcaClient = class {
   }
   async conversationRequest(request, streamId, options) {
     try {
-      const gcaRequest = aidaDoConversationRequestToGcaRequest(request);
+      const gcaRequest = aidaDoConversationRequestToGcaRequest(request, options);
       const response = await makeHttpRequest(
         {
           service: SERVICE_NAME,
@@ -3558,6 +3613,68 @@ function createOutcomeRecorder(surfaceHistogram) {
     userMetrics.aiClientRequestResult(result, surfaceHistogram);
   };
 }
+var STREAM_DELIMITER_CHARS = /* @__PURE__ */ new Set([" ", "	", "\r", "\n", "[", ",", "]"]);
+var JsonObjectStreamParser = class {
+  // Unfinished object text waiting for the next chunk.
+  #buffer = "";
+  // Count of open `{` minus `}` outside strings. 0 means we are between objects.
+  #braceDepth = 0;
+  // True while reading inside `"..."`, where `{` and `}` are plain text.
+  #inString = false;
+  // True right after `\` inside a string so `\"` does not end the string.
+  #escaped = false;
+  push(chunk) {
+    const startIndex = this.#buffer.length;
+    this.#buffer += chunk;
+    const parsed = [];
+    let consumedUntil = 0;
+    for (let i = startIndex; i < this.#buffer.length; ++i) {
+      const ch = this.#buffer[i];
+      if (this.#inString) {
+        if (this.#escaped) {
+          this.#escaped = false;
+        } else if (ch === "\\") {
+          this.#escaped = true;
+        } else if (ch === '"') {
+          this.#inString = false;
+        }
+        continue;
+      }
+      if (this.#braceDepth === 0) {
+        if (ch === "{") {
+          this.#braceDepth = 1;
+        } else if (STREAM_DELIMITER_CHARS.has(ch)) {
+          consumedUntil = i + 1;
+        } else {
+          throw new StreamChunkParseError("Cannot parse chunk: " + this.#buffer.slice(consumedUntil));
+        }
+        continue;
+      }
+      if (ch === '"') {
+        this.#inString = true;
+      } else if (ch === "{") {
+        ++this.#braceDepth;
+      } else if (ch === "}" && --this.#braceDepth === 0) {
+        const raw = this.#buffer.slice(consumedUntil, i + 1);
+        consumedUntil = i + 1;
+        try {
+          parsed.push(JSON.parse(raw));
+        } catch (error) {
+          throw new StreamChunkParseError("Cannot parse chunk: " + raw, { cause: error });
+        }
+      }
+    }
+    if (consumedUntil > 0) {
+      this.#buffer = this.#buffer.slice(consumedUntil);
+    }
+    return parsed;
+  }
+  finish() {
+    if (this.#buffer.length > 0) {
+      throw new StreamChunkParseError("Cannot parse chunk: " + this.#buffer);
+    }
+  }
+};
 var AidaClient = class {
   // Delegate client
   #gcaClient = new GcaClient();
@@ -3694,10 +3811,12 @@ var AidaClient = class {
     const functionCalls = [];
     let metadata = { rpcGlobalId: 0 };
     let finishReason;
-    while (chunk = await stream.read()) {
+    const parser = new JsonObjectStreamParser();
+    while ((chunk = await stream.read()) !== null) {
       debugLog("doConversation stream chunk:", chunk);
       let textUpdated = false;
-      const results = this.#parseAndTranslate(chunk);
+      const rawObjects = parser.push(chunk);
+      const results = this.#gcaClient.enabled() ? rawObjects.flatMap(gcaChunkResponseToAidaChunkResponse) : rawObjects;
       for (const result of results) {
         finishReason = result.finishReason ?? finishReason;
         if (result.metadata) {
@@ -3744,6 +3863,7 @@ var AidaClient = class {
         };
       }
     }
+    parser.finish();
     if (finishReason && !text.length && !functionCalls.length) {
       throw mapError({ status: finishReason, message: `GCA response finished with ${finishReason}` });
     }
@@ -3753,33 +3873,6 @@ var AidaClient = class {
       functionCalls: functionCalls.length ? functionCalls : void 0,
       completed: true
     };
-  }
-  #parseAndTranslate(chunk) {
-    const results = this.#parseStreamChunk(chunk);
-    if (this.#gcaClient.enabled()) {
-      return results.flatMap(gcaChunkResponseToAidaChunkResponse);
-    }
-    return results;
-  }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  #parseStreamChunk(chunk) {
-    if (!chunk.length) {
-      return [];
-    }
-    if (chunk.startsWith(",")) {
-      chunk = chunk.slice(1);
-    }
-    if (!chunk.startsWith("[")) {
-      chunk = "[" + chunk;
-    }
-    if (!chunk.endsWith("]")) {
-      chunk = chunk + "]";
-    }
-    try {
-      return JSON.parse(chunk);
-    } catch (error) {
-      throw new StreamChunkParseError("Cannot parse chunk: " + chunk, { cause: error });
-    }
   }
   registerClientEvent(clientEvent) {
     if (this.#gcaClient.enabled()) {
@@ -3907,6 +4000,9 @@ var HostConfigTracker = class _HostConfigTracker extends Common5.ObjectWrapper.O
   }
   static instance({ forceNew } = { forceNew: false }) {
     if (!Root3.DevToolsContext.globalInstance().has(_HostConfigTracker) || forceNew) {
+      if (Root3.DevToolsContext.globalInstance().has(_HostConfigTracker)) {
+        Root3.DevToolsContext.globalInstance().get(_HostConfigTracker)[Symbol.dispose]();
+      }
       Root3.DevToolsContext.globalInstance().set(
         _HostConfigTracker,
         new _HostConfigTracker()
@@ -3914,13 +4010,13 @@ var HostConfigTracker = class _HostConfigTracker extends Common5.ObjectWrapper.O
     }
     return Root3.DevToolsContext.globalInstance().get(_HostConfigTracker);
   }
-  dispose() {
+  [Symbol.dispose]() {
     clearTimeout(this.#pollTimer);
     this.listeners = void 0;
   }
   static removeInstance() {
     if (Root3.DevToolsContext.globalInstance().has(_HostConfigTracker)) {
-      Root3.DevToolsContext.globalInstance().get(_HostConfigTracker).dispose();
+      Root3.DevToolsContext.globalInstance().get(_HostConfigTracker)[Symbol.dispose]();
       Root3.DevToolsContext.globalInstance().delete(_HostConfigTracker);
     }
   }

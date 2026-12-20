@@ -41,6 +41,7 @@ import { createIcon } from '../../ui/kit/kit.js';
 import * as SourceFrame from '../../ui/legacy/components/source_frame/source_frame.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import { Directives, html, render } from '../../ui/lit/lit.js';
+import * as PanelsCommon from '../common/common.js';
 import { ApplicationPanelTreeElement, ExpandableApplicationPanelTreeElement } from './ApplicationPanelTreeElement.js';
 import { AppManifestView } from './AppManifestView.js';
 import { BackForwardCacheTreeElement } from './BackForwardCacheTreeElement.js';
@@ -390,6 +391,7 @@ export class ApplicationPanelSidebar extends UI.Widget.VBox {
     preloadingSummaryTreeElement;
     resourcesSection;
     domStorageTreeElements;
+    #reselectRemovedDOMStorage = null;
     extensionIdToStorageTreeParentElement;
     extensionStorageModels;
     extensionStorageTreeElements;
@@ -544,9 +546,7 @@ export class ApplicationPanelSidebar extends UI.Widget.VBox {
                 return;
             }
             this.sidebarTree.addEventListener(UI.TreeOutline.Events.ElementAttached, this.treeElementAdded, this);
-            for (let current = this.sidebarTree.firstChild(); current; current = current.traverseNextTreeElement(false, null, true)) {
-                this.treeElementAdded({ data: current });
-            }
+            this.treeElementAdded({ data: this.sidebarTree.rootElement() });
             const currentSelection = this.panel.lastSelectedItemPath();
             if (!currentSelection.length && !this.sidebarTree.selectedTreeElement) {
                 manifestTreeElement.selectWithoutTriggeringOnSelect();
@@ -711,24 +711,45 @@ export class ApplicationPanelSidebar extends UI.Widget.VBox {
         if (!selection.length) {
             return;
         }
-        const element = event.data;
-        const elementPath = [element];
-        for (let parent = element.parent; parent && 'itemURL' in parent && parent.itemURL; parent = parent.parent) {
-            elementPath.push(parent);
+        const getElementPath = (element) => {
+            const elementPath = [element];
+            for (let parent = element.parent; parent && 'itemURL' in parent && parent.itemURL; parent = parent.parent) {
+                elementPath.push(parent);
+            }
+            return elementPath;
+        };
+        let bestMatchDepth = 0;
+        if (this.sidebarTree?.selectedTreeElement) {
+            const selectedPath = getElementPath(this.sidebarTree.selectedTreeElement);
+            let i = selection.length - 1;
+            let j = selectedPath.length - 1;
+            while (i >= 0 && j >= 0 && selection[i] === selectedPath[j].itemURL) {
+                bestMatchDepth++;
+                i--;
+                j--;
+            }
         }
-        let i = selection.length - 1;
-        let j = elementPath.length - 1;
-        while (i >= 0 && j >= 0 && selection[i] === elementPath[j].itemURL) {
-            if (!elementPath[j].expanded) {
-                if (i > 0) {
+        let elementToSelect = null;
+        for (let element = event.data; element; element = element.traverseNextTreeElement(false, event.data, true)) {
+            const elementPath = getElementPath(element);
+            let i = selection.length - 1;
+            let j = elementPath.length - 1;
+            let matchDepth = 0;
+            while (i >= 0 && j >= 0 && selection[i] === elementPath[j].itemURL) {
+                matchDepth++;
+                if (i > 0 && !elementPath[j].expanded) {
                     elementPath[j].expand();
                 }
-                if (!elementPath[j].selected) {
-                    elementPath[j].select();
+                if (matchDepth > bestMatchDepth) {
+                    bestMatchDepth = matchDepth;
+                    elementToSelect = elementPath[j];
                 }
+                i--;
+                j--;
             }
-            i--;
-            j--;
+        }
+        if (elementToSelect && !elementToSelect.selected) {
+            elementToSelect.select();
         }
     }
     reset() {
@@ -799,6 +820,13 @@ export class ApplicationPanelSidebar extends UI.Widget.VBox {
         else {
             this.sessionStorageListTreeElement.appendChild(domStorageTreeElement, comparator);
         }
+        if (this.#reselectRemovedDOMStorage && this.#reselectRemovedDOMStorage.storageKey === domStorage.storageKey &&
+            this.#reselectRemovedDOMStorage.isLocalStorage === domStorage.isLocalStorage) {
+            this.#reselectRemovedDOMStorage = null;
+            if (!domStorageTreeElement.selected) {
+                domStorageTreeElement.select();
+            }
+        }
         function comparator(a, b) {
             const aTitle = a.titleAsText().toLocaleLowerCase();
             const bTitle = b.titleAsText().toLocaleUpperCase();
@@ -819,6 +847,15 @@ export class ApplicationPanelSidebar extends UI.Widget.VBox {
         if (parentListTreeElement) {
             parentListTreeElement.removeChild(treeElement);
             if (wasSelected) {
+                if (domStorage.storageKey) {
+                    const pendingReselect = { storageKey: domStorage.storageKey, isLocalStorage: domStorage.isLocalStorage };
+                    this.#reselectRemovedDOMStorage = pendingReselect;
+                    queueMicrotask(() => {
+                        if (this.#reselectRemovedDOMStorage === pendingReselect) {
+                            this.#reselectRemovedDOMStorage = null;
+                        }
+                    });
+                }
                 parentListTreeElement.select();
             }
         }
@@ -931,6 +968,11 @@ export class ApplicationPanelSidebar extends UI.Widget.VBox {
     // Selects the Storage tree element in the sidebar (which opens the StorageView component for the main Storage tab).
     showStorage() {
         this.storageTreeElement?.select();
+    }
+    async showWebMCPTool(tool) {
+        this.requestUpdate();
+        await this.updateComplete;
+        this.webMcpTreeElement?.revealTool(tool);
     }
     #onTreeElementHover = (element) => {
         if (this.previousHoveredElement === element) {
@@ -2183,7 +2225,7 @@ export class FrameResourceTreeElement extends ApplicationPanelTreeElement {
         if (this.previewPromise) {
             return this.previewPromise;
         }
-        const viewPromise = SourceFrame.PreviewFactory.PreviewFactory.createPreview(this.resource, this.resource.mimeType);
+        const viewPromise = PanelsCommon.PreviewFactory.PreviewFactory.createPreview(this.resource, this.resource.mimeType);
         this.previewPromise = viewPromise.then(view => view ?? new UI.EmptyWidget.EmptyWidget('', this.resource.url));
         return this.previewPromise;
     }

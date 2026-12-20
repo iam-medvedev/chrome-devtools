@@ -13,6 +13,7 @@ import { getInitializedResourceTreeModel, getMainFrame, SECURITY_ORIGIN, } from 
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
 import * as Formatter from '../formatter/formatter.js';
+import * as Workspace from '../workspace/workspace.js';
 import * as Bindings from './bindings.js';
 const { urlString } = Platform.DevToolsPath;
 describe('ResourceScriptMapping', () => {
@@ -248,6 +249,8 @@ describe('cross-mapping frame lifecycle', () => {
     const MAGIC_SCRIPT_URL = urlString `http://127.0.0.1:8000/devtools/bindings/resources/magic-script.js`;
     const MAGIC_STYLE_URL = urlString `http://127.0.0.1:8000/devtools/bindings/resources/magic-style.css`;
     const EMPTY_FRAME_URL = urlString `http://127.0.0.1:8000/devtools/bindings/resources/empty-frame.html`;
+    const CONTENTSCRIPT_FRAME_URL = urlString `http://127.0.0.1:8000/devtools/bindings/resources/contentscript-frame.html`;
+    const CONTENT_SCRIPT_URL = urlString `http://127.0.0.1:8000/devtools/resources/content-script-42.js`;
     const MAIN_FRAME_ID = 'main-frame';
     const contextState = new WeakMap();
     function getContextState(context) {
@@ -394,6 +397,74 @@ describe('cross-mapping frame lifecycle', () => {
         }
         cdpConnection.dispatchEvent('Page.frameDetached', { frameId: handle.frameId, reason: "remove" /* Protocol.Page.FrameDetachedEventReason.Remove */ }, sessionId);
         cdpConnection.dispatchEvent('Runtime.executionContextDestroyed', { executionContextId: handle.contextId, executionContextUniqueId: handle.uniqueId }, sessionId);
+    }
+    async function attachContentScriptFrame(context, name) {
+        const state = getContextState(context);
+        const frameId = name;
+        const loaderId = `${name}-loader`;
+        const defaultContextId = ++state.nextContextId;
+        const defaultUniqueId = `${name}-default-ctx`;
+        const isolatedContextId = ++state.nextContextId;
+        const isolatedUniqueId = `${name}-isolated-ctx`;
+        const { origin } = new URL(CONTENTSCRIPT_FRAME_URL);
+        const { cdpConnection } = context.backend;
+        const { sessionId } = context.target;
+        cdpConnection.dispatchEvent('Page.frameAttached', { frameId, parentFrameId: MAIN_FRAME_ID }, sessionId);
+        cdpConnection.dispatchEvent('Page.frameNavigated', {
+            frame: createFramePayload(frameId, MAIN_FRAME_ID, loaderId, CONTENTSCRIPT_FRAME_URL),
+            type: "Navigation" /* Protocol.Page.NavigationType.Navigation */,
+        }, sessionId);
+        cdpConnection.dispatchEvent('Runtime.executionContextCreated', {
+            context: {
+                id: defaultContextId,
+                origin,
+                name: '',
+                uniqueId: defaultUniqueId,
+                auxData: { isDefault: true, frameId, type: 'default' },
+            },
+        }, sessionId);
+        const inlineScript = await context.backend.addScript(context.target, {
+            url: CONTENTSCRIPT_FRAME_URL,
+            content: '\ntestRunner.evaluateScriptInIsolatedWorld(42, "42\\n//# sourceURL=content-script-42.js");\n',
+            executionContextId: defaultContextId,
+            startColumn: 8,
+            hasSourceURL: false,
+        }, null);
+        cdpConnection.dispatchEvent('Runtime.executionContextCreated', {
+            context: {
+                id: isolatedContextId,
+                origin,
+                name: '',
+                uniqueId: isolatedUniqueId,
+                auxData: { isDefault: false, frameId },
+            },
+        }, sessionId);
+        const contentScript = await context.backend.addScript(context.target, {
+            url: 'content-script-42.js',
+            content: '42\n//# sourceURL=content-script-42.js',
+            executionContextId: isolatedContextId,
+            hasSourceURL: true,
+            isContentScript: true,
+        }, null);
+        const frame = context.resourceTreeModel.frameForId(frameId);
+        assert.exists(frame);
+        return {
+            frameId,
+            frame,
+            defaultContextId,
+            defaultUniqueId,
+            isolatedContextId,
+            isolatedUniqueId,
+            inlineScript,
+            contentScript,
+        };
+    }
+    function detachContentScriptFrame(context, handle) {
+        const { cdpConnection } = context.backend;
+        const { sessionId } = context.target;
+        cdpConnection.dispatchEvent('Runtime.executionContextDestroyed', { executionContextId: handle.defaultContextId, executionContextUniqueId: handle.defaultUniqueId }, sessionId);
+        cdpConnection.dispatchEvent('Runtime.executionContextDestroyed', { executionContextId: handle.isolatedContextId, executionContextUniqueId: handle.isolatedUniqueId }, sessionId);
+        cdpConnection.dispatchEvent('Page.frameDetached', { frameId: handle.frameId, reason: "remove" /* Protocol.Page.FrameDetachedEventReason.Remove */ }, sessionId);
     }
     function navigateMagicFrame(context, handle, url = EMPTY_FRAME_URL) {
         const state = getContextState(context);
@@ -562,6 +633,81 @@ describe('cross-mapping frame lifecycle', () => {
             frame2MagicVmUrl,
             INSPECTED_PAGE_URL,
         ].sort(Platform.StringUtilities.caseInsensetiveComparator));
+    });
+    it('keeps shared frame and isolated content script UISourceCodes until the last frame detaches', async () => {
+        context = await createMagicFrameTestContext();
+        const { workspace, debuggerWorkspaceBinding } = context.backend.universe;
+        const contentScriptProjects = () => workspace.projectsForType(Workspace.Workspace.projectTypes.ContentScripts);
+        // Step 1: initialWorkspace.
+        assert.deepEqual(snapshotWorkspaceURLs(workspace), [INSPECTED_PAGE_URL]);
+        // Step 2: attachFrame1.
+        const frame1 = await attachContentScriptFrame(context, 'frame1');
+        const frame1InlineVmUrl = `debugger:///VM${frame1.inlineScript.scriptId} contentscript-frame.html`;
+        const frame1ContentScriptVmUrl = `debugger:///VM${frame1.contentScript.scriptId} content-script-42.js`;
+        assert.deepEqual(snapshotWorkspaceURLs(workspace), [
+            frame1ContentScriptVmUrl,
+            frame1InlineVmUrl,
+            CONTENTSCRIPT_FRAME_URL,
+            CONTENT_SCRIPT_URL,
+            INSPECTED_PAGE_URL,
+        ].sort(Platform.StringUtilities.caseInsensetiveComparator));
+        const contentscriptFrameUiSourceCode = workspace.uiSourceCodeForURL(CONTENTSCRIPT_FRAME_URL);
+        assert.exists(contentscriptFrameUiSourceCode);
+        assert.strictEqual(contentscriptFrameUiSourceCode.project().type(), Workspace.Workspace.projectTypes.Network);
+        assert.isFalse(Bindings.NetworkProject.NetworkProject.isSourceURLSynthesized(contentscriptFrameUiSourceCode));
+        assert.sameOrderedMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(contentscriptFrameUiSourceCode), [frame1.frame]);
+        const frame1ContentScript = debuggerWorkspaceBinding.uiSourceCodeForScript(frame1.contentScript);
+        assert.exists(frame1ContentScript);
+        const frame1ContentScriptProject = frame1ContentScript.project();
+        assert.sameMembers(contentScriptProjects(), [frame1ContentScriptProject]);
+        assert.isTrue(frame1ContentScriptProject.id().startsWith('js:extensions:'));
+        assert.isTrue(Bindings.NetworkProject.NetworkProject.isSourceURLSynthesized(frame1ContentScript));
+        assert.sameOrderedMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(frame1ContentScript), [frame1.frame]);
+        // Step 3: attachFrame2 creates a second ContentScripts project while sharing contentscript-frame.html.
+        const frame2 = await attachContentScriptFrame(context, 'frame2');
+        const frame2InlineVmUrl = `debugger:///VM${frame2.inlineScript.scriptId} contentscript-frame.html`;
+        const frame2ContentScriptVmUrl = `debugger:///VM${frame2.contentScript.scriptId} content-script-42.js`;
+        const frame2ContentScript = debuggerWorkspaceBinding.uiSourceCodeForScript(frame2.contentScript);
+        assert.exists(frame2ContentScript);
+        const frame2ContentScriptProject = frame2ContentScript.project();
+        assert.sameMembers(contentScriptProjects(), [frame1ContentScriptProject, frame2ContentScriptProject]);
+        assert.deepEqual(snapshotWorkspaceURLs(workspace), [
+            frame1ContentScriptVmUrl,
+            frame2ContentScriptVmUrl,
+            frame1InlineVmUrl,
+            frame2InlineVmUrl,
+            CONTENTSCRIPT_FRAME_URL,
+            CONTENT_SCRIPT_URL,
+            CONTENT_SCRIPT_URL,
+            INSPECTED_PAGE_URL,
+        ].sort(Platform.StringUtilities.caseInsensetiveComparator));
+        assert.strictEqual(workspace.uiSourceCodeForURL(CONTENTSCRIPT_FRAME_URL), contentscriptFrameUiSourceCode);
+        assert.sameOrderedMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(contentscriptFrameUiSourceCode), [frame1.frame, frame2.frame]);
+        // Step 4: detachFrame1 removes frame1's content-script-42.js while keeping contentscript-frame.html and frame2's
+        // content-script-42.js.
+        detachContentScriptFrame(context, frame1);
+        assert.deepEqual(snapshotWorkspaceURLs(workspace), [
+            frame1ContentScriptVmUrl,
+            frame2ContentScriptVmUrl,
+            frame1InlineVmUrl,
+            frame2InlineVmUrl,
+            CONTENTSCRIPT_FRAME_URL,
+            CONTENT_SCRIPT_URL,
+            INSPECTED_PAGE_URL,
+        ].sort(Platform.StringUtilities.caseInsensetiveComparator));
+        assert.sameMembers(contentScriptProjects(), [frame2ContentScriptProject]);
+        assert.sameOrderedMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(contentscriptFrameUiSourceCode), [frame2.frame]);
+        // Step 5: detachFrame2 removes contentscript-frame.html and the remaining content-script-42.js.
+        detachContentScriptFrame(context, frame2);
+        assert.deepEqual(snapshotWorkspaceURLs(workspace), [
+            frame1ContentScriptVmUrl,
+            frame2ContentScriptVmUrl,
+            frame1InlineVmUrl,
+            frame2InlineVmUrl,
+            INSPECTED_PAGE_URL,
+        ].sort(Platform.StringUtilities.caseInsensetiveComparator));
+        assert.isEmpty(contentScriptProjects());
+        assert.isEmpty(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(contentscriptFrameUiSourceCode));
     });
 });
 //# sourceMappingURL=ResourceScriptMapping.test.js.map

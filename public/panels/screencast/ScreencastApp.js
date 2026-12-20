@@ -108,7 +108,7 @@ export class ScreencastApp {
             this.#view({
                 screencastEnabled,
                 screenCaptureModel: this.#screenCaptureModel,
-            }, undefined, this.#rootView.contentElement);
+            }, undefined, this.#rootView.element);
         }
     }
 }

@@ -37,13 +37,26 @@ import * as Timeline from '../../timeline/timeline.js';
 import * as TimelineUtils from '../../timeline/utils/utils.js';
 import { PanelUtils } from '../../utils/utils.js';
 import chatMessageStyles from './chatMessage.css.js';
-import { renderApprovalDescription } from './PermissionPrompt.js';
+import { focusOnFirstRender, renderApprovalDescription, renderPageToolCall } from './PermissionPrompt.js';
 import { getButtonLabel } from './WalkthroughUtils.js';
 import { walkthroughCloseTitle, walkthroughTitle, WalkthroughView } from './WalkthroughView.js';
 const { html, Directives: { ref, ifDefined } } = Lit;
 const lockedString = i18n.i18n.lockedString;
 const { widget } = UI.Widget;
 const SCROLL_ROUNDING_OFFSET = 1;
+const UIStrings = {
+    /**
+     * @description Link text prompting the user to verify their Google account before retrying.
+     */
+    verifyAccount: 'Verify your Google account',
+    /**
+     * @description Error message shown when the user needs to verify their Google account before retrying.
+     * @example {Verify your Google account} PH1
+     */
+    validationRequiredError: 'Account verification is required before trying again. {PH1}',
+};
+const str_ = i18n.i18n.registerUIStrings('panels/ai_assistance/components/ChatMessage.ts', UIStrings);
+const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
 /*
 * Strings that don't need to be translated at this time.
 */
@@ -101,9 +114,10 @@ const UIStringsNotTranslate = {
      */
     quotaError: 'You reached your limit for AI assistance requests. Try again later.',
     /**
-     * @description The error message when the LLM gets stuck in a loop (max steps reached).
+     * @description Error message shown in the AI assistance chat message when the
+     * agent reaches the per-turn step limit and cannot produce a final summary.
      */
-    maxStepsError: 'Seems like I am stuck with the investigation. It would be better if you start over.',
+    maxStepsError: 'Reached the step limit for this response. Send a follow-up message to continue.',
     /**
      * @description The error message when the LLM selects context from a different origin.
      */
@@ -472,7 +486,10 @@ export const DEFAULT_VIEW = (input, output, target) => {
         ${Lit.Directives.repeat(message.parts, (_, index) => index, (part, index) => {
         const isLastPart = index === message.parts.length - 1;
         if (part.type === 'answer') {
-            return html `<p>${MarkdownView.MarkdownView.renderTextAsMarkdown(part.text, input.markdownRenderer, { animate: !input.isReadOnly && input.isLoading && isLastPart && input.isLastMessage })}</p>`;
+            return html `<p>${MarkdownView.MarkdownView.renderTextAsMarkdown(part.text, input.markdownRenderer, {
+                animate: !input.isReadOnly && input.isLoading && isLastPart && input.isLastMessage,
+                normalizeClosingFences: true,
+            })}</p>`;
         }
         if (part.type === 'widget') {
             return html `${Lit.Directives.until(renderWidgets(part.widgets, { wrapperClass: 'main-widgets-wrapper' }))}`;
@@ -507,17 +524,31 @@ function renderStepAction(step) {
         lockedString(UIStringsNotTranslate.codeToExecute);
     // If there is output, we don't show notice on this code block and instead show
     // it in the data returned code block.
+    let code = Lit.nothing;
+    if (step.action) {
+        switch (step.action.kind) {
+            case 'page-tool':
+                code = renderPageToolCall(step.action);
+                break;
+            case 'call':
+            case 'javascript':
+                // clang-format off
+                code = html `<div class="action-result">
+          <devtools-code-block
+            .code=${step.action.code.trim()}
+            .codeLang=${'js'}
+            .displayNotice=${!Boolean(step.output)}
+            .header=${codeHeadingText}
+            .showCopyButton=${true}
+          ></devtools-code-block>
+        </div>`;
+                // clang-format on
+                break;
+            default:
+                Platform.assertNever(step.action, 'Unknown StepAction kind');
+        }
+    }
     // clang-format off
-    const code = step.action ? html `<div class="action-result">
-      <devtools-code-block
-        .code=${step.action.trim()}
-        .codeLang=${'js'}
-        .displayNotice=${!Boolean(step.output)}
-        .header=${codeHeadingText}
-        .showCopyButton=${true}
-      ></devtools-code-block>
-  </div>` :
-        Lit.nothing;
     const output = step.output ? html `<div class="js-code-output">
     <devtools-code-block
       .code=${step.output}
@@ -534,7 +565,9 @@ function renderStepAction(step) {
 function renderStepDetails({ step, markdownRenderer, isLast, }) {
     const sideEffects = isLast && step.state.type === 'needs_approval' ? renderSideEffectConfirmationUi(step) : Lit.nothing;
     const thought = step.thought ?
-        html `<p>${MarkdownView.MarkdownView.renderTextAsMarkdown(step.thought, markdownRenderer)}</p>` :
+        html `<p>${MarkdownView.MarkdownView.renderTextAsMarkdown(step.thought, markdownRenderer, {
+            normalizeClosingFences: true,
+        })}</p>` :
         Lit.nothing;
     // clang-format off
     const contextDetails = step.contextDetails ?
@@ -709,10 +742,19 @@ function renderStepBadge({ step, isLast }) {
       .name=${iconName}
     ></devtools-icon>`;
 }
+/**
+ * Returns whether a step has no visible body content to expand.
+ */
+function isStepEmpty(step) {
+    if (step.state.type === 'needs_approval') {
+        return false;
+    }
+    return !step.thought && !step.action && !step.contextDetails;
+}
 export function renderStep({ step, markdownRenderer, isLast }) {
     const stepClasses = Lit.Directives.classMap({
         step: true,
-        empty: !step.thought && !step.action && !step.contextDetails && step.state.type !== 'needs_approval',
+        empty: isStepEmpty(step),
         paused: step.state.type === 'needs_approval',
         canceled: step.state.type === 'canceled',
     });
@@ -1241,6 +1283,7 @@ async function makeSourceFilesListWidget(widgetData) {
         jslogContext: 'source-files-list-widget',
     };
 }
+const NETWORK_REQUESTS_LIST_PREVIEW_LIMIT = 15;
 const expandedNetworkRequestsWidgets = new WeakSet();
 /**
  * Formats a request's duration for the widget time column with localized units and the
@@ -1264,7 +1307,7 @@ function formatNetworkRequestDuration(request) {
 // Only show 15 requests maximum in collapsed version. The rest of the requests
 // will be hidden unless the user clicks "Show all".
 async function makeNetworkRequestsListWidget(widgetData) {
-    const requests = widgetData.data.requests;
+    const { requests, pagination } = widgetData.data;
     if (requests.length === 0) {
         return null;
     }
@@ -1274,7 +1317,11 @@ async function makeNetworkRequestsListWidget(widgetData) {
     if (isExpanded) {
         expandedNetworkRequestsWidgets.delete(widgetData);
     }
-    const displayedRequests = isExpanded ? requests : requests.slice(0, 15);
+    const displayedRequests = isExpanded ? requests : requests.slice(0, NETWORK_REQUESTS_LIST_PREVIEW_LIMIT);
+    const remainingCount = requests.length - NETWORK_REQUESTS_LIST_PREVIEW_LIMIT;
+    const expandButtonText = pagination ?
+        lockedString(remainingCount === 1 ? 'Show 1 more request' : `Show ${remainingCount} more requests`) :
+        lockedString(`Show all ${requests.length} network requests`);
     // The table contains same fields as the ones sent to the agent.
     // clang-format off
     const renderedWidget = html `
@@ -1297,7 +1344,7 @@ async function makeNetworkRequestsListWidget(widgetData) {
           `)}
         </table>
       </devtools-data-grid>
-      ${!isExpanded && requests.length > 15 ? html `
+      ${!isExpanded && requests.length > NETWORK_REQUESTS_LIST_PREVIEW_LIMIT ? html `
         <div class="show-all-container">
           <button class="show-all-widget-requests-button text-button"
             jslog=${VisualLogging.action('show-all-widget-requests-button').track({ click: true })}
@@ -1311,16 +1358,19 @@ async function makeNetworkRequestsListWidget(widgetData) {
             }
         }
     }}>
-            ${i18n.i18n.lockedString(`Show all ${requests.length} network requests`)}
+            ${expandButtonText}
           </button>
         </div>
       ` : Lit.nothing}
     </div>
   `;
     // clang-format on
+    const title = pagination ?
+        lockedString(`${UIStringsNotTranslate.networkRequests} (${pagination.startIndex + 1}\u2013${pagination.startIndex + requests.length} of ${pagination.totalCount})`) :
+        lockedString(UIStringsNotTranslate.networkRequests);
     return {
         renderedWidget,
-        title: lockedString(UIStringsNotTranslate.networkRequests),
+        title,
         revealable: requests[0],
         accessibleRevealLabel: lockedString(UIStringsNotTranslate.revealFirstNetworkRequest),
         jslogContext: 'network-requests-list-widget',
@@ -1583,6 +1633,7 @@ function renderSideEffectConfirmationUi(step) {
         jslogContext: 'decline-execute-code',
     }}
         @click=${() => dialog.onAnswer("reject" /* AiAssistanceModel.Tool.PermissionDecision.REJECT */)}
+        ${ref(focusOnFirstRender)}
       >${lockedString(UIStringsNotTranslate.declineActionRequestApproval)}</devtools-button>
       <devtools-button
         .data=${{
@@ -1615,6 +1666,19 @@ function renderError(message) {
                 break;
             case "payload-too-large" /* AiAssistanceModel.AiAgent.ErrorType.PAYLOAD_TOO_LARGE */:
                 errorMessage = UIStringsNotTranslate.payloadTooLargeError;
+                break;
+            case "validation-required" /* AiAssistanceModel.AiAgent.ErrorType.VALIDATION_REQUIRED */:
+                if (message.validationUrl) {
+                    // clang-format off
+                    const verifyLink = html `<devtools-link
+            href=${message.validationUrl}
+            class="link"
+            jslogcontext="verify-account"
+          >${i18nString(UIStrings.verifyAccount)}</devtools-link>`;
+                    return html `<p class="error" jslog=${VisualLogging.section('error')}>${Lit.i18nTemplate(str_, UIStrings.validationRequiredError, { PH1: verifyLink })}</p>`;
+                    // clang-format on
+                }
+                errorMessage = UIStringsNotTranslate.systemError;
                 break;
             case "abort" /* AiAssistanceModel.AiAgent.ErrorType.ABORT */:
                 return html `<p class="aborted" jslog=${VisualLogging.section('aborted')}>${lockedString(UIStringsNotTranslate.stoppedResponse)}</p>`;

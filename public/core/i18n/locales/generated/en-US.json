@@ -237,10 +237,10 @@
     "message": "Navigated to {PH1}"
   },
   "core/sdk/ConsoleModel.ts | profileSFinished": {
-    "message": "Profile ''{PH1}'' finished"
+    "message": "Profile \"{PH1}\" finished"
   },
   "core/sdk/ConsoleModel.ts | profileSStarted": {
-    "message": "Profile ''{PH1}'' started"
+    "message": "Profile \"{PH1}\" started"
   },
   "core/sdk/CPUProfilerModel.ts | profileD": {
     "message": "Profile {PH1}"
@@ -908,6 +908,15 @@
   "entrypoints/main/main-meta.ts | cancelSearch": {
     "message": "Cancel search"
   },
+  "entrypoints/main/main-meta.ts | clearConsoleAndNetwork": {
+    "message": "Clear Console and Network"
+  },
+  "entrypoints/main/main-meta.ts | clearTag": {
+    "message": "clear"
+  },
+  "entrypoints/main/main-meta.ts | consoleTag": {
+    "message": "console"
+  },
   "entrypoints/main/main-meta.ts | darkCapital": {
     "message": "Dark"
   },
@@ -1079,6 +1088,9 @@
   "entrypoints/main/MainImpl.ts | aiModelDownloaded": {
     "message": "AI model downloaded"
   },
+  "entrypoints/main/MainImpl.ts | consoleAndNetworkCleared": {
+    "message": "Console and Network cleared"
+  },
   "entrypoints/main/MainImpl.ts | customizeAndControlDevtools": {
     "message": "Customize and control DevTools"
   },
@@ -1168,9 +1180,6 @@
   },
   "entrypoints/worker_app/WorkerMain.ts | main": {
     "message": "Main"
-  },
-  "generated/Deprecation.ts | AttributionReporting": {
-    "message": "Attribution Reporting is deprecated and will be removed. See https://goo.gle/ps-status for details."
   },
   "generated/Deprecation.ts | AuthorizationCoveredByWildcard": {
     "message": "Authorization will not be covered by the wildcard symbol (*) in CORS Access-Control-Allow-Headers handling."
@@ -1954,6 +1963,9 @@
   },
   "models/trace/insights/LCPDiscovery.ts | fetchPriorityApplied": {
     "message": "fetchpriority=high applied"
+  },
+  "models/trace/insights/LCPDiscovery.ts | fetchPriorityOverriddenByImagePreload": {
+    "message": "Preload overrode the image’s fetchpriority=high. Apply it to the preload request."
   },
   "models/trace/insights/LCPDiscovery.ts | fetchPriorityShouldBeApplied": {
     "message": "fetchpriority=high should be applied"
@@ -3121,6 +3133,12 @@
   },
   "panels/ai_assistance/components/ChatInput.ts | revealContextDescription": {
     "message": "Reveal the selected context item in DevTools"
+  },
+  "panels/ai_assistance/components/ChatMessage.ts | validationRequiredError": {
+    "message": "Account verification is required before trying again. {PH1}"
+  },
+  "panels/ai_assistance/components/ChatMessage.ts | verifyAccount": {
+    "message": "Verify your Google account"
   },
   "panels/ai_assistance/components/DisabledWidget.ts | notAvailableInIncognitoMode": {
     "message": "AI assistance isn’t available in Incognito mode or Guest mode"
@@ -4583,6 +4601,9 @@
   "panels/application/CookieItemsView.ts | showUrlDecoded": {
     "message": "Show URL-decoded"
   },
+  "panels/application/CookieItemsView.ts | siteDataCleared": {
+    "message": "Site data cleared"
+  },
   "panels/application/CrashReportContextView.ts | filterByText": {
     "message": "Filter by key or value"
   },
@@ -5014,6 +5035,9 @@
   },
   "panels/application/DOMStorageItemsView.ts | domStorageItemsCleared": {
     "message": "DOM storage items cleared"
+  },
+  "panels/application/DOMStorageItemsView.ts | siteDataCleared": {
+    "message": "Site data cleared"
   },
   "panels/application/ExtensionStorageItemsView.ts | extensionStorageItems": {
     "message": "Extension storage items"
@@ -6185,8 +6209,14 @@
   "panels/application/StorageItemsToolbar.ts | clearAll": {
     "message": "Clear all"
   },
+  "panels/application/StorageItemsToolbar.ts | clearAllSiteDataForOrigin": {
+    "message": "Clear all site data for origin"
+  },
   "panels/application/StorageItemsToolbar.ts | deleteSelected": {
     "message": "Delete selected"
+  },
+  "panels/application/StorageItemsToolbar.ts | moreClearOptions": {
+    "message": "More clear options"
   },
   "panels/application/StorageItemsToolbar.ts | refresh": {
     "message": "Refresh"
@@ -6934,6 +6964,12 @@
   },
   "panels/common/PersistenceUtils.ts | linkedToSourceMapS": {
     "message": "Linked to source map: {PH1}"
+  },
+  "panels/common/PreviewFactory.ts | failedToLoadData": {
+    "message": "Failed to load data"
+  },
+  "panels/common/PreviewFactory.ts | nothingToPreview": {
+    "message": "Nothing to preview"
   },
   "panels/common/StateChangesStatusBarPills.ts | cacheDisabled": {
     "message": "Cache disabled"
@@ -7901,9 +7937,6 @@
   "panels/elements/components/ElementsBreadcrumbsUtils.ts | text": {
     "message": "(text)"
   },
-  "panels/elements/components/ElementsTreeExpandButton.ts | expand": {
-    "message": "Expand"
-  },
   "panels/elements/components/StylePropertyEditor.ts | denseLabel": {
     "message": "Dense"
   },
@@ -7966,6 +7999,9 @@
   },
   "panels/elements/CSSRuleValidator.ts | unusedAnchorPositioning": {
     "message": "An anchor was defined but the element is hidden"
+  },
+  "panels/elements/CSSShadowSwatch.ts | openShadowEditor": {
+    "message": "Open shadow editor"
   },
   "panels/elements/CSSSpecificityBreakdown.ts | classLikeSpecificity": {
     "message": "(b) Class-like: {PH1}"
@@ -8107,6 +8143,9 @@
   },
   "panels/elements/DOMTreeElementWidget.ts | enableStartingStyle": {
     "message": "Enable @starting-style mode"
+  },
+  "panels/elements/DOMTreeElementWidget.ts | expand": {
+    "message": "Expand"
   },
   "panels/elements/DOMTreeElementWidget.ts | filterListRule": {
     "message": "Filter list rule"
@@ -8329,6 +8368,12 @@
   },
   "panels/elements/elements-meta.ts | selectAnElementInThePageTo": {
     "message": "Select an element in the page to inspect it"
+  },
+  "panels/elements/elements-meta.ts | selectAnElementInThePageToTooltip": {
+    "message": "Select an element in the page to inspect it (Alt+Click to keep inspecting)"
+  },
+  "panels/elements/elements-meta.ts | selectAnElementInThePageToTooltipMac": {
+    "message": "Select an element in the page to inspect it (Option+Click to keep inspecting)"
   },
   "panels/elements/elements-meta.ts | showAreaNames": {
     "message": "Show area names"
@@ -8666,9 +8711,6 @@
   "panels/elements/StylePropertyTreeElement.ts | openInSourcesPanel": {
     "message": "Open in Sources panel"
   },
-  "panels/elements/StylePropertyTreeElement.ts | openShadowEditor": {
-    "message": "Open shadow editor"
-  },
   "panels/elements/StylePropertyTreeElement.ts | overriddenByAnimation": {
     "message": "Overridden by animation styles. {PH1}"
   },
@@ -8741,6 +8783,9 @@
   "panels/emulation/DeviceModeToolbar.ts | closeDevtools": {
     "message": "Close DevTools"
   },
+  "panels/emulation/DeviceModeToolbar.ts | custom": {
+    "message": "Custom"
+  },
   "panels/emulation/DeviceModeToolbar.ts | defaultF": {
     "message": "{PH1} (default)"
   },
@@ -8780,8 +8825,14 @@
   "panels/emulation/DeviceModeToolbar.ts | moreOptions": {
     "message": "More options"
   },
+  "panels/emulation/DeviceModeToolbar.ts | nextDevice": {
+    "message": "Next device"
+  },
   "panels/emulation/DeviceModeToolbar.ts | portrait": {
     "message": "Portrait"
+  },
+  "panels/emulation/DeviceModeToolbar.ts | previousDevice": {
+    "message": "Previous device"
   },
   "panels/emulation/DeviceModeToolbar.ts | removeDevicePixelRatio": {
     "message": "Remove device pixel ratio"
@@ -8986,6 +9037,12 @@
   },
   "panels/explain/components/ConsoleInsight.ts | turnOnInSettings": {
     "message": "Turn on {PH1} to use AI assistance for understanding and addressing console warnings and errors"
+  },
+  "panels/explain/components/ConsoleInsight.ts | validationRequiredError": {
+    "message": "Account verification is required before trying again. {PH1}"
+  },
+  "panels/explain/components/ConsoleInsight.ts | verifyAccount": {
+    "message": "Verify your Google account"
   },
   "panels/explain/explain-meta.ts | enableConsoleInsights": {
     "message": "Understand console messages with AI"
@@ -11117,6 +11174,9 @@
   "panels/network/NetworkItemView.ts | headers": {
     "message": "Headers"
   },
+  "panels/network/NetworkItemView.ts | hidePayloadAlongsideResponse": {
+    "message": "Hide split payload view"
+  },
   "panels/network/NetworkItemView.ts | initiator": {
     "message": "Initiator"
   },
@@ -11149,6 +11209,9 @@
   },
   "panels/network/NetworkItemView.ts | responsePreview": {
     "message": "Response preview"
+  },
+  "panels/network/NetworkItemView.ts | showPayloadAlongsideResponse": {
+    "message": "Show payload alongside response"
   },
   "panels/network/NetworkItemView.ts | signedexchangeError": {
     "message": "SignedExchange error"
@@ -11834,6 +11897,9 @@
   "panels/network/RequestPayloadView.ts | empty": {
     "message": "(empty)"
   },
+  "panels/network/RequestPayloadView.ts | find": {
+    "message": "Find"
+  },
   "panels/network/RequestPayloadView.ts | formData": {
     "message": "Form data"
   },
@@ -12471,7 +12537,7 @@
     "message": "Reveal in summary view"
   },
   "panels/profiler/HeapSnapshotGridNodes.ts | revealObjectSWithIdSInSummary": {
-    "message": "Reveal object ''{PH1}'' with id @{PH2} in summary view"
+    "message": "Reveal object \"{PH1}\" with id @{PH2} in summary view"
   },
   "panels/profiler/HeapSnapshotGridNodes.ts | slicedStringSummary": {
     "message": "A string which represents some of the characters from another string"
@@ -12798,7 +12864,7 @@
     "message": "Profile options"
   },
   "panels/profiler/ProfilesPanel.ts | cantLoadFileSupportedFile": {
-    "message": "Can’t load file. Supported file extensions: ''{PH1}''."
+    "message": "Can’t load file. Supported file extensions: {PH1}."
   },
   "panels/profiler/ProfilesPanel.ts | cantLoadProfileWhileAnother": {
     "message": "Can’t load profile while another profile is being recorded"
@@ -12819,7 +12885,7 @@
     "message": "Failed to read file"
   },
   "panels/profiler/WritableProfileHeader.ts | fileSReadErrorS": {
-    "message": "File ''{PH1}'' read error: {PH2}"
+    "message": "File \"{PH1}\" read error: {PH2}"
   },
   "panels/profiler/WritableProfileHeader.ts | loaded": {
     "message": "Loaded"
@@ -14601,7 +14667,7 @@
     "message": "When enabled, the debugger will skip over ignore-listed scripts and will ignore exceptions that only affect them and the Performance panel will collapse matching flamechart items"
   },
   "panels/settings/FrameworkIgnoreListSettingsTab.ts | ignoreScriptsWhoseNamesMatchS": {
-    "message": "Ignore scripts whose names match ''{PH1}''"
+    "message": "Ignore scripts whose names match \"{PH1}\""
   },
   "panels/settings/FrameworkIgnoreListSettingsTab.ts | learnMore": {
     "message": "Learn more"
@@ -14997,13 +15063,13 @@
     "message": "Add override rule"
   },
   "panels/sources/components/HeadersView.ts | errorWhenParsing": {
-    "message": "Error when parsing ''{PH1}''"
+    "message": "Error when parsing \"{PH1}\""
   },
   "panels/sources/components/HeadersView.ts | learnMore": {
     "message": "Learn more"
   },
   "panels/sources/components/HeadersView.ts | parsingErrorExplainer": {
-    "message": "This is most likely due to a syntax error in ''{PH1}''. Try opening this file in an external editor to fix the error or delete the file and re-create the override."
+    "message": "This is most likely due to a syntax error in \"{PH1}\". Try opening this file in an external editor to fix the error or delete the file and re-create the override."
   },
   "panels/sources/components/HeadersView.ts | removeBlock": {
     "message": "Remove this 'ApplyTo'-section"
@@ -16083,10 +16149,10 @@
     "message": "Ignore scripts whose names match the new regex"
   },
   "panels/timeline/components/IgnoreListSetting.ts | ignoreScriptsWhoseNamesMatchS": {
-    "message": "Ignore scripts whose names match ''{regex}''"
+    "message": "Ignore scripts whose names match \"{regex}\""
   },
   "panels/timeline/components/IgnoreListSetting.ts | removeRegex": {
-    "message": "Remove the regex: ''{regex}''"
+    "message": "Remove the regex: \"{regex}\""
   },
   "panels/timeline/components/IgnoreListSetting.ts | showIgnoreListSettingDialog": {
     "message": "Show ignore list setting dialog"
@@ -18595,12 +18661,6 @@
   },
   "ui/legacy/components/source_frame/JSONView.ts | find": {
     "message": "Find"
-  },
-  "ui/legacy/components/source_frame/PreviewFactory.ts | failedToLoadData": {
-    "message": "Failed to load data"
-  },
-  "ui/legacy/components/source_frame/PreviewFactory.ts | nothingToPreview": {
-    "message": "Nothing to preview"
   },
   "ui/legacy/components/source_frame/ResourceSourceFrame.ts | find": {
     "message": "Find"

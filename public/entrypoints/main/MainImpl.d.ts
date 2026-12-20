@@ -57,3 +57,6 @@ export declare function sendOverProtocol(method: ProtocolClient.InspectorBackend
 export declare class ReloadActionDelegate implements UI.ActionRegistration.ActionDelegate {
     handleAction(_context: UI.Context.Context, actionId: string): boolean;
 }
+export declare class ClearConsoleAndNetworkActionDelegate implements UI.ActionRegistration.ActionDelegate {
+    handleAction(_context: UI.Context.Context, actionId: string): boolean;
+}

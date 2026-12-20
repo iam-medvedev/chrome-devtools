@@ -89,7 +89,7 @@ describe('GetStorageBreakdownTool', () => {
         const info = tool.displayInfoFromArgs();
         assert.deepEqual(info, {
             title: 'Retrieving storage breakdown',
-            action: 'getStorageBreakdown()',
+            action: { kind: 'call', code: 'getStorageBreakdown()' },
         });
     });
     it('returns breakdown sorted by usage descending with UI widget', async () => {

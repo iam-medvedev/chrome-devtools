@@ -21,6 +21,7 @@ import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
 import { stubFrame } from '../../testing/StackTraceHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as ObjectUI from '../../ui/legacy/components/object_ui/object_ui.js';
+import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Sources from './sources.js';
 describe('ScopeChainSidebarPane', () => {
@@ -29,6 +30,7 @@ describe('ScopeChainSidebarPane', () => {
     setupRuntimeHooks();
     let backend;
     let target;
+    let linkifier;
     beforeEach(() => {
         backend = new MockDebuggerBackend();
         sinon.stub(Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding, 'instance')
@@ -41,6 +43,8 @@ describe('ScopeChainSidebarPane', () => {
         target = backend.createTarget();
     });
     afterEach(async () => {
+        linkifier?.dispose();
+        linkifier = undefined;
         await deinitializeGlobalVars();
     });
     it('renders correctly with scope entries', async () => {
@@ -177,6 +181,328 @@ describe('ScopeChainSidebarPane', () => {
         finally {
             pendingProperties.resolve({ properties: [], internalProperties: [] });
         }
+    });
+    async function pauseWithHarmonyScopes() {
+        const script = await backend.addScript(target, { url: 'file:///tmp/harmony.js', content: 'debugger;' }, null);
+        const scopeChain = [
+            {
+                type: "block" /* Protocol.Debugger.ScopeType.Block */,
+                name: 'innerFunction',
+                object: {
+                    ...backend.createSimpleRemoteObject([{ name: 'block2', value: 2 }]),
+                    className: 'Object',
+                    description: 'Object',
+                },
+            },
+            {
+                type: "catch" /* Protocol.Debugger.ScopeType.Catch */,
+                name: 'innerFunction',
+                object: {
+                    ...backend.createSimpleRemoteObject([{ name: 'e', value: 1 }]),
+                    className: 'Object',
+                    description: 'Object',
+                },
+            },
+            {
+                type: "block" /* Protocol.Debugger.ScopeType.Block */,
+                name: 'innerFunction',
+                object: {
+                    ...backend.createSimpleRemoteObject([{ name: 'block1', value: 1 }]),
+                    className: 'Object',
+                    description: 'Object',
+                },
+            },
+            {
+                type: "local" /* Protocol.Debugger.ScopeType.Local */,
+                name: 'innerFunction',
+                object: {
+                    ...backend.createSimpleRemoteObject([{ name: 'x', value: 2014 }]),
+                    className: 'Object',
+                    description: 'Object',
+                },
+            },
+            {
+                type: "block" /* Protocol.Debugger.ScopeType.Block */,
+                name: 'window.makeClosure',
+                object: {
+                    ...backend.createSimpleRemoteObject([{ name: 'makeClosureDeeperBlockVar', value: 3 }]),
+                    className: 'Object',
+                    description: 'Object',
+                },
+            },
+            {
+                type: "closure" /* Protocol.Debugger.ScopeType.Closure */,
+                name: 'window.makeClosure',
+                object: {
+                    ...backend.createSimpleRemoteObject([{ name: 'n', value: 4 }]),
+                    className: 'Object',
+                    description: 'Object',
+                },
+            },
+            {
+                type: "script" /* Protocol.Debugger.ScopeType.Script */,
+                object: {
+                    ...backend.createSimpleRemoteObject([{ name: 'globalScriptConst', value: 42 }]),
+                    className: 'Object',
+                    description: 'Object',
+                },
+            },
+            {
+                type: "global" /* Protocol.Debugger.ScopeType.Global */,
+                object: {
+                    type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                    className: 'Window',
+                    description: 'Window',
+                },
+            },
+        ];
+        backend.dispatchDebuggerPause(script, "other" /* Protocol.Debugger.PausedEventReason.Other */, 'innerFunction', scopeChain);
+        const debuggerModel = target.model(SDK.DebuggerModel.DebuggerModel);
+        assert.exists(debuggerModel);
+        const callFrame = debuggerModel.debuggerPausedDetails()?.callFrames[0];
+        assert.exists(callFrame);
+        return callFrame;
+    }
+    it('auto-expands scopes through Local and keeps post-Local Block, Closure, Script, and Global collapsed', async () => {
+        const callFrame = await pauseWithHarmonyScopes();
+        const view = createViewFunctionStub(Sources.ScopeChainSidebarPane.ScopeChainSidebarPane);
+        const pane = new Sources.ScopeChainSidebarPane.ScopeChainSidebarPane(undefined, view);
+        renderElementIntoDOM(pane.contentElement);
+        const debuggableFrame = stubFrame({
+            sdkFrame: callFrame,
+            line: 0,
+            column: 0,
+        });
+        pane.flavorChanged(StackTrace.StackTrace.DebuggableFrameFlavor.for(debuggableFrame));
+        await view.nextInput;
+        while (!view.input.scopeChain) {
+            await view.nextInput;
+        }
+        const { scopeChain } = view.input;
+        assert.exists(scopeChain);
+        assert.deepEqual(scopeChain.map(entry => ({
+            type: entry.scope.type(),
+            name: entry.scope.name(),
+            description: entry.scope.description(),
+            expanded: entry.objectTree.expanded,
+        })), [
+            { type: "block" /* Protocol.Debugger.ScopeType.Block */, name: 'innerFunction', description: '', expanded: true },
+            { type: "catch" /* Protocol.Debugger.ScopeType.Catch */, name: 'innerFunction', description: '', expanded: true },
+            { type: "block" /* Protocol.Debugger.ScopeType.Block */, name: 'innerFunction', description: '', expanded: true },
+            { type: "local" /* Protocol.Debugger.ScopeType.Local */, name: 'innerFunction', description: '', expanded: true },
+            { type: "block" /* Protocol.Debugger.ScopeType.Block */, name: 'window.makeClosure', description: '', expanded: false },
+            { type: "closure" /* Protocol.Debugger.ScopeType.Closure */, name: 'window.makeClosure', description: '', expanded: false },
+            { type: "script" /* Protocol.Debugger.ScopeType.Script */, name: undefined, description: '', expanded: false },
+            { type: "global" /* Protocol.Debugger.ScopeType.Global */, name: undefined, description: 'Window', expanded: false },
+        ]);
+        view.input.onToggle(scopeChain[5].objectTree, true);
+        const afterToggle = await view.nextInput;
+        assert.isTrue(afterToggle.scopeChain?.[5].objectTree.expanded);
+    });
+    it('renders Block, Catch, Local, Closure, Script, and Global section headers with Window subtitle only on Global', async () => {
+        const callFrame = await pauseWithHarmonyScopes();
+        const scopes = await backend.universe.scopeChainResolver.resolveScopeChain(callFrame);
+        const scopeChain = scopes.map((scope, index) => {
+            const objectTree = new ObjectUI.ObjectPropertiesSection.ObjectTree(scope.object(), {
+                propertiesMode: 0 /* ObjectUI.ObjectPropertiesSection.ObjectPropertiesMode.ALL */,
+                readOnly: false,
+            });
+            objectTree.expanded = index <= 3;
+            return { scope, objectTree };
+        });
+        const container = renderElementIntoDOM(document.createElement('div'));
+        linkifier = new Components.Linkifier.Linkifier();
+        Sources.ScopeChainSidebarPane.DEFAULT_VIEW({
+            linkifier,
+            isPaused: true,
+            scopeChain,
+            onToggle: () => { },
+            onContextMenu: () => { },
+        }, undefined, container);
+        await UI.Widget.Widget.allUpdatesComplete;
+        await raf();
+        const tree = container.querySelector('devtools-tree');
+        assert.exists(tree);
+        tree.flushPendingUpdatesForTesting();
+        const sections = tree.getInternalTreeOutlineForTest().rootElement().children();
+        assert.deepEqual(sections.map(section => ({
+            ariaLabel: section.listItemElement.getAttribute('aria-label'),
+            title: section.listItemElement.querySelector('.scope-chain-sidebar-pane-section-title')?.textContent,
+            subtitle: section.listItemElement.querySelector('.scope-chain-sidebar-pane-section-subtitle')?.textContent,
+            expanded: section.expanded,
+        })), [
+            { ariaLabel: 'Block', title: 'Block', subtitle: '', expanded: true },
+            { ariaLabel: 'Catch block', title: 'Catch block', subtitle: '', expanded: true },
+            { ariaLabel: 'Block', title: 'Block', subtitle: '', expanded: true },
+            { ariaLabel: 'Local', title: 'Local', subtitle: '', expanded: true },
+            { ariaLabel: 'Block', title: 'Block', subtitle: '', expanded: false },
+            {
+                ariaLabel: 'Closure (window.makeClosure)',
+                title: 'Closure (window.makeClosure)',
+                subtitle: '',
+                expanded: false,
+            },
+            { ariaLabel: 'Script', title: 'Script', subtitle: '', expanded: false },
+            { ariaLabel: 'Global', title: 'Global', subtitle: 'Window', expanded: false },
+        ]);
+    });
+    it('updates Return value on inline edit and preserves it on empty edit', async () => {
+        const script = await backend.addScript(target, { url: 'file:///tmp/set-return-value.js', content: 'Promise.resolve(42).then(x => x);' }, null);
+        const localScopeObject = {
+            ...backend.createSimpleRemoteObject([{ name: 'x', value: 42 }]),
+            className: 'Object',
+            description: 'Object',
+        };
+        const updatedObject = { ...backend.createSimpleRemoteObject([{ name: 'a', value: 1 }]), description: 'Object' };
+        const evaluateRequests = [];
+        const setReturnValueRequests = [];
+        backend.cdpConnection.setSuccessHandler('Debugger.evaluateOnCallFrame', request => {
+            evaluateRequests.push({ callFrameId: request.callFrameId, expression: request.expression });
+            if (request.expression === '({a:1})') {
+                return { result: updatedObject };
+            }
+            if (request.expression === '{a:1}') {
+                return { result: { type: "number" /* Protocol.Runtime.RemoteObjectType.Number */, value: 1, description: '1' } };
+            }
+            if (request.expression === '239') {
+                return { result: { type: "number" /* Protocol.Runtime.RemoteObjectType.Number */, value: 239, description: '239' } };
+            }
+            if (request.expression === '') {
+                return { result: { type: "undefined" /* Protocol.Runtime.RemoteObjectType.Undefined */ } };
+            }
+            throw new Error(`Unexpected evaluateOnCallFrame expression: ${request.expression}`);
+        });
+        backend.cdpConnection.setSuccessHandler('Debugger.setReturnValue', request => {
+            setReturnValueRequests.push({ newValue: request.newValue });
+            return {};
+        });
+        const debuggerModel = target.model(SDK.DebuggerModel.DebuggerModel);
+        assert.exists(debuggerModel);
+        const paused = debuggerModel.once(SDK.DebuggerModel.Events.DebuggerPaused);
+        backend.cdpConnection.dispatchEvent('Debugger.paused', {
+            callFrames: [{
+                    callFrameId: '1',
+                    functionName: '',
+                    url: script.sourceURL,
+                    location: { scriptId: script.scriptId, lineNumber: 0 },
+                    scopeChain: [
+                        { type: "local" /* Protocol.Debugger.ScopeType.Local */, object: localScopeObject },
+                        {
+                            type: "global" /* Protocol.Debugger.ScopeType.Global */,
+                            object: { type: "object" /* Protocol.Runtime.RemoteObjectType.Object */, className: 'Window', description: 'Window' },
+                        },
+                    ],
+                    this: { type: "undefined" /* Protocol.Runtime.RemoteObjectType.Undefined */, description: 'undefined' },
+                    returnValue: { type: "number" /* Protocol.Runtime.RemoteObjectType.Number */, value: 42, description: '42' },
+                }],
+            reason: "other" /* Protocol.Debugger.PausedEventReason.Other */,
+        }, target.sessionId);
+        await paused;
+        const callFrame = debuggerModel.debuggerPausedDetails()?.callFrames[0];
+        assert.exists(callFrame);
+        const pane = new Sources.ScopeChainSidebarPane.ScopeChainSidebarPane();
+        renderElementIntoDOM(pane);
+        const debuggableFrame = stubFrame({
+            sdkFrame: callFrame,
+            line: 0,
+            column: 0,
+        });
+        const initialUpdate = spyCall(pane, 'sidebarPaneUpdatedForTest');
+        pane.flavorChanged(StackTrace.StackTrace.DebuggableFrameFlavor.for(debuggableFrame));
+        await initialUpdate;
+        await UI.Widget.Widget.allUpdatesComplete;
+        const getSections = () => {
+            const tree = pane.contentElement.querySelector('devtools-tree');
+            assert.exists(tree);
+            tree.flushPendingUpdatesForTesting();
+            return {
+                tree,
+                sections: tree.getInternalTreeOutlineForTest().rootElement().children(),
+            };
+        };
+        const readLocalRows = () => {
+            const { sections } = getSections();
+            assert.lengthOf(sections, 2);
+            assert.strictEqual(sections[0].listItemElement.getAttribute('aria-label'), 'Local');
+            assert.isTrue(sections[0].expanded);
+            assert.strictEqual(sections[1].listItemElement.getAttribute('aria-label'), 'Global');
+            assert.isFalse(sections[1].expanded);
+            return sections[0].children().map(row => ({
+                row,
+                name: row.listItemElement.getAttribute('data-object-property-name-for-test'),
+                value: row.listItemElement.querySelector('.value')?.textContent,
+            }));
+        };
+        const commitReturnValueEdit = async (newExpression, expectScopeChainUpdate) => {
+            const returnRow = readLocalRows().find(entry => entry.name === 'Return value')?.row;
+            assert.exists(returnRow);
+            const prompt = returnRow.listItemElement.querySelector('devtools-prompt');
+            assert.exists(prompt);
+            const valueElement = prompt.querySelector('.value');
+            assert.exists(valueElement);
+            valueElement.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.isTrue(prompt.hasAttribute('editing'));
+            const paneUpdated = expectScopeChainUpdate ? spyCall(pane, 'sidebarPaneUpdatedForTest') : null;
+            prompt.dispatchEvent(new UI.TextPrompt.TextPromptElement.CommitEvent(newExpression));
+            if (paneUpdated) {
+                await paneUpdated;
+            }
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.isFalse(prompt.hasAttribute('editing'));
+        };
+        assert.deepEqual(readLocalRows().map(({ name, value }) => ({ name, value })), [
+            { name: 'Return value', value: '42' },
+            { name: 'this', value: 'undefined' },
+            { name: 'x', value: '42' },
+        ]);
+        await commitReturnValueEdit('{a:1}', true);
+        assert.deepEqual(evaluateRequests, [{ callFrameId: '1', expression: '({a:1})' }]);
+        assert.deepEqual(setReturnValueRequests, [{ newValue: updatedObject }]);
+        assert.deepEqual(readLocalRows().map(({ name, value }) => ({ name, value })), [
+            { name: 'Return value', value: 'Object' },
+            { name: 'this', value: 'undefined' },
+            { name: 'x', value: '42' },
+        ]);
+        const objectReturnRow = readLocalRows().find(entry => entry.name === 'Return value')?.row;
+        assert.exists(objectReturnRow);
+        objectReturnRow.expand();
+        await UI.Widget.Widget.allUpdatesComplete;
+        getSections().tree.flushPendingUpdatesForTesting();
+        assert.deepEqual(objectReturnRow.children().map(child => ({
+            name: child.listItemElement.getAttribute('data-object-property-name-for-test'),
+            value: child.listItemElement.querySelector('.value')?.textContent,
+        })), [{ name: 'a', value: '1' }]);
+        await commitReturnValueEdit('', false);
+        assert.deepEqual(evaluateRequests, [{ callFrameId: '1', expression: '({a:1})' }]);
+        assert.deepEqual(setReturnValueRequests, [{ newValue: updatedObject }]);
+        assert.isTrue(objectReturnRow.expanded);
+        assert.strictEqual(objectReturnRow.listItemElement.querySelector('.value')?.getAttribute('title'), 'Object');
+        assert.deepEqual(objectReturnRow.children().map(child => ({
+            name: child.listItemElement.getAttribute('data-object-property-name-for-test'),
+            value: child.listItemElement.querySelector('.value')?.textContent,
+        })), [{ name: 'a', value: '1' }]);
+        objectReturnRow.collapse();
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.deepEqual(readLocalRows().map(({ name, value }) => ({ name, value })), [
+            { name: 'Return value', value: 'Object' },
+            { name: 'this', value: 'undefined' },
+            { name: 'x', value: '42' },
+        ]);
+        await commitReturnValueEdit('239', true);
+        assert.deepEqual(evaluateRequests, [
+            { callFrameId: '1', expression: '({a:1})' },
+            { callFrameId: '1', expression: '239' },
+        ]);
+        assert.deepEqual(setReturnValueRequests, [
+            { newValue: updatedObject },
+            { newValue: { type: "number" /* Protocol.Runtime.RemoteObjectType.Number */, value: 239, description: '239' } },
+        ]);
+        assert.deepEqual(readLocalRows().map(({ name, value }) => ({ name, value })), [
+            { name: 'Return value', value: '239' },
+            { name: 'this', value: 'undefined' },
+            { name: 'x', value: '42' },
+        ]);
     });
 });
 //# sourceMappingURL=ScopeChainSidebarPane.test.js.map

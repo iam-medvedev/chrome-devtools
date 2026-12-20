@@ -185,5 +185,123 @@ describe('RemoteObjectPreviewFormatter', () => {
             assert.strictEqual(cleanText, expected, `Scenario ${name} failed`);
         }
     });
+    describe('ES6 Map and Set iterators', () => {
+        const objectValuePreview = {
+            type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+            description: 'Object',
+            overflow: false,
+            properties: [],
+        };
+        const numberEntryPreview = (value) => ({
+            type: "number" /* Protocol.Runtime.ObjectPreviewType.Number */,
+            description: value,
+            overflow: false,
+            properties: [],
+        });
+        function assertIteratorPreview(preview, expectedText, expectedObjectTitleCount) {
+            const container = document.createElement('div');
+            render(formatter.renderObjectPreview(preview), container);
+            const cleanText = (container.textContent || '').replace(/\xa0/g, ' ');
+            assert.strictEqual(cleanText, expectedText);
+            assert.lengthOf(container.querySelectorAll('span[title="Object"]'), expectedObjectTitleCount);
+        }
+        it('formats collapsed MapIterator previews', () => {
+            assertIteratorPreview({
+                type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                subtype: "iterator" /* Protocol.Runtime.ObjectPreviewSubtype.Iterator */,
+                description: 'MapIterator',
+                overflow: false,
+                properties: [],
+                entries: [{ value: numberEntryPreview('41') }, { value: objectValuePreview }],
+            }, 'MapIterator {41, {…}}', 1);
+            assertIteratorPreview({
+                type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                subtype: "iterator" /* Protocol.Runtime.ObjectPreviewSubtype.Iterator */,
+                description: 'MapIterator',
+                overflow: false,
+                properties: [],
+                entries: [{ value: numberEntryPreview('42') }, { value: objectValuePreview }],
+            }, 'MapIterator {42, {…}}', 1);
+            assertIteratorPreview({
+                type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                subtype: "iterator" /* Protocol.Runtime.ObjectPreviewSubtype.Iterator */,
+                description: 'MapIterator',
+                overflow: false,
+                properties: [],
+                entries: [
+                    { key: numberEntryPreview('41'), value: numberEntryPreview('42') },
+                    { key: objectValuePreview, value: objectValuePreview },
+                ],
+            }, 'MapIterator {41 => 42, {…} => {…}}', 2);
+            assertIteratorPreview({
+                type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                subtype: "iterator" /* Protocol.Runtime.ObjectPreviewSubtype.Iterator */,
+                description: 'MapIterator',
+                overflow: false,
+                properties: [],
+                entries: [{ value: objectValuePreview }],
+            }, 'MapIterator {{…}}', 1);
+        });
+        it('formats collapsed SetIterator previews', () => {
+            // Set.prototype.keys and Set.prototype.values are identical and emit the same SetIterator preview.
+            assertIteratorPreview({
+                type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                subtype: "iterator" /* Protocol.Runtime.ObjectPreviewSubtype.Iterator */,
+                description: 'SetIterator',
+                overflow: false,
+                properties: [],
+                entries: [{ value: numberEntryPreview('41') }, { value: objectValuePreview }],
+            }, 'SetIterator {41, {…}}', 1);
+            assertIteratorPreview({
+                type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                subtype: "iterator" /* Protocol.Runtime.ObjectPreviewSubtype.Iterator */,
+                description: 'SetIterator',
+                overflow: false,
+                properties: [],
+                entries: [
+                    { key: numberEntryPreview('41'), value: numberEntryPreview('41') },
+                    { key: objectValuePreview, value: objectValuePreview },
+                ],
+            }, 'SetIterator {41 => 41, {…} => {…}}', 2);
+            assertIteratorPreview({
+                type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                subtype: "iterator" /* Protocol.Runtime.ObjectPreviewSubtype.Iterator */,
+                description: 'SetIterator',
+                overflow: false,
+                properties: [],
+                entries: [{ value: objectValuePreview }],
+            }, 'SetIterator {{…}}', 1);
+        });
+        it('formats wrapper array previews with iterator elements', () => {
+            for (const [description, expected] of [['MapIterator', '[MapIterator]'], ['SetIterator', '[SetIterator]']]) {
+                const arrayPreview = {
+                    type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                    subtype: "array" /* Protocol.Runtime.ObjectPreviewSubtype.Array */,
+                    description: 'Array(1)',
+                    overflow: false,
+                    properties: [{
+                            name: '0',
+                            type: "object" /* Protocol.Runtime.PropertyPreviewType.Object */,
+                            subtype: "iterator" /* Protocol.Runtime.PropertyPreviewSubtype.Iterator */,
+                            value: description,
+                        }],
+                };
+                assert.strictEqual(renderPreview(arrayPreview).replace(/\xa0/g, ' '), expected);
+            }
+        });
+        it('formats internal#entry previews without outer braces', () => {
+            const internalEntrySubtype = 'internal#entry';
+            for (const description of ['{41 => 42}', '{Object => Object}', '{41 => 41}']) {
+                const entryPreview = {
+                    type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                    subtype: internalEntrySubtype,
+                    description,
+                    overflow: false,
+                    properties: [],
+                };
+                assert.strictEqual(renderPreview(entryPreview).replace(/\xa0/g, ' '), description);
+            }
+        });
+    });
 });
 //# sourceMappingURL=RemoteObjectPreviewFormatter.test.js.map

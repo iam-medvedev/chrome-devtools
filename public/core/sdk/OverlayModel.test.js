@@ -272,5 +272,29 @@ describe('OverlayModel', () => {
         assert.isUndefined(imcbConfig.positionAreaGridLineColor);
         assert.isUndefined(imcbConfig.positionAreaActiveRegionColor);
     });
+    it('dispatches EXITED_INSPECT_MODE with exit reason and modifiers', () => {
+        assert.exists(overlayModel);
+        const events = [];
+        overlayModel.addEventListener("InspectModeExited" /* SDK.OverlayModel.Events.EXITED_INSPECT_MODE */, event => {
+            events.push(event.data);
+        });
+        const originalHandler = SDK.OverlayModel.OverlayModel.inspectNodeHandler;
+        SDK.OverlayModel.OverlayModel.setInspectNodeHandler(async () => { });
+        try {
+            overlayModel.inspectNodeRequested({ backendNodeId: 1, modifiers: 1 });
+            overlayModel.inspectNodeRequested({ backendNodeId: 2 });
+            overlayModel.screenshotRequested({ viewport: { x: 0, y: 0, width: 10, height: 10, scale: 1 } });
+            overlayModel.inspectModeCanceled();
+        }
+        finally {
+            SDK.OverlayModel.OverlayModel.inspectNodeHandler = originalHandler;
+        }
+        assert.deepEqual(events, [
+            { reason: "node-inspected" /* SDK.OverlayModel.InspectModeExitReason.NODE_INSPECTED */, modifiers: 1 },
+            { reason: "node-inspected" /* SDK.OverlayModel.InspectModeExitReason.NODE_INSPECTED */, modifiers: undefined },
+            { reason: "screenshot" /* SDK.OverlayModel.InspectModeExitReason.SCREENSHOT */ },
+            { reason: "canceled" /* SDK.OverlayModel.InspectModeExitReason.CANCELED */ },
+        ]);
+    });
 });
 //# sourceMappingURL=OverlayModel.test.js.map

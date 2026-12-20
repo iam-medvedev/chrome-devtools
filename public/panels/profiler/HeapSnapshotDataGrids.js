@@ -5,7 +5,6 @@ import * as Common from '../../core/common/common.js';
 import * as i18n from '../../core/i18n/i18n.js';
 import * as HeapSnapshotModel from '../../models/heap_snapshot/heap_snapshot.js';
 import * as DataGrid from '../../ui/legacy/components/data_grid/data_grid.js';
-import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import { AllocationGridNode, HeapSnapshotConstructorNode, HeapSnapshotDiffNode, HeapSnapshotGenericObjectNode, HeapSnapshotObjectNode, HeapSnapshotRetainingObjectNode, } from './HeapSnapshotGridNodes.js';
 const UIStrings = {
@@ -851,7 +850,6 @@ export class HeapSnapshotDiffDataGrid extends HeapSnapshotViewportDataGrid {
     }
 }
 export class AllocationDataGrid extends HeapSnapshotViewportDataGrid {
-    linkifierInternal;
     topNodes;
     constructor(heapProfilerModel, dataDisplayDelegate) {
         const columns = [
@@ -869,13 +867,6 @@ export class AllocationDataGrid extends HeapSnapshotViewportDataGrid {
             { id: 'name', title: i18nString(UIStrings.function), disclosure: true, sortable: true },
         ];
         super(heapProfilerModel, dataDisplayDelegate, { displayName: i18nString(UIStrings.allocation).toString(), columns });
-        this.linkifierInternal = new Components.Linkifier.Linkifier();
-    }
-    get linkifier() {
-        return this.linkifierInternal;
-    }
-    dispose() {
-        this.linkifierInternal.reset();
     }
     async setDataSource(snapshot, _nodeIndex) {
         this.snapshot = snapshot;

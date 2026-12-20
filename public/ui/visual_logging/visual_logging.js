@@ -1049,6 +1049,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "console.collapse-all",
   "console.create-pin",
   "console.sidebar-selected-filter",
+  "console.sidebar.width",
   "console.text-filter",
   "console.textFilter",
   "console.toggle",
@@ -2064,6 +2065,8 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "get-trace-main-thread-summary",
   "get-trace-network-summary",
   "get-trace-resource-content",
+  "get-web-mcp-tool-calls",
+  "get-web-mcp-tool-details",
   "gl",
   "global-ai-button",
   "global-ai-button-click-count",
@@ -2336,6 +2339,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "invalid",
   "invalidation-count",
   "invert-filter",
+  "invoke-web-mcp-tool",
   "ip-protection",
   "is",
   "is-ad-related",
@@ -2826,6 +2830,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "list-style-image",
   "list-style-position",
   "list-style-type",
+  "list-web-mcp-tools",
   "little-endian",
   "live-count",
   "live-heap-profile",
@@ -2871,6 +2876,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "main-selected-tab",
   "main-tab-order",
   "main.chrome-restart-chrome",
+  "main.clear-console-and-network",
   "main.debug-reload",
   "main.next-tab",
   "main.previous-tab",
@@ -3081,6 +3087,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "network-hide-data-url",
   "network-invert-filter",
   "network-item-preview",
+  "network-item-view-split-payload-response",
   "network-log-columns",
   "network-log-large-rows",
   "network-log-show-overview",
@@ -3143,6 +3150,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "new-badge",
   "new-file",
   "next",
+  "next-device",
   "next-page",
   "nfc",
   "nl",
@@ -3313,6 +3321,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "panel-by-index-timeline",
   "panel-closeableTabs",
   "panel-deprecated",
+  "panel-tab-order",
   "panel-tabOrder",
   "parameters",
   "parentTreeItem",
@@ -3449,6 +3458,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "pretty-print",
   "prev-page",
   "preview",
+  "previous-device",
   "previouslyViewedFiles",
   "primary-font-family",
   "primary-key",
@@ -4279,6 +4289,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "speculative-loads",
   "speedster",
   "spell-check-custom-dictionary",
+  "split-payload-response",
   "spread",
   "sq",
   "sr",
@@ -4329,6 +4340,8 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "storage-default",
   "storage-domstorage",
   "storage-items-view.clear-all",
+  "storage-items-view.clear-options",
+  "storage-items-view.clear-origin-site-data",
   "storage-items-view.delete-selected",
   "storage-items-view.refresh",
   "storage-key",
@@ -4850,6 +4863,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "utf-8",
   "uz",
   "valid",
+  "validation-required",
   "value",
   "value-1",
   "value-2",
@@ -4861,6 +4875,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "vector-effect",
   "verbose",
   "verdana",
+  "verify-account",
   "version",
   "vertical-align",
   "vertical-drawer",
@@ -4924,6 +4939,7 @@ var knownContextValues = /* @__PURE__ */ new Set([
   "webauthn.remove-credential",
   "webgl-error-fired",
   "webgl-warning-fired",
+  "webmcp",
   "webmcp-view",
   "webmcp.call-inputs",
   "webmcp.call-outputs",
@@ -6151,7 +6167,10 @@ function unregisterAllLoggables() {
 var nullParent = {};
 
 // ../../front_end/ui/visual_logging/LoggingDriver.ts
-var PROCESS_DOM_INTERVAL = 500;
+var PRECISION = 0.1;
+var MAX_PRECISION_INTERVAL = 500;
+var CPU_BUDGET = 0.1;
+var PROCESSING_DURATION_SMOOTHING = 0.2;
 var KEYBOARD_LOG_INTERVAL = 3e3;
 var HOVER_LOG_INTERVAL = 1e3;
 var DRAG_LOG_INTERVAL = 1250;
@@ -6161,6 +6180,82 @@ var RESIZE_LOG_INTERVAL = 200;
 var RESIZE_REPORT_THRESHOLD = 50;
 var noOpThrottler = {
   schedule: async () => {
+  }
+};
+var lastInteractionTime = 0;
+var smoothedProcessingDuration = 0;
+function processingInterval(now = performance.now()) {
+  const sinceInteraction = Math.max(now - lastInteractionTime, 0);
+  return Math.max(
+    Math.min(PRECISION * sinceInteraction, MAX_PRECISION_INTERVAL),
+    smoothedProcessingDuration / CPU_BUDGET
+  );
+}
+function recordProcessingDuration(duration) {
+  if (smoothedProcessingDuration === 0) {
+    smoothedProcessingDuration = duration;
+    return;
+  }
+  smoothedProcessingDuration += PROCESSING_DURATION_SMOOTHING * (duration - smoothedProcessingDuration);
+}
+var AdaptiveScheduler = class {
+  #process = null;
+  #onProcessed = [];
+  #timeout;
+  #running = false;
+  #lastRunStart = -Infinity;
+  schedule(process2) {
+    this.#process = process2;
+    const { promise, resolve } = Promise.withResolvers();
+    this.#onProcessed.push(resolve);
+    if (this.#timeout === void 0) {
+      this.#arm();
+    }
+    return promise;
+  }
+  reschedule() {
+    if (this.#timeout !== void 0) {
+      this.#arm();
+    }
+  }
+  cancel() {
+    clearTimeout(this.#timeout);
+    this.#timeout = void 0;
+    this.#process = null;
+    this.#resolve(this.#onProcessed);
+    this.#onProcessed = [];
+  }
+  #arm() {
+    clearTimeout(this.#timeout);
+    this.#timeout = void 0;
+    if (this.#running || !this.#process) {
+      return;
+    }
+    const delay = Math.max(this.#lastRunStart + processingInterval() - performance.now(), 0);
+    this.#timeout = setTimeout(() => void this.#run(), delay);
+  }
+  async #run() {
+    this.#timeout = void 0;
+    const process2 = this.#process;
+    const onProcessed = this.#onProcessed;
+    this.#process = null;
+    this.#onProcessed = [];
+    this.#running = true;
+    this.#lastRunStart = performance.now();
+    try {
+      await process2?.();
+    } catch (error) {
+      console.error(error);
+    } finally {
+      this.#running = false;
+      this.#resolve(onProcessed);
+      this.#arm();
+    }
+  }
+  #resolve(callbacks) {
+    for (const callback of callbacks) {
+      callback();
+    }
   }
 };
 var processingThrottler = noOpThrottler;
@@ -6188,9 +6283,17 @@ function isLogging() {
 function enableLogging() {
   logging = true;
 }
+function recordInteraction() {
+  lastInteractionTime = performance.now();
+  if (processingThrottler instanceof AdaptiveScheduler) {
+    processingThrottler.reschedule();
+  }
+}
 async function startLogging(options) {
   logging = true;
-  processingThrottler = options?.processingThrottler || new Common2.Throttler.Throttler(PROCESS_DOM_INTERVAL);
+  processingThrottler = options?.processingThrottler || new AdaptiveScheduler();
+  lastInteractionTime = performance.now();
+  smoothedProcessingDuration = 0;
   keyboardLogThrottler = options?.keyboardLogThrottler || new Common2.Throttler.Throttler(KEYBOARD_LOG_INTERVAL);
   hoverLogThrottler = options?.hoverLogThrottler || new Common2.Throttler.Throttler(HOVER_LOG_INTERVAL);
   dragLogThrottler = options?.dragLogThrottler || new Common2.Throttler.Throttler(DRAG_LOG_INTERVAL);
@@ -6234,22 +6337,37 @@ async function stopLogging() {
   documents.length = 0;
   viewportRects = /* @__PURE__ */ new WeakMap();
   resizeListeners = /* @__PURE__ */ new WeakMap();
+  if (processingThrottler instanceof AdaptiveScheduler) {
+    processingThrottler.cancel();
+  }
   processingThrottler = noOpThrottler;
   pendingResize.clear();
   pendingChange.clear();
-}
-async function yieldToResize() {
-  while (resizeLogThrottler.process) {
-    await resizeLogThrottler.processCompleted;
-  }
 }
 async function yieldToInteractions() {
   while (clickLogThrottler.process) {
     await clickLogThrottler.processCompleted;
   }
+  await yieldToKeyDowns();
+}
+async function yieldToKeyDowns() {
   while (keyboardLogThrottler.process) {
     await keyboardLogThrottler.processCompleted;
   }
+}
+async function flush(throttler) {
+  const pending = throttler.process;
+  if (pending) {
+    await throttler.schedule(pending, Common2.Throttler.Scheduling.AS_SOON_AS_POSSIBLE);
+  }
+  while (throttler.process) {
+    await throttler.processCompleted;
+  }
+}
+async function flushPendingInteractions() {
+  await flush(clickLogThrottler);
+  await yieldToKeyDowns();
+  await flush(resizeLogThrottler);
 }
 function flushPendingChangeEvents() {
   for (const element of pendingChange) {
@@ -6303,6 +6421,7 @@ async function process() {
     if (!loggingState.processed) {
       const clickLikeHandler = (doubleClick) => (e) => {
         const loggable = e.currentTarget;
+        recordInteraction();
         maybeCancelDrag(e);
         logClick(clickLogThrottler)(loggable, e, { doubleClick });
       };
@@ -6334,6 +6453,7 @@ async function process() {
           if (!(event instanceof InputEvent)) {
             return;
           }
+          recordInteraction();
           if (loggingState.pendingChangeContext && loggingState.pendingChangeContext !== event.inputType) {
             void logPendingChange(element);
           }
@@ -6341,6 +6461,7 @@ async function process() {
           pendingChange.add(element);
         }, { capture: true });
         element.addEventListener("change", (event) => {
+          recordInteraction();
           const target = event?.target ?? element;
           if (["checkbox", "radio"].includes(target.type)) {
             loggingState.pendingChangeContext = target.checked ? "on" : "off";
@@ -6355,7 +6476,10 @@ async function process() {
       }
       const trackKeyDown = loggingState.config.track?.keydown;
       if (trackKeyDown) {
-        element.addEventListener("keydown", (e) => logKeyDown(keyboardLogThrottler)(e.currentTarget, e), { capture: true });
+        element.addEventListener("keydown", (e) => {
+          recordInteraction();
+          void logKeyDown(keyboardLogThrottler)(e.currentTarget, e);
+        }, { capture: true });
       }
       if (loggingState.config.track?.resize) {
         resizeObserver.observe(element);
@@ -6363,6 +6487,7 @@ async function process() {
       }
       if (element.tagName === "SELECT") {
         const onSelectOpen = (e) => {
+          recordInteraction();
           void logClick(clickLogThrottler)(element, e);
           if (loggingState.selectOpen) {
             return;
@@ -6384,6 +6509,7 @@ async function process() {
           }
         }, { capture: true });
         element.addEventListener("change", (e) => {
+          recordInteraction();
           for (const option of element.selectedOptions) {
             if (getLoggingState(option)?.config.track?.click) {
               void logClick(clickLogThrottler)(option, e);
@@ -6414,9 +6540,9 @@ async function process() {
     }
     unregisterLoggables(root);
   }
+  recordProcessingDuration(performance.now() - startTime);
   if (visibleLoggables.length) {
-    await yieldToInteractions();
-    await yieldToResize();
+    await flushPendingInteractions();
     flushPendingChangeEvents();
     await logImpressions(visibleLoggables);
   }
@@ -6509,9 +6635,15 @@ async function onResizeOrIntersection(entries) {
 }
 
 // ../../front_end/ui/visual_logging/visual_logging.ts
-var logClick2 = (loggable, event, options = {}) => logClick(clickLogThrottler)(loggable, event, options);
+var logClick2 = (loggable, event, options) => {
+  recordInteraction();
+  logClick(clickLogThrottler)(loggable, event, options);
+};
 var logResize2 = (l, s) => logResize(l, s);
-var logKeyDown2 = async (l, e, context) => await logKeyDown(keyboardLogThrottler)(l, e, context);
+var logKeyDown2 = async (l, e, context) => {
+  recordInteraction();
+  await logKeyDown(keyboardLogThrottler)(l, e, context);
+};
 function registerLoggable2(loggable, config, parent, size) {
   if (!isLogging()) {
     return;

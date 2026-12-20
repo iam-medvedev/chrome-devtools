@@ -16,8 +16,8 @@ async function renderTrustTokensView() {
     component.element.style.width = '640px';
     component.element.style.height = '480px';
     renderElementIntoDOM(component);
-    // The data-grid's renderer is scheduled, so we need to wait until the coordinator
-    // is done before we can test against it.
+    // The data-grid's renderer is scheduled asynchronously, so we need to wait for
+    // it to render before we can test against it.
     await component.updateComplete;
     await raf();
     return component;

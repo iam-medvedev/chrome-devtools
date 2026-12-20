@@ -346,6 +346,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
+    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -513,12 +514,6 @@ var Audits;
     PropertyRuleIssueReason2["InvalidInherits"] = "InvalidInherits";
     PropertyRuleIssueReason2["InvalidName"] = "InvalidName";
   })(PropertyRuleIssueReason = Audits2.PropertyRuleIssueReason || (Audits2.PropertyRuleIssueReason = {}));
-  let UserReidentificationIssueType;
-  ((UserReidentificationIssueType2) => {
-    UserReidentificationIssueType2["BlockedFrameNavigation"] = "BlockedFrameNavigation";
-    UserReidentificationIssueType2["BlockedSubresource"] = "BlockedSubresource";
-    UserReidentificationIssueType2["NoisedCanvasReadback"] = "NoisedCanvasReadback";
-  })(UserReidentificationIssueType = Audits2.UserReidentificationIssueType || (Audits2.UserReidentificationIssueType = {}));
   let PermissionElementIssueType;
   ((PermissionElementIssueType2) => {
     PermissionElementIssueType2["InvalidType"] = "InvalidType";
@@ -565,6 +560,31 @@ var Audits;
     WebMCPToolRejectionReason2["Quality"] = "Quality";
     WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
   })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
+  let BuiltInAIApi;
+  ((BuiltInAIApi2) => {
+    BuiltInAIApi2["Translator"] = "Translator";
+    BuiltInAIApi2["LanguageDetector"] = "LanguageDetector";
+    BuiltInAIApi2["LanguageModel"] = "LanguageModel";
+    BuiltInAIApi2["Summarizer"] = "Summarizer";
+    BuiltInAIApi2["Writer"] = "Writer";
+    BuiltInAIApi2["Rewriter"] = "Rewriter";
+    BuiltInAIApi2["Proofreader"] = "Proofreader";
+  })(BuiltInAIApi = Audits2.BuiltInAIApi || (Audits2.BuiltInAIApi = {}));
+  let BuiltInAIIssueReason;
+  ((BuiltInAIIssueReason2) => {
+    BuiltInAIIssueReason2["UnsupportedLanguage"] = "UnsupportedLanguage";
+    BuiltInAIIssueReason2["UnsupportedDevice"] = "UnsupportedDevice";
+    BuiltInAIIssueReason2["DisallowedByPolicy"] = "DisallowedByPolicy";
+    BuiltInAIIssueReason2["InvalidStoragePartition"] = "InvalidStoragePartition";
+    BuiltInAIIssueReason2["Offline"] = "Offline";
+    BuiltInAIIssueReason2["DataSaverEnabled"] = "DataSaverEnabled";
+    BuiltInAIIssueReason2["MeteredConnectionBlocked"] = "MeteredConnectionBlocked";
+    BuiltInAIIssueReason2["DownloadFailed"] = "DownloadFailed";
+    BuiltInAIIssueReason2["InsufficientDiskSpace"] = "InsufficientDiskSpace";
+    BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
+    BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
+    BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+  })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -591,7 +611,6 @@ var Audits;
     InspectorIssueCode2["SRIMessageSignatureIssue"] = "SRIMessageSignatureIssue";
     InspectorIssueCode2["UnencodedDigestIssue"] = "UnencodedDigestIssue";
     InspectorIssueCode2["ConnectionAllowlistIssue"] = "ConnectionAllowlistIssue";
-    InspectorIssueCode2["UserReidentificationIssue"] = "UserReidentificationIssue";
     InspectorIssueCode2["PermissionElementIssue"] = "PermissionElementIssue";
     InspectorIssueCode2["PerformanceIssue"] = "PerformanceIssue";
     InspectorIssueCode2["SelectivePermissionsInterventionIssue"] = "SelectivePermissionsInterventionIssue";
@@ -600,6 +619,7 @@ var Audits;
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
+    InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -1547,6 +1567,9 @@ var Network;
     DeviceBoundSessionFetchResult2["AttestationSigningError"] = "AttestationSigningError";
     DeviceBoundSessionFetchResult2["FederatedRegistrationRedirected"] = "FederatedRegistrationRedirected";
     DeviceBoundSessionFetchResult2["CrossSiteRefreshSessionConfig"] = "CrossSiteRefreshSessionConfig";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyInUse"] = "PreProvisionedKeyInUse";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyDeletedDuringRegistration"] = "PreProvisionedKeyDeletedDuringRegistration";
+    DeviceBoundSessionFetchResult2["CrossSiteRegistrationSessionConfig"] = "CrossSiteRegistrationSessionConfig";
   })(DeviceBoundSessionFetchResult = Network6.DeviceBoundSessionFetchResult || (Network6.DeviceBoundSessionFetchResult = {}));
   let RefreshEventDetailsRefreshResult;
   ((RefreshEventDetailsRefreshResult2) => {
@@ -2388,6 +2411,12 @@ var SystemInfo;
     ImageType2["Webp"] = "webp";
     ImageType2["Unknown"] = "unknown";
   })(ImageType = SystemInfo2.ImageType || (SystemInfo2.ImageType = {}));
+  let ScrollbarType;
+  ((ScrollbarType2) => {
+    ScrollbarType2["Overlay"] = "overlay";
+    ScrollbarType2["Classic"] = "classic";
+    ScrollbarType2["Default"] = "default";
+  })(ScrollbarType = SystemInfo2.ScrollbarType || (SystemInfo2.ScrollbarType = {}));
 })(SystemInfo || (SystemInfo = {}));
 var Target;
 ((Target2) => {
@@ -3419,7 +3448,7 @@ function isCharacterSetInsight(model) {
 function finalize2(partialModel) {
   let hasFailure = false;
   if (partialModel.data) {
-    hasFailure = !partialModel.data.checklist.httpCharset.value && !partialModel.data.checklist.metaCharset.value;
+    hasFailure = !partialModel.data.checklist.httpCharset.value && !partialModel.data.checklist.metaCharset?.value;
   }
   return {
     insightKey: "CharacterSet" /* CHARACTER_SET */,
@@ -3472,22 +3501,25 @@ function generateInsight2(data, context) {
   const hasHttpCharset = hasCharsetInContentType(documentRequest);
   const metaCharsetDisposition = findMetaCharsetDisposition(data, context);
   const hasMetaCharsetInFirst1024Bytes = metaCharsetDisposition === "found-in-first-1024-bytes";
+  const checklist = {
+    httpCharset: {
+      label: hasHttpCharset ? i18nString2(UIStrings2.passingHttpHeader) : i18nString2(UIStrings2.failedHttpHeader),
+      value: hasHttpCharset
+    }
+  };
+  if (!hasHttpCharset || metaCharsetDisposition !== void 0) {
+    checklist.metaCharset = {
+      label: metaCharsetLabel(metaCharsetDisposition),
+      value: hasMetaCharsetInFirst1024Bytes
+    };
+  }
   return finalize2({
     relatedEvents: [documentRequest],
     data: {
       hasHttpCharset,
       metaCharsetDisposition,
       documentRequest,
-      checklist: {
-        httpCharset: {
-          label: hasHttpCharset ? i18nString2(UIStrings2.passingHttpHeader) : i18nString2(UIStrings2.failedHttpHeader),
-          value: hasHttpCharset
-        },
-        metaCharset: {
-          label: metaCharsetLabel(metaCharsetDisposition),
-          value: hasMetaCharsetInFirst1024Bytes
-        }
-      }
+      checklist
     }
   });
 }
@@ -3583,7 +3615,7 @@ var AnimationFailureReasons = /* @__PURE__ */ ((AnimationFailureReasons2) => {
   AnimationFailureReasons2["TARGET_HAS_CSS_OFFSET"] = "TARGET_HAS_CSS_OFFSET";
   AnimationFailureReasons2["ANIMATION_AFFECTS_NON_CSS_PROPERTIES"] = "ANIMATION_AFFECTS_NON_CSS_PROPERTIES";
   AnimationFailureReasons2["TRANSFORM_RELATED_PROPERTY_CANNOT_BE_ACCELERATED_ON_TARGET"] = "TRANSFORM_RELATED_PROPERTY_CANNOT_BE_ACCELERATED_ON_TARGET";
-  AnimationFailureReasons2["TRANSFROM_BOX_SIZE_DEPENDENT"] = "TRANSFROM_BOX_SIZE_DEPENDENT";
+  AnimationFailureReasons2["TRANSFORM_BOX_SIZE_DEPENDENT"] = "TRANSFORM_BOX_SIZE_DEPENDENT";
   AnimationFailureReasons2["FILTER_RELATED_PROPERTY_MAY_MOVE_PIXELS"] = "FILTER_RELATED_PROPERTY_MAY_MOVE_PIXELS";
   AnimationFailureReasons2["UNSUPPORTED_CSS_PROPERTY"] = "UNSUPPORTED_CSS_PROPERTY";
   AnimationFailureReasons2["MIXED_KEYFRAME_VALUE_TYPES"] = "MIXED_KEYFRAME_VALUE_TYPES";
@@ -3644,7 +3676,7 @@ var ACTIONABLE_FAILURE_REASONS = [
   },
   {
     flag: 1 << 11,
-    failure: "TRANSFROM_BOX_SIZE_DEPENDENT" /* TRANSFROM_BOX_SIZE_DEPENDENT */
+    failure: "TRANSFORM_BOX_SIZE_DEPENDENT" /* TRANSFORM_BOX_SIZE_DEPENDENT */
   },
   {
     flag: 1 << 12,
@@ -5352,6 +5384,13 @@ var UIStrings12 = {
    */
   fetchPriorityShouldBeAppliedToImagePreload: "fetchpriority=high should be applied to the image preload request",
   /**
+   * @description Checklist item label in the LCP request discovery insight of the Performance panel
+   * sidebar telling the user that a preload request overrode fetchpriority=high on the LCP image
+   * element and must set fetchpriority=high itself. "fetchpriority=high" is an HTML attribute-value
+   * pair and should not be translated.
+   */
+  fetchPriorityOverriddenByImagePreload: "Preload overrode the image\u2019s fetchpriority=high. Apply it to the preload request.",
+  /**
    * @description Text to tell the user that the LCP request is discoverable in the initial document.
    */
   requestDiscoverable: "Request is discoverable in initial document",
@@ -5422,7 +5461,17 @@ function generateInsight12(data, context) {
   const imageFetchPriorityHint = lcpRequest?.args.data.fetchPriorityHint;
   const earliestDiscoveryTime = calculateDocFirstByteTs(docRequest);
   const priorityHintFound = imageFetchPriorityHint === "high";
-  const missingPriorityHintLabel = lcpRequest.args.data.isLinkPreload ? i18nString12(UIStrings12.fetchPriorityShouldBeAppliedToImagePreload) : i18nString12(UIStrings12.fetchPriorityShouldBeApplied);
+  const imageHasHighPriorityHint = lcpEvent.args.data?.fetchPriorityAttr?.toLowerCase() === "high";
+  let priorityHintLabel;
+  if (priorityHintFound) {
+    priorityHintLabel = i18nString12(UIStrings12.fetchPriorityApplied);
+  } else if (!lcpRequest.args.data.isLinkPreload) {
+    priorityHintLabel = i18nString12(UIStrings12.fetchPriorityShouldBeApplied);
+  } else if (imageHasHighPriorityHint) {
+    priorityHintLabel = i18nString12(UIStrings12.fetchPriorityOverriddenByImagePreload);
+  } else {
+    priorityHintLabel = i18nString12(UIStrings12.fetchPriorityShouldBeAppliedToImagePreload);
+  }
   const lcpNotLazyLoaded = lcpEvent.args.data?.loadingAttr !== "lazy" || lcpRequest.args.data.isLinkPreload;
   return finalize12({
     lcpEvent,
@@ -5430,7 +5479,7 @@ function generateInsight12(data, context) {
     earliestDiscoveryTimeTs: earliestDiscoveryTime ? Types9.Timing.Micro(earliestDiscoveryTime) : void 0,
     checklist: {
       priorityHinted: {
-        label: priorityHintFound ? i18nString12(UIStrings12.fetchPriorityApplied) : missingPriorityHintLabel,
+        label: priorityHintLabel,
         value: priorityHintFound
       },
       requestDiscoverable: { label: i18nString12(UIStrings12.requestDiscoverable), value: imgPreloadedOrFoundInHTML },

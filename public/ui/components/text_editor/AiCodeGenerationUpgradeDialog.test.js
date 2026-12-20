@@ -8,7 +8,6 @@ import { assertScreenshot, dispatchClickEvent, raf, renderElementIntoDOM } from 
 import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as UI from '../../legacy/legacy.js';
 import * as Buttons from '../buttons/buttons.js';
-import * as RenderCoordinator from '../render_coordinator/render_coordinator.js';
 import * as TextEditor from './text_editor.js';
 describe('AiCodeGenerationUpgradeDialog', () => {
     setupLocaleHooks();
@@ -33,7 +32,6 @@ describe('AiCodeGenerationUpgradeDialog', () => {
     });
     async function showUpgradeDialog(noLogging = false) {
         const resultPromise = TextEditor.AiCodeGenerationUpgradeDialog.AiCodeGenerationUpgradeDialog.show({ noLogging });
-        await RenderCoordinator.done();
         await raf();
         const dialog = UI.Dialog.Dialog.getInstance();
         assert.exists(dialog);

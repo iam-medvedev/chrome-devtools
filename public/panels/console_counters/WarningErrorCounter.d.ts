@@ -9,6 +9,7 @@ interface ViewInput {
     showIssuesHandler: () => void;
 }
 type View = (input: ViewInput, output: undefined, target: HTMLElement) => void;
+export declare const DEFAULT_VIEW: View;
 export declare class WarningErrorCounterWidget extends UI.Widget.Widget {
     #private;
     updatingForTest?: boolean;

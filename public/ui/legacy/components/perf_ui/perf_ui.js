@@ -12,7 +12,6 @@ __export(ChartViewport_exports, {
 });
 import * as Common2 from "../../../../core/common/common.js";
 import * as Platform3 from "../../../../core/platform/platform.js";
-import * as RenderCoordinator from "../../../components/render_coordinator/render_coordinator.js";
 import { Directives, html as html2, render as render2 } from "../../../lit/lit.js";
 import * as SettingsUI from "../../../settings/settings.js";
 import * as UI3 from "../../legacy.js";
@@ -258,62 +257,64 @@ var timelineGrid_css_default = `/*
  * found in the LICENSE file.
  */
 
-.resources-dividers {
-  position: absolute;
-  inset: 0;
-  z-index: -100;
-}
+@scope to (devtools-widget > *) {
+  .resources-dividers {
+    position: absolute;
+    inset: 0;
+    z-index: -100;
+  }
 
-.resources-event-dividers {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 100%;
-  top: 0;
-  z-index: 300;
-  pointer-events: none;
-}
+  .resources-event-dividers {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 100%;
+    top: 0;
+    z-index: 300;
+    pointer-events: none;
+  }
 
-.resources-dividers-label-bar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  background-clip: padding-box;
-  height: var(--sys-size-9);
-  z-index: 200;
-  pointer-events: none;
-  overflow: hidden;
-}
+  .resources-dividers-label-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    background-clip: padding-box;
+    height: var(--sys-size-9);
+    z-index: 200;
+    pointer-events: none;
+    overflow: hidden;
+  }
 
-.resources-divider {
-  position: absolute;
-  width: var(--sys-size-1);
-  top: 0;
-  bottom: 0;
-  background-color: var(--sys-color-divider);
-}
+  .resources-divider {
+    position: absolute;
+    width: var(--sys-size-1);
+    top: 0;
+    bottom: 0;
+    background-color: var(--sys-color-divider);
+  }
 
-.resources-event-divider {
-  position: absolute;
-  width: var(--sys-size-1);
-  top: 0;
-  bottom: 0;
-  z-index: 300;
-}
+  .resources-event-divider {
+    position: absolute;
+    width: var(--sys-size-1);
+    top: 0;
+    bottom: 0;
+    z-index: 300;
+  }
 
-.resources-divider-label {
-  position: absolute;
-  top: var(--sys-size-3);
-  right: var(--sys-size-2);
-  font-size: 80%;
-  white-space: nowrap;
-  pointer-events: none;
-}
+  .resources-divider-label {
+    position: absolute;
+    top: var(--sys-size-3);
+    right: var(--sys-size-2);
+    font-size: 80%;
+    white-space: nowrap;
+    pointer-events: none;
+  }
 
-.timeline-grid-header {
-  height: var(--sys-size-9);
-  pointer-events: none;
+  .timeline-grid-header {
+    height: var(--sys-size-9);
+    pointer-events: none;
+  }
 }
 
 /*# sourceURL=${import.meta.resolve("./timelineGrid.css")} */`;
@@ -4194,6 +4195,7 @@ var ChartViewport = class extends UI3.Widget.VBox {
   minimumBoundary;
   totalTime;
   isUpdateScheduled;
+  #updateRafId = null;
   /**
    * Tracks an in-flight `setWindowTimes` `requestAnimationFrame` loop so high-frequency
    * events (such as trackpad `wheel` zooming and panning) can retarget the animation in
@@ -4322,7 +4324,7 @@ var ChartViewport = class extends UI3.Widget.VBox {
     this.totalHeight = 0;
     this.targetLeftTime = 0;
     this.targetRightTime = 0;
-    this.isUpdateScheduled = false;
+    this.#cancelScheduledUpdate();
     this.#scrollbarLeft = 0;
     this.updateContentElementSize();
   }
@@ -4630,10 +4632,18 @@ var ChartViewport = class extends UI3.Widget.VBox {
       return;
     }
     this.isUpdateScheduled = true;
-    void RenderCoordinator.write(() => {
+    this.#updateRafId = this.element.window().requestAnimationFrame(() => {
+      this.#updateRafId = null;
       this.isUpdateScheduled = false;
       this.update();
     });
+  }
+  #cancelScheduledUpdate() {
+    if (this.#updateRafId !== null) {
+      this.element.window().cancelAnimationFrame(this.#updateRafId);
+      this.#updateRafId = null;
+    }
+    this.isUpdateScheduled = false;
   }
   update() {
     this.delegate.update();
@@ -4646,6 +4656,7 @@ var ChartViewport = class extends UI3.Widget.VBox {
   }
   willHide() {
     super.willHide();
+    this.#cancelScheduledUpdate();
     this.#scrollbarLeft = 0;
     if (this.#animState !== null) {
       this.#cancelWindowTimesAnimation();
@@ -4940,8 +4951,10 @@ var FilmStripView = class _FilmStripView extends FilmStripViewBase {
     element.addEventListener("dblclick", this.onDoubleClick.bind(this, frame), false);
     element.addEventListener("focusin", this.onMouseEvent.bind(this, "FrameEnter" /* FRAME_ENTER */, time), false);
     element.addEventListener("focusout", this.onMouseEvent.bind(this, "FrameExit" /* FRAME_EXIT */, time), false);
-    const imgData = Trace2.Handlers.ModelHandlers.Screenshots.screenshotImageDataUri(frame.screenshotEvent);
-    _FilmStripView.setImageData(imageElement, imgData);
+    if (!Trace2.Types.Events.isVideoScreenshot(frame.screenshotEvent)) {
+      const imgData = Trace2.Handlers.ModelHandlers.Screenshots.screenshotImageDataUri(frame.screenshotEvent);
+      _FilmStripView.setImageData(imageElement, imgData);
+    }
     return element;
   }
   update() {
@@ -5099,8 +5112,10 @@ var Dialog2 = class _Dialog {
       return;
     }
     image.setAttribute("data-frame-index", this.index.toString());
-    const imgData = Trace2.Handlers.ModelHandlers.Screenshots.screenshotImageDataUri(frame.screenshotEvent);
-    FilmStripView.setImageData(image, imgData);
+    if (!Trace2.Types.Events.isVideoScreenshot(frame.screenshotEvent)) {
+      const imgData = Trace2.Handlers.ModelHandlers.Screenshots.screenshotImageDataUri(frame.screenshotEvent);
+      FilmStripView.setImageData(image, imgData);
+    }
     this.resize();
   }
 };
@@ -5656,6 +5671,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
+    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -5823,12 +5839,6 @@ var Audits;
     PropertyRuleIssueReason2["InvalidInherits"] = "InvalidInherits";
     PropertyRuleIssueReason2["InvalidName"] = "InvalidName";
   })(PropertyRuleIssueReason = Audits2.PropertyRuleIssueReason || (Audits2.PropertyRuleIssueReason = {}));
-  let UserReidentificationIssueType;
-  ((UserReidentificationIssueType2) => {
-    UserReidentificationIssueType2["BlockedFrameNavigation"] = "BlockedFrameNavigation";
-    UserReidentificationIssueType2["BlockedSubresource"] = "BlockedSubresource";
-    UserReidentificationIssueType2["NoisedCanvasReadback"] = "NoisedCanvasReadback";
-  })(UserReidentificationIssueType = Audits2.UserReidentificationIssueType || (Audits2.UserReidentificationIssueType = {}));
   let PermissionElementIssueType;
   ((PermissionElementIssueType2) => {
     PermissionElementIssueType2["InvalidType"] = "InvalidType";
@@ -5875,6 +5885,31 @@ var Audits;
     WebMCPToolRejectionReason2["Quality"] = "Quality";
     WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
   })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
+  let BuiltInAIApi;
+  ((BuiltInAIApi2) => {
+    BuiltInAIApi2["Translator"] = "Translator";
+    BuiltInAIApi2["LanguageDetector"] = "LanguageDetector";
+    BuiltInAIApi2["LanguageModel"] = "LanguageModel";
+    BuiltInAIApi2["Summarizer"] = "Summarizer";
+    BuiltInAIApi2["Writer"] = "Writer";
+    BuiltInAIApi2["Rewriter"] = "Rewriter";
+    BuiltInAIApi2["Proofreader"] = "Proofreader";
+  })(BuiltInAIApi = Audits2.BuiltInAIApi || (Audits2.BuiltInAIApi = {}));
+  let BuiltInAIIssueReason;
+  ((BuiltInAIIssueReason2) => {
+    BuiltInAIIssueReason2["UnsupportedLanguage"] = "UnsupportedLanguage";
+    BuiltInAIIssueReason2["UnsupportedDevice"] = "UnsupportedDevice";
+    BuiltInAIIssueReason2["DisallowedByPolicy"] = "DisallowedByPolicy";
+    BuiltInAIIssueReason2["InvalidStoragePartition"] = "InvalidStoragePartition";
+    BuiltInAIIssueReason2["Offline"] = "Offline";
+    BuiltInAIIssueReason2["DataSaverEnabled"] = "DataSaverEnabled";
+    BuiltInAIIssueReason2["MeteredConnectionBlocked"] = "MeteredConnectionBlocked";
+    BuiltInAIIssueReason2["DownloadFailed"] = "DownloadFailed";
+    BuiltInAIIssueReason2["InsufficientDiskSpace"] = "InsufficientDiskSpace";
+    BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
+    BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
+    BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+  })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -5901,7 +5936,6 @@ var Audits;
     InspectorIssueCode2["SRIMessageSignatureIssue"] = "SRIMessageSignatureIssue";
     InspectorIssueCode2["UnencodedDigestIssue"] = "UnencodedDigestIssue";
     InspectorIssueCode2["ConnectionAllowlistIssue"] = "ConnectionAllowlistIssue";
-    InspectorIssueCode2["UserReidentificationIssue"] = "UserReidentificationIssue";
     InspectorIssueCode2["PermissionElementIssue"] = "PermissionElementIssue";
     InspectorIssueCode2["PerformanceIssue"] = "PerformanceIssue";
     InspectorIssueCode2["SelectivePermissionsInterventionIssue"] = "SelectivePermissionsInterventionIssue";
@@ -5910,6 +5944,7 @@ var Audits;
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
+    InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -6857,6 +6892,9 @@ var Network;
     DeviceBoundSessionFetchResult2["AttestationSigningError"] = "AttestationSigningError";
     DeviceBoundSessionFetchResult2["FederatedRegistrationRedirected"] = "FederatedRegistrationRedirected";
     DeviceBoundSessionFetchResult2["CrossSiteRefreshSessionConfig"] = "CrossSiteRefreshSessionConfig";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyInUse"] = "PreProvisionedKeyInUse";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyDeletedDuringRegistration"] = "PreProvisionedKeyDeletedDuringRegistration";
+    DeviceBoundSessionFetchResult2["CrossSiteRegistrationSessionConfig"] = "CrossSiteRegistrationSessionConfig";
   })(DeviceBoundSessionFetchResult = Network2.DeviceBoundSessionFetchResult || (Network2.DeviceBoundSessionFetchResult = {}));
   let RefreshEventDetailsRefreshResult;
   ((RefreshEventDetailsRefreshResult2) => {
@@ -7698,6 +7736,12 @@ var SystemInfo;
     ImageType2["Webp"] = "webp";
     ImageType2["Unknown"] = "unknown";
   })(ImageType = SystemInfo2.ImageType || (SystemInfo2.ImageType = {}));
+  let ScrollbarType;
+  ((ScrollbarType2) => {
+    ScrollbarType2["Overlay"] = "overlay";
+    ScrollbarType2["Classic"] = "classic";
+    ScrollbarType2["Default"] = "default";
+  })(ScrollbarType = SystemInfo2.ScrollbarType || (SystemInfo2.ScrollbarType = {}));
 })(SystemInfo || (SystemInfo = {}));
 var Target;
 ((Target2) => {
@@ -8141,159 +8185,162 @@ var overviewGrid_css_default = `/*
  * found in the LICENSE file.
  */
 
-.overview-grid-window-selector {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background-color: var(--sys-color-state-ripple-primary);
-  z-index: 250;
-  pointer-events: none;
-}
+@scope to (devtools-widget > *) {
+  .overview-grid-window-selector {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background-color: var(--sys-color-state-ripple-primary);
+    z-index: 250;
+    pointer-events: none;
+  }
 
-.overview-grid-window-resizer {
-  position: absolute;
-  top: 0;
-  /* 20px (--sys-size-9) timeline header height minus 1px (--sys-size-1) bottom clearance */
-  height: calc(var(--sys-size-9) - var(--sys-size-1));
-  /* 8px (--sys-size-5) inner grip box plus 2x 1px (--sys-size-1) for left and right borders */
-  width: calc(var(--sys-size-5) + 2 * var(--sys-size-1));
-  /* Negative half of the 10px outer width: 4px (--sys-size-3) inner half-width plus 1px (--sys-size-1) border */
-  margin-left: calc(-1 * (var(--sys-size-3) + var(--sys-size-1)));
-  background-color: var(--sys-color-tonal-container);
-  border: var(--sys-size-1) solid var(--sys-color-tonal-outline);
-  z-index: 500;
-  border-radius: var(--sys-shape-corner-extra-small);
-}
+  .overview-grid-window-resizer {
+    position: absolute;
+    top: 0;
+    /* 20px (--sys-size-9) timeline header height minus 1px (--sys-size-1) bottom clearance */
+    height: calc(var(--sys-size-9) - var(--sys-size-1));
+    /* 8px (--sys-size-5) inner grip box plus 2x 1px (--sys-size-1) for left and right borders */
+    width: calc(var(--sys-size-5) + 2 * var(--sys-size-1));
+    /* Negative half of the 10px outer width: 4px (--sys-size-3) inner half-width plus 1px (--sys-size-1) border */
+    margin-left: calc(-1 * (var(--sys-size-3) + var(--sys-size-1)));
+    background-color: var(--sys-color-tonal-container);
+    border: var(--sys-size-1) solid var(--sys-color-tonal-outline);
+    z-index: 500;
+    border-radius: var(--sys-shape-corner-extra-small);
+  }
 
-/* Grip lines within the handle */
-.overview-grid-window-resizer::before,
-.overview-grid-window-resizer::after {
-  content: "";
-  width: var(--sys-size-1);
-  background: var(--sys-color-primary);
-  position: absolute;
-  left: var(--sys-size-2);
-  /* 6px (--sys-size-4) outer offset minus 1px (--sys-size-1) handle border
-   * gives symmetric 5px top/bottom insets (7px grip line) in 17px box */
-  inset-block: calc(var(--sys-size-4) - var(--sys-size-1));
-  border-radius: var(--sys-size-1);
-}
+  /* Grip lines within the handle */
+  .overview-grid-window-resizer::before,
+  .overview-grid-window-resizer::after {
+    content: "";
+    width: var(--sys-size-1);
+    background: var(--sys-color-primary);
+    position: absolute;
+    left: var(--sys-size-2);
+    /* 6px (--sys-size-4) outer offset minus 1px (--sys-size-1) handle border
+     * gives symmetric 5px top/bottom insets (7px grip line) in 17px box */
+    inset-block: calc(var(--sys-size-4) - var(--sys-size-1));
+    border-radius: var(--sys-size-1);
+  }
 
-.overview-grid-window-resizer::after {
-  /* 2px (--sys-size-2) ::before left inset + 1px (--sys-size-1) ::before width + 2px (--sys-size-2) inter-grip gap */
-  left: calc(2 * var(--sys-size-2) + var(--sys-size-1));
-}
+  .overview-grid-window-resizer::after {
+    /* 2px (--sys-size-2) ::before left inset + 1px (--sys-size-1) ::before width
+     * + 2px (--sys-size-2) inter-grip gap. */
+    left: calc(2 * var(--sys-size-2) + var(--sys-size-1));
+  }
 
-.overview-grid-window-resizer:focus-visible {
-  background-color: var(--sys-color-state-focus-highlight);
-}
+  .overview-grid-window-resizer:focus-visible {
+    background-color: var(--sys-color-state-focus-highlight);
+  }
 
-.overview-grid-cursor-area {
-  position: absolute;
-  inset: var(--sys-size-9) 0 0;
-  z-index: 500;
-  cursor: text;
-}
+  .overview-grid-cursor-area {
+    position: absolute;
+    inset: var(--sys-size-9) 0 0;
+    z-index: 500;
+    cursor: text;
+  }
 
-.overview-grid-cursor-position {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: var(--sys-size-2);
-  background-color: var(--sys-color-primary);
-  z-index: 500;
-  pointer-events: none;
-  visibility: hidden;
-  overflow: hidden;
-}
-
-.window-curtain-left,
-.window-curtain-right {
-  background-color: var(--sys-color-state-ripple-primary);
-  position: absolute;
-  top: 0;
-  height: 100%;
-  z-index: 300;
-  pointer-events: none;
-  border: var(--sys-size-2) none var(--sys-color-tonal-outline);
-}
-
-.window-curtain-left {
-  left: 0;
-  border-right-style: solid;
-}
-
-.window-curtain-right {
-  right: 0;
-  border-left-style: solid;
-}
-
-.create-breadcrumb-button-container {
-  visibility: hidden;
-  opacity: 0%;
-  transition: opacity 100ms 250ms;
-  display: flex;
-  position: absolute;
-  top: var(--sys-size-8);
-  justify-content: center;
-  z-index: 600;
-  left: 0;
-  right: 0;
-}
-
-.is-breadcrumb-button-visible {
-  visibility: visible;
-  opacity: 100%;
-}
-
-.create-breadcrumb-button-container.with-screenshots {
-  /* We have more room when screenshots are enabled,
-   * so push the button down slightly */
-  top: var(--sys-size-9);
-}
-
-.create-breadcrumb-button {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  background: var(--sys-color-cdt-base-container);
-  box-shadow: var(--drop-shadow-depth-3);
-  border-radius: var(--sys-shape-corner-full);
-  padding: var(--sys-size-1) var(--sys-size-4);
-  gap: var(--sys-size-2);
-}
-
-.create-breadcrumb-button:active {
-  /* On minimap cursor changes to text to selected an area,
-  * so keep it as default on the breadcrumb button */
-  cursor: default;
-}
-
-.create-breadcrumb-button:hover {
-  background: var(--sys-color-neutral-container);
-}
-
-@media (forced-colors: active) {
   .overview-grid-cursor-position {
-    forced-color-adjust: none;
-    background-color: Highlight;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: var(--sys-size-2);
+    background-color: var(--sys-color-primary);
+    z-index: 500;
+    pointer-events: none;
+    visibility: hidden;
+    overflow: hidden;
   }
 
   .window-curtain-left,
   .window-curtain-right {
-    background-color: transparent;
-    border-color: ButtonText;
+    background-color: var(--sys-color-state-ripple-primary);
+    position: absolute;
+    top: 0;
+    height: 100%;
+    z-index: 300;
+    pointer-events: none;
+    border: var(--sys-size-2) none var(--sys-color-tonal-outline);
   }
 
-  .overview-grid-window-resizer {
-    background-color: ButtonText;
+  .window-curtain-left {
+    left: 0;
+    border-right-style: solid;
   }
 
-  .overview-grid-window-resizer:hover,
-  .overview-grid-window-resizer:active,
-  .overview-grid-window-resizer:focus-visible {
-    forced-color-adjust: none;
-    background-color: Highlight;
+  .window-curtain-right {
+    right: 0;
+    border-left-style: solid;
+  }
+
+  .create-breadcrumb-button-container {
+    visibility: hidden;
+    opacity: 0%;
+    transition: opacity 100ms 250ms;
+    display: flex;
+    position: absolute;
+    top: var(--sys-size-8);
+    justify-content: center;
+    z-index: 600;
+    left: 0;
+    right: 0;
+  }
+
+  .is-breadcrumb-button-visible {
+    visibility: visible;
+    opacity: 100%;
+  }
+
+  .create-breadcrumb-button-container.with-screenshots {
+    /* We have more room when screenshots are enabled,
+     * so push the button down slightly */
+    top: var(--sys-size-9);
+  }
+
+  .create-breadcrumb-button {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    background: var(--sys-color-cdt-base-container);
+    box-shadow: var(--drop-shadow-depth-3);
+    border-radius: var(--sys-shape-corner-full);
+    padding: var(--sys-size-1) var(--sys-size-4);
+    gap: var(--sys-size-2);
+  }
+
+  .create-breadcrumb-button:active {
+    /* On minimap cursor changes to text to selected an area,
+     * so keep it as default on the breadcrumb button */
+    cursor: default;
+  }
+
+  .create-breadcrumb-button:hover {
+    background: var(--sys-color-neutral-container);
+  }
+
+  @media (forced-colors: active) {
+    .overview-grid-cursor-position {
+      forced-color-adjust: none;
+      background-color: Highlight;
+    }
+
+    .window-curtain-left,
+    .window-curtain-right {
+      background-color: transparent;
+      border-color: ButtonText;
+    }
+
+    .overview-grid-window-resizer {
+      background-color: ButtonText;
+    }
+
+    .overview-grid-window-resizer:hover,
+    .overview-grid-window-resizer:active,
+    .overview-grid-window-resizer:focus-visible {
+      forced-color-adjust: none;
+      background-color: Highlight;
+    }
   }
 }
 
@@ -9456,6 +9503,8 @@ var TimelineOverviewPane = class extends TimelineOverviewPaneBase {
   windowEndTime = Trace4.Types.Timing.Milli(Infinity);
   muteOnWindowChanged = false;
   hasPointer = false;
+  #bounds = null;
+  #needsCleanupUpdate = false;
   #prefix;
   #view;
   #viewOutput = {};
@@ -9590,15 +9639,39 @@ var TimelineOverviewPane = class extends TimelineOverviewPaneBase {
     this.dispatchEventToListeners("OverviewPaneMouseLeave" /* OVERVIEW_PANE_MOUSE_LEAVE */);
     this.overviewInfo.hide();
   }
+  #hasData() {
+    return this.#bounds !== null || this.markers.size > 0;
+  }
+  #updateBounds() {
+    if (!this.#hasData()) {
+      return {};
+    }
+    if (this.#prefix === "timeline") {
+      const minimapTraceBounds = TraceBounds.TraceBounds.BoundsManager.instance().state()?.milli.minimapTraceBounds;
+      if (minimapTraceBounds) {
+        return { start: minimapTraceBounds.min, end: minimapTraceBounds.max };
+      }
+    }
+    if (this.#bounds) {
+      return { start: this.#bounds.min, end: this.#bounds.max };
+    }
+    return {};
+  }
   #onThemeChanged() {
-    this.scheduleUpdate();
+    if (this.#hasData()) {
+      const { start, end } = this.#updateBounds();
+      this.scheduleUpdate(start, end);
+    }
     this.requestUpdate();
   }
   wasShown() {
     super.wasShown();
-    const start = TraceBounds.TraceBounds.BoundsManager.instance().state()?.milli.minimapTraceBounds.min;
-    const end = TraceBounds.TraceBounds.BoundsManager.instance().state()?.milli.minimapTraceBounds.max;
-    this.update(start, end);
+    if (this.#hasData() || this.#needsCleanupUpdate) {
+      const { start, end } = this.#updateBounds();
+      void this.updateThrottler.schedule(async () => {
+        this.update(start, end);
+      }, Common5.Throttler.Scheduling.AS_SOON_AS_POSSIBLE);
+    }
     ThemeSupport7.ThemeSupport.instance().addEventListener(
       ThemeSupport7.ThemeChangeEvent.eventName,
       this.#boundOnThemeChanged
@@ -9615,12 +9688,16 @@ var TimelineOverviewPane = class extends TimelineOverviewPaneBase {
     super.willHide();
   }
   onResize() {
+    if (!this.#hasData() || this.updateThrottler.process) {
+      return;
+    }
     const width = this.element.offsetWidth;
     if (width === this.lastWidth) {
       return;
     }
     this.lastWidth = width;
-    this.scheduleUpdate();
+    const { start, end } = this.#updateBounds();
+    this.scheduleUpdate(start, end);
   }
   setOverviewControls(overviewControls) {
     for (let i = 0; i < this.overviewControls.length; ++i) {
@@ -9631,15 +9708,19 @@ var TimelineOverviewPane = class extends TimelineOverviewPaneBase {
       overviewControls[i].show(this.overviewGrid.element);
     }
     this.overviewControls = overviewControls;
-    this.update();
+    if (this.#hasData()) {
+      const { start, end } = this.#updateBounds();
+      this.update(start, end);
+    }
   }
   set showingScreenshots(isShowing) {
     this.overviewGrid.showingScreenshots = isShowing;
   }
   setBounds(minimumBoundary, maximumBoundary) {
-    if (minimumBoundary === this.overviewCalculator.minimumBoundary() && maximumBoundary === this.overviewCalculator.maximumBoundary()) {
+    if (this.#bounds && minimumBoundary === this.overviewCalculator.minimumBoundary() && maximumBoundary === this.overviewCalculator.maximumBoundary()) {
       return;
     }
+    this.#bounds = { min: minimumBoundary, max: maximumBoundary };
     this.overviewCalculator.setBounds(minimumBoundary, maximumBoundary);
     this.overviewGrid.setResizeEnabled(true);
     this.cursorEnabled = true;
@@ -9657,6 +9738,8 @@ var TimelineOverviewPane = class extends TimelineOverviewPaneBase {
     if (this.isHidden()) {
       return;
     }
+    this.#needsCleanupUpdate = false;
+    this.lastWidth = this.element.offsetWidth;
     this.overviewCalculator.setDisplayWidth(this.overviewGrid.clientWidth());
     for (let i = 0; i < this.overviewControls.length; ++i) {
       this.overviewControls[i].update(start, end);
@@ -9699,6 +9782,9 @@ var TimelineOverviewPane = class extends TimelineOverviewPaneBase {
     this.overviewGrid.addEventDividers([...filteredMarkers.values()]);
   }
   reset() {
+    const hadData = this.#hasData();
+    this.#bounds = null;
+    this.lastWidth = 0;
     this.windowStartTime = Trace4.Types.Timing.Milli(0);
     this.windowEndTime = Trace4.Types.Timing.Milli(Infinity);
     this.overviewCalculator.reset();
@@ -9713,7 +9799,10 @@ var TimelineOverviewPane = class extends TimelineOverviewPaneBase {
     this.#overviewInfoVisible = false;
     this.#overviewInfoElements = [];
     this.overviewInfo.hide();
-    this.scheduleUpdate();
+    if (hadData) {
+      this.#needsCleanupUpdate = true;
+      this.scheduleUpdate();
+    }
   }
   onClick(event) {
     return this.overviewControls.some((control) => control.onClick(event));

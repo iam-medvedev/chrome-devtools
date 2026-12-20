@@ -6,7 +6,6 @@ import { beforeEach, describe, it } from 'mocha';
 import * as Platform from '../../../core/platform/platform.js';
 import { assertScreenshot, dispatchClickEvent, dispatchKeyDownEvent, raf, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
 import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
-import * as RenderCoordinator from '../render_coordinator/render_coordinator.js';
 import * as Dialogs from './dialogs.js';
 describe('Dialog', () => {
     describe('positioning', () => {
@@ -28,15 +27,13 @@ describe('Dialog', () => {
             dialog.position = "top" /* Dialogs.Dialog.DialogVerticalPosition.TOP */;
             dialog.origin = host;
         });
-        it('places the Dialog hit area correctly', async () => {
+        it('places the Dialog hit area correctly', () => {
             host.addEventListener('click', () => dialog.setDialogVisible(true));
             dialog.addEventListener('clickoutsidedialog', () => dialog.setDialogVisible(false));
             container.appendChild(host);
             container.appendChild(dialog);
             renderElementIntoDOM(container);
-            await RenderCoordinator.done();
             dispatchClickEvent(host);
-            await RenderCoordinator.done();
             const hostBounds = host.getBoundingClientRect();
             const hitAreaBounds = dialog.getHitArea();
             // Make sure the hit area contains the host fully.
@@ -45,7 +42,7 @@ describe('Dialog', () => {
             assert.isAtMost(hitAreaBounds.left, hostBounds.left);
             assert.isAtLeast(hitAreaBounds.right, hostBounds.left + hostBounds.width);
         });
-        it('sets the automatic horizontal alignment correctly', async () => {
+        it('sets the automatic horizontal alignment correctly', () => {
             // Create the container for the dialog and its origin (host).
             // This container will be set as the dialog's "window".
             // With the host in the left border of the window, the Dialog
@@ -66,27 +63,22 @@ describe('Dialog', () => {
             container.appendChild(host);
             container.appendChild(dialog);
             renderElementIntoDOM(container);
-            await RenderCoordinator.done();
             // Open the dialog and check its position.
             dispatchClickEvent(host);
-            await RenderCoordinator.done();
             // Test the dialog is deployed left to right, since this way there is more space.
             assert.strictEqual(dialog.bestHorizontalAlignment, "left" /* Dialogs.Dialog.DialogHorizontalAlignment.LEFT */);
             // Close the dialog
             dispatchKeyDownEvent(dialog, { key: Platform.KeyboardUtilities.ESCAPE_KEY, bubbles: true, composed: true });
-            await RenderCoordinator.done();
             // With the host in the right border of the window, the Dialog
             // should deploy from right to left (left horizontal alignment).
             host.style.position = 'relative';
             host.style.left = '450px';
-            await RenderCoordinator.done();
             // Open the dialog and check its position.
             dispatchClickEvent(host);
-            await RenderCoordinator.done();
             // Test the dialog is deployed right to left.
             assert.strictEqual(dialog.bestHorizontalAlignment, "right" /* Dialogs.Dialog.DialogHorizontalAlignment.RIGHT */);
         });
-        it('sets the automatic vertical position correctly when it fits on top', async () => {
+        it('sets the automatic vertical position correctly when it fits on top', () => {
             // Create the container for the dialog and its origin (host), aligning
             // items to the bottom of the container. This container will be set as the
             // dialog's "window".
@@ -112,14 +104,12 @@ describe('Dialog', () => {
             container.appendChild(host);
             container.appendChild(dialog);
             renderElementIntoDOM(container);
-            await RenderCoordinator.done();
             // Open the dialog and check its position.
             dispatchClickEvent(host);
-            await RenderCoordinator.done();
             // Test the capped dimensions
             assert.strictEqual(dialog.bestVerticalPosition, "top" /* Dialogs.Dialog.DialogVerticalPosition.TOP */);
         });
-        it('sets the automatic vertical position correctly when it does not fit on top', async () => {
+        it('sets the automatic vertical position correctly when it does not fit on top', () => {
             // Create the container for the dialog and its origin (host), aligning
             // items to the bottom of the container. This container will be set as the
             // dialog's "window".
@@ -145,10 +135,8 @@ describe('Dialog', () => {
             container.appendChild(host);
             container.appendChild(dialog);
             renderElementIntoDOM(container);
-            await RenderCoordinator.done();
             // Open the dialog and check its position.
             dispatchClickEvent(host);
-            await RenderCoordinator.done();
             // Test the capped dimensions
             assert.strictEqual(dialog.bestVerticalPosition, "bottom" /* Dialogs.Dialog.DialogVerticalPosition.BOTTOM */);
         });
@@ -174,11 +162,9 @@ describe('Dialog', () => {
             container.appendChild(host);
             container.appendChild(devtoolsDialog);
             renderElementIntoDOM(container);
-            await RenderCoordinator.done();
             devtoolsDialog.appendChild(content);
             // Open the dialog and check its position.
             dispatchClickEvent(host);
-            await RenderCoordinator.done();
             const dialog = devtoolsDialog.shadowRoot?.querySelector('dialog');
             assert.exists(dialog, 'Dialog not found');
             assert.strictEqual(dialog.clientWidth, WINDOW_WIDTH - Dialogs.Dialog.DIALOG_PADDING_FROM_WINDOW + 2 * Dialogs.Dialog.DIALOG_SIDE_PADDING);
@@ -223,14 +209,12 @@ describe('Dialog', () => {
                 container.appendChild(host);
                 container.appendChild(devtoolsDialog);
                 renderElementIntoDOM(container);
-                await RenderCoordinator.done();
                 devtoolsDialog.appendChild(content);
             });
             it('sets the max width and height correctly when the dialog\'s content dimensions exceed the viewport and the dialog is anchored to the left', async () => {
                 devtoolsDialog.horizontalAlignment = "left" /* Dialogs.Dialog.DialogHorizontalAlignment.LEFT */;
                 // Open the dialog and check its position.
                 dispatchClickEvent(host);
-                await RenderCoordinator.done();
                 const dialog = devtoolsDialog.shadowRoot?.querySelector('dialog');
                 assert.exists(dialog, 'Dialog not found');
                 // Test the capped dimensions
@@ -243,10 +227,8 @@ describe('Dialog', () => {
             });
             it('sets the max width and height correctly when the dialog\'s content dimensions exceed the viewport and the dialog is anchored to the right', async () => {
                 devtoolsDialog.horizontalAlignment = "right" /* Dialogs.Dialog.DialogHorizontalAlignment.RIGHT */;
-                await RenderCoordinator.done();
                 // Open the dialog and check its position.
                 dispatchClickEvent(host);
-                await RenderCoordinator.done();
                 const dialog = devtoolsDialog.shadowRoot?.querySelector('dialog');
                 assert.exists(dialog, 'Dialog not found');
                 // Test the capped dimensions
@@ -258,10 +240,8 @@ describe('Dialog', () => {
             it('sets the dialog\'s horizontal position correctly to prevent overlap with DevTools when alinged to the left.', async () => {
                 devtoolsDialog.horizontalAlignment = "left" /* Dialogs.Dialog.DialogHorizontalAlignment.LEFT */;
                 host.style.left = '-10px';
-                await RenderCoordinator.done();
                 // Open the dialog and check its position.
                 dispatchClickEvent(host);
-                await RenderCoordinator.done();
                 const dialog = devtoolsDialog.shadowRoot?.querySelector('dialog');
                 assert.exists(dialog, 'Dialog not found');
                 // Test the capped dimensions
@@ -273,10 +253,8 @@ describe('Dialog', () => {
                 devtoolsDialog.horizontalAlignment = "right" /* Dialogs.Dialog.DialogHorizontalAlignment.RIGHT */;
                 const containerWidth = container.clientWidth;
                 host.style.left = `${containerWidth + 10}px`;
-                await RenderCoordinator.done();
                 // Open the dialog and check its position.
                 dispatchClickEvent(host);
-                await RenderCoordinator.done();
                 const dialog = devtoolsDialog.shadowRoot?.querySelector('dialog');
                 assert.exists(dialog, 'Dialog not found');
                 // Test the capped dimensions
@@ -287,10 +265,8 @@ describe('Dialog', () => {
             it('sets the dialog\'s horizontal position correctly to prevent overlapping with DevTools on the right when alinged to the center.', async () => {
                 const containerWidth = container.clientWidth;
                 host.style.left = `${containerWidth + 260}px`;
-                await RenderCoordinator.done();
                 // Open the dialog and check its position.
                 dispatchClickEvent(host);
-                await RenderCoordinator.done();
                 const dialog = devtoolsDialog.shadowRoot?.querySelector('dialog');
                 assert.exists(dialog, 'Dialog not found');
                 // Test the capped dimensions
@@ -300,10 +276,8 @@ describe('Dialog', () => {
             });
             it('sets the dialog\'s horizontal position correctly to prevent overlapping with DevTools on the left when alinged to the center.', async () => {
                 host.style.left = '-260px';
-                await RenderCoordinator.done();
                 // Open the dialog and check its position.
                 dispatchClickEvent(host);
-                await RenderCoordinator.done();
                 const dialog = devtoolsDialog.shadowRoot?.querySelector('dialog');
                 assert.exists(dialog, 'Dialog not found');
                 // Test the capped dimensions
@@ -328,25 +302,21 @@ describe('Dialog', () => {
             container.appendChild(host);
             container.appendChild(devtoolsDialog);
             renderElementIntoDOM(container);
-            await RenderCoordinator.done();
             devtoolsDialog.appendChild(content);
             // Open the dialog.
             dispatchClickEvent(host);
-            await RenderCoordinator.done();
         });
-        it('closes the dialog by default when the ESC key is pressed', async () => {
+        it('closes the dialog by default when the ESC key is pressed', () => {
             let dialog = devtoolsDialog.shadowRoot?.querySelector('dialog[open]');
             assert.exists(dialog, 'Dialog not found');
             dispatchKeyDownEvent(dialog, { key: Platform.KeyboardUtilities.ESCAPE_KEY, bubbles: true, composed: true });
-            await RenderCoordinator.done();
             dialog = devtoolsDialog.shadowRoot?.querySelector('dialog[open]');
             assert.notExists(dialog, 'Dialog did not close');
         });
-        it('closes the dialog by default when the ESC key is pressed from document.body', async () => {
+        it('closes the dialog by default when the ESC key is pressed from document.body', () => {
             let dialog = devtoolsDialog.shadowRoot?.querySelector('dialog[open]');
             assert.exists(dialog, 'Dialog not found');
             dispatchKeyDownEvent(document.body, { key: Platform.KeyboardUtilities.ESCAPE_KEY, bubbles: true, composed: true });
-            await RenderCoordinator.done();
             dialog = devtoolsDialog.shadowRoot?.querySelector('dialog[open]');
             assert.notExists(dialog, 'Dialog did not close');
         });
@@ -354,50 +324,45 @@ describe('Dialog', () => {
             let dialog = devtoolsDialog.shadowRoot?.querySelector('dialog[open]');
             assert.exists(dialog, 'Dialog not found');
             dispatchKeyDownEvent(container, { key: Platform.KeyboardUtilities.ESCAPE_KEY, bubbles: true, composed: true });
-            await RenderCoordinator.done();
             dialog = devtoolsDialog.shadowRoot?.querySelector('dialog[open]');
             assert.notExists(dialog, 'Dialog did not close');
         });
-        it('does not close the dialog when the ESC key is pressed if the closeOnESC prop is set to false', async () => {
+        it('does not close the dialog when the ESC key is pressed if the closeOnESC prop is set to false', () => {
             let dialog = devtoolsDialog.shadowRoot?.querySelector('dialog[open]');
             devtoolsDialog.closeOnESC = false;
             assert.exists(dialog, 'Dialog not found');
             dispatchKeyDownEvent(dialog, { key: Platform.KeyboardUtilities.ESCAPE_KEY });
-            await RenderCoordinator.done();
             dialog = devtoolsDialog.shadowRoot?.querySelector('dialog[open]');
             assert.exists(dialog, 'Dialog was closed');
         });
     });
     describe('rendering', () => {
         setupLocaleHooks();
-        it('do not render dialog header line if title is empty and there is no close button', async () => {
+        it('do not render dialog header line if title is empty and there is no close button', () => {
             const dialog = new Dialogs.Dialog.Dialog();
             dialog.closeButton = false;
             dialog.dialogTitle = '';
             renderElementIntoDOM(dialog);
-            await RenderCoordinator.done();
             assert.isNotNull(dialog.shadowRoot);
             const dialogHeader = dialog.shadowRoot.querySelector('.dialog-header');
             assert.exists(dialogHeader);
             assert.isEmpty(dialogHeader.children);
         });
-        it('should render a close button in the dialog if closeButton is true', async () => {
+        it('should render a close button in the dialog if closeButton is true', () => {
             const dialog = new Dialogs.Dialog.Dialog();
             dialog.closeButton = true;
             renderElementIntoDOM(dialog);
-            await RenderCoordinator.done();
             assert.isNotNull(dialog.shadowRoot);
             const dialogHeader = dialog.shadowRoot.querySelector('.dialog-header');
             assert.exists(dialogHeader);
             const closeButton = dialogHeader.querySelector('devtools-button');
             assert.exists(closeButton);
         });
-        it('should render dialog title if it is not empty', async () => {
+        it('should render dialog title if it is not empty', () => {
             const dialogTitle = 'Button dialog example';
             const dialog = new Dialogs.Dialog.Dialog();
             dialog.dialogTitle = dialogTitle;
             renderElementIntoDOM(dialog);
-            await RenderCoordinator.done();
             assert.isNotNull(dialog.shadowRoot);
             const dialogHeader = dialog.shadowRoot.querySelector('.dialog-header');
             assert.exists(dialogHeader);
@@ -421,23 +386,19 @@ describe('clo lick', () => {
         container.appendChild(host);
         container.appendChild(devtoolsDialog);
         renderElementIntoDOM(container);
-        await RenderCoordinator.done();
         devtoolsDialog.appendChild(content);
         // Open the dialog.
         dispatchClickEvent(host);
-        await RenderCoordinator.done();
     });
-    it('Only closes the dialog if the click falls outside its content', async () => {
+    it('Only closes the dialog if the click falls outside its content', () => {
         let dialog = devtoolsDialog.shadowRoot?.querySelector('dialog[open]');
         assert.exists(dialog, 'Dialog not found');
         const { x, width, bottom } = dialog.getBoundingClientRect();
         // Click just inside must not close the dialog.
         dispatchClickEvent(dialog, { clientX: x + width / 2, clientY: bottom - 1 });
-        await RenderCoordinator.done();
         dialog = devtoolsDialog.shadowRoot?.querySelector('dialog[open]');
         assert.exists(dialog, 'Dialog closed when it should not');
         dispatchClickEvent(dialog, { clientX: x + width / 2, clientY: bottom + 1 });
-        await RenderCoordinator.done();
         // Click just outside must close the dialog.
         dialog = devtoolsDialog.shadowRoot?.querySelector('dialog[open]');
         assert.notExists(dialog, 'Dialog did not close');
@@ -651,7 +612,6 @@ describe('visual appearance', () => {
         const dialog = await openDialog(2);
         assert.isTrue(dialog.hasAttribute('open'));
         await dialog.setDialogVisible(false);
-        await RenderCoordinator.done();
         assert.isFalse(dialog.hasAttribute('open'));
     });
 });

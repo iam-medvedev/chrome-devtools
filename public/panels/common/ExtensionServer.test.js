@@ -3652,4 +3652,293 @@ describe('network HAR, onRequestFinished, and getContent', () => {
         assert.deepEqual(errorContent, { content: null, encoding: '' });
     });
 });
+describe('inspectedWindow.eval content script context', () => {
+    const context = setupDevtoolsExtensionHooks();
+    const inspectedUrl = urlString `http://example.com/index.html`;
+    const evaluatedCalls = [];
+    let frame;
+    let runtimeModel;
+    beforeEach(() => {
+        evaluatedCalls.length = 0;
+        const backend = getBackend(context);
+        const target = backend.createTarget({ type: SDK.Target.Type.FRAME });
+        frame = getMainFrame(target, { url: inspectedUrl });
+        target.setInspectedURL(inspectedUrl);
+        const model = target.model(SDK.RuntimeModel.RuntimeModel);
+        assert.exists(model);
+        runtimeModel = model;
+        backend.cdpConnection.setSuccessHandler('Runtime.evaluate', params => {
+            evaluatedCalls.push({
+                expression: params.expression,
+                uniqueContextId: params.uniqueContextId,
+                returnByValue: params.returnByValue,
+                includeCommandLineAPI: params.includeCommandLineAPI,
+            });
+            if (params.expression === 'whereAmI' && params.uniqueContextId === 'main-world-context') {
+                return { result: { type: "string" /* Protocol.Runtime.RemoteObjectType.String */, value: 'main world' } };
+            }
+            if (params.expression === 'whereAmI' && params.uniqueContextId === 'content-script-context') {
+                return { result: { type: "string" /* Protocol.Runtime.RemoteObjectType.String */, value: 'brave new world' } };
+            }
+            return { result: { type: "undefined" /* Protocol.Runtime.RemoteObjectType.Undefined */ } };
+        });
+    });
+    function evalInInspectedWindow(options) {
+        return new Promise(resolve => {
+            const callback = (value, isException) => resolve({ value, isException });
+            if (options === undefined) {
+                context.chrome.devtools.inspectedWindow.eval('whereAmI', callback);
+            }
+            else {
+                context.chrome.devtools.inspectedWindow.eval('whereAmI', options, callback);
+            }
+        });
+    }
+    describe('with content script context', () => {
+        beforeEach(() => {
+            runtimeModel.executionContextCreated({
+                id: 1,
+                origin: 'http://example.com',
+                name: '',
+                uniqueId: 'main-world-context',
+                auxData: { frameId: frame.id, isDefault: true },
+            });
+            runtimeModel.executionContextCreated({
+                id: 2,
+                origin: getExtensionOrigin(),
+                name: 'Content Script',
+                uniqueId: 'content-script-context',
+                auxData: { frameId: frame.id, isDefault: false },
+            });
+        });
+        it('evaluates in main world when options are omitted', async () => {
+            const result = await evalInInspectedWindow();
+            assert.deepEqual(result, { value: 'main world', isException: undefined });
+            assert.deepEqual(evaluatedCalls, [{
+                    expression: 'whereAmI',
+                    uniqueContextId: 'main-world-context',
+                    returnByValue: true,
+                    includeCommandLineAPI: true,
+                }]);
+        });
+        it('evaluates in main world when useContentScriptContext is false', async () => {
+            const result = await evalInInspectedWindow({ useContentScriptContext: false });
+            assert.deepEqual(result, { value: 'main world', isException: undefined });
+            assert.deepEqual(evaluatedCalls, [{
+                    expression: 'whereAmI',
+                    uniqueContextId: 'main-world-context',
+                    returnByValue: true,
+                    includeCommandLineAPI: true,
+                }]);
+        });
+        it('evaluates in content script isolated world when useContentScriptContext is true', async () => {
+            const result = await evalInInspectedWindow({ useContentScriptContext: true });
+            assert.deepEqual(result, { value: 'brave new world', isException: undefined });
+            assert.deepEqual(evaluatedCalls, [{
+                    expression: 'whereAmI',
+                    uniqueContextId: 'content-script-context',
+                    returnByValue: true,
+                    includeCommandLineAPI: true,
+                }]);
+        });
+    });
+    describe('without matching content script context', () => {
+        const extensionOrigin = getExtensionOrigin();
+        expectConsoleLogs({
+            warn: [`The JavaScript context ${extensionOrigin} was not found in the frame ${inspectedUrl}`],
+            error: [`Extension server error: Object not found: ${extensionOrigin}`],
+        });
+        it('returns E_NOTFOUND when useContentScriptContext is true', async () => {
+            runtimeModel.executionContextCreated({
+                id: 1,
+                origin: extensionOrigin,
+                name: '',
+                uniqueId: 'default-extension-context',
+                auxData: { frameId: frame.id, isDefault: true },
+            });
+            runtimeModel.executionContextCreated({
+                id: 2,
+                origin: 'http://example.com',
+                name: 'Other Isolated Context',
+                uniqueId: 'other-origin-isolated-context',
+                auxData: { frameId: frame.id, isDefault: false },
+            });
+            runtimeModel.executionContextCreated({
+                id: 3,
+                origin: extensionOrigin,
+                name: 'Other Frame Isolated Context',
+                uniqueId: 'other-frame-isolated-context',
+                auxData: { frameId: 'other-frame', isDefault: false },
+            });
+            const warnSpy = sinon.spy(console, 'warn');
+            const errorSpy = sinon.spy(console, 'error');
+            const result = await evalInInspectedWindow({ useContentScriptContext: true });
+            assert.deepEqual(evaluatedCalls, []);
+            assert.deepEqual(result, {
+                value: undefined,
+                isException: {
+                    code: 'E_NOTFOUND',
+                    description: 'Object not found: %s',
+                    details: [extensionOrigin],
+                    isError: true,
+                },
+            });
+            sinon.assert.calledOnceWithExactly(warnSpy, `The JavaScript context ${extensionOrigin} was not found in the frame ${inspectedUrl}`);
+            sinon.assert.calledOnceWithExactly(errorSpy, `Extension server error: Object not found: ${extensionOrigin}`);
+        });
+    });
+});
+describe('extension network redirects', () => {
+    const context = setupDevtoolsExtensionHooks();
+    const baseUrl = 'http://127.0.0.1:8000';
+    const pageUrl = `${baseUrl}/devtools/extensions/resources/extensions-network-redirect.html`;
+    const redirectUrl = `${baseUrl}/loading/resources/redirect-methods-result.php?status=302`;
+    const redirectedUrl = `${baseUrl}/loading/resources/redirect-methods-result.php?redirected=true`;
+    const frameId = 'frame-id';
+    const loaderId = 'loader-1';
+    let target;
+    function buildRequestPayload(url) {
+        return {
+            url,
+            method: 'GET',
+            headers: {},
+            initialPriority: "High" /* Protocol.Network.ResourcePriority.High */,
+            referrerPolicy: "strict-origin-when-cross-origin" /* Protocol.Network.RequestReferrerPolicy.StrictOriginWhenCrossOrigin */,
+        };
+    }
+    function buildResponsePayload(url, status, statusText, headers, encodedDataLength) {
+        return {
+            url,
+            status,
+            statusText,
+            headers,
+            mimeType: 'text/html',
+            charset: 'utf-8',
+            connectionReused: false,
+            connectionId: 1,
+            encodedDataLength,
+            securityState: "neutral" /* Protocol.Security.SecurityState.Neutral */,
+        };
+    }
+    function dispatchRequestWillBeSent(requestId, url, timestamp, redirectResponse) {
+        getBackend(context).cdpConnection.dispatchEvent('Network.requestWillBeSent', {
+            requestId,
+            loaderId,
+            documentURL: pageUrl,
+            request: buildRequestPayload(url),
+            timestamp,
+            wallTime: timestamp,
+            initiator: { type: "other" /* Protocol.Network.InitiatorType.Other */ },
+            type: "Document" /* Protocol.Network.ResourceType.Document */,
+            frameId,
+            redirectHasExtraInfo: false,
+            ...(redirectResponse ? { redirectResponse } : {}),
+        }, target.sessionId);
+    }
+    function dispatchResponseAndFinish(requestId, url, baseTime) {
+        const cdpConnection = getBackend(context).cdpConnection;
+        cdpConnection.dispatchEvent('Network.responseReceived', {
+            requestId,
+            loaderId,
+            timestamp: baseTime,
+            type: "Document" /* Protocol.Network.ResourceType.Document */,
+            response: buildResponsePayload(url, 200, 'OK', {}, 25),
+            hasExtraInfo: false,
+            frameId,
+        }, target.sessionId);
+        cdpConnection.dispatchEvent('Network.loadingFinished', {
+            requestId,
+            timestamp: baseTime + 1,
+            encodedDataLength: 25,
+        }, target.sessionId);
+    }
+    function dispatchCompletedRequest(requestId, url, baseTime) {
+        const typedId = requestId;
+        dispatchRequestWillBeSent(typedId, url, baseTime);
+        dispatchResponseAndFinish(typedId, url, baseTime + 1);
+    }
+    function dispatchRedirectChain(requestId, baseTime) {
+        const typedId = requestId;
+        dispatchRequestWillBeSent(typedId, redirectUrl, baseTime);
+        dispatchRequestWillBeSent(typedId, redirectedUrl, baseTime + 1, buildResponsePayload(redirectUrl, 302, 'Found', { Location: redirectedUrl }, 0));
+        dispatchResponseAndFinish(typedId, redirectedUrl, baseTime + 2);
+    }
+    async function getHarEntries() {
+        const harLog = await new Promise(resolve => {
+            context.chrome.devtools.network.getHAR(har => resolve(har));
+        });
+        return harLog.entries;
+    }
+    beforeEach(() => {
+        target = getBackend(context).createTarget();
+        target.setInspectedURL(urlString `${pageUrl}`);
+    });
+    it('returns null content without requesting body for redirected requests', async () => {
+        const responseBodyCalls = [];
+        getBackend(context).cdpConnection.setSuccessHandler('Network.getResponseBody', params => {
+            responseBodyCalls.push(params.requestId);
+            return { body: 'Request Method: GET<br>\n', base64Encoded: false };
+        });
+        dispatchRedirectChain('req-redirect-1', 10);
+        const entries = await getHarEntries();
+        assert.lengthOf(entries, 2);
+        const redirectEntry = entries.find(entry => /redirect-methods-result\.php\?status=302$/.test(entry.request.url));
+        assert.exists(redirectEntry);
+        const redirectedEntry = entries.find(entry => /redirect-methods-result\.php\?redirected=true$/.test(entry.request.url));
+        assert.exists(redirectedEntry);
+        const callbackResult = await new Promise(resolve => {
+            redirectEntry.getContent((content, encoding) => resolve([content, encoding]));
+        });
+        const promiseResult = await redirectEntry.getContent();
+        assert.isEmpty(responseBodyCalls);
+        assert.deepEqual(callbackResult, [null, '']);
+        assert.deepEqual(promiseResult, { content: null, encoding: '' });
+        assert.deepEqual(await redirectedEntry.getContent(), { content: 'Request Method: GET<br>\n', encoding: '' });
+        assert.deepEqual(responseBodyCalls, ['req-redirect-1']);
+    });
+    it('delivers onRequestFinished for both redirect response and destination URLs', async () => {
+        const finishedRequests = [];
+        const listener = (request) => {
+            finishedRequests.push(request);
+        };
+        context.chrome.devtools.network.onRequestFinished.addListener(listener);
+        await waitForFunction(() => PanelCommon.ExtensionServer.ExtensionServer.instance().hasSubscribers("network-request-finished" /* Extensions.ExtensionAPI.PrivateAPI.Events.NetworkRequestFinished */));
+        try {
+            dispatchRedirectChain('req-redirect-finished', 20);
+            await waitForFunction(() => finishedRequests.length === 2);
+        }
+        finally {
+            context.chrome.devtools.network.onRequestFinished.removeListener(listener);
+        }
+        assert.deepEqual(finishedRequests.map(entry => ({
+            url: entry.request.url,
+            status: entry.response.status,
+            redirectURL: entry.response.redirectURL,
+        })), [
+            { url: redirectUrl, status: 302, redirectURL: redirectedUrl },
+            { url: redirectedUrl, status: 200, redirectURL: '' },
+        ]);
+    });
+    it('includes the page and both hops of repeated redirects in getHAR', async () => {
+        dispatchCompletedRequest('req-page', pageUrl, 1);
+        dispatchRedirectChain('req-redirect-1', 10);
+        dispatchRedirectChain('req-redirect-2', 20);
+        const entries = await getHarEntries();
+        assert.lengthOf(entries, 5);
+        const sortedUrls = entries.map(entry => entry.request.url).sort();
+        assert.deepEqual(sortedUrls, [
+            pageUrl,
+            redirectedUrl,
+            redirectedUrl,
+            redirectUrl,
+            redirectUrl,
+        ]);
+        const redirectEntries = entries.filter(entry => entry.request.url === redirectUrl);
+        for (const entry of redirectEntries) {
+            assert.strictEqual(entry.response.status, 302);
+            assert.strictEqual(entry.response.redirectURL, redirectedUrl);
+            assert.notProperty(entry, '_requestId');
+        }
+    });
+});
 //# sourceMappingURL=ExtensionServer.test.js.map

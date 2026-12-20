@@ -441,6 +441,7 @@ var GlobalAiButtonToolbarProvider = class {
 // ../../front_end/entrypoints/main/MainImpl.ts
 var MainImpl_exports = {};
 __export(MainImpl_exports, {
+  ClearConsoleAndNetworkActionDelegate: () => ClearConsoleAndNetworkActionDelegate,
   ConsoleProfileFinishedListener: () => ConsoleProfileFinishedListener,
   DEFAULT_VIEW: () => DEFAULT_VIEW2,
   MainImpl: () => MainImpl,
@@ -464,6 +465,7 @@ import * as AiAssistanceModel from "../../models/ai-utils/ai-utils.js";
 import * as Badges from "../../models/badges/badges.js";
 import * as CommentManager from "../../models/comment_manager/comment_manager.js";
 import * as CrUXManager from "../../models/crux-manager/crux-manager.js";
+import * as Logs from "../../models/logs/logs.js";
 import * as Persistence from "../../models/persistence/persistence.js";
 import * as Workspace from "../../models/workspace/workspace.js";
 import * as PanelCommon from "../../panels/common/common.js";
@@ -538,7 +540,11 @@ var UIStrings2 = {
   /**
    * @description Title of the menu item in the customize and control menu leading to the Chrome DevTools for agents repository.
    */
-  getChromeDevToolsForAgents: "Give your agent access to `DevTools`"
+  getChromeDevToolsForAgents: "Give your agent access to `DevTools`",
+  /**
+   * @description Announcement text for screen readers when both the Console and Network logs are cleared.
+   */
+  consoleAndNetworkCleared: "Console and Network cleared"
 };
 var str_2 = i18n3.i18n.registerUIStrings("entrypoints/main/MainImpl.ts", UIStrings2);
 var i18nString2 = i18n3.i18n.getLocalizedString.bind(void 0, str_2);
@@ -672,17 +678,20 @@ var MainImpl = class _MainImpl {
       }
     });
     Host.userMetrics.language(devToolsLocale.locale);
-    if (devToolsLocale.locale !== "en-US") {
-      await i18n3.i18n.fetchAndRegisterLocaleData("en-US");
+    const requestedLocale = devToolsLocale.locale;
+    if (requestedLocale === "en-US") {
+      i18n3.i18n.registerDefaultLocaleData();
+      return;
     }
     try {
-      await i18n3.i18n.fetchAndRegisterLocaleData(devToolsLocale.locale);
+      await i18n3.i18n.fetchAndRegisterLocaleData(requestedLocale);
     } catch (error) {
       console.warn(
-        `Unable to fetch & register locale data for '${devToolsLocale.locale}', falling back to 'en-US'. Cause: `,
+        `Unable to fetch & register locale data for '${requestedLocale}', falling back to 'en-US'. Cause: `,
         error
       );
       devToolsLocale.forceFallbackLocale();
+      i18n3.i18n.registerDefaultLocaleData();
     }
   }
   createSettingsStorage(prefs) {
@@ -1340,6 +1349,18 @@ var ReloadActionDelegate = class {
     switch (actionId) {
       case "main.debug-reload":
         Components.Reload.reload();
+        return true;
+    }
+    return false;
+  }
+};
+var ClearConsoleAndNetworkActionDelegate = class {
+  handleAction(_context, actionId) {
+    switch (actionId) {
+      case "main.clear-console-and-network":
+        SDK2.ConsoleModel.ConsoleModel.requestClearMessages(SDK2.TargetManager.TargetManager.instance());
+        Logs.NetworkLog.NetworkLog.instance().reset(true);
+        UI2.ARIAUtils.LiveAnnouncer.alert(i18nString2(UIStrings2.consoleAndNetworkCleared));
         return true;
     }
     return false;

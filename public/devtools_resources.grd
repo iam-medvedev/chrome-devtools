@@ -833,7 +833,6 @@
       <include file="ui/components/dialogs/dialogs.js" name="UI_COMPONENTS_DIALOGS_DIALOGS_JS" resource_path="ui/components/dialogs/dialogs.js" type="BINDATA" compress="false"/>
       <include file="ui/components/diff_view/diff_view.js" name="UI_COMPONENTS_DIFF_VIEW_DIFF_VIEW_JS" resource_path="ui/components/diff_view/diff_view.js" type="BINDATA" compress="false"/>
       <include file="ui/components/expandable_list/expandable_list.js" name="UI_COMPONENTS_EXPANDABLE_LIST_EXPANDABLE_LIST_JS" resource_path="ui/components/expandable_list/expandable_list.js" type="BINDATA" compress="false"/>
-      <include file="ui/components/helpers/helpers.js" name="UI_COMPONENTS_HELPERS_HELPERS_JS" resource_path="ui/components/helpers/helpers.js" type="BINDATA" compress="false"/>
       <include file="ui/components/highlighting/highlighting.js" name="UI_COMPONENTS_HIGHLIGHTING_HIGHLIGHTING_JS" resource_path="ui/components/highlighting/highlighting.js" type="BINDATA" compress="false"/>
       <include file="ui/components/icon_button/icon_button.js" name="UI_COMPONENTS_ICON_BUTTON_ICON_BUTTON_JS" resource_path="ui/components/icon_button/icon_button.js" type="BINDATA" compress="false"/>
       <include file="ui/components/input/input.js" name="UI_COMPONENTS_INPUT_INPUT_JS" resource_path="ui/components/input/input.js" type="BINDATA" compress="false"/>
@@ -845,7 +844,6 @@
       <include file="ui/components/node_text/node_text.js" name="UI_COMPONENTS_NODE_TEXT_NODE_TEXT_JS" resource_path="ui/components/node_text/node_text.js" type="BINDATA" compress="false"/>
       <include file="ui/components/panel_feedback/panel_feedback.js" name="UI_COMPONENTS_PANEL_FEEDBACK_PANEL_FEEDBACK_JS" resource_path="ui/components/panel_feedback/panel_feedback.js" type="BINDATA" compress="false"/>
       <include file="ui/components/panel_introduction_steps/panel_introduction_steps.js" name="UI_COMPONENTS_PANEL_INTRODUCTION_STEPS_PANEL_INTRODUCTION_STEPS_JS" resource_path="ui/components/panel_introduction_steps/panel_introduction_steps.js" type="BINDATA" compress="false"/>
-      <include file="ui/components/render_coordinator/render_coordinator.js" name="UI_COMPONENTS_RENDER_COORDINATOR_RENDER_COORDINATOR_JS" resource_path="ui/components/render_coordinator/render_coordinator.js" type="BINDATA" compress="false"/>
       <include file="ui/components/report_view/report_view.js" name="UI_COMPONENTS_REPORT_VIEW_REPORT_VIEW_JS" resource_path="ui/components/report_view/report_view.js" type="BINDATA" compress="false"/>
       <include file="ui/components/request_link_icon/request_link_icon.js" name="UI_COMPONENTS_REQUEST_LINK_ICON_REQUEST_LINK_ICON_JS" resource_path="ui/components/request_link_icon/request_link_icon.js" type="BINDATA" compress="false"/>
       <include file="ui/components/settings/settings.js" name="UI_COMPONENTS_SETTINGS_SETTINGS_JS" resource_path="ui/components/settings/settings.js" type="BINDATA" compress="false"/>

@@ -3,7 +3,8 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { describe, it } from 'mocha';
-import { assertScreenshot, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
+import sinon from 'sinon';
+import { assertScreenshot, raf, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
@@ -36,8 +37,8 @@ class TestSearchView extends Search.SearchView.SearchView {
      * that behaves normally with no override, but returns the mock if one is provided.
      */
     view;
-    constructor(scopeCreator) {
-        const view = createViewFunctionStub(Search.SearchView.SearchView);
+    constructor(scopeCreator, outputValues) {
+        const view = createViewFunctionStub(Search.SearchView.SearchView, outputValues);
         super('fake', view);
         this.view = view;
         this.#scopeCreator = scopeCreator;
@@ -159,6 +160,26 @@ describe('SearchView', () => {
         searchResultCallback(searchResult2);
         const afterSearch = await searchView.view.nextInput;
         assert.deepEqual(afterSearch.searchResults, [searchResult1, searchResult2]);
+    });
+    it('focuses the search input synchronously on toggle without re-focusing on the next frame', async () => {
+        const fakeScope = new FakeSearchScope();
+        let queryWhenFocused;
+        const focusSearchInput = sinon.stub().callsFake(() => {
+            queryWhenFocused = searchView.view.input.query;
+        });
+        const searchView = new TestSearchView(() => fakeScope, {
+            focusSearchInput,
+            showAllMatches: () => { },
+            collapseAllResults: () => { },
+        });
+        await searchView.updateComplete;
+        searchView.toggle('initial');
+        assert.strictEqual(queryWhenFocused, 'initial');
+        sinon.assert.calledOnce(focusSearchInput);
+        searchView.view.input.onQueryChange('typed');
+        await searchView.updateComplete;
+        await raf();
+        sinon.assert.calledOnce(focusSearchInput);
     });
 });
 //# sourceMappingURL=SearchView.test.js.map

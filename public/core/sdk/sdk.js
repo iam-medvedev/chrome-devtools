@@ -419,6 +419,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
+    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -586,12 +587,6 @@ var Audits;
     PropertyRuleIssueReason2["InvalidInherits"] = "InvalidInherits";
     PropertyRuleIssueReason2["InvalidName"] = "InvalidName";
   })(PropertyRuleIssueReason = Audits2.PropertyRuleIssueReason || (Audits2.PropertyRuleIssueReason = {}));
-  let UserReidentificationIssueType;
-  ((UserReidentificationIssueType2) => {
-    UserReidentificationIssueType2["BlockedFrameNavigation"] = "BlockedFrameNavigation";
-    UserReidentificationIssueType2["BlockedSubresource"] = "BlockedSubresource";
-    UserReidentificationIssueType2["NoisedCanvasReadback"] = "NoisedCanvasReadback";
-  })(UserReidentificationIssueType = Audits2.UserReidentificationIssueType || (Audits2.UserReidentificationIssueType = {}));
   let PermissionElementIssueType;
   ((PermissionElementIssueType2) => {
     PermissionElementIssueType2["InvalidType"] = "InvalidType";
@@ -638,6 +633,31 @@ var Audits;
     WebMCPToolRejectionReason2["Quality"] = "Quality";
     WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
   })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
+  let BuiltInAIApi;
+  ((BuiltInAIApi2) => {
+    BuiltInAIApi2["Translator"] = "Translator";
+    BuiltInAIApi2["LanguageDetector"] = "LanguageDetector";
+    BuiltInAIApi2["LanguageModel"] = "LanguageModel";
+    BuiltInAIApi2["Summarizer"] = "Summarizer";
+    BuiltInAIApi2["Writer"] = "Writer";
+    BuiltInAIApi2["Rewriter"] = "Rewriter";
+    BuiltInAIApi2["Proofreader"] = "Proofreader";
+  })(BuiltInAIApi = Audits2.BuiltInAIApi || (Audits2.BuiltInAIApi = {}));
+  let BuiltInAIIssueReason;
+  ((BuiltInAIIssueReason2) => {
+    BuiltInAIIssueReason2["UnsupportedLanguage"] = "UnsupportedLanguage";
+    BuiltInAIIssueReason2["UnsupportedDevice"] = "UnsupportedDevice";
+    BuiltInAIIssueReason2["DisallowedByPolicy"] = "DisallowedByPolicy";
+    BuiltInAIIssueReason2["InvalidStoragePartition"] = "InvalidStoragePartition";
+    BuiltInAIIssueReason2["Offline"] = "Offline";
+    BuiltInAIIssueReason2["DataSaverEnabled"] = "DataSaverEnabled";
+    BuiltInAIIssueReason2["MeteredConnectionBlocked"] = "MeteredConnectionBlocked";
+    BuiltInAIIssueReason2["DownloadFailed"] = "DownloadFailed";
+    BuiltInAIIssueReason2["InsufficientDiskSpace"] = "InsufficientDiskSpace";
+    BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
+    BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
+    BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+  })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -664,7 +684,6 @@ var Audits;
     InspectorIssueCode2["SRIMessageSignatureIssue"] = "SRIMessageSignatureIssue";
     InspectorIssueCode2["UnencodedDigestIssue"] = "UnencodedDigestIssue";
     InspectorIssueCode2["ConnectionAllowlistIssue"] = "ConnectionAllowlistIssue";
-    InspectorIssueCode2["UserReidentificationIssue"] = "UserReidentificationIssue";
     InspectorIssueCode2["PermissionElementIssue"] = "PermissionElementIssue";
     InspectorIssueCode2["PerformanceIssue"] = "PerformanceIssue";
     InspectorIssueCode2["SelectivePermissionsInterventionIssue"] = "SelectivePermissionsInterventionIssue";
@@ -673,6 +692,7 @@ var Audits;
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
+    InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -1620,6 +1640,9 @@ var Network;
     DeviceBoundSessionFetchResult2["AttestationSigningError"] = "AttestationSigningError";
     DeviceBoundSessionFetchResult2["FederatedRegistrationRedirected"] = "FederatedRegistrationRedirected";
     DeviceBoundSessionFetchResult2["CrossSiteRefreshSessionConfig"] = "CrossSiteRefreshSessionConfig";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyInUse"] = "PreProvisionedKeyInUse";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyDeletedDuringRegistration"] = "PreProvisionedKeyDeletedDuringRegistration";
+    DeviceBoundSessionFetchResult2["CrossSiteRegistrationSessionConfig"] = "CrossSiteRegistrationSessionConfig";
   })(DeviceBoundSessionFetchResult = Network2.DeviceBoundSessionFetchResult || (Network2.DeviceBoundSessionFetchResult = {}));
   let RefreshEventDetailsRefreshResult;
   ((RefreshEventDetailsRefreshResult2) => {
@@ -2461,6 +2484,12 @@ var SystemInfo;
     ImageType2["Webp"] = "webp";
     ImageType2["Unknown"] = "unknown";
   })(ImageType = SystemInfo2.ImageType || (SystemInfo2.ImageType = {}));
+  let ScrollbarType;
+  ((ScrollbarType2) => {
+    ScrollbarType2["Overlay"] = "overlay";
+    ScrollbarType2["Classic"] = "classic";
+    ScrollbarType2["Default"] = "default";
+  })(ScrollbarType = SystemInfo2.ScrollbarType || (SystemInfo2.ScrollbarType = {}));
 })(SystemInfo || (SystemInfo = {}));
 var Target;
 ((Target3) => {
@@ -16657,6 +16686,7 @@ __export(CSSProperty_exports, {
   CSSProperty: () => CSSProperty,
   Events: () => Events2
 });
+import * as CodeMirror2 from "../../third_party/codemirror.next/codemirror.next.js";
 import * as Common6 from "../common/common.js";
 import * as HostModule from "../host/host.js";
 import * as Platform3 from "../platform/platform.js";
@@ -18882,10 +18912,10 @@ var CSSProperty = class _CSSProperty extends Common6.ObjectWrapper.ObjectWrapper
     const endIndentation = this.ownerStyle.cssText ? indentation.substring(0, this.ownerStyle.range.endColumn) : "";
     const text = new TextUtils.Text.Text(this.ownerStyle.cssText || "");
     const newStyleText = text.replaceRange(range, Platform3.StringUtilities.sprintf(";%s;", propertyText));
-    const styleText = await _CSSProperty.formatStyle(newStyleText, indentation, endIndentation);
+    const styleText = _CSSProperty.formatStyle(newStyleText, indentation, endIndentation);
     return await this.ownerStyle.setText(styleText, majorChange);
   }
-  static async formatStyle(styleText, indentation, endIndentation) {
+  static formatStyle(styleText, indentation, endIndentation) {
     const doubleIndent = indentation.substring(endIndentation.length) + indentation;
     if (indentation) {
       indentation = "\n" + indentation;
@@ -18895,17 +18925,23 @@ var CSSProperty = class _CSSProperty extends Common6.ObjectWrapper.ObjectWrapper
     let propertyText = "";
     let insideProperty = false;
     let needsSemi = false;
-    const tokenize = TextUtils.CodeMirrorUtils.createCssTokenizer();
-    await tokenize("*{" + styleText + "}", processToken);
+    tokenizeCss(styleText, processToken);
     if (insideProperty) {
-      result += propertyText;
+      flushProperty("");
     }
-    result = result.substring(2, result.length - 1).trimEnd();
+    result = result.trimEnd();
     return result + (indentation ? "\n" + endIndentation : "");
+    function flushProperty(terminator) {
+      const trimmedPropertyText = propertyText.trim();
+      result = result.trimEnd() + indentation + trimmedPropertyText + (trimmedPropertyText.endsWith(":") ? " " : "") + terminator;
+      needsSemi = false;
+      insideProperty = false;
+      propertyName = "";
+    }
     function processToken(token, tokenType) {
       if (!insideProperty) {
-        const disabledProperty = tokenType?.includes("comment") && isDisabledProperty(token);
-        const isPropertyStart = tokenType?.includes("def") || tokenType?.includes("string") || tokenType?.includes("meta") || tokenType?.includes("property") || tokenType?.includes("variableName") && tokenType !== "variableName.function";
+        const disabledProperty = tokenType === "comment" && isDisabledProperty(token);
+        const isPropertyStart = tokenType === "property";
         if (disabledProperty) {
           result = result.trimEnd() + indentation + token;
         } else if (isPropertyStart) {
@@ -18913,7 +18949,7 @@ var CSSProperty = class _CSSProperty extends Common6.ObjectWrapper.ObjectWrapper
           propertyText = token;
         } else if (token !== ";" || needsSemi) {
           result += token;
-          if (token.trim() && !tokenType?.includes("comment")) {
+          if (token.trim() && tokenType !== "comment") {
             needsSemi = token !== ";";
           }
         }
@@ -18923,11 +18959,7 @@ var CSSProperty = class _CSSProperty extends Common6.ObjectWrapper.ObjectWrapper
         return;
       }
       if (token === "}" || token === ";") {
-        const trimmedPropertyText = propertyText.trim();
-        result = result.trimEnd() + indentation + trimmedPropertyText + (trimmedPropertyText.endsWith(":") ? " " : "") + token;
-        needsSemi = false;
-        insideProperty = false;
-        propertyName = "";
+        flushProperty(token);
         return;
       }
       if (cssMetadata().isGridAreaDefiningProperty(propertyName)) {
@@ -19028,6 +19060,67 @@ var CSSProperty = class _CSSProperty extends Common6.ObjectWrapper.ObjectWrapper
     return false;
   }
 };
+var cssStylesParser = CodeMirror2.css.cssLanguage.parser.configure({ top: "Styles" });
+function tokenizeCss(line, callback) {
+  const tree = cssStylesParser.parse(line);
+  let pos = 0;
+  tree.iterate({
+    enter(node) {
+      if (node.node.firstChild || node.to <= node.from) {
+        return;
+      }
+      const from = Math.max(pos, node.from);
+      if (node.to <= from) {
+        return;
+      }
+      if (from > pos) {
+        callback(line.slice(pos, from), null);
+      }
+      let tokenType = null;
+      switch (node.name) {
+        case "Comment":
+          tokenType = "comment";
+          break;
+        case "PropertyName":
+        case "VariableName":
+          if (node.node.parent?.name === "Declaration" && !prevNonCommentSibling(node.node)) {
+            tokenType = "property";
+          }
+          break;
+        case "TagName":
+          if (!isInsideRuleSetWithBlock(node.node)) {
+            tokenType = "property";
+          }
+          break;
+        case "PseudoClassName":
+          if (!isInsideRuleSetWithBlock(node.node) && prevNonCommentSibling(node.node)?.type.isError) {
+            tokenType = "property";
+          }
+          break;
+      }
+      callback(line.slice(from, node.to), tokenType);
+      pos = node.to;
+    }
+  });
+  if (pos < line.length) {
+    callback(line.slice(pos), null);
+  }
+}
+function prevNonCommentSibling(node) {
+  let sibling = node.prevSibling;
+  while (sibling?.name === "Comment") {
+    sibling = sibling.prevSibling;
+  }
+  return sibling;
+}
+function isInsideRuleSetWithBlock(node) {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.name === "RuleSet") {
+      return parent.getChild("Block") !== null;
+    }
+  }
+  return false;
+}
 
 // ../../front_end/core/sdk/CSSRule.ts
 var CSSRule_exports = {};
@@ -23281,10 +23374,13 @@ var SourceMap = class _SourceMap {
     return { range, sourceRange, sourceURL };
   }
   /**
-   * @returns the range mappings of {@link sourceURL} that cover the given original position,
-   *          ordered by their start position.
+   * @returns the range mappings of {@link sourceURL} that may overlap the original positions
+   *          from {@link fromLine}:{@link fromColumn} up to {@link toLine}:{@link toColumn},
+   *          ordered by their start position. These are all the range mappings that start at
+   *          or before the `to` position and end after the `from` one, plus possibly some that
+   *          end earlier, so callers still have to check each record.
    */
-  #findCoveringRangeMappings(sourceURL, lineNumber, columnNumber) {
+  #findCandidateRangeMappings(sourceURL, fromLine, fromColumn, toLine, toColumn) {
     this.#ensureSourceMapProcessed();
     const records = this.#sourceInfoByURL.get(sourceURL)?.rangeMappings;
     if (!records) {
@@ -23293,19 +23389,24 @@ var SourceMap = class _SourceMap {
     let index = Platform7.ArrayUtilities.upperBound(
       records,
       void 0,
-      (_, record) => comparePositions3(lineNumber, columnNumber, record.startLine, record.startColumn)
+      (_, record) => comparePositions3(toLine, toColumn, record.startLine, record.startColumn)
     );
-    const covering = [];
+    const candidates = [];
     while (index > 0) {
       const record = records[--index];
-      if (comparePositions3(lineNumber, columnNumber, record.maxEndLine, record.maxEndColumn) >= 0) {
+      if (comparePositions3(fromLine, fromColumn, record.maxEndLine, record.maxEndColumn) >= 0) {
         break;
       }
-      if (comparePositions3(lineNumber, columnNumber, record.endLine, record.endColumn) < 0) {
-        covering.unshift(record);
-      }
+      candidates.unshift(record);
     }
-    return covering;
+    return candidates;
+  }
+  /**
+   * @returns the range mappings of {@link sourceURL} that cover the given original position,
+   *          ordered by their start position.
+   */
+  #findCoveringRangeMappings(sourceURL, lineNumber, columnNumber) {
+    return this.#findCandidateRangeMappings(sourceURL, lineNumber, columnNumber, lineNumber, columnNumber).filter((record) => comparePositions3(lineNumber, columnNumber, record.endLine, record.endColumn) < 0);
   }
   /**
    * @returns the entry describing the given original position within the range mapping, which
@@ -23356,24 +23457,14 @@ var SourceMap = class _SourceMap {
    *          regular entries.
    */
   #sourceLineMappingFromRangeMappings(sourceURL, lineNumber, columnNumber) {
-    this.#ensureSourceMapProcessed();
-    const records = this.#sourceInfoByURL.get(sourceURL)?.rangeMappings;
-    if (!records) {
-      return null;
-    }
-    let index = Platform7.ArrayUtilities.upperBound(records, lineNumber, (line, record) => line - record.startLine);
     let best = null;
-    while (index > 0) {
-      const record = records[--index];
-      if (comparePositions3(lineNumber, 0, record.maxEndLine, record.maxEndColumn) >= 0) {
-        break;
-      }
+    for (const record of this.#findCandidateRangeMappings(sourceURL, lineNumber, 0, lineNumber, UNBOUNDED)) {
       const column = rangeMappingColumnOnLine(record, lineNumber, columnNumber);
       if (column === null) {
         continue;
       }
       const candidate = this.#reverseEntryForRangeMapping(record, lineNumber, column);
-      best = best === null ? candidate : betterSourceLineCandidate(candidate, best, columnNumber);
+      best = best === null ? candidate : betterSourceLineCandidate(best, candidate, columnNumber);
     }
     return best;
   }
@@ -23457,6 +23548,22 @@ var SourceMap = class _SourceMap {
       ranges.sort(TextUtils15.TextRange.TextRange.comparator);
     }
     return ranges;
+  }
+  /**
+   * @returns the ranges of the source identified by the {@link sourceURL} that are covered by
+   *          a range mapping, considered `[start,end[`. A range mapping that reaches until the
+   *          end of the generated code ends at {@link UNBOUNDED}, as the length of the original
+   *          source is not necessarily known.
+   */
+  rangeMappedSourceRanges(sourceURL) {
+    this.#ensureSourceMapProcessed();
+    const records = this.#sourceInfoByURL.get(sourceURL)?.rangeMappings ?? [];
+    return records.map((record) => new TextUtils15.TextRange.TextRange(
+      record.startLine,
+      record.startColumn,
+      record.endLine,
+      record.endColumn
+    ));
   }
   mappings() {
     this.#ensureSourceMapProcessed();
@@ -23777,11 +23884,17 @@ var SourceMap = class _SourceMap {
     if (reverseMappings.length === 0) {
       return [];
     }
+    const intersections = this.#intersectRangeMappings(url, textRange);
     let startReverseIndex = Platform7.ArrayUtilities.lowerBound(reverseMappings, textRange, ({ startLine, startColumn }, index) => {
       const { sourceLineNumber, sourceColumnNumber } = mappings[index];
       return startLine - sourceLineNumber || startColumn - sourceColumnNumber;
     });
-    while (startReverseIndex === reverseMappings.length || startReverseIndex > 0 && (mappings[reverseMappings[startReverseIndex]].sourceLineNumber > textRange.startLine || mappings[reverseMappings[startReverseIndex]].sourceColumnNumber > textRange.startColumn)) {
+    while (startReverseIndex === reverseMappings.length || startReverseIndex > 0 && comparePositions3(
+      mappings[reverseMappings[startReverseIndex]].sourceLineNumber,
+      mappings[reverseMappings[startReverseIndex]].sourceColumnNumber,
+      textRange.startLine,
+      textRange.startColumn
+    ) > 0) {
       startReverseIndex--;
     }
     let endReverseIndex = startReverseIndex + 1;
@@ -23795,6 +23908,9 @@ var SourceMap = class _SourceMap {
     const ranges = [];
     for (let reverseIndex = startReverseIndex; reverseIndex < endReverseIndex; ++reverseIndex) {
       const startIndex = reverseMappings[reverseIndex], endIndex = startIndex + 1;
+      if (mappings[startIndex].isRangeMapping) {
+        continue;
+      }
       const range = TextUtils15.TextRange.TextRange.createUnboundedFromLocation(
         mappings[startIndex].lineNumber,
         mappings[startIndex].columnNumber
@@ -23804,6 +23920,17 @@ var SourceMap = class _SourceMap {
         range.endColumn = mappings[endIndex].columnNumber;
       }
       ranges.push(range);
+    }
+    for (const { record, intersection } of intersections) {
+      const entry = mappings[record.mappingIndex];
+      const start = interpolateGeneratedPosition(entry, intersection.startLine, intersection.startColumn);
+      const end = intersection.endLine === UNBOUNDED ? { lineNumber: UNBOUNDED, columnNumber: UNBOUNDED } : interpolateGeneratedPosition(entry, intersection.endLine, intersection.endColumn);
+      ranges.push(
+        new TextUtils15.TextRange.TextRange(start.lineNumber, start.columnNumber, end.lineNumber, end.columnNumber)
+      );
+    }
+    if (ranges.length === 0) {
+      return [];
     }
     ranges.sort(TextUtils15.TextRange.TextRange.comparator);
     let j = 0;
@@ -23817,6 +23944,26 @@ var SourceMap = class _SourceMap {
     }
     ranges.length = j + 1;
     return ranges;
+  }
+  /**
+   * @returns the range mappings of {@link url} that overlap the {@link textRange}, each with
+   *          the part of the {@link textRange} it covers.
+   */
+  #intersectRangeMappings(url, textRange) {
+    const intersections = [];
+    for (const record of this.#findCandidateRangeMappings(
+      url,
+      textRange.startLine,
+      textRange.startColumn,
+      textRange.endLine,
+      textRange.endColumn
+    )) {
+      const intersection = intersectRangeMapping(record, textRange);
+      if (intersection) {
+        intersections.push({ record, intersection });
+      }
+    }
+    return intersections;
   }
   mapsOrigin() {
     const mappings = this.mappings();
@@ -23952,6 +24099,15 @@ function betterSourceLineCandidate(a, b, columnNumber) {
     return a.sourceColumnNumber <= b.sourceColumnNumber ? a : b;
   }
   return a.sourceColumnNumber >= b.sourceColumnNumber ? a : b;
+}
+function intersectRangeMapping(record, textRange) {
+  if (textRange.isEmpty()) {
+    const covered = comparePositions3(record.startLine, record.startColumn, textRange.startLine, textRange.startColumn) <= 0 && comparePositions3(textRange.startLine, textRange.startColumn, record.endLine, record.endColumn) < 0;
+    return covered ? textRange : null;
+  }
+  const recordRange = new TextUtils15.TextRange.TextRange(record.startLine, record.startColumn, record.endLine, record.endColumn);
+  const intersection = textRange.intersection(recordRange);
+  return intersection.isEmpty() ? null : intersection;
 }
 function asRangeMapping(entry) {
   return new SourceMapEntry(
@@ -26592,6 +26748,7 @@ var OverlayModel_exports = {};
 __export(OverlayModel_exports, {
   EmulatedOSType: () => EmulatedOSType,
   Events: () => Events11,
+  InspectModeExitReason: () => InspectModeExitReason,
   OverlayModel: () => OverlayModel,
   SourceOrderHighlighter: () => SourceOrderHighlighter,
   WindowControls: () => WindowControls
@@ -27740,7 +27897,7 @@ var OverlayModel = class _OverlayModel extends SDKModel {
   static setInspectNodeHandler(handler) {
     _OverlayModel.inspectNodeHandler = handler;
   }
-  inspectNodeRequested({ backendNodeId }) {
+  inspectNodeRequested({ backendNodeId, modifiers }) {
     const deferredNode = new DeferredDOMNode(this.target(), backendNodeId);
     if (_OverlayModel.inspectNodeHandler) {
       void deferredNode.resolvePromise().then((node) => {
@@ -27751,14 +27908,17 @@ var OverlayModel = class _OverlayModel extends SDKModel {
     } else {
       void Common17.Revealer.reveal(deferredNode);
     }
-    this.dispatchEventToListeners("InspectModeExited" /* EXITED_INSPECT_MODE */);
+    this.dispatchEventToListeners(
+      "InspectModeExited" /* EXITED_INSPECT_MODE */,
+      { reason: "node-inspected" /* NODE_INSPECTED */, modifiers }
+    );
   }
   screenshotRequested({ viewport }) {
     this.dispatchEventToListeners("ScreenshotRequested" /* SCREENSHOT_REQUESTED */, viewport);
-    this.dispatchEventToListeners("InspectModeExited" /* EXITED_INSPECT_MODE */);
+    this.dispatchEventToListeners("InspectModeExited" /* EXITED_INSPECT_MODE */, { reason: "screenshot" /* SCREENSHOT */ });
   }
   inspectModeCanceled() {
-    this.dispatchEventToListeners("InspectModeExited" /* EXITED_INSPECT_MODE */);
+    this.dispatchEventToListeners("InspectModeExited" /* EXITED_INSPECT_MODE */, { reason: "canceled" /* CANCELED */ });
   }
   static inspectNodeHandler = null;
   getOverlayAgent() {
@@ -27880,6 +28040,12 @@ var Events11 = /* @__PURE__ */ ((Events36) => {
   Events36["PERSISTENT_CONTAINER_QUERY_OVERLAY_STATE_CHANGED"] = "PersistentContainerQueryOverlayStateChanged";
   return Events36;
 })(Events11 || {});
+var InspectModeExitReason = /* @__PURE__ */ ((InspectModeExitReason2) => {
+  InspectModeExitReason2["NODE_INSPECTED"] = "node-inspected";
+  InspectModeExitReason2["SCREENSHOT"] = "screenshot";
+  InspectModeExitReason2["CANCELED"] = "canceled";
+  return InspectModeExitReason2;
+})(InspectModeExitReason || {});
 var DefaultHighlighter = class {
   #model;
   constructor(model) {
@@ -31272,12 +31438,12 @@ var UIStrings8 = {
    * @description Text shown in the console when a performance profile (with the given name) was started.
    * @example {title} PH1
    */
-  profileSStarted: "Profile ''{PH1}'' started",
+  profileSStarted: 'Profile "{PH1}" started',
   /**
    * @description Text shown in the console when a performance profile (with the given name) was stopped.
    * @example {name} PH1
    */
-  profileSFinished: "Profile ''{PH1}'' finished",
+  profileSFinished: 'Profile "{PH1}" finished',
   /**
    * @description Error message shown in the console after the user tries to save a JavaScript value to a temporary variable.
    */
@@ -35488,7 +35654,8 @@ var FULL_FIDELITY_RESEND_TYPES = /* @__PURE__ */ new Set([
 var PARTIAL_FIDELITY_RESEND_TYPES = /* @__PURE__ */ new Set([
   Common27.ResourceType.resourceTypes.Document,
   Common27.ResourceType.resourceTypes.Prefetch,
-  Common27.ResourceType.resourceTypes.Ping
+  Common27.ResourceType.resourceTypes.Ping,
+  Common27.ResourceType.resourceTypes.Other
 ]);
 var RESEND_EXCLUDED_HEADERS = /* @__PURE__ */ new Set([
   "host",
@@ -40790,6 +40957,7 @@ var AccessibilityModel = class extends SDKModel {
     this.#axIdToAXNode.clear();
     this.#backendDOMNodeIdToAXNode.clear();
     this.#frameIdToAXNode.clear();
+    this.#pendingChildRequests.clear();
   }
   async resumeModel() {
     await this.agent.invoke_enable();
@@ -40852,9 +41020,11 @@ var AccessibilityModel = class extends SDKModel {
       const request2 = this.agent.invoke_getChildAXNodes({ id: nodeId, frameId });
       this.#pendingChildRequests.set(nodeId, request2);
       const result = await request2;
-      if (!result.getError()) {
-        this.#createNodesFromPayload(result.nodes);
+      if (this.#pendingChildRequests.get(nodeId) === request2) {
         this.#pendingChildRequests.delete(nodeId);
+        if (!result.getError()) {
+          this.#createNodesFromPayload(result.nodes);
+        }
       }
     }
     return this.#axIdToAXNode.get(nodeId)?.children() ?? [];

@@ -1191,6 +1191,7 @@ export declare namespace Audits {
         ResponseWasBlockedByORB = "ResponseWasBlockedByORB",
         NavigationEntryMarkedSkippable = "NavigationEntryMarkedSkippable",
         BackUINavigationWouldSkipAd = "BackUINavigationWouldSkipAd",
+        AdScriptMainFrameNavigation = "AdScriptMainFrameNavigation",
         AutofillAndManualTextPolicyControlledFeaturesInfo = "AutofillAndManualTextPolicyControlledFeaturesInfo",
         AutofillPolicyControlledFeatureInfo = "AutofillPolicyControlledFeatureInfo",
         ManualTextPolicyControlledFeatureInfo = "ManualTextPolicyControlledFeatureInfo",
@@ -1213,6 +1214,7 @@ export declare namespace Audits {
         violatingNodeId?: DOM.BackendNodeId;
         violatingNodeAttribute?: string;
         request?: AffectedRequest;
+        sourceCodeLocation?: SourceCodeLocation;
     }
     /**
      * This issue tracks information needed to print a deprecation message.
@@ -1495,26 +1497,6 @@ export declare namespace Audits {
          */
         propertyValue?: string;
     }
-    const enum UserReidentificationIssueType {
-        BlockedFrameNavigation = "BlockedFrameNavigation",
-        BlockedSubresource = "BlockedSubresource",
-        NoisedCanvasReadback = "NoisedCanvasReadback"
-    }
-    /**
-     * This issue warns about uses of APIs that may be considered misuse to
-     * re-identify users.
-     */
-    interface UserReidentificationIssueDetails {
-        type: UserReidentificationIssueType;
-        /**
-         * Applies to BlockedFrameNavigation and BlockedSubresource issue types.
-         */
-        request?: AffectedRequest;
-        /**
-         * Applies to NoisedCanvasReadback issue type.
-         */
-        sourceCodeLocation?: SourceCodeLocation;
-    }
     const enum PermissionElementIssueType {
         InvalidType = "InvalidType",
         FencedFrameDisallowed = "FencedFrameDisallowed",
@@ -1670,6 +1652,64 @@ export declare namespace Audits {
         frameId: Page.FrameId;
     }
     /**
+     * Identifies which Built-in AI API reported a BuiltInAIIssue.
+     */
+    const enum BuiltInAIApi {
+        Translator = "Translator",
+        LanguageDetector = "LanguageDetector",
+        LanguageModel = "LanguageModel",
+        Summarizer = "Summarizer",
+        Writer = "Writer",
+        Rewriter = "Rewriter",
+        Proofreader = "Proofreader"
+    }
+    /**
+     * Represents the reason a Built-in AI API operation failed.
+     */
+    const enum BuiltInAIIssueReason {
+        UnsupportedLanguage = "UnsupportedLanguage",
+        UnsupportedDevice = "UnsupportedDevice",
+        DisallowedByPolicy = "DisallowedByPolicy",
+        InvalidStoragePartition = "InvalidStoragePartition",
+        Offline = "Offline",
+        DataSaverEnabled = "DataSaverEnabled",
+        MeteredConnectionBlocked = "MeteredConnectionBlocked",
+        DownloadFailed = "DownloadFailed",
+        InsufficientDiskSpace = "InsufficientDiskSpace",
+        LanguagePackLimitExceeded = "LanguagePackLimitExceeded",
+        ServiceLimitExceeded = "ServiceLimitExceeded",
+        InitializationFailed = "InitializationFailed"
+    }
+    /**
+     * This issue reports a failure from a Built-in AI API.
+     */
+    interface BuiltInAIIssueDetails {
+        /**
+         * The Built-in AI API that reported this issue.
+         */
+        api: BuiltInAIApi;
+        /**
+         * Specific failure category for the Built-in AI operation.
+         */
+        reason: BuiltInAIIssueReason;
+        /**
+         * The requested BCP 47 source language tag. Omitted for APIs without
+         * language pairs or when empty.
+         */
+        sourceLanguage?: string;
+        /**
+         * The requested BCP 47 target language tag. Omitted for APIs without
+         * language pairs or when empty.
+         */
+        targetLanguage?: string;
+        /**
+         * The JavaScript source location where the Built-in AI call originated.
+         * Omitted when the call stack location is unavailable or incomplete
+         * (no valid 1-based line and column).
+         */
+        sourceCodeLocation?: SourceCodeLocation;
+    }
+    /**
      * A unique identifier for the type of issue. Each type may use one of the
      * optional fields in InspectorIssueDetails to convey more specific
      * information about the kind of issue.
@@ -1699,7 +1739,6 @@ export declare namespace Audits {
         SRIMessageSignatureIssue = "SRIMessageSignatureIssue",
         UnencodedDigestIssue = "UnencodedDigestIssue",
         ConnectionAllowlistIssue = "ConnectionAllowlistIssue",
-        UserReidentificationIssue = "UserReidentificationIssue",
         PermissionElementIssue = "PermissionElementIssue",
         PerformanceIssue = "PerformanceIssue",
         SelectivePermissionsInterventionIssue = "SelectivePermissionsInterventionIssue",
@@ -1707,7 +1746,8 @@ export declare namespace Audits {
         LazyLoadImageIssue = "LazyLoadImageIssue",
         WebInstallIssue = "WebInstallIssue",
         ViewportFitCoverMissingSafeAreaInsetTopIssue = "ViewportFitCoverMissingSafeAreaInsetTopIssue",
-        WebMCPToolRejectionIssue = "WebMCPToolRejectionIssue"
+        WebMCPToolRejectionIssue = "WebMCPToolRejectionIssue",
+        BuiltInAIIssue = "BuiltInAIIssue"
     }
     /**
      * This struct holds a list of optional fields with additional information
@@ -1742,7 +1782,6 @@ export declare namespace Audits {
         sriMessageSignatureIssueDetails?: SRIMessageSignatureIssueDetails;
         unencodedDigestIssueDetails?: UnencodedDigestIssueDetails;
         connectionAllowlistIssueDetails?: ConnectionAllowlistIssueDetails;
-        userReidentificationIssueDetails?: UserReidentificationIssueDetails;
         permissionElementIssueDetails?: PermissionElementIssueDetails;
         performanceIssueDetails?: PerformanceIssueDetails;
         selectivePermissionsInterventionIssueDetails?: SelectivePermissionsInterventionIssueDetails;
@@ -1751,6 +1790,7 @@ export declare namespace Audits {
         webInstallIssueDetails?: WebInstallIssueDetails;
         viewportFitCoverMissingSafeAreaInsetTopIssueDetails?: ViewportFitCoverMissingSafeAreaInsetTopIssueDetails;
         webMCPToolRejectionIssueDetails?: WebMCPToolRejectionIssueDetails;
+        builtInAIIssueDetails?: BuiltInAIIssueDetails;
     }
     /**
      * A unique id for a DevTools inspector issue. Allows other entities (e.g.
@@ -10868,7 +10908,10 @@ export declare namespace Network {
         AttestationCertificationError = "AttestationCertificationError",
         AttestationSigningError = "AttestationSigningError",
         FederatedRegistrationRedirected = "FederatedRegistrationRedirected",
-        CrossSiteRefreshSessionConfig = "CrossSiteRefreshSessionConfig"
+        CrossSiteRefreshSessionConfig = "CrossSiteRefreshSessionConfig",
+        PreProvisionedKeyInUse = "PreProvisionedKeyInUse",
+        PreProvisionedKeyDeletedDuringRegistration = "PreProvisionedKeyDeletedDuringRegistration",
+        CrossSiteRegistrationSessionConfig = "CrossSiteRegistrationSessionConfig"
     }
     /**
      * Details about a failed device bound session network request.
@@ -13037,6 +13080,11 @@ export declare namespace Overlay {
          * Id of the node to inspect.
          */
         backendNodeId: DOM.BackendNodeId;
+        /**
+         * Bit field representing pressed modifier keys. Alt=1, Ctrl=2, Meta/Command=4, Shift=8.
+         * Omitted when inspection is not triggered by an input event.
+         */
+        modifiers?: integer;
     }
     /**
      * Fired when the node should be highlighted. This happens after call to `setInspectMode`.
@@ -14245,6 +14293,21 @@ export declare namespace Page {
          * navigations when a new window context is created.
          */
         contentSecurityPolicy?: string;
+        /**
+         * If true, creates a sandbox world instead of a regular isolated world.
+         * This parameter is a prototype.
+         * The global object of a sandbox world is a plain object. It has the
+         * ECMAScript built-ins, `console`, and a `document` property. `document` is
+         * a read-only view of the DOM of the main world. The world has no `window`,
+         * no other Web API, and no network access.
+         * Each call creates a new world. The command fails if `grantUniveralAccess`
+         * is true or if `contentSecurityPolicy` is set.
+         * `Runtime.executionContextCreated` reports the world with `auxData.type`
+         * equal to `sandbox`.
+         * A navigation that creates a new window destroys the world. The client
+         * must then create the world again.
+         */
+        sandboxWorld?: boolean;
     }
     interface CreateIsolatedWorldResponse extends ProtocolResponseWithError {
         /**
@@ -16810,6 +16873,14 @@ export declare namespace SystemInfo {
          */
         cpuTime: number;
     }
+    /**
+     * Scrollbar type of `Emulation.setDeviceMetricsOverride`.
+     */
+    const enum ScrollbarType {
+        Overlay = "overlay",
+        Classic = "classic",
+        Default = "default"
+    }
     interface GetInfoResponse extends ProtocolResponseWithError {
         /**
          * Information about the GPUs on the system.
@@ -16836,6 +16907,9 @@ export declare namespace SystemInfo {
     }
     interface GetFeatureStateResponse extends ProtocolResponseWithError {
         featureEnabled: boolean;
+    }
+    interface GetSupportedScrollbarTypesResponse extends ProtocolResponseWithError {
+        scrollbarTypes: ScrollbarType[];
     }
     interface GetProcessInfoResponse extends ProtocolResponseWithError {
         /**

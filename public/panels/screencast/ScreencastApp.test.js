@@ -40,7 +40,7 @@ describe('ScreencastApp', () => {
         screencastApp.presentUI(document);
         assert.isFalse(screencastApp.toggleButton.enabled);
         assert.isFalse(screencastApp.toggleButton.isToggled());
-        sinon.assert.calledOnceWithExactly(view, { screencastEnabled: false, screenCaptureModel: undefined }, undefined, screencastApp.rootView?.contentElement);
+        sinon.assert.calledOnceWithExactly(view, { screencastEnabled: false, screenCaptureModel: undefined }, undefined, screencastApp.rootView?.element);
         const tabTarget = createTarget({ type: SDK.Target.Type.TAB });
         const prerenderTarget = createTarget({ parentTarget: tabTarget, subtype: 'prerender' });
         assert.isFalse(screencastApp.toggleButton.enabled);
@@ -52,12 +52,12 @@ describe('ScreencastApp', () => {
         assert.isTrue(screencastApp.toggleButton.enabled);
         assert.isTrue(screencastApp.toggleButton.isToggled());
         sinon.assert.calledTwice(view);
-        sinon.assert.calledWithExactly(view.secondCall, { screencastEnabled: true, screenCaptureModel }, undefined, screencastApp.rootView?.contentElement);
+        sinon.assert.calledWithExactly(view.secondCall, { screencastEnabled: true, screenCaptureModel }, undefined, screencastApp.rootView?.element);
         screencastApp.modelRemoved(screenCaptureModel);
         assert.isFalse(screencastApp.toggleButton.enabled);
         assert.isFalse(screencastApp.toggleButton.isToggled());
         sinon.assert.calledThrice(view);
-        sinon.assert.calledWithExactly(view.thirdCall, { screencastEnabled: false, screenCaptureModel: undefined }, undefined, screencastApp.rootView?.contentElement);
+        sinon.assert.calledWithExactly(view.thirdCall, { screencastEnabled: false, screenCaptureModel: undefined }, undefined, screencastApp.rootView?.element);
     });
     it('toggles screencast visibility and setting when toggle button is clicked', () => {
         const view = sinon.spy();
@@ -70,11 +70,11 @@ describe('ScreencastApp', () => {
         screencastApp.toggleButton.setToggled(false);
         screencastApp.toggleButton.dispatchEventToListeners("Click" /* UI.Toolbar.ToolbarButton.Events.CLICK */, new MouseEvent('click'));
         assert.isFalse(Common.Settings.Settings.instance().settingForTest('screencast-enabled').get());
-        sinon.assert.calledWithExactly(view.lastCall, { screencastEnabled: false, screenCaptureModel }, undefined, screencastApp.rootView?.contentElement);
+        sinon.assert.calledWithExactly(view.lastCall, { screencastEnabled: false, screenCaptureModel }, undefined, screencastApp.rootView?.element);
         screencastApp.toggleButton.setToggled(true);
         screencastApp.toggleButton.dispatchEventToListeners("Click" /* UI.Toolbar.ToolbarButton.Events.CLICK */, new MouseEvent('click'));
         assert.isTrue(Common.Settings.Settings.instance().settingForTest('screencast-enabled').get());
-        sinon.assert.calledWithExactly(view.lastCall, { screencastEnabled: true, screenCaptureModel }, undefined, screencastApp.rootView?.contentElement);
+        sinon.assert.calledWithExactly(view.lastCall, { screencastEnabled: true, screenCaptureModel }, undefined, screencastApp.rootView?.element);
     });
     it('attaches navigation listeners when shown, cleans up when hidden, and re-attaches when re-shown', async () => {
         const target = createTarget();
@@ -139,7 +139,7 @@ describe('ScreencastApp', () => {
         Screencast.ScreencastApp.DEFAULT_VIEW({
             screencastEnabled: true,
             screenCaptureModel,
-        }, undefined, rootView.contentElement);
+        }, undefined, rootView.element);
         await UI.Widget.Widget.allUpdatesComplete;
         await doubleRaf();
         await assertScreenshot('screencast/screencast_app.png');

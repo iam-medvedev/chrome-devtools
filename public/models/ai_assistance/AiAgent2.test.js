@@ -251,7 +251,7 @@ describe('AiAgent2', () => {
         assert.propertyVal(titleResponse, 'title', 'Learning skill: CSS and styling');
         const actionResponse = responses.find(r => r.type === "action" /* AiAssistance.AiAgent.ResponseType.ACTION */);
         assert.isDefined(actionResponse);
-        assert.propertyVal(actionResponse, 'action', 'learnSkills(\'styling\')');
+        assert.deepEqual(actionResponse.action, { kind: 'call', code: 'learnSkills(\'styling\')' });
         assert.propertyVal(actionResponse, 'toolName', 'learnSkills');
         assert.deepEqual(actionResponse.loadedSkills, ['styling']);
         // Verify AIDA response contains skill instructions
@@ -452,10 +452,10 @@ describe('AiAgent2', () => {
         assert.isDefined(sideEffectResponse);
         const actionResponses = responses.filter(r => r.type === "action" /* AiAssistance.AiAgent.ResponseType.ACTION */);
         assert.lengthOf(actionResponses, 3);
-        assert.propertyVal(actionResponses[0], 'action', 'learnSkills(\'styling\')');
-        assert.propertyVal(actionResponses[1], 'action', '$0.style.color = "red"');
+        assert.deepEqual(actionResponses[0].action, { kind: 'call', code: 'learnSkills(\'styling\')' });
+        assert.deepEqual(actionResponses[1].action, { kind: 'javascript', code: '$0.style.color = "red"' });
         assert.isUndefined(actionResponses[1].output);
-        assert.propertyVal(actionResponses[2], 'action', '$0.style.color = "red"');
+        assert.deepEqual(actionResponses[2].action, { kind: 'javascript', code: '$0.style.color = "red"' });
         assert.propertyVal(actionResponses[2], 'output', 'success');
     });
     it('maintains a static learnSkills description across multi-step skill loading', async () => {
@@ -605,7 +605,7 @@ describe('AiAgent2', () => {
             assert.isNull(executionContextNode);
         });
     });
-    it('creates ExtensionScope using document body when context is not DOMNodeContext', async () => {
+    it('does not provide createExtensionScope in tool context', async () => {
         const target = universe.createTarget({ url: 'https://example.com' });
         target.setInspectedURL(Platform.DevToolsPath.urlString `https://example.com`);
         const domModel = target.model(SDK.DOMModel.DOMModel);
@@ -640,8 +640,7 @@ describe('AiAgent2', () => {
         await Array.fromAsync(agent.run('question', { selected: null }));
         sinon.assert.calledOnce(handlerStub);
         const [, context] = handlerStub.getCall(0).args;
-        const scope = context.createExtensionScope(new AiAssistance.ChangeManager.ChangeManager(universe.targetManager));
-        assert.exists(scope);
+        assert.isUndefined(context.createExtensionScope);
     });
     it('can learn storage skill and declare storage and cookie tools', async () => {
         const aidaClient = mockAidaClient([
@@ -740,10 +739,10 @@ describe('AiAgent2', () => {
         sinon.assert.calledTwice(handlerStub);
         const actionResponses = responses.filter((r) => r.type === 'action');
         assert.lengthOf(actionResponses, 3);
-        assert.strictEqual(actionResponses[0].action, 'learnSkills(\'storage\')');
-        assert.strictEqual(actionResponses[1].action, 'getCookieValues(["session"], ["https://example.com"])');
+        assert.deepEqual(actionResponses[0].action, { kind: 'call', code: 'learnSkills(\'storage\')' });
+        assert.deepEqual(actionResponses[1].action, { kind: 'call', code: 'getCookieValues(["session"], ["https://example.com"])' });
         assert.isUndefined(actionResponses[1].output);
-        assert.strictEqual(actionResponses[2].action, 'getCookieValues(["session"], ["https://example.com"])');
+        assert.deepEqual(actionResponses[2].action, { kind: 'call', code: 'getCookieValues(["session"], ["https://example.com"])' });
         assert.exists(actionResponses[2].output);
     });
     it('runs the tool with approved: true when the user picks ALLOW_ALWAYS', async () => {
@@ -1053,7 +1052,7 @@ describe('AiAgent2', () => {
         sinon.assert.calledOnce(runLighthouseStub);
         const actionResponses = responses.filter((r) => r.type === 'action');
         assert.lengthOf(actionResponses, 1);
-        assert.strictEqual(actionResponses[0].action, 'learnSkills(\'lighthouse\')');
+        assert.deepEqual(actionResponses[0].action, { kind: 'call', code: 'learnSkills(\'lighthouse\')' });
         const contextChange = getContextChangeResponse(responses);
         assert.strictEqual(contextChange.description, 'Lighthouse audit completed');
         assert.strictEqual(contextChange.toolName, 'runLighthouse');
@@ -1093,7 +1092,7 @@ describe('AiAgent2', () => {
         sinon.assert.calledOnce(runLighthouseStub);
         const actionResponses = responses.filter((r) => r.type === 'action');
         assert.lengthOf(actionResponses, 1);
-        assert.strictEqual(actionResponses[0].action, 'learnSkills(\'lighthouse\')');
+        assert.deepEqual(actionResponses[0].action, { kind: 'call', code: 'learnSkills(\'lighthouse\')' });
         assert.isTrue(agent.activeSkills.has('lighthouse'));
         const contextChange = getContextChangeResponse(responses);
         assert.strictEqual(contextChange.description, 'Lighthouse audit completed');
@@ -1585,7 +1584,7 @@ describe('AiAgent2', () => {
             assert.propertyVal(titleEvents[0], 'title', 'Learning skill: CSS and styling');
             const actionEvents = responses.filter((r) => r.type === "action" /* AiAssistance.AiAgent.ResponseType.ACTION */);
             assert.lengthOf(actionEvents, 1);
-            assert.propertyVal(actionEvents[0], 'action', 'learnSkills(\'styling\')');
+            assert.deepEqual(actionEvents[0].action, { kind: 'call', code: 'learnSkills(\'styling\')' });
             // Verify that the second request includes function responses for both learnSkills and suggestFollowUps.
             const secondCallArgs = aidaClient.doConversation.getCall(1).args[0];
             const functionResponseParts = secondCallArgs.current_message.parts;
@@ -1934,14 +1933,15 @@ describe('AiAgent2', () => {
                         functionCalls: [{ name: 'learnSkills', args: { skills: ['styling'] } }],
                     }]);
             }
+            mockData.push([{ explanation: 'wrap-up answer' }]);
             mockData.push([{ explanation: 'follow-up answer' }]);
             const aidaClient = mockAidaClient(mockData);
             const agent = createAgent(aidaClient);
             const responses1 = await Array.fromAsync(agent.run('q1', { selected: contextA }));
             await Array.fromAsync(agent.run('q2', { selected: contextA }));
-            assert.exists(responses1.find(r => r.type === "error" /* AiAssistance.AiAgent.ResponseType.ERROR */ &&
-                r.error === "max-steps" /* AiAssistance.AiAgent.ErrorType.MAX_STEPS */));
-            assert.strictEqual(getSentPromptText(aidaClient, AiAssistance.AiAgent.MAX_STEPS), 'The selected context is unchanged since it was last provided earlier in this conversation.\n\n# User request\n\nQUERY: q2');
+            assert.exists(responses1.find(r => r.type === "answer" /* AiAssistance.AiAgent.ResponseType.ANSWER */ && r.complete &&
+                r.text === 'wrap-up answer'));
+            assert.strictEqual(getSentPromptText(aidaClient, AiAssistance.AiAgent.MAX_STEPS + 1), 'The selected context is unchanged since it was last provided earlier in this conversation.\n\n# User request\n\nQUERY: q2');
         });
     });
     describe('prompt facts deduplication', () => {
@@ -2059,10 +2059,15 @@ describe('AiAgent2', () => {
                     explanation: '',
                     functionCalls: [{ name: 'learnSkills', args: { skills: ['styling'] } }],
                 }];
-            const limitAidaClient = mockAidaClient(Array.from({ length: AiAssistance.AiAgent.MAX_STEPS }, () => stepResponse));
+            const limitAidaClient = mockAidaClient([
+                ...Array.from({ length: AiAssistance.AiAgent.MAX_STEPS }, () => stepResponse),
+                [{ explanation: '' }],
+            ]);
             agent = new AiAssistance.AiAgent2.AiAgent2({ aidaClient: limitAidaClient, originLock: defaultOriginLock });
             const context = createUnmappedContext('context details', [factA]);
-            await Array.fromAsync(agent.run('q1', { selected: context }));
+            const responses = await Array.fromAsync(agent.run('q1', { selected: context }));
+            assert.exists(responses.find(r => r.type === "error" /* AiAssistance.AiAgent.ResponseType.ERROR */ &&
+                r.error === "max-steps" /* AiAssistance.AiAgent.ErrorType.MAX_STEPS */));
             const enhancedQuery = await agent.enhanceQuery('q2', context);
             assert.notInclude(enhancedQuery, 'Fact A');
         });

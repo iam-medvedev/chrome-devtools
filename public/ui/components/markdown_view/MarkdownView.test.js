@@ -519,6 +519,43 @@ console.log('test')
             assert.strictEqual(getHeadingText(codeBlock), 'js');
         });
     });
+    describe('renderTextAsMarkdown closing fence normalization', () => {
+        setupLocaleHooks();
+        setupSettingsHooks();
+        const overIndentedMarkdown = [
+            '1. **Fix**:',
+            '  ```ts',
+            '  const a = 1;',
+            '    ```',
+            '2. **Standardize**: ok',
+            '',
+            'Closing.',
+        ].join('\n');
+        function renderMarkdownText(markdown, normalizeClosingFences) {
+            const container = document.createElement('div');
+            renderElementIntoDOM(container);
+            Lit.render(MarkdownView.MarkdownView.renderTextAsMarkdown(markdown, new MarkdownView.MarkdownView.MarkdownLitRenderer(), normalizeClosingFences === undefined ? undefined : { normalizeClosingFences }), container);
+            const markdownView = container.querySelector('devtools-markdown-view');
+            assert.exists(markdownView?.shadowRoot);
+            return markdownView.shadowRoot;
+        }
+        it('closes over-indented closing fence when normalizeClosingFences is true', () => {
+            const shadowRoot = renderMarkdownText(overIndentedMarkdown, true);
+            const codeBlock = shadowRoot.querySelector('devtools-code-block');
+            assert.exists(codeBlock);
+            assert.strictEqual(codeBlock.code, 'const a = 1;');
+            const outsideText = shadowRoot.textContent ?? '';
+            assert.include(outsideText, 'Standardize');
+            assert.include(outsideText, 'Closing.');
+        });
+        it('keeps strict CommonMark behavior when normalizeClosingFences is omitted', () => {
+            const shadowRoot = renderMarkdownText(overIndentedMarkdown);
+            const codeBlock = shadowRoot.querySelector('devtools-code-block');
+            assert.exists(codeBlock);
+            assert.include(codeBlock.code, 'Standardize');
+            assert.include(codeBlock.code, 'Closing.');
+        });
+    });
     describe('escaping', () => {
         it('renders basic escaped non-html tag', () => {
             const paragraph = renderString('<123>', 'p');

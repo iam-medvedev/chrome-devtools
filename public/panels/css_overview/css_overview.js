@@ -615,6 +615,7 @@ var cssOverviewCompletedView_css_default = `/**
 
     --overview-default-padding: var(--sys-size-12);
     --overview-icon-padding: var(--sys-size-13);
+    --overview-section-icon-size: var(--sys-size-11);
   }
 
   .overview-completed-view .summary ul,
@@ -628,7 +629,7 @@ var cssOverviewCompletedView_css_default = `/**
 
   .overview-completed-view .summary ul {
     display: grid;
-    grid-template-columns: repeat(auto-fill, 140px);
+    grid-template-columns: repeat(auto-fill, var(--sys-size-21));
     gap: var(--sys-size-8);
   }
 
@@ -650,7 +651,7 @@ var cssOverviewCompletedView_css_default = `/**
   }
 
   .overview-completed-view li .value {
-    font-size: 17px;
+    font-size: var(--sys-typescale-headline3-size);
   }
 
   .overview-completed-view ul li span {
@@ -665,9 +666,9 @@ var cssOverviewCompletedView_css_default = `/**
   }
 
   .block {
-    width: 65px;
-    height: 25px;
-    border-radius: 3px;
+    width: var(--sys-size-18);
+    height: var(--sys-size-11);
+    border-radius: var(--sys-shape-corner-extra-small);
     margin-right: var(--sys-size-8);
 
     &:focus-visible {
@@ -686,7 +687,7 @@ var cssOverviewCompletedView_css_default = `/**
 
   .block-title.color-text {
     text-transform: none;
-    max-width: 65px;
+    max-width: var(--sys-size-18);
     text-overflow: ellipsis;
     white-space: nowrap;
     cursor: text;
@@ -706,14 +707,15 @@ var cssOverviewCompletedView_css_default = `/**
   }
 
   .results-section h1 {
-    font-size: 15px;
+    display: flex;
+    align-items: center;
+    font-size: var(--sys-typescale-headline4-size);
     font-weight: normal;
     padding: 0;
     margin: 0 0 var(--sys-size-9);
     padding-left: calc(var(--overview-default-padding) + var(--overview-icon-padding));
     position: relative;
-    height: 26px;
-    line-height: 26px;
+    min-height: var(--overview-section-icon-size);
   }
 
   .results-section h1::before {
@@ -721,12 +723,12 @@ var cssOverviewCompletedView_css_default = `/**
     display: block;
     position: absolute;
     left: var(--overview-default-padding);
-    top: 0;
-    width: 26px;
-    height: 26px;
+    width: var(--overview-section-icon-size);
+    height: var(--overview-section-icon-size);
     /* stylelint-disable-next-line custom-property-pattern */
     background-image: var(--image-file-cssoverview_icons_2x);
-    background-size: 104px 26px;
+    /* 4-frame horizontal sprite sheet (colors, font-info, unused-declarations, media-queries). */
+    background-size: calc(4 * var(--overview-section-icon-size)) var(--overview-section-icon-size);
   }
 
   .results-section.horizontally-padded h1 {
@@ -750,15 +752,17 @@ var cssOverviewCompletedView_css_default = `/**
   }
 
   .results-section.font-info h1::before {
-    background-position: -26px 0;
+    background-position: calc(-1 * var(--overview-section-icon-size)) 0;
   }
 
   .results-section.unused-declarations h1::before {
-    background-position: -52px 0;
+    /* 3rd frame of the 4-icon horizontal sprite sheet. */
+    background-position: calc(-2 * var(--overview-section-icon-size)) 0;
   }
 
   .results-section.media-queries h1::before {
-    background-position: -78px 0;
+    /* 4th frame of the 4-icon horizontal sprite sheet. */
+    background-position: calc(-3 * var(--overview-section-icon-size)) 0;
   }
 
   .results-section.colors h2 {
@@ -789,7 +793,7 @@ var cssOverviewCompletedView_css_default = `/**
   .overview-completed-view .font-info button .details,
   .overview-completed-view .media-queries button .details,
   .overview-completed-view .unused-declarations button .details {
-    min-width: 100px;
+    min-width: var(--sys-size-19);
     text-align: right;
     margin-right: var(--sys-size-5);
     color: var(--sys-color-primary);
@@ -817,7 +821,7 @@ var cssOverviewCompletedView_css_default = `/**
   .overview-completed-view .unused-declarations button {
     border: none;
     padding: 0;
-    padding-right: 10px;
+    padding-right: var(--sys-size-5);
     margin: 0;
     display: flex;
     align-items: center;
@@ -849,7 +853,7 @@ var cssOverviewCompletedView_css_default = `/**
 
   .overview-completed-view .font-info .font-metric {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(var(--sys-size-22), 1fr));
     gap: var(--sys-size-6);
   }
 
@@ -898,7 +902,7 @@ var cssOverviewCompletedView_css_default = `/**
 
   .contrast-warning .threshold-label {
     font-weight: normal;
-    width: 30px;
+    width: var(--sys-size-13);
   }
 
   .contrast-warning devtools-icon {
@@ -906,7 +910,7 @@ var cssOverviewCompletedView_css_default = `/**
   }
 
   .contrast-preview {
-    padding: 0 5px;
+    padding: 0 var(--sys-size-3);
   }
 
   .contrast-container-in-grid {
@@ -915,7 +919,7 @@ var cssOverviewCompletedView_css_default = `/**
   }
 
   .contrast-container-in-grid > * {
-    margin-right: 5px;
+    margin-right: var(--sys-size-3);
     min-width: initial;
   }
 

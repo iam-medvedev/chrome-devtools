@@ -12,30 +12,15 @@ export default `/*
   background-color: var(--sys-color-cdt-base-container);
   border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
   flex: none;
+
+  .media-messages-toolbar devtools-toolbar-input {
+    flex-grow: 1;
+    flex-shrink: 1;
+  }
 }
 
 .media-messages-body {
   overflow-y: scroll;
-}
-
-.media-messages-level-dropdown-element {
-  /* 16px (--sys-size-8) + 2px (--sys-size-2) = 18px row height matching
-   * SoftDropDown.setRowHeight(18) so all 6 items (108px) fit the 108px
-   * GlassPane without vertical scrollbar clipping. */
-  height: calc(var(--sys-size-8) + var(--sys-size-2));
-  line-height: calc(var(--sys-size-8) + var(--sys-size-2));
-}
-
-.media-messages-level-dropdown-text {
-  float: left;
-}
-
-.media-messages-level-dropdown-checkbox {
-  float: left;
-  /* 16px checkmark slot (--sys-size-8) plus 2px left padding (--sys-size-2) under border-box sizing. */
-  width: calc(var(--sys-size-8) + var(--sys-size-2));
-  height: 100%;
-  padding-left: var(--sys-size-2);
 }
 
 .media-messages-message-container {

@@ -37,7 +37,6 @@ import * as UI from '../../ui/legacy/legacy.js';
 import { Directive, Directives, html, noChange, nothing, render } from '../../ui/lit/lit.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
 import { DetachedElementsProfileHeader, DetachedElementsProfileType, DetachedElementsProfileView, } from './HeapDetachedElementsView.js';
-import heapProfilerStyles from './heapProfiler.css.js';
 import { HeapProfileView, SamplingHeapProfileHeader, SamplingHeapProfileType } from './HeapProfileView.js';
 import { HeapProfileHeader, HeapSnapshotProfileType, HeapSnapshotView, TrackingHeapSnapshotProfileType, } from './HeapSnapshotView.js';
 import { ProfileHeader, } from './ProfileHeader.js';
@@ -49,9 +48,9 @@ import { WritableProfileHeader } from './WritableProfileHeader.js';
 const UIStrings = {
     /**
      * @description Error message when attempting to load an unsupported profile file format.
-     * @example {'.js', '.json'} PH1
+     * @example {".js", ".json"} PH1
      */
-    cantLoadFileSupportedFile: 'Can’t load file. Supported file extensions: \'\'{PH1}\'\'.',
+    cantLoadFileSupportedFile: 'Can’t load file. Supported file extensions: {PH1}.',
     /**
      * @description Error message when trying to load a profile while a recording is currently active.
      */
@@ -109,7 +108,6 @@ export const DEFAULT_VIEW = (input, _output, target) => {
     render(html `
     <style>${objectValueStyles}</style>
     <style>${profilesPanelStyles}</style>
-    <style>${heapProfilerStyles}</style>
     <devtools-split-view direction="column" name=${`${input.panelName}-panel-split-view-state`}
                          sidebar-initial-size="200">
       <devtools-widget slot="sidebar" class="panel-sidebar profiles-tree-sidebar"
@@ -470,7 +468,7 @@ export class ProfilesPanel extends UI.Panel.Panel {
         const profileType = this.findProfileTypeByExtension(file.name);
         if (!profileType) {
             const extensions = new Set(this.profileTypes.map(type => type.fileExtension()).filter(ext => ext));
-            Common.Console.Console.instance().error(i18nString(UIStrings.cantLoadFileSupportedFile, { PH1: Array.from(extensions).join('\', \'') }));
+            Common.Console.Console.instance().error(i18nString(UIStrings.cantLoadFileSupportedFile, { PH1: Array.from(extensions, ext => `"${ext}"`).join(', ') }));
             return;
         }
         if (Boolean(profileType.profileBeingRecorded())) {

@@ -6,7 +6,7 @@ import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Badges from '../../models/badges/badges.js';
-import { renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
+import { assertScreenshot, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createSettingsForTest } from '../../testing/SettingsHelpers.js';
@@ -205,6 +205,55 @@ describe('BadgeNotification', () => {
         noThanksAction.onClick();
         sinon.assert.calledOnce(dismissStarterBadgeSpy);
         assert.isFalse(document.body.contains(widget.element));
+    });
+    describe('screenshots', () => {
+        async function renderNotification(properties) {
+            const container = document.createElement('div');
+            container.style.padding = '24px';
+            renderElementIntoDOM(container, { includeCommonStyles: true, width: 560, height: properties.height });
+            const widget = new PanelCommon.BadgeNotification();
+            widget.message = properties.message ?? html `Test message`;
+            widget.imageUri = properties.imageUri ?? '';
+            widget.actions = properties.actions ?? [];
+            widget.jslogContext = properties.jslogContext ?? 'test-badge';
+            widget.isStarterBadge = properties.isStarterBadge ?? false;
+            widget.show(container);
+            await widget.updateComplete;
+            return widget;
+        }
+        it('renders an activity-based badge notification', async () => {
+            const badge = createMockBadge(Badges.AiExplorerBadge);
+            await renderNotification({
+                height: 160,
+                message: html `You earned the ${badge.title} badge! It\u2019s been added to your Developer Profile.`,
+                imageUri: badge.imageUri,
+                jslogContext: badge.jslogContext,
+                actions: [
+                    { label: 'Manage settings', jslogContext: 'manage-settings', onClick: () => { } },
+                    { label: 'View profile', jslogContext: 'view-profile', onClick: () => { } },
+                ],
+            });
+            await assertScreenshot('panels/common/badge-notification-activity.png');
+        });
+        it('renders a starter badge notification with link and actions', async () => {
+            const badge = createMockBadge(Badges.StarterBadge);
+            const programLink = html `<devtools-link
+          class="badge-link"
+          href="https://developers.google.com/program"
+          .jslogContext=${'program-link'}>Google Developer Program</devtools-link>`;
+            await renderNotification({
+                height: 180,
+                message: html `You earned the ${badge.title} badge for the ${programLink}! Create a profile to claim your badge.`,
+                imageUri: badge.imageUri,
+                jslogContext: badge.jslogContext,
+                isStarterBadge: true,
+                actions: [
+                    { label: 'No thanks', jslogContext: 'no-thanks', onClick: () => { } },
+                    { label: 'Create profile', jslogContext: 'create-profile', onClick: () => { } },
+                ],
+            });
+            await assertScreenshot('panels/common/badge-notification-starter.png');
+        });
     });
 });
 //# sourceMappingURL=BadgeNotification.test.js.map

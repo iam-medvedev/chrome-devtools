@@ -4,7 +4,8 @@
 import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
-import { doubleRaf, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import { findMenuItemWithLabel, getContextMenuForElement } from '../../testing/ContextMenuHelpers.js';
+import { assertScreenshot, doubleRaf, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { html, nothing, render } from '../../ui/lit/lit.js';
@@ -825,6 +826,109 @@ describe('TabbedPaneElement', () => {
             assert.isTrue(element.vertical);
             assert.isTrue(widget.contentElement.classList.contains('vertical-tab-layout'));
         });
+        it('scrolls vertical tabs when overflowing constrained height', async () => {
+            const container = document.createElement('div');
+            container.style.display = 'flex';
+            container.style.height = '200px';
+            container.style.width = '400px';
+            renderElementIntoDOM(container, { includeCommonStyles: true });
+            const tabIndices = Array.from({ length: 10 }, (_, i) => i + 1);
+            render(html `
+        <devtools-tabbed-pane vertical>
+          <div slot="left" style="padding: 12px 16px; font-weight: bold;">Settings</div>
+          ${tabIndices.map(i => html `<div id=${`tab${i}`} label=${`Tab ${i}`}>Content ${i}</div>`)}
+        </devtools-tabbed-pane>`, container);
+            await doubleRaf();
+            const element = container.querySelector('devtools-tabbed-pane');
+            const header = element.shadowRoot.querySelector('.tabbed-pane-header');
+            const headerContents = element.shadowRoot.querySelector('.tabbed-pane-header-contents');
+            const tabs = element.shadowRoot.querySelectorAll('.tabbed-pane-header-tab');
+            const lastTab = tabs[tabs.length - 1];
+            const leftSlotContent = container.querySelector('[slot="left"]');
+            assert.isAbove(headerContents.scrollHeight, headerContents.clientHeight);
+            headerContents.scrollTop = headerContents.scrollHeight;
+            await doubleRaf();
+            assert.isAbove(headerContents.scrollTop, 0);
+            assert.isAtMost(lastTab.getBoundingClientRect().bottom, headerContents.getBoundingClientRect().bottom);
+            assert.isAtLeast(leftSlotContent.getBoundingClientRect().top, header.getBoundingClientRect().top);
+            await assertScreenshot('ui/legacy/tabbed_pane_vertical_scroll.png');
+        });
+        it('does not overflow vertical tabs when all tabs fit', async () => {
+            const container = document.createElement('div');
+            container.style.display = 'flex';
+            container.style.height = '400px';
+            container.style.width = '400px';
+            renderElementIntoDOM(container, { includeCommonStyles: true });
+            render(html `
+        <devtools-tabbed-pane vertical>
+          <div slot="left" style="padding: 12px 16px; font-weight: bold;">Settings</div>
+          <div id="tab1" label="Tab 1">Content 1</div>
+          <div id="tab2" label="Tab 2">Content 2</div>
+          <div id="tab3" label="Tab 3">Content 3</div>
+        </devtools-tabbed-pane>`, container);
+            await doubleRaf();
+            const element = container.querySelector('devtools-tabbed-pane');
+            const header = element.shadowRoot.querySelector('.tabbed-pane-header');
+            const headerContents = element.shadowRoot.querySelector('.tabbed-pane-header-contents');
+            const tabs = element.shadowRoot.querySelectorAll('.tabbed-pane-header-tab');
+            const lastTab = tabs[tabs.length - 1];
+            assert.isAtMost(headerContents.scrollHeight, headerContents.clientHeight);
+            assert.isAtMost(lastTab.getBoundingClientRect().bottom, header.getBoundingClientRect().bottom);
+            await assertScreenshot('ui/legacy/tabbed_pane_vertical_no_scroll.png');
+        });
+        it('scrolls programmatically selected vertical tab into view without scrolling outer containers', async () => {
+            const outerContainer = document.createElement('div');
+            outerContainer.style.height = '150px';
+            outerContainer.style.width = '400px';
+            outerContainer.style.overflow = 'auto';
+            const paneContainer = document.createElement('div');
+            paneContainer.style.display = 'flex';
+            paneContainer.style.height = '200px';
+            paneContainer.style.width = '400px';
+            outerContainer.appendChild(paneContainer);
+            renderElementIntoDOM(outerContainer, { includeCommonStyles: true });
+            const tabIndices = Array.from({ length: 10 }, (_, i) => i + 1);
+            render(html `
+        <devtools-tabbed-pane vertical>
+          <div slot="left" style="padding: 12px 16px; font-weight: bold;">Settings</div>
+          ${tabIndices.map(i => html `<div id=${`tab${i}`} label=${`Tab ${i}`}>Content ${i}</div>`)}
+        </devtools-tabbed-pane>`, paneContainer);
+            await doubleRaf();
+            const element = paneContainer.querySelector('devtools-tabbed-pane');
+            const headerContents = element.shadowRoot.querySelector('.tabbed-pane-header-contents');
+            const tabs = element.shadowRoot.querySelectorAll('.tabbed-pane-header-tab');
+            const firstTab = tabs[0];
+            const lastTab = tabs[tabs.length - 1];
+            assert.isAbove(outerContainer.scrollHeight, outerContainer.clientHeight);
+            assert.isAbove(headerContents.scrollHeight, headerContents.clientHeight);
+            assert.strictEqual(outerContainer.scrollTop, 0);
+            assert.strictEqual(headerContents.scrollTop, 0);
+            assert.isAbove(lastTab.getBoundingClientRect().bottom, headerContents.getBoundingClientRect().bottom);
+            const widget = UI.Widget.Widget.get(element);
+            const tabsStyle = getComputedStyle(widget.tabsElement);
+            const paddingTop = parseFloat(tabsStyle.paddingTop) || 0;
+            const paddingBottom = parseFloat(tabsStyle.paddingBottom) || 0;
+            const assertTabVisible = (tab) => {
+                const headerRect = headerContents.getBoundingClientRect();
+                const tabRect = tab.getBoundingClientRect();
+                assert.isAtLeast(tabRect.top - paddingTop, headerRect.top);
+                assert.isAtMost(tabRect.bottom + paddingBottom, headerRect.bottom);
+                assert.strictEqual(outerContainer.scrollTop, 0);
+            };
+            element.selectedTab = 'tab10';
+            await doubleRaf();
+            assert.isAbove(headerContents.scrollTop, 0);
+            assertTabVisible(lastTab);
+            // Re-showing on the same lower tab after detach resets scrollTop to 0.
+            widget.detach();
+            widget.show(paneContainer);
+            await doubleRaf();
+            assert.isAbove(headerContents.scrollTop, 0);
+            assertTabVisible(lastTab);
+            element.selectedTab = 'tab1';
+            await doubleRaf();
+            assertTabVisible(firstTab);
+        });
         it('dispatches tabinvoked and select events', async () => {
             const container = document.createElement('div');
             renderElementIntoDOM(container);
@@ -945,6 +1049,319 @@ describe('TabbedPane shrinkable tabs', () => {
         renderElementIntoDOM(tabbedPane);
         tabbedPane.detach();
         sinon.assert.called(disconnectSpy);
+    });
+});
+describe('TabbedPane tabsToShowIndexes', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    const TAB_WIDTHS = [50, 50, 60, 60, 70, 70];
+    const DROP_DOWN_BUTTON_WIDTH = 10;
+    const OVERFLOW_SCENARIOS = [
+        {
+            automaticReorder: true,
+            history: [0, 1, 2, 3, 4, 5],
+            expectedByWidth: [
+                [370, [0, 1, 2, 3, 4, 5]],
+                [360, [0, 1, 2, 3, 4, 5]],
+                [350, [0, 1, 2, 3, 4]],
+                [300, [0, 1, 2, 3, 4]],
+                [250, [0, 1, 2, 3]],
+                [200, [0, 1, 2]],
+                [150, [0, 1]],
+                [100, [0]],
+                [60, [0]],
+                [50, []],
+            ],
+        },
+        {
+            automaticReorder: true,
+            history: [5, 4, 3, 2, 1, 0],
+            expectedByWidth: [
+                [370, [0, 1, 2, 3, 4, 5]],
+                [360, [0, 1, 2, 3, 4, 5]],
+                [350, [1, 2, 3, 4, 5]],
+                [300, [2, 3, 4, 5]],
+                [250, [3, 4, 5]],
+                [200, [4, 5]],
+                [150, [4, 5]],
+                [100, [5]],
+                [60, []],
+                [50, []],
+            ],
+        },
+        {
+            automaticReorder: true,
+            history: [0, 2, 4, 1, 3, 5],
+            expectedByWidth: [
+                [370, [0, 1, 2, 3, 4, 5]],
+                [360, [0, 1, 2, 3, 4, 5]],
+                [350, [0, 1, 2, 3, 4]],
+                [300, [0, 1, 2, 3, 4]],
+                [250, [0, 1, 2, 4]],
+                [200, [0, 2, 4]],
+                [150, [0, 2]],
+                [100, [0]],
+                [60, [0]],
+                [50, []],
+            ],
+        },
+        {
+            automaticReorder: true,
+            history: [5, 3, 1, 4, 2, 0],
+            expectedByWidth: [
+                [370, [0, 1, 2, 3, 4, 5]],
+                [360, [0, 1, 2, 3, 4, 5]],
+                [350, [1, 2, 3, 4, 5]],
+                [300, [1, 3, 4, 5]],
+                [250, [1, 3, 5]],
+                [200, [1, 3, 5]],
+                [150, [3, 5]],
+                [100, [5]],
+                [60, []],
+                [50, []],
+            ],
+        },
+        {
+            automaticReorder: false,
+            history: [0, 1, 2, 3, 4, 5],
+            expectedByWidth: [
+                [370, [0, 1, 2, 3, 4, 5]],
+                [360, [0, 1, 2, 3, 4, 5]],
+                [350, [0, 1, 2, 3, 4]],
+                [300, [0, 1, 2, 3, 4]],
+                [250, [0, 1, 2, 3]],
+                [200, [0, 1, 2]],
+                [150, [0, 1]],
+                [100, [0]],
+                [60, [0]],
+                [50, []],
+            ],
+        },
+        {
+            automaticReorder: false,
+            history: [5, 4, 3, 2, 1, 0],
+            expectedByWidth: [
+                [370, [0, 1, 2, 3, 4, 5]],
+                [360, [0, 1, 2, 3, 4, 5]],
+                [350, [0, 1, 2, 3, 4]],
+                [300, [0, 1, 2, 3, 4]],
+                [250, [0, 1, 2, 3]],
+                [200, [0, 1, 2]],
+                [150, [0, 1]],
+                [100, [0]],
+                [60, [0]],
+                [50, []],
+            ],
+        },
+        {
+            automaticReorder: false,
+            history: [0, 2, 4, 1, 3, 5],
+            expectedByWidth: [
+                [370, [0, 1, 2, 3, 4, 5]],
+                [360, [0, 1, 2, 3, 4, 5]],
+                [350, [0, 1, 2, 3, 4]],
+                [300, [0, 1, 2, 3, 4]],
+                [250, [0, 1, 2, 3]],
+                [200, [0, 1, 2]],
+                [150, [0, 1]],
+                [100, [0]],
+                [60, [0]],
+                [50, []],
+            ],
+        },
+        {
+            automaticReorder: false,
+            history: [5, 3, 1, 4, 2, 0],
+            expectedByWidth: [
+                [370, [0, 1, 2, 3, 4, 5]],
+                [360, [0, 1, 2, 3, 4, 5]],
+                [350, [0, 1, 2, 3, 4]],
+                [300, [0, 1, 2, 3, 4]],
+                [250, [0, 1, 2, 3]],
+                [200, [0, 1, 2]],
+                [150, [0, 1]],
+                [100, [0]],
+                [60, [0]],
+                [50, []],
+            ],
+        },
+    ];
+    for (const { automaticReorder, history, expectedByWidth } of OVERFLOW_SCENARIOS) {
+        it(`selects visible tabs for history [${history.join(',')}] when automaticReorder is ${automaticReorder}`, async () => {
+            const tabbedPane = new UI.TabbedPane.TabbedPane();
+            tabbedPane.setAutoSelectFirstItemOnShow(false);
+            if (automaticReorder) {
+                tabbedPane.setAllowTabReorder(true, true);
+            }
+            else {
+                tabbedPane.setAllowTabReorder(false);
+            }
+            // Append tabs in history order while inserting each tab at its ordered index 0..5.
+            const inserted = [];
+            for (const index of history) {
+                const insertAt = inserted.filter(existing => existing < index).length;
+                tabbedPane.appendTab(`${index}`, `tab ${index}`, new UI.Widget.Widget(), undefined, undefined, undefined, undefined, insertAt);
+                inserted.push(index);
+            }
+            // Fix tab and dropdown widths via shadow DOM styles so natural layout measurement matches the legacy test.
+            const style = document.createElement('style');
+            style.textContent = [
+                `.tabbed-pane-header-tabs-drop-down-container { width: ${DROP_DOWN_BUTTON_WIDTH}px; box-sizing: border-box; overflow: hidden; }`,
+                ...TAB_WIDTHS.map((width, i) => `#tab-${i} { width: ${width}px; box-sizing: border-box; overflow: hidden; }`),
+            ].join('\n');
+            tabbedPane.contentElement.appendChild(style);
+            renderElementIntoDOM(tabbedPane, { width: 370 });
+            await tabbedPane.updateComplete;
+            for (const [totalWidth, expectedShown] of expectedByWidth) {
+                tabbedPane.element.style.width = `${totalWidth}px`;
+                tabbedPane.requestUpdate();
+                await tabbedPane.updateComplete;
+                assert.strictEqual(tabbedPane.headerElement().getBoundingClientRect().width, totalWidth);
+                const shownIndexes = Array.from(tabbedPane.tabsElement.children, element => Number(element.id.replace(/^tab-/, '')));
+                assert.deepEqual(shownIndexes, expectedShown, `totalWidth=${totalWidth}, history=[${history.join(',')}], automaticReorder=${automaticReorder}`);
+            }
+        });
+    }
+    describe('overflow priority', () => {
+        function createPrioritizedPane(width) {
+            const tabbedPane = new UI.TabbedPane.TabbedPane();
+            tabbedPane.setAutoSelectFirstItemOnShow(false);
+            tabbedPane.setAllowTabReorder(true);
+            const ids = ['elements', 'console', 'sources', 'network', 'timeline', 'heap-profiler', 'resources'];
+            for (const id of ids) {
+                tabbedPane.appendTab(id, id, new UI.Widget.Widget());
+            }
+            tabbedPane.setOverflowPriorityTabIds(['elements', 'console', 'network', 'sources', 'resources']);
+            const style = document.createElement('style');
+            style.textContent = [
+                `.tabbed-pane-header-tabs-drop-down-container { width: ${DROP_DOWN_BUTTON_WIDTH}px; box-sizing: border-box; overflow: hidden; }`,
+                ...ids.map(id => `#tab-${id} { width: 50px; box-sizing: border-box; overflow: hidden; }`),
+            ].join('\n');
+            tabbedPane.contentElement.appendChild(style);
+            renderElementIntoDOM(tabbedPane, { width });
+            return tabbedPane;
+        }
+        function shownTabIds(tabbedPane) {
+            return Array.from(tabbedPane.tabsElement.children, element => element.id.replace(/^tab-/, ''));
+        }
+        it('keeps prioritized tabs visible before lower-priority tabs while preserving tab order', async () => {
+            const tabbedPane = createPrioritizedPane(260);
+            await tabbedPane.updateComplete;
+            // 260px fits 5 tabs (250px) + dropdown (10px): core panels win over timeline and heap-profiler,
+            // and stay in their original left-to-right tab order.
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'console', 'sources', 'network', 'resources']);
+            // 160px fits 3 tabs (150px) + dropdown (10px): network stays visible ahead of sources.
+            tabbedPane.element.style.width = '160px';
+            tabbedPane.requestUpdate();
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'console', 'network']);
+        });
+        it('keeps the selected non-priority tab visible in its tab-strip slot', async () => {
+            const tabbedPane = createPrioritizedPane(260);
+            await tabbedPane.updateComplete;
+            tabbedPane.selectTab('timeline', true);
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'console', 'sources', 'network', 'timeline']);
+        });
+        it('preserves user-reordered tab order when overflowing', async () => {
+            const tabbedPane = createPrioritizedPane(260);
+            await tabbedPane.updateComplete;
+            tabbedPane.moveTab('resources', 0);
+            tabbedPane.moveTab('network', 1);
+            await tabbedPane.updateComplete;
+            assert.deepEqual(tabbedPane.tabIds(), ['resources', 'network', 'elements', 'console', 'sources', 'timeline', 'heap-profiler']);
+            assert.deepEqual(shownTabIds(tabbedPane), ['resources', 'network', 'elements', 'console', 'sources']);
+        });
+        it('keeps a manually reordered non-priority tab visible after selecting another tab', async () => {
+            const tabbedPane = createPrioritizedPane(160);
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'console', 'network']);
+            tabbedPane.moveTab('timeline', 0);
+            tabbedPane.selectTab('elements', true);
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['timeline', 'elements', 'console']);
+        });
+        it('keeps lower-priority core tabs visible when moved ahead of Elements, Console, and Network', async () => {
+            const tabbedPane = createPrioritizedPane(160);
+            await tabbedPane.updateComplete;
+            tabbedPane.moveTab('resources', 0);
+            tabbedPane.moveTab('sources', 1);
+            tabbedPane.selectTab('elements', true);
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['resources', 'sources', 'elements']);
+        });
+        it('reorders across hidden gaps in insertBefore without snapping back or misaligning the slider', async () => {
+            const tabbedPane = createPrioritizedPane(160);
+            tabbedPane.makeTabSlider();
+            tabbedPane.selectTab('console', true);
+            await tabbedPane.updateComplete;
+            // 160px fits 3 tabs: elements, console, network (with sources hidden between console and network).
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'console', 'network']);
+            const consoleTab = tabbedPane.tabsById.get('console');
+            assert.exists(consoleTab);
+            tabbedPane.insertBefore(consoleTab, 3);
+            tabbedPane.updateTabSlider();
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'network', 'console']);
+            assert.deepEqual(tabbedPane.tabIds().slice(0, 3), ['elements', 'network', 'console']);
+            assert.isTrue(tabbedPane.tabSlider.style.transform.startsWith('translateX(100px)'));
+            tabbedPane.requestUpdate();
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'network', 'console']);
+        });
+        it('moves a tab left past its visible neighbor across a hidden gap via context menu', async () => {
+            // 210px fits 4 tabs (200px) + dropdown (10px): elements(0), console(1), network(3), resources(6),
+            // with sources(2) hidden between console and network.
+            const tabbedPane = createPrioritizedPane(210);
+            tabbedPane.setOverflowPriorityTabIds(['elements', 'console', 'network', 'resources']);
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'console', 'network', 'resources']);
+            const networkTab = tabbedPane.tabsById.get('network');
+            assert.exists(networkTab);
+            const menu = getContextMenuForElement(networkTab.tabElement);
+            const moveLeft = findMenuItemWithLabel(menu.defaultSection(), 'Move left');
+            assert.exists(moveLeft);
+            menu.invokeHandler(moveLeft.id());
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'network', 'console', 'resources']);
+            assert.deepEqual(tabbedPane.tabIds().slice(0, 4), ['elements', 'network', 'console', 'resources']);
+        });
+        it('offers and applies Move right across hidden gaps via context menu', async () => {
+            // 210px fits 4 tabs: elements(0), console(1), network(3), resources(6).
+            // network has model index 3 === visibleCount - 1, yet resources is still visibly to its right.
+            const tabbedPane = createPrioritizedPane(210);
+            tabbedPane.setOverflowPriorityTabIds(['elements', 'console', 'network', 'resources']);
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'console', 'network', 'resources']);
+            const networkTab = tabbedPane.tabsById.get('network');
+            assert.exists(networkTab);
+            const menu = getContextMenuForElement(networkTab.tabElement);
+            const moveRight = findMenuItemWithLabel(menu.defaultSection(), 'Move right');
+            assert.exists(moveRight);
+            menu.invokeHandler(moveRight.id());
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'console', 'resources', 'network']);
+            assert.deepEqual(tabbedPane.tabIds().slice(0, 4), ['elements', 'console', 'resources', 'network']);
+        });
+        it('replaces the last visible tab when PlusButton reveals an overflow tab across a hidden gap', async () => {
+            const tabbedPane = createPrioritizedPane(160);
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'console', 'network']);
+            UI.PlusButton.revealOverflowTab(tabbedPane, 'timeline');
+            tabbedPane.selectTab('elements', true);
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'console', 'timeline']);
+        });
+        it('replaces the last visible tab when PlusButton reveals a hidden tab immediately before it', async () => {
+            // 260px fits 5 tabs: elements(0), console(1), sources(2), network(3), resources(6),
+            // with timeline(4) and heap-profiler(5) hidden between network and resources.
+            const tabbedPane = createPrioritizedPane(260);
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'console', 'sources', 'network', 'resources']);
+            UI.PlusButton.revealOverflowTab(tabbedPane, 'heap-profiler');
+            tabbedPane.selectTab('elements', true);
+            await tabbedPane.updateComplete;
+            assert.deepEqual(shownTabIds(tabbedPane), ['elements', 'console', 'sources', 'network', 'heap-profiler']);
+        });
     });
 });
 //# sourceMappingURL=TabbedPane.test.js.map

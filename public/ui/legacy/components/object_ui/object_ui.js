@@ -95,8 +95,11 @@ var customPreviewComponent_css_default = `/*
 // ../../front_end/ui/legacy/components/object_ui/ObjectPropertiesSection.ts
 var ObjectPropertiesSection_exports = {};
 __export(ObjectPropertiesSection_exports, {
+  AUTO_EXPAND_MAX_DEPTH: () => AUTO_EXPAND_MAX_DEPTH,
+  AUTO_EXPAND_ROW_BUDGET: () => AUTO_EXPAND_ROW_BUDGET,
   EXPANDABLE_MAX_DEPTH: () => EXPANDABLE_MAX_DEPTH,
   ExpandableTextPropertyValue: () => ExpandableTextPropertyValue,
+  MAX_SEARCH_NODES: () => MAX_SEARCH_NODES,
   OBJECT_PROPERTIES_SECTION_DEFAULT_VIEW: () => OBJECT_PROPERTIES_SECTION_DEFAULT_VIEW,
   OBJECT_PROPERTY_DEFAULT_VIEW: () => OBJECT_PROPERTY_DEFAULT_VIEW,
   ObjectPropertiesMode: () => ObjectPropertiesMode,
@@ -107,16 +110,20 @@ __export(ObjectPropertiesSection_exports, {
   ObjectTreeNode: () => ObjectTreeNode,
   ObjectTreeNodeBase: () => ObjectTreeNodeBase,
   ObjectTreeWidget: () => ObjectTreeWidget,
+  autoExpandObjectTree: () => autoExpandObjectTree,
   compareProperties: () => compareProperties,
   defaultObjectPresentation: () => defaultObjectPresentation,
   formatObjectAsFunction: () => formatObjectAsFunction,
   getMemoryIcon: () => getMemoryIcon,
+  isPlainObjectOrArray: () => isPlainObjectOrArray,
   objectPropertiesSectionStyles: () => objectPropertiesSection_css_default,
   objectValueStyles: () => objectValue_css_default,
   populateObjectTreeContextMenu: () => populateObjectTreeContextMenu,
   renderObjectTree: () => renderObjectTree,
   renderPropertyName: () => renderPropertyName,
   renderPropertyValue: () => renderPropertyValue,
+  revealObjectTreeNode: () => revealObjectTreeNode,
+  searchObjectTree: () => searchObjectTree,
   valueElementForFunctionDescription: () => valueElementForFunctionDescription
 });
 import "../../../components/highlighting/highlighting.js";
@@ -486,6 +493,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
+    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -653,12 +661,6 @@ var Audits;
     PropertyRuleIssueReason2["InvalidInherits"] = "InvalidInherits";
     PropertyRuleIssueReason2["InvalidName"] = "InvalidName";
   })(PropertyRuleIssueReason = Audits2.PropertyRuleIssueReason || (Audits2.PropertyRuleIssueReason = {}));
-  let UserReidentificationIssueType;
-  ((UserReidentificationIssueType2) => {
-    UserReidentificationIssueType2["BlockedFrameNavigation"] = "BlockedFrameNavigation";
-    UserReidentificationIssueType2["BlockedSubresource"] = "BlockedSubresource";
-    UserReidentificationIssueType2["NoisedCanvasReadback"] = "NoisedCanvasReadback";
-  })(UserReidentificationIssueType = Audits2.UserReidentificationIssueType || (Audits2.UserReidentificationIssueType = {}));
   let PermissionElementIssueType;
   ((PermissionElementIssueType2) => {
     PermissionElementIssueType2["InvalidType"] = "InvalidType";
@@ -705,6 +707,31 @@ var Audits;
     WebMCPToolRejectionReason2["Quality"] = "Quality";
     WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
   })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
+  let BuiltInAIApi;
+  ((BuiltInAIApi2) => {
+    BuiltInAIApi2["Translator"] = "Translator";
+    BuiltInAIApi2["LanguageDetector"] = "LanguageDetector";
+    BuiltInAIApi2["LanguageModel"] = "LanguageModel";
+    BuiltInAIApi2["Summarizer"] = "Summarizer";
+    BuiltInAIApi2["Writer"] = "Writer";
+    BuiltInAIApi2["Rewriter"] = "Rewriter";
+    BuiltInAIApi2["Proofreader"] = "Proofreader";
+  })(BuiltInAIApi = Audits2.BuiltInAIApi || (Audits2.BuiltInAIApi = {}));
+  let BuiltInAIIssueReason;
+  ((BuiltInAIIssueReason2) => {
+    BuiltInAIIssueReason2["UnsupportedLanguage"] = "UnsupportedLanguage";
+    BuiltInAIIssueReason2["UnsupportedDevice"] = "UnsupportedDevice";
+    BuiltInAIIssueReason2["DisallowedByPolicy"] = "DisallowedByPolicy";
+    BuiltInAIIssueReason2["InvalidStoragePartition"] = "InvalidStoragePartition";
+    BuiltInAIIssueReason2["Offline"] = "Offline";
+    BuiltInAIIssueReason2["DataSaverEnabled"] = "DataSaverEnabled";
+    BuiltInAIIssueReason2["MeteredConnectionBlocked"] = "MeteredConnectionBlocked";
+    BuiltInAIIssueReason2["DownloadFailed"] = "DownloadFailed";
+    BuiltInAIIssueReason2["InsufficientDiskSpace"] = "InsufficientDiskSpace";
+    BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
+    BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
+    BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+  })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -731,7 +758,6 @@ var Audits;
     InspectorIssueCode2["SRIMessageSignatureIssue"] = "SRIMessageSignatureIssue";
     InspectorIssueCode2["UnencodedDigestIssue"] = "UnencodedDigestIssue";
     InspectorIssueCode2["ConnectionAllowlistIssue"] = "ConnectionAllowlistIssue";
-    InspectorIssueCode2["UserReidentificationIssue"] = "UserReidentificationIssue";
     InspectorIssueCode2["PermissionElementIssue"] = "PermissionElementIssue";
     InspectorIssueCode2["PerformanceIssue"] = "PerformanceIssue";
     InspectorIssueCode2["SelectivePermissionsInterventionIssue"] = "SelectivePermissionsInterventionIssue";
@@ -740,6 +766,7 @@ var Audits;
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
+    InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -1687,6 +1714,9 @@ var Network;
     DeviceBoundSessionFetchResult2["AttestationSigningError"] = "AttestationSigningError";
     DeviceBoundSessionFetchResult2["FederatedRegistrationRedirected"] = "FederatedRegistrationRedirected";
     DeviceBoundSessionFetchResult2["CrossSiteRefreshSessionConfig"] = "CrossSiteRefreshSessionConfig";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyInUse"] = "PreProvisionedKeyInUse";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyDeletedDuringRegistration"] = "PreProvisionedKeyDeletedDuringRegistration";
+    DeviceBoundSessionFetchResult2["CrossSiteRegistrationSessionConfig"] = "CrossSiteRegistrationSessionConfig";
   })(DeviceBoundSessionFetchResult = Network2.DeviceBoundSessionFetchResult || (Network2.DeviceBoundSessionFetchResult = {}));
   let RefreshEventDetailsRefreshResult;
   ((RefreshEventDetailsRefreshResult2) => {
@@ -2528,6 +2558,12 @@ var SystemInfo;
     ImageType2["Webp"] = "webp";
     ImageType2["Unknown"] = "unknown";
   })(ImageType = SystemInfo2.ImageType || (SystemInfo2.ImageType = {}));
+  let ScrollbarType;
+  ((ScrollbarType2) => {
+    ScrollbarType2["Overlay"] = "overlay";
+    ScrollbarType2["Classic"] = "classic";
+    ScrollbarType2["Default"] = "default";
+  })(ScrollbarType = SystemInfo2.ScrollbarType || (SystemInfo2.ScrollbarType = {}));
 })(SystemInfo || (SystemInfo = {}));
 var Target;
 ((Target2) => {
@@ -4047,6 +4083,184 @@ var ObjectTree = class extends ObjectTreeNodeBase {
     return this.#object;
   }
 };
+var AUTO_EXPAND_ROW_BUDGET = 30;
+var AUTO_EXPAND_MAX_DEPTH = 4;
+var MAX_SEARCH_NODES = 1e4;
+function isPlainObjectOrArray(object) {
+  if (!object || object.type !== "object" || object.customPreview()) {
+    return false;
+  }
+  if (object.subtype === void 0) {
+    return object.className === "Object" || object.className === null;
+  }
+  return object.subtype === "array" && (object.className === "Array" || object.className === null);
+}
+function singleOwnDataPropertyChild(node, seenObjectIds, maxArrayLength) {
+  const isLocalJson = node.object instanceof SDK3.RemoteObject.LocalJSONObject;
+  const ownEnumerable = (node.children?.properties ?? []).filter((child) => {
+    const { property: property2 } = child;
+    return (property2.isOwn || isLocalJson) && property2.enumerable && !property2.synthetic && !property2.private && !property2.symbol;
+  });
+  if (ownEnumerable.length !== 1) {
+    return null;
+  }
+  const only = ownEnumerable[0];
+  const { property } = only;
+  if (property.isAccessorProperty() || property.wasThrown || !only.object) {
+    return null;
+  }
+  if (!isPlainObjectOrArray(only.object) || !only.hasChildren || !only.canExpandRecursively || only.arrayLength > maxArrayLength) {
+    return null;
+  }
+  if (only.object.objectId && seenObjectIds.has(only.object.objectId)) {
+    return null;
+  }
+  return only;
+}
+async function autoExpandObjectTree(root, options) {
+  const rowBudget = options?.rowBudget ?? AUTO_EXPAND_ROW_BUDGET;
+  const maxDepth = options?.maxDepth ?? AUTO_EXPAND_MAX_DEPTH;
+  const isCanceled = options?.isCanceled;
+  if (options?.singleOwnDataPropertyOnly) {
+    const maxArrayLength = Math.min(rowBudget, ARRAY_LOAD_THRESHOLD);
+    if (!isPlainObjectOrArray(root.object) || root.arrayLength > maxArrayLength) {
+      return false;
+    }
+    const seenObjectIds = /* @__PURE__ */ new Set();
+    if (root.object?.objectId) {
+      seenObjectIds.add(root.object.objectId);
+    }
+    await root.populateChildrenIfNeeded();
+    if (!root.expanded || isCanceled?.()) {
+      return false;
+    }
+    let visibleRows2 = Math.max(Array.from(root.treeNodeChildren()).length, root.arrayLength);
+    let current = root;
+    for (let depth = 1; depth < maxDepth; depth++) {
+      const only = singleOwnDataPropertyChild(current, seenObjectIds, maxArrayLength);
+      if (!only || visibleRows2 > rowBudget) {
+        break;
+      }
+      await only.populateChildrenIfNeeded();
+      if (!root.expanded || isCanceled?.()) {
+        return false;
+      }
+      const onlyChildren = Array.from(only.treeNodeChildren());
+      const added = Math.max(onlyChildren.length, only.arrayLength);
+      if (visibleRows2 + added > rowBudget) {
+        break;
+      }
+      only.expanded = true;
+      visibleRows2 += added;
+      if (only.object?.objectId) {
+        seenObjectIds.add(only.object.objectId);
+      }
+      current = only;
+    }
+    root.dispatchEventToListeners("children-changed" /* CHILDREN_CHANGED */);
+    return true;
+  }
+  await root.populateChildrenIfNeeded();
+  if (!root.expanded || isCanceled?.()) {
+    return false;
+  }
+  const rootChildren = Array.from(root.treeNodeChildren());
+  let visibleRows = Math.max(rootChildren.length, root.arrayLength);
+  let frontier = rootChildren.filter((n) => n.hasChildren && n.canExpandRecursively);
+  for (let depth = 1; depth < maxDepth && frontier.length > 0; depth++) {
+    if (frontier.length === 1 && visibleRows <= rowBudget) {
+      const only = frontier[0];
+      await only.populateChildrenIfNeeded();
+      if (!root.expanded || isCanceled?.()) {
+        return false;
+      }
+      const onlyChildren = Array.from(only.treeNodeChildren());
+      const added = Math.max(onlyChildren.length, only.arrayLength);
+      if (added > 1 && visibleRows + added > rowBudget) {
+        break;
+      }
+      only.expanded = true;
+      visibleRows += added;
+      frontier = onlyChildren.filter((n) => n.hasChildren && n.canExpandRecursively);
+      continue;
+    }
+    let addedRows = 0;
+    for (const node of frontier) {
+      await node.populateChildrenIfNeeded();
+      if (!root.expanded || isCanceled?.()) {
+        return false;
+      }
+      const nodeChildren = Array.from(node.treeNodeChildren());
+      addedRows += Math.max(nodeChildren.length, node.arrayLength);
+      if (visibleRows + addedRows > rowBudget) {
+        break;
+      }
+    }
+    if (visibleRows + addedRows > rowBudget) {
+      break;
+    }
+    const nextFrontier = [];
+    for (const node of frontier) {
+      node.expanded = true;
+      for (const child of node.treeNodeChildren()) {
+        if (child.hasChildren && child.canExpandRecursively) {
+          nextFrontier.push(child);
+        }
+      }
+    }
+    visibleRows += addedRows;
+    frontier = nextFrontier;
+  }
+  root.dispatchEventToListeners("children-changed" /* CHILDREN_CHANGED */);
+  return true;
+}
+async function searchObjectTree(root, search, searchConfig, options) {
+  const maxNodes = options?.maxNodes ?? MAX_SEARCH_NODES;
+  const isCanceled = options?.isCanceled;
+  const searchRegex = searchConfig.toSearchRegex(true).regex;
+  const queue = [root];
+  let queueIndex = 0;
+  let visited = 0;
+  while (queueIndex < queue.length && visited < maxNodes) {
+    if (isCanceled?.()) {
+      return false;
+    }
+    const node = queue[queueIndex++];
+    if (!node || !node.canExpandRecursively) {
+      continue;
+    }
+    visited++;
+    await node.populateChildrenIfNeeded();
+    if (isCanceled?.()) {
+      return false;
+    }
+    for (const child of node.treeNodeChildren()) {
+      if (child.hasChildren) {
+        queue.push(child);
+      }
+    }
+  }
+  if (isCanceled?.()) {
+    return false;
+  }
+  search.search(root, options?.jumpBackwards ?? false, (node, closeTag) => {
+    if (closeTag || !searchRegex) {
+      return [];
+    }
+    return node.match(searchRegex);
+  });
+  return true;
+}
+function revealObjectTreeNode(node) {
+  let current = node.parent;
+  while (current) {
+    if (current instanceof ObjectTreeNode) {
+      current.showAllChildren = true;
+    }
+    current.expanded = true;
+    current = current.parent;
+  }
+}
 var ArrayGroupTreeNode = class _ArrayGroupTreeNode extends ObjectTreeNodeBase {
   #object;
   #range;
@@ -4414,6 +4628,8 @@ var ObjectPropertiesSectionWidget = class extends UI2.Widget.Widget {
   #skipProto = false;
   #linkifier;
   #showOverflow = true;
+  #autoExpandSingleChildChain = false;
+  #expandGeneration = 0;
   onTreeResized;
   #view = OBJECT_PROPERTIES_SECTION_DEFAULT_VIEW;
   constructor(element, view = OBJECT_PROPERTIES_SECTION_DEFAULT_VIEW) {
@@ -4441,6 +4657,7 @@ var ObjectPropertiesSectionWidget = class extends UI2.Widget.Widget {
       return;
     }
     this.#unobserveRoot();
+    this.#expandGeneration++;
     this.#root = val;
     this.#filterChanged = false;
     this.#observeRoot();
@@ -4504,15 +4721,30 @@ var ObjectPropertiesSectionWidget = class extends UI2.Widget.Widget {
     this.#showOverflow = val;
     this.requestUpdate();
   }
+  get autoExpandSingleChildChain() {
+    return this.#autoExpandSingleChildChain;
+  }
+  set autoExpandSingleChildChain(val) {
+    this.#autoExpandSingleChildChain = val;
+  }
   onExpand = (expanded, recursively = false) => {
     if (!this.#root) {
       return;
     }
+    const generation = ++this.#expandGeneration;
     if (expanded && recursively) {
       void this.#root.expandRecursively();
       return;
     }
-    this.#root.expanded = expanded;
+    const root = this.#root;
+    const shouldAutoUnwrap = expanded && this.#autoExpandSingleChildChain && !root.children && isPlainObjectOrArray(root.object);
+    root.expanded = expanded;
+    if (shouldAutoUnwrap) {
+      void autoExpandObjectTree(root, {
+        singleOwnDataPropertyOnly: true,
+        isCanceled: () => this.#root !== root || this.#expandGeneration !== generation || !root.expanded
+      });
+    }
   };
   performUpdate() {
     if (!this.#root) {
@@ -4537,6 +4769,7 @@ var ObjectPropertiesSectionWidget = class extends UI2.Widget.Widget {
     );
   }
   onDetach() {
+    this.#expandGeneration++;
     this.#unobserveRoot();
   }
   wasShown() {
@@ -4546,6 +4779,7 @@ var ObjectPropertiesSectionWidget = class extends UI2.Widget.Widget {
   }
   willHide() {
     super.willHide();
+    this.#expandGeneration++;
     this.#unobserveRoot();
   }
   onRootItemContextMenu = (contextMenu) => {
