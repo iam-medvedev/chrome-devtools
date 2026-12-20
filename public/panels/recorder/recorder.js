@@ -1379,11 +1379,10 @@ var recordingView_css_default = `/*
   .screenshot {
     object-fit: cover;
     object-position: top center;
-    max-width: 100%;
-    width: 200px;
+    width: 100%;
     height: auto;
     border: var(--sys-size-1) solid var(--sys-color-divider);
-    border-radius: 1px;
+    border-radius: var(--sys-shape-corner-extra-small);
     pointer-events: auto;
   }
 
@@ -1467,7 +1466,7 @@ var recordingView_css_default = `/*
     border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: var(--sys-size-6);
     justify-content: space-between;
     padding: var(--sys-size-8);
   }
@@ -1490,7 +1489,7 @@ var recordingView_css_default = `/*
     display: inline-block;
     background: var(--sys-color-primary);
     border-radius: var(--sys-shape-corner-full);
-    margin-right: 7px;
+    margin-right: var(--sys-size-5);
   }
 
   #title-input {
@@ -1501,7 +1500,7 @@ var recordingView_css_default = `/*
     letter-spacing: 0.02em;
     padding: var(--sys-size-1) var(--sys-size-3);
     border: var(--sys-size-1) solid transparent;
-    border-radius: 1px;
+    border-radius: var(--sys-shape-corner-extra-small);
     word-break: break-all;
   }
 
@@ -1520,7 +1519,8 @@ var recordingView_css_default = `/*
 
   .title-input-error-text {
     margin-top: var(--sys-size-3);
-    margin-left: 19px;
+    /* Align with #title-input left edge (.header-title::before width + margin-right). */
+    margin-left: calc(var(--sys-size-6) + var(--sys-size-5));
     color: var(--sys-color-error);
   }
 
@@ -1550,7 +1550,7 @@ var recordingView_css_default = `/*
     display: flex;
     align-items: center;
     align-content: center;
-    gap: 5px;
+    gap: var(--sys-size-3);
     width: fit-content;
   }
 
@@ -1570,7 +1570,8 @@ var recordingView_css_default = `/*
     margin-top: var(--sys-size-3);
     display: flex;
     flex-wrap: wrap;
-    column-gap: calc(2 * 5px + var(--sys-size-1));
+    /* Symmetric spacing on each side of the var(--sys-size-1) column-rule divider. */
+    column-gap: calc(2 * var(--sys-size-4) + var(--sys-size-1));
     column-rule: var(--sys-size-1) solid var(--sys-color-divider);
     font-size: var(--sys-typescale-body4-size);
     line-height: var(--sys-typescale-body2-line-height);
@@ -1579,7 +1580,7 @@ var recordingView_css_default = `/*
   }
 
   .settings.expanded {
-    gap: 10px;
+    gap: var(--sys-size-6);
     column-rule: none;
   }
 
@@ -1647,9 +1648,9 @@ var recordingView_css_default = `/*
   .section-toolbar {
     display: flex;
     align-items: center;
-    padding: 3px 5px;
+    padding: var(--sys-size-3) var(--sys-size-4);
     justify-content: space-between;
-    gap: 3px;
+    gap: var(--sys-size-3);
   }
 
   .show-code {

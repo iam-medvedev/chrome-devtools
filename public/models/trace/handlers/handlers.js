@@ -1183,6 +1183,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
+    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -1350,12 +1351,6 @@ var Audits;
     PropertyRuleIssueReason2["InvalidInherits"] = "InvalidInherits";
     PropertyRuleIssueReason2["InvalidName"] = "InvalidName";
   })(PropertyRuleIssueReason = Audits2.PropertyRuleIssueReason || (Audits2.PropertyRuleIssueReason = {}));
-  let UserReidentificationIssueType;
-  ((UserReidentificationIssueType2) => {
-    UserReidentificationIssueType2["BlockedFrameNavigation"] = "BlockedFrameNavigation";
-    UserReidentificationIssueType2["BlockedSubresource"] = "BlockedSubresource";
-    UserReidentificationIssueType2["NoisedCanvasReadback"] = "NoisedCanvasReadback";
-  })(UserReidentificationIssueType = Audits2.UserReidentificationIssueType || (Audits2.UserReidentificationIssueType = {}));
   let PermissionElementIssueType;
   ((PermissionElementIssueType2) => {
     PermissionElementIssueType2["InvalidType"] = "InvalidType";
@@ -1402,6 +1397,31 @@ var Audits;
     WebMCPToolRejectionReason2["Quality"] = "Quality";
     WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
   })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
+  let BuiltInAIApi;
+  ((BuiltInAIApi2) => {
+    BuiltInAIApi2["Translator"] = "Translator";
+    BuiltInAIApi2["LanguageDetector"] = "LanguageDetector";
+    BuiltInAIApi2["LanguageModel"] = "LanguageModel";
+    BuiltInAIApi2["Summarizer"] = "Summarizer";
+    BuiltInAIApi2["Writer"] = "Writer";
+    BuiltInAIApi2["Rewriter"] = "Rewriter";
+    BuiltInAIApi2["Proofreader"] = "Proofreader";
+  })(BuiltInAIApi = Audits2.BuiltInAIApi || (Audits2.BuiltInAIApi = {}));
+  let BuiltInAIIssueReason;
+  ((BuiltInAIIssueReason2) => {
+    BuiltInAIIssueReason2["UnsupportedLanguage"] = "UnsupportedLanguage";
+    BuiltInAIIssueReason2["UnsupportedDevice"] = "UnsupportedDevice";
+    BuiltInAIIssueReason2["DisallowedByPolicy"] = "DisallowedByPolicy";
+    BuiltInAIIssueReason2["InvalidStoragePartition"] = "InvalidStoragePartition";
+    BuiltInAIIssueReason2["Offline"] = "Offline";
+    BuiltInAIIssueReason2["DataSaverEnabled"] = "DataSaverEnabled";
+    BuiltInAIIssueReason2["MeteredConnectionBlocked"] = "MeteredConnectionBlocked";
+    BuiltInAIIssueReason2["DownloadFailed"] = "DownloadFailed";
+    BuiltInAIIssueReason2["InsufficientDiskSpace"] = "InsufficientDiskSpace";
+    BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
+    BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
+    BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+  })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -1428,7 +1448,6 @@ var Audits;
     InspectorIssueCode2["SRIMessageSignatureIssue"] = "SRIMessageSignatureIssue";
     InspectorIssueCode2["UnencodedDigestIssue"] = "UnencodedDigestIssue";
     InspectorIssueCode2["ConnectionAllowlistIssue"] = "ConnectionAllowlistIssue";
-    InspectorIssueCode2["UserReidentificationIssue"] = "UserReidentificationIssue";
     InspectorIssueCode2["PermissionElementIssue"] = "PermissionElementIssue";
     InspectorIssueCode2["PerformanceIssue"] = "PerformanceIssue";
     InspectorIssueCode2["SelectivePermissionsInterventionIssue"] = "SelectivePermissionsInterventionIssue";
@@ -1437,6 +1456,7 @@ var Audits;
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
+    InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -2384,6 +2404,9 @@ var Network;
     DeviceBoundSessionFetchResult2["AttestationSigningError"] = "AttestationSigningError";
     DeviceBoundSessionFetchResult2["FederatedRegistrationRedirected"] = "FederatedRegistrationRedirected";
     DeviceBoundSessionFetchResult2["CrossSiteRefreshSessionConfig"] = "CrossSiteRefreshSessionConfig";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyInUse"] = "PreProvisionedKeyInUse";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyDeletedDuringRegistration"] = "PreProvisionedKeyDeletedDuringRegistration";
+    DeviceBoundSessionFetchResult2["CrossSiteRegistrationSessionConfig"] = "CrossSiteRegistrationSessionConfig";
   })(DeviceBoundSessionFetchResult = Network2.DeviceBoundSessionFetchResult || (Network2.DeviceBoundSessionFetchResult = {}));
   let RefreshEventDetailsRefreshResult;
   ((RefreshEventDetailsRefreshResult2) => {
@@ -3225,6 +3248,12 @@ var SystemInfo;
     ImageType2["Webp"] = "webp";
     ImageType2["Unknown"] = "unknown";
   })(ImageType = SystemInfo2.ImageType || (SystemInfo2.ImageType = {}));
+  let ScrollbarType;
+  ((ScrollbarType2) => {
+    ScrollbarType2["Overlay"] = "overlay";
+    ScrollbarType2["Classic"] = "classic";
+    ScrollbarType2["Default"] = "default";
+  })(ScrollbarType = SystemInfo2.ScrollbarType || (SystemInfo2.ScrollbarType = {}));
 })(SystemInfo || (SystemInfo = {}));
 var Target;
 ((Target2) => {
@@ -3792,9 +3821,9 @@ async function finalize5() {
         timing.connectEnd = TCPMs;
         timing.sslEnd = TCPMs;
       }
-      const ResponseMsHeader = request.receiveResponse.args.data.headers.find((h) => h.name === "X-ResponseMs");
-      if (ResponseMsHeader) {
-        lrServerResponseTime = Math.max(0, parseInt(ResponseMsHeader.value, 10));
+      const RequestMsHeader = request.receiveResponse.args.data.headers.find((h) => h.name === "X-RequestMs");
+      if (RequestMsHeader) {
+        lrServerResponseTime = Math.max(0, parseInt(RequestMsHeader.value, 10));
       }
     }
     if (!allowedProtocols.some((p) => finalSendRequest.args.data.url.startsWith(p))) {
@@ -6353,7 +6382,7 @@ async function finalize19() {
     }
     const startTime = navigation?.ts ?? traceBounds2.min;
     const endTime = lcpImagePaintEvent.ts;
-    let lcpRequest;
+    const candidates = [];
     for (const request of requests) {
       if (request.ts < startTime) {
         continue;
@@ -6361,11 +6390,16 @@ async function finalize19() {
       if (request.ts >= endTime) {
         break;
       }
-      if (request.args.data.url === lcpUrl || request.args.data.redirects.some((r) => r.url === lcpUrl)) {
-        lcpRequest = request;
-        break;
+      const { frame, url, redirects } = request.args.data;
+      if (frame !== navigation.args.frame) {
+        continue;
+      }
+      const matchesLcpUrl = url === lcpUrl || redirects.some((r) => r.url === lcpUrl);
+      if (matchesLcpUrl) {
+        candidates.push(request);
       }
     }
+    const lcpRequest = candidates.find((request) => !request.args.data.isLinkPreload) ?? candidates.at(0);
     if (lcpRequest) {
       lcpRequestByNavigationId.set(navigationId, lcpRequest);
     }
@@ -6432,24 +6466,94 @@ __export(ScreenshotsHandler_exports, {
   finalize: () => finalize21,
   handleEvent: () => handleEvent21,
   reset: () => reset21,
+  screenshotImageBitmap: () => screenshotImageBitmap,
   screenshotImageDataUri: () => screenshotImageDataUri
 });
+import * as Common from "../../../core/common/common.js";
 import * as Helpers16 from "../helpers/helpers.js";
 import * as Types22 from "../types/types.js";
 var legacyScreenshotEvents = [];
 var modernScreenshotEvents = [];
+var videoScreenshotEvents = [];
 var syntheticScreenshots = [];
+var decodedBitmaps = /* @__PURE__ */ new WeakMap();
 function reset21() {
   legacyScreenshotEvents = [];
   syntheticScreenshots = [];
   modernScreenshotEvents = [];
+  videoScreenshotEvents = [];
 }
 function handleEvent21(event) {
   if (Types22.Events.isLegacyScreenshot(event)) {
     legacyScreenshotEvents.push(event);
+  } else if (Types22.Events.isVideoScreenshot(event)) {
+    videoScreenshotEvents.push(event);
   } else if (Types22.Events.isScreenshot(event)) {
     modernScreenshotEvents.push(event);
   }
+}
+async function decodeAv1Screenshots() {
+  const groupsOfPictures = [];
+  const activeGroupBySource = /* @__PURE__ */ new Map();
+  videoScreenshotEvents = videoScreenshotEvents.filter((event) => {
+    let groupOfPictures = activeGroupBySource.get(event.args.source_id);
+    if (event.args.key_frame) {
+      groupOfPictures = [];
+      groupsOfPictures.push(groupOfPictures);
+      activeGroupBySource.set(event.args.source_id, groupOfPictures);
+    }
+    if (!groupOfPictures) {
+      return false;
+    }
+    groupOfPictures.push(event);
+    return true;
+  });
+  const { VideoDecoder, EncodedVideoChunk, createImageBitmap } = globalThis;
+  if (!VideoDecoder || !EncodedVideoChunk || typeof createImageBitmap !== "function") {
+    return;
+  }
+  await Promise.all(groupsOfPictures.map(async (groupOfPictures) => {
+    const bitmapPromises = [];
+    const decoder = new VideoDecoder({
+      output(frame) {
+        const event = groupOfPictures[frame.timestamp];
+        if (event) {
+          const bitmapPromise = createImageBitmap(frame).catch(() => null).finally(() => frame.close());
+          decodedBitmaps.set(event, bitmapPromise);
+          bitmapPromises.push(bitmapPromise);
+        } else {
+          frame.close();
+        }
+      },
+      error(err) {
+        console.error("Failed to decode trace AV1 screenshot", err);
+      }
+    });
+    try {
+      decoder.configure({ codec: "av01.0.04M.08", hardwareAcceleration: "prefer-software" });
+      for (let i = 0; i < groupOfPictures.length; i++) {
+        if (decoder.state === "closed") {
+          break;
+        }
+        const event = groupOfPictures[i];
+        decoder.decode(new EncodedVideoChunk({
+          type: event.args.key_frame ? "key" : "delta",
+          timestamp: i,
+          data: Common.Base64.decode(event.args.av1_chunk)
+        }));
+      }
+      if (decoder.state !== "closed") {
+        await decoder.flush();
+      }
+    } catch (err) {
+      console.error("Failed to decode trace AV1 screenshot", err);
+    } finally {
+      if (decoder.state !== "closed") {
+        decoder.close();
+      }
+      await Promise.all(bitmapPromises);
+    }
+  }));
 }
 async function finalize21() {
   for (const snapshotEvent of legacyScreenshotEvents) {
@@ -6469,6 +6573,10 @@ async function finalize21() {
     });
     syntheticScreenshots.push(syntheticEvent);
   }
+  await decodeAv1Screenshots();
+}
+async function screenshotImageBitmap(event) {
+  return await (decodedBitmaps.get(event) ?? null);
 }
 function screenshotImageDataUri(event) {
   if (Types22.Events.isLegacySyntheticScreenshot(event)) {
@@ -6479,7 +6587,7 @@ function screenshotImageDataUri(event) {
 function data21() {
   return {
     legacySyntheticScreenshots: syntheticScreenshots.length ? syntheticScreenshots : null,
-    screenshots: modernScreenshotEvents.length ? modernScreenshotEvents : null
+    screenshots: videoScreenshotEvents.length ? videoScreenshotEvents : modernScreenshotEvents.length ? modernScreenshotEvents : null
   };
 }
 function deps12() {
@@ -6919,7 +7027,7 @@ __export(ScriptsHandler_exports, {
   handleEvent: () => handleEvent25,
   reset: () => reset25
 });
-import * as Common from "../../../core/common/common.js";
+import * as Common2 from "../../../core/common/common.js";
 import * as Platform14 from "../../../core/platform/platform.js";
 import * as Types26 from "../types/types.js";
 var scriptById = /* @__PURE__ */ new Map();
@@ -6938,7 +7046,7 @@ function handleEvent25(event) {
     return Platform14.MapUtilities.getWithDefault(
       scriptById,
       key,
-      () => ({ isolate, scriptId, frame: "", ts: event.ts })
+      () => ({ isolate, scriptId, frame: "", ts: event.ts, pid: event.pid, tid: event.tid })
     );
   };
   if (Types26.Events.isRundownScriptCompiled(event) && event.args.data) {
@@ -7125,11 +7233,11 @@ async function finalize25(options) {
     }
     let sourceUrl = script.url;
     if (script.sourceUrl) {
-      sourceUrl = Common.ParsedURL.ParsedURL.completeURL(frameUrl, script.sourceUrl) ?? script.sourceUrl;
+      sourceUrl = Common2.ParsedURL.ParsedURL.completeURL(frameUrl, script.sourceUrl) ?? script.sourceUrl;
     }
     let sourceMapUrl;
     if (script.sourceMapUrl) {
-      sourceMapUrl = Common.ParsedURL.ParsedURL.completeURL(sourceUrl, script.sourceMapUrl);
+      sourceMapUrl = Common2.ParsedURL.ParsedURL.completeURL(sourceUrl, script.sourceMapUrl);
       if (!sourceMapUrl) {
         continue;
       }

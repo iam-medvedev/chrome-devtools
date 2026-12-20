@@ -354,6 +354,7 @@ export var Audits;
         GenericIssueErrorType["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
         GenericIssueErrorType["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
         GenericIssueErrorType["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
+        GenericIssueErrorType["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
         GenericIssueErrorType["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
         GenericIssueErrorType["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
         GenericIssueErrorType["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -537,12 +538,6 @@ export var Audits;
         PropertyRuleIssueReason["InvalidInherits"] = "InvalidInherits";
         PropertyRuleIssueReason["InvalidName"] = "InvalidName";
     })(PropertyRuleIssueReason = Audits.PropertyRuleIssueReason || (Audits.PropertyRuleIssueReason = {}));
-    let UserReidentificationIssueType;
-    (function (UserReidentificationIssueType) {
-        UserReidentificationIssueType["BlockedFrameNavigation"] = "BlockedFrameNavigation";
-        UserReidentificationIssueType["BlockedSubresource"] = "BlockedSubresource";
-        UserReidentificationIssueType["NoisedCanvasReadback"] = "NoisedCanvasReadback";
-    })(UserReidentificationIssueType = Audits.UserReidentificationIssueType || (Audits.UserReidentificationIssueType = {}));
     let PermissionElementIssueType;
     (function (PermissionElementIssueType) {
         PermissionElementIssueType["InvalidType"] = "InvalidType";
@@ -593,6 +588,37 @@ export var Audits;
         WebMCPToolRejectionReason["ScanPending"] = "ScanPending";
     })(WebMCPToolRejectionReason = Audits.WebMCPToolRejectionReason || (Audits.WebMCPToolRejectionReason = {}));
     /**
+     * Identifies which Built-in AI API reported a BuiltInAIIssue.
+     */
+    let BuiltInAIApi;
+    (function (BuiltInAIApi) {
+        BuiltInAIApi["Translator"] = "Translator";
+        BuiltInAIApi["LanguageDetector"] = "LanguageDetector";
+        BuiltInAIApi["LanguageModel"] = "LanguageModel";
+        BuiltInAIApi["Summarizer"] = "Summarizer";
+        BuiltInAIApi["Writer"] = "Writer";
+        BuiltInAIApi["Rewriter"] = "Rewriter";
+        BuiltInAIApi["Proofreader"] = "Proofreader";
+    })(BuiltInAIApi = Audits.BuiltInAIApi || (Audits.BuiltInAIApi = {}));
+    /**
+     * Represents the reason a Built-in AI API operation failed.
+     */
+    let BuiltInAIIssueReason;
+    (function (BuiltInAIIssueReason) {
+        BuiltInAIIssueReason["UnsupportedLanguage"] = "UnsupportedLanguage";
+        BuiltInAIIssueReason["UnsupportedDevice"] = "UnsupportedDevice";
+        BuiltInAIIssueReason["DisallowedByPolicy"] = "DisallowedByPolicy";
+        BuiltInAIIssueReason["InvalidStoragePartition"] = "InvalidStoragePartition";
+        BuiltInAIIssueReason["Offline"] = "Offline";
+        BuiltInAIIssueReason["DataSaverEnabled"] = "DataSaverEnabled";
+        BuiltInAIIssueReason["MeteredConnectionBlocked"] = "MeteredConnectionBlocked";
+        BuiltInAIIssueReason["DownloadFailed"] = "DownloadFailed";
+        BuiltInAIIssueReason["InsufficientDiskSpace"] = "InsufficientDiskSpace";
+        BuiltInAIIssueReason["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
+        BuiltInAIIssueReason["ServiceLimitExceeded"] = "ServiceLimitExceeded";
+        BuiltInAIIssueReason["InitializationFailed"] = "InitializationFailed";
+    })(BuiltInAIIssueReason = Audits.BuiltInAIIssueReason || (Audits.BuiltInAIIssueReason = {}));
+    /**
      * A unique identifier for the type of issue. Each type may use one of the
      * optional fields in InspectorIssueDetails to convey more specific
      * information about the kind of issue.
@@ -623,7 +649,6 @@ export var Audits;
         InspectorIssueCode["SRIMessageSignatureIssue"] = "SRIMessageSignatureIssue";
         InspectorIssueCode["UnencodedDigestIssue"] = "UnencodedDigestIssue";
         InspectorIssueCode["ConnectionAllowlistIssue"] = "ConnectionAllowlistIssue";
-        InspectorIssueCode["UserReidentificationIssue"] = "UserReidentificationIssue";
         InspectorIssueCode["PermissionElementIssue"] = "PermissionElementIssue";
         InspectorIssueCode["PerformanceIssue"] = "PerformanceIssue";
         InspectorIssueCode["SelectivePermissionsInterventionIssue"] = "SelectivePermissionsInterventionIssue";
@@ -632,6 +657,7 @@ export var Audits;
         InspectorIssueCode["WebInstallIssue"] = "WebInstallIssue";
         InspectorIssueCode["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
         InspectorIssueCode["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
+        InspectorIssueCode["BuiltInAIIssue"] = "BuiltInAIIssue";
     })(InspectorIssueCode = Audits.InspectorIssueCode || (Audits.InspectorIssueCode = {}));
     let GetEncodedResponseRequestEncoding;
     (function (GetEncodedResponseRequestEncoding) {
@@ -1767,6 +1793,9 @@ export var Network;
         DeviceBoundSessionFetchResult["AttestationSigningError"] = "AttestationSigningError";
         DeviceBoundSessionFetchResult["FederatedRegistrationRedirected"] = "FederatedRegistrationRedirected";
         DeviceBoundSessionFetchResult["CrossSiteRefreshSessionConfig"] = "CrossSiteRefreshSessionConfig";
+        DeviceBoundSessionFetchResult["PreProvisionedKeyInUse"] = "PreProvisionedKeyInUse";
+        DeviceBoundSessionFetchResult["PreProvisionedKeyDeletedDuringRegistration"] = "PreProvisionedKeyDeletedDuringRegistration";
+        DeviceBoundSessionFetchResult["CrossSiteRegistrationSessionConfig"] = "CrossSiteRegistrationSessionConfig";
     })(DeviceBoundSessionFetchResult = Network.DeviceBoundSessionFetchResult || (Network.DeviceBoundSessionFetchResult = {}));
     let RefreshEventDetailsRefreshResult;
     (function (RefreshEventDetailsRefreshResult) {
@@ -2702,6 +2731,15 @@ export var SystemInfo;
         ImageType["Webp"] = "webp";
         ImageType["Unknown"] = "unknown";
     })(ImageType = SystemInfo.ImageType || (SystemInfo.ImageType = {}));
+    /**
+     * Scrollbar type of `Emulation.setDeviceMetricsOverride`.
+     */
+    let ScrollbarType;
+    (function (ScrollbarType) {
+        ScrollbarType["Overlay"] = "overlay";
+        ScrollbarType["Classic"] = "classic";
+        ScrollbarType["Default"] = "default";
+    })(ScrollbarType = SystemInfo.ScrollbarType || (SystemInfo.ScrollbarType = {}));
 })(SystemInfo || (SystemInfo = {}));
 /**
  * Supports additional targets discovery and allows to attach to them.

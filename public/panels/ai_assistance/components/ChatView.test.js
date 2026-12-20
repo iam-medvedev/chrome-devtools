@@ -85,7 +85,7 @@ describe('ChatView', () => {
                                     },
                                     title: 'Updating element styles',
                                     thought: 'Updating element styles',
-                                    action: '$0.style.background = "blue";',
+                                    action: { kind: 'javascript', code: '$0.style.background = "blue";' },
                                 },
                             },
                         ],
@@ -117,7 +117,7 @@ describe('ChatView', () => {
                                 },
                             },
                             title: 'Reading cookie values and metadata',
-                            action: 'getCookieValues({cookieNames: ["session"]})',
+                            action: { kind: 'call', code: 'getCookieValues({cookieNames: ["session"]})' },
                         },
                     },
                 ],
@@ -175,7 +175,7 @@ describe('ChatView', () => {
                     },
                 },
                 title: 'Reading cookie values and metadata',
-                action: 'getCookieValues({cookieNames: ["session"]})',
+                action: { kind: 'call', code: 'getCookieValues({cookieNames: ["session"]})' },
             };
             const stepB = {
                 state: {
@@ -188,7 +188,7 @@ describe('ChatView', () => {
                     },
                 },
                 title: 'Reading localStorage values and metadata',
-                action: 'getStorageValues({storageType: "local"})',
+                action: { kind: 'call', code: 'getStorageValues({storageType: "local"})' },
             };
             const chat = new AiAssistancePanel.ChatView(getProp({
                 messages: [

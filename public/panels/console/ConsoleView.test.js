@@ -15,7 +15,7 @@ import * as Workspace from '../../models/workspace/workspace.js';
 import { getAxeViolations } from '../../testing/AxeHelpers.js';
 import { createStackTrace } from '../../testing/ConsoleHelpers.js';
 import { findMenuItemWithLabel, getContextMenuForElement, getMenuItemLabels } from '../../testing/ContextMenuHelpers.js';
-import { assertScreenshot, dispatchPasteEvent, doubleRaf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import { assertScreenshot, dispatchPasteEvent, doubleRaf, renderElementIntoDOM, setColorScheme, } from '../../testing/DOMHelpers.js';
 import { createTarget, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
 import { expectCall, expectCalled } from '../../testing/ExpectStubCall.js';
 import { stubFileManager } from '../../testing/FileManagerHelpers.js';
@@ -25,10 +25,12 @@ import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { dispatchEvent } from '../../testing/MockConnection.js';
 import { getInitializedResourceTreeModel, MAIN_FRAME_ID, mockResourceTree } from '../../testing/ResourceTreeHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
+import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as TextEditor from '../../ui/components/text_editor/text_editor.js';
 import * as ObjectUI from '../../ui/legacy/components/object_ui/object_ui.js';
 import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
+import { render } from '../../ui/lit/lit.js';
 import * as Settings from '../../ui/settings/settings.js';
 import { AiCodeCompletionSummaryToolbar } from '../common/common.js';
 import * as Console from './console.js';
@@ -150,25 +152,10 @@ describe('ConsoleView', () => {
         // before proceding to the next test.
         await consoleView.getScheduledRefreshPromiseForTest();
     });
-    it('invokes onCancel when TOOLBAR_VIEW progress receives a canceled event', () => {
+    it('invokes onCancel when renderProgress receives a canceled event', () => {
         const target = document.createElement('div');
         const onCancel = sinon.spy();
-        const showSettingsPaneSetting = Common.Settings.Settings.instance().createSetting('test-console-settings', false);
-        Console.ConsoleView.TOOLBAR_VIEW({
-            isSidebarOpen: false,
-            onToggleSidebar: () => { },
-            allCollapsed: false,
-            onToggleCollapseAll: () => { },
-            contextSelectorToolbarItem: new UI.Toolbar.ToolbarText('top'),
-            textFilterUI: new UI.Toolbar.ToolbarFilter(),
-            levelMenuButton: new UI.Toolbar.ToolbarMenuButton(() => { }),
-            progress: { title: 'Searching', worked: 1, totalWork: 10, onCancel },
-            issueCounterData: { issuesManager: universe.issuesManager },
-            issueCounterTitle: '',
-            hiddenByFilterCount: 0,
-            showSettingsPaneSetting,
-            filteredMessagesCount: 0,
-        }, undefined, target);
+        render(Console.ConsoleView.renderProgress({ title: 'Searching', worked: 1, totalWork: 10, onCancel }), target);
         const indicator = target.querySelector('devtools-progress');
         assert.exists(indicator);
         indicator.dispatchEvent(new Event('canceled'));
@@ -181,7 +168,7 @@ describe('ConsoleView', () => {
         assert.strictEqual(consoleView.prompt.text(), '2 + 2');
     });
     it('lazily mounts ConsolePrompt before initial performUpdate and preserves it after mounting', async () => {
-        const unrenderedView = new Console.ConsoleView.ConsoleView(0);
+        const unrenderedView = new Console.ConsoleView.ConsoleView(undefined, 0);
         try {
             assert.isNull(unrenderedView.element.querySelector('#console-prompt > devtools-widget'));
             const promptBeforeMount = unrenderedView.prompt;
@@ -208,7 +195,7 @@ describe('ConsoleView', () => {
     });
     it('queues addPin called before initial render', async () => {
         const pinsSetting = Common.Settings.Settings.instance().createLocalSetting('console-pins', []);
-        const unrenderedView = new Console.ConsoleView.ConsoleView(0);
+        const unrenderedView = new Console.ConsoleView.ConsoleView(undefined, 0);
         try {
             unrenderedView.addPin('2 + 3');
             await UI.Widget.Widget.allUpdatesComplete;
@@ -237,7 +224,7 @@ describe('ConsoleView', () => {
     it('queues clearHistory called before initial render', async () => {
         const historySetting = Common.Settings.Settings.instance().createLocalSetting('console-history', []);
         historySetting.set(['previous-command']);
-        const unrenderedView = new Console.ConsoleView.ConsoleView(0);
+        const unrenderedView = new Console.ConsoleView.ConsoleView(undefined, 0);
         try {
             unrenderedView.clearHistory();
             await UI.Widget.Widget.allUpdatesComplete;
@@ -249,7 +236,7 @@ describe('ConsoleView', () => {
         }
     });
     it('queues insertIntoPrompt called before initial render', async () => {
-        const unrenderedView = new Console.ConsoleView.ConsoleView(0);
+        const unrenderedView = new Console.ConsoleView.ConsoleView(undefined, 0);
         try {
             unrenderedView.insertIntoPrompt('fetch("https://example.com")');
             renderElementIntoDOM(unrenderedView);
@@ -259,6 +246,153 @@ describe('ConsoleView', () => {
         finally {
             unrenderedView.dispose();
         }
+    });
+    describe('presenter and lifecycle', () => {
+        it('passes initial state to the view function', async () => {
+            const view = createViewFunctionStub(Console.ConsoleView.ConsoleView);
+            const customConsoleView = new Console.ConsoleView.ConsoleView(undefined, 0, view);
+            try {
+                await customConsoleView.updateComplete;
+                assert.isFalse(view.input.isSidebarOpen);
+                assert.isFalse(view.input.allCollapsed);
+                assert.strictEqual(view.input.hiddenByFilterCount, 0);
+                assert.isFalse(view.input.showSettingsPane);
+                assert.strictEqual(view.input.filteredMessagesCount, 0);
+                assert.isNull(view.input.progress);
+                assert.isNull(view.input.aiCodeCompletionSummary);
+                await customConsoleView.getScheduledRefreshPromiseForTest();
+            }
+            finally {
+                customConsoleView.dispose();
+                customConsoleView.detach();
+            }
+        });
+        it('updates showSettingsPane when the setting changes', async () => {
+            const view = createViewFunctionStub(Console.ConsoleView.ConsoleView);
+            const customConsoleView = new Console.ConsoleView.ConsoleView(undefined, 0, view);
+            try {
+                await customConsoleView.updateComplete;
+                const nextInput = view.nextInput;
+                view.input.showSettingsPaneSetting.set(true);
+                assert.isTrue((await nextInput).showSettingsPane);
+                await customConsoleView.getScheduledRefreshPromiseForTest();
+            }
+            finally {
+                customConsoleView.dispose();
+                customConsoleView.detach();
+            }
+        });
+        it('updates isSidebarOpen when split mode changes', async () => {
+            const view = createViewFunctionStub(Console.ConsoleView.ConsoleView);
+            const customConsoleView = new Console.ConsoleView.ConsoleView(undefined, 0, view);
+            try {
+                await customConsoleView.updateComplete;
+                const nextInput = view.nextInput;
+                view.input.onSplitChange("Both" /* UI.SplitWidget.ShowMode.BOTH */);
+                assert.isTrue((await nextInput).isSidebarOpen);
+                await customConsoleView.getScheduledRefreshPromiseForTest();
+            }
+            finally {
+                customConsoleView.dispose();
+                customConsoleView.detach();
+            }
+        });
+        it('restores isSidebarOpen from console.sidebar.width and persists showMode on toggle', async () => {
+            const sidebarSetting = Common.Settings.Settings.instance().createSetting('console.sidebar.width', {});
+            sidebarSetting.set({ vertical: { size: 160, showMode: "Both" /* UI.SplitWidget.ShowMode.BOTH */ } });
+            const view = createViewFunctionStub(Console.ConsoleView.ConsoleView);
+            const customConsoleView = new Console.ConsoleView.ConsoleView(undefined, 0, view);
+            try {
+                await customConsoleView.updateComplete;
+                assert.isTrue(view.input.isSidebarOpen);
+                const nextClosed = view.nextInput;
+                view.input.onToggleSidebar();
+                assert.isFalse((await nextClosed).isSidebarOpen);
+                assert.strictEqual(sidebarSetting.get().vertical?.showMode, "OnlyMain" /* UI.SplitWidget.ShowMode.ONLY_MAIN */);
+                assert.strictEqual(sidebarSetting.get().vertical?.size, 160);
+                const nextOpen = view.nextInput;
+                view.input.onToggleSidebar();
+                assert.isTrue((await nextOpen).isSidebarOpen);
+                assert.strictEqual(sidebarSetting.get().vertical?.showMode, "Both" /* UI.SplitWidget.ShowMode.BOTH */);
+                await customConsoleView.getScheduledRefreshPromiseForTest();
+            }
+            finally {
+                customConsoleView.dispose();
+                customConsoleView.detach();
+            }
+        });
+        it('flushes pendingSidebarMessages on initial render when isSidebarOpen starts true', async () => {
+            Common.Settings.Settings.instance().createSetting('console.sidebar.width', {}).set({
+                vertical: { size: 150, showMode: "Both" /* UI.SplitWidget.ShowMode.BOTH */ },
+            });
+            const target = createTarget();
+            const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+            assert.exists(consoleModel);
+            const addSidebarMessage = sinon.spy();
+            const view = createViewFunctionStub(Console.ConsoleView.ConsoleView, { addSidebarMessage });
+            const customConsoleView = new Console.ConsoleView.ConsoleView(undefined, 0, view);
+            try {
+                consoleModel.addMessage(createConsoleMessage(target, 'early message'));
+                sinon.assert.notCalled(addSidebarMessage);
+                await customConsoleView.updateComplete;
+                sinon.assert.calledOnce(addSidebarMessage);
+                assert.strictEqual(addSidebarMessage.firstCall.args[0].consoleMessage().messageText, 'early message');
+                await customConsoleView.getScheduledRefreshPromiseForTest();
+            }
+            finally {
+                customConsoleView.dispose();
+                customConsoleView.detach();
+            }
+        });
+        it('removes element from DOM on repeated detach cycles', async () => {
+            renderElementIntoDOM(consoleView);
+            assert.isTrue(consoleView.element.classList.contains('console-view'));
+            assert.isNotNull(consoleView.element.parentElement);
+            consoleView.detach();
+            assert.isNull(consoleView.element.parentElement);
+            await consoleView.updateComplete;
+            renderElementIntoDOM(consoleView);
+            assert.isFalse(consoleView.shouldHideOnDetach());
+            consoleView.detach();
+            assert.isNull(consoleView.element.parentElement);
+            await consoleView.getScheduledRefreshPromiseForTest();
+        });
+        it('preserves split view sidebar constraints when detached across a macrotask and reattached', async () => {
+            const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldClearNativeTimers: true });
+            const customConsoleView = new Console.ConsoleView.ConsoleView(undefined, 0);
+            try {
+                renderElementIntoDOM(customConsoleView);
+                await customConsoleView.updateComplete;
+                await UI.Widget.Widget.allUpdatesComplete;
+                const splitEl = customConsoleView.element.querySelector('devtools-split-view');
+                assert.exists(splitEl);
+                const splitWidget = UI.Widget.Widget.get(splitEl);
+                assert.instanceOf(splitWidget, UI.SplitWidget.SplitWidget);
+                // Open and close the sidebar before detaching, then wait past WidgetElement's disconnect timer.
+                const toggleButton = customConsoleView.element.querySelector('devtools-button[jslog*="console-sidebar"]');
+                assert.exists(toggleButton);
+                toggleButton.click();
+                await customConsoleView.updateComplete;
+                const sidebarBefore = splitWidget.sidebarWidget();
+                assert.exists(sidebarBefore);
+                toggleButton.click();
+                await customConsoleView.updateComplete;
+                customConsoleView.detach();
+                await clock.tickAsync(0);
+                renderElementIntoDOM(customConsoleView);
+                await customConsoleView.updateComplete;
+                await UI.Widget.Widget.allUpdatesComplete;
+                toggleButton.click();
+                await customConsoleView.updateComplete;
+                assert.strictEqual(splitWidget.sidebarWidget(), sidebarBefore);
+                assert.isAtLeast(splitWidget.calculateConstraints().minimum.width, 125);
+                assert.isFalse(customConsoleView.shouldHideOnDetach());
+            }
+            finally {
+                customConsoleView.dispose();
+                customConsoleView.detach();
+            }
+        });
     });
     function createConsoleMessage(target, message, type = "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */, level = null) {
         return new SDK.ConsoleModel.ConsoleMessage(target.model(SDK.RuntimeModel.RuntimeModel), "javascript" /* Protocol.Log.LogEntrySource.Javascript */, level, message, { type });
@@ -555,16 +689,17 @@ describe('ConsoleView', () => {
             const providerConfig = consoleView.aiCodeCompletionConfig;
             assert.exists(providerConfig);
             providerConfig.onFeatureEnabled();
+            await consoleView.updateComplete;
             assert.exists(consoleView.element.querySelector('div.ai-code-completion-summary-toolbar-container'));
         });
         it('cleans up toolbar when the feature is disabled', async () => {
-            const detachSpy = sinon.spy(AiCodeCompletionSummaryToolbar.AiCodeCompletionSummaryToolbar.prototype, 'detach');
             const providerConfig = consoleView.aiCodeCompletionConfig;
             assert.exists(providerConfig);
             providerConfig.onFeatureEnabled();
+            await consoleView.updateComplete;
             assert.exists(consoleView.element.querySelector('div.ai-code-completion-summary-toolbar-container'));
             providerConfig.onFeatureDisabled();
-            sinon.assert.calledOnce(detachSpy);
+            await consoleView.updateComplete;
             assert.notExists(consoleView.element.querySelector('div.ai-code-completion-summary-toolbar-container'));
         });
         it('shows a loading state when a request is triggered', async () => {
@@ -572,19 +707,24 @@ describe('ConsoleView', () => {
             const providerConfig = consoleView.aiCodeCompletionConfig;
             assert.exists(providerConfig);
             providerConfig.onFeatureEnabled();
+            await consoleView.updateComplete;
             providerConfig.onRequestTriggered();
+            await consoleView.updateComplete;
             sinon.assert.calledOnce(setLoadingSpy);
             assert.isTrue(setLoadingSpy.firstCall.args[0]);
         });
         it('hides the loading indicator when a response is received', async () => {
-            const setLoadingSpy = sinon.stub(AiCodeCompletionSummaryToolbar.AiCodeCompletionSummaryToolbar.prototype, 'setLoading');
+            const setLoadingSpy = sinon.spy(AiCodeCompletionSummaryToolbar.AiCodeCompletionSummaryToolbar.prototype, 'setLoading');
             const providerConfig = consoleView.aiCodeCompletionConfig;
             assert.exists(providerConfig);
             providerConfig.onFeatureEnabled();
+            await consoleView.updateComplete;
             providerConfig.onRequestTriggered();
+            await consoleView.updateComplete;
             sinon.assert.calledOnce(setLoadingSpy);
             assert.isTrue(setLoadingSpy.firstCall.args[0]);
             providerConfig.onResponseReceived();
+            await consoleView.updateComplete;
             sinon.assert.calledTwice(setLoadingSpy);
             assert.isFalse(setLoadingSpy.secondCall.args[0]);
         });
@@ -593,8 +733,11 @@ describe('ConsoleView', () => {
             const providerConfig = consoleView.aiCodeCompletionConfig;
             assert.exists(providerConfig);
             providerConfig.onFeatureEnabled();
+            await consoleView.updateComplete;
             providerConfig.onResponseReceived();
+            await consoleView.updateComplete;
             providerConfig.onSuggestionAccepted([{ uri: 'https://example.com/source' }]);
+            await consoleView.updateComplete;
             sinon.assert.calledOnce(updateCitationsSpy);
             assert.deepEqual(updateCitationsSpy.firstCall.args, [['https://example.com/source']]);
         });
@@ -603,8 +746,11 @@ describe('ConsoleView', () => {
             const providerConfig = consoleView.aiCodeCompletionConfig;
             assert.exists(providerConfig);
             providerConfig.onFeatureEnabled();
+            await consoleView.updateComplete;
             providerConfig.onResponseReceived();
+            await consoleView.updateComplete;
             providerConfig.onSuggestionAccepted([]);
+            await consoleView.updateComplete;
             sinon.assert.notCalled(updateCitationsSpy);
         });
     });
@@ -912,6 +1058,116 @@ describe('ConsoleView', () => {
                     text: 'Message inside group',
                 },
             ]);
+        });
+    });
+    describe('editing expanded object properties', () => {
+        it('keeps expanded tree element in editing mode after viewport refresh', async () => {
+            const target = universe.createTarget();
+            universe.targetManager.setScopeTarget(target);
+            const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+            assert.exists(consoleModel);
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            renderElementIntoDOM(consoleView, { height: 400 });
+            const a = {};
+            for (let i = 0; i < 100; ++i) {
+                a[i] = i;
+            }
+            const dirMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, '', {
+                type: "dir" /* Protocol.Runtime.ConsoleAPICalledEventType.Dir */,
+                parameters: [SDK.RemoteObject.RemoteObject.fromLocalObject(a)],
+            });
+            dirMessage.timestamp = ++globalMessageTimestamp;
+            consoleModel.addMessage(dirMessage);
+            await consoleView.getScheduledRefreshPromiseForTest();
+            await UI.Widget.Widget.allUpdatesComplete;
+            await doubleRaf();
+            assert.strictEqual(consoleView.itemCount(), 1);
+            const messageItem = consoleView.itemElement(0);
+            assert.instanceOf(messageItem, Console.ConsoleViewMessage.ConsoleViewMessage);
+            const sectionElement = messageItem.element().querySelector('.console-view-object-properties-section');
+            assert.exists(sectionElement);
+            const section = UI.Widget.Widget.get(sectionElement);
+            assert.instanceOf(section, ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget);
+            assert.exists(section.objectTree);
+            assert.isFalse(section.objectTree.expanded);
+            const tree = messageItem.element().querySelector('devtools-tree');
+            assert.exists(tree);
+            const rootTreeElement = tree.getInternalTreeOutlineForTest().firstChild();
+            assert.exists(rootTreeElement);
+            const consoleObject = rootTreeElement.listItemElement.querySelector('.console-object');
+            assert.exists(consoleObject);
+            const expandedChanged = section.objectTree.once("expanded-changed" /* ObjectUI.ObjectPropertiesSection.ObjectTreeNodeBase.Events.EXPANDED_CHANGED */);
+            consoleObject.click();
+            await expandedChanged;
+            await UI.Widget.Widget.allUpdatesComplete;
+            await doubleRaf();
+            tree.flushPendingUpdatesForTesting();
+            assert.isTrue(section.objectTree.expanded);
+            const propertyElements = rootTreeElement.childrenListElement.querySelectorAll('li[data-object-property-name-for-test]');
+            assert.lengthOf(propertyElements, 100);
+            const firstChild = rootTreeElement.firstChild();
+            assert.exists(firstChild);
+            assert.strictEqual(firstChild.listItemElement.getAttribute('data-object-property-name-for-test'), '0');
+            assert.include(firstChild.titleElement.textContent, '0: 0');
+            const messagesElement = consoleView.element.querySelector('#console-messages');
+            assert.exists(messagesElement);
+            assert.isAbove(messagesElement.clientHeight, 0);
+            assert.isAbove(messagesElement.scrollHeight, messagesElement.clientHeight);
+            const propertyWidgetElement = firstChild.listItemElement.querySelector('devtools-widget');
+            assert.exists(propertyWidgetElement);
+            const propertyWidget = UI.Widget.Widget.get(propertyWidgetElement);
+            assert.instanceOf(propertyWidget, ObjectUI.ObjectPropertiesSection.ObjectPropertyWidget);
+            assert.isFalse(propertyWidget.editing);
+            assert.isFalse(UI.UIUtils.isEditing());
+            const prompt = propertyWidget.element.querySelector('devtools-prompt');
+            assert.exists(prompt);
+            assert.isFalse(prompt.hasAttribute('editing'));
+            const commitSpy = sinon.spy();
+            const cancelSpy = sinon.spy();
+            prompt.addEventListener('commit', commitSpy);
+            prompt.addEventListener('cancel', cancelSpy);
+            const valueElement = prompt.querySelector('.value');
+            assert.exists(valueElement);
+            valueElement.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+            await propertyWidget.updateComplete;
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.isTrue(propertyWidget.editing);
+            assert.isTrue(prompt.hasAttribute('editing'));
+            assert.isTrue(UI.UIUtils.isEditing());
+            const activeEditor = UI.DOMUtilities.deepActiveElement(document);
+            assert.isOk(activeEditor);
+            assert.isTrue(activeEditor.classList.contains('text-prompt'));
+            assert.strictEqual(activeEditor.textContent, '0');
+            const refreshSpy = sinon.spy(Console.ConsoleViewport.ConsoleViewport.prototype, 'refresh');
+            // Exercise ConsoleViewport.refresh() directly via ConsoleView's public API.
+            const refreshCountBeforeSearchCancel = refreshSpy.callCount;
+            consoleView.onSearchCanceled();
+            await propertyWidget.updateComplete;
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.isAbove(refreshSpy.callCount, refreshCountBeforeSearchCancel);
+            assert.isTrue(propertyWidget.editing);
+            assert.isTrue(prompt.hasAttribute('editing'));
+            assert.isTrue(UI.UIUtils.isEditing());
+            assert.strictEqual(UI.DOMUtilities.deepActiveElement(document), activeEditor);
+            const refreshCountBeforeMessage = refreshSpy.callCount;
+            addMessage(consoleModel, target, 'after refresh', "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */, "info" /* Protocol.Log.LogEntryLevel.Info */);
+            await consoleView.getScheduledRefreshPromiseForTest();
+            await UI.Widget.Widget.allUpdatesComplete;
+            await doubleRaf();
+            assert.isAbove(refreshSpy.callCount, refreshCountBeforeMessage);
+            assert.strictEqual(consoleView.itemCount(), 2);
+            assert.strictEqual(consoleView.itemElement(0), messageItem);
+            const followUpMessage = consoleView.itemElement(1);
+            assert.instanceOf(followUpMessage, Console.ConsoleViewMessage.ConsoleViewMessage);
+            assert.include(followUpMessage.element().deepTextContent(), 'after refresh');
+            assert.isTrue(propertyWidget.editing);
+            assert.isTrue(prompt.hasAttribute('editing'));
+            assert.isTrue(UI.UIUtils.isEditing());
+            assert.strictEqual(UI.DOMUtilities.deepActiveElement(document), activeEditor);
+            assert.strictEqual(activeEditor.textContent, '0');
+            sinon.assert.notCalled(commitSpy);
+            sinon.assert.notCalled(cancelSpy);
         });
     });
     describe('collapse all and expand all', () => {
@@ -1318,6 +1574,85 @@ describe('ConsoleView', () => {
         stackTraceToggle.click();
         assert.isFalse(itemElement.searchHighlightNode(0).classList.contains('current-search-result'));
         assert.isTrue(itemElement.searchHighlightNode(1).classList.contains('current-search-result'));
+    });
+    async function setupChunkedSearchTest(messages, query) {
+        const target = createTarget();
+        SDK.TargetManager.TargetManager.instance().setScopeTarget(target);
+        consoleView.markAsRoot();
+        renderElementIntoDOM(consoleView);
+        const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+        assert.exists(consoleModel);
+        for (const message of messages) {
+            consoleModel.addMessage(createConsoleMessage(target, message));
+        }
+        await consoleView.getScheduledRefreshPromiseForTest();
+        await UI.Widget.Widget.allUpdatesComplete;
+        const baseTime = Date.now() + 1000;
+        const clock = sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldClearNativeTimers: true });
+        const nowStub = sinon.stub(Date, 'now');
+        // Chunk 1 processes indices 0 and 1, then exceeds the 100ms budget before index 2.
+        nowStub.onCall(0).returns(baseTime);
+        nowStub.onCall(1).returns(baseTime);
+        nowStub.onCall(2).returns(baseTime);
+        nowStub.onCall(3).returns(baseTime + 100);
+        nowStub.returns(baseTime + 200);
+        const searchableView = consoleView.searchableView();
+        assert.exists(searchableView);
+        searchableView.showSearchField();
+        const searchInput = searchableView.contentElement.querySelector('#search-input-field');
+        assert.exists(searchInput);
+        searchInput.value = query;
+        searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        const matchesEl = searchableView.contentElement.querySelector('.search-results-matches');
+        assert.exists(matchesEl);
+        return { target, consoleModel, clock, matchesEl };
+    }
+    it('preserves current match index display across chunked searches', async () => {
+        const { clock, matchesEl } = await setupChunkedSearchTest(['Message #0', 'Message #1', 'Message #2', 'Message #3'], 'Message');
+        assert.strictEqual(matchesEl.textContent, '1 of 2');
+        const firstMessage = consoleView.itemElement(0);
+        assert.isTrue(firstMessage.searchHighlightNode(0).classList.contains('current-search-result'));
+        clock.tick(100);
+        assert.strictEqual(matchesEl.textContent, '1 of 4');
+        assert.isTrue(firstMessage.searchHighlightNode(0).classList.contains('current-search-result'));
+    });
+    it('cancels in-progress chunked search when updateMessageList runs', async () => {
+        const { clock, matchesEl } = await setupChunkedSearchTest(['Message #0', 'Message #1', 'Message #2', 'Message #3'], 'Message');
+        assert.strictEqual(matchesEl.textContent, '1 of 2');
+        // Trigger updateMessageList() while chunk 2 is still queued.
+        const groupSimilarSetting = Common.Settings.Settings.instance().resolve(Settings.ConsoleSettings.consoleGroupSimilarSettingDescriptor);
+        groupSimilarSetting.set(!groupSimilarSetting.get());
+        assert.strictEqual(matchesEl.textContent, '1 of 4');
+        // The previously scheduled chunk must not run and push duplicate matches.
+        clock.tick(200);
+        assert.strictEqual(matchesEl.textContent, '1 of 4');
+        const firstMessage = consoleView.itemElement(0);
+        assert.isTrue(firstMessage.searchHighlightNode(0).classList.contains('current-search-result'));
+        consoleView.jumpToNextSearchResult();
+        assert.strictEqual(matchesEl.textContent, '2 of 4');
+    });
+    it('does not double-count messages appended during a chunked search', async () => {
+        const { target, consoleModel, clock, matchesEl } = await setupChunkedSearchTest(['Message #0', 'Message #1', 'Message #2', 'Message #3'], 'Message');
+        assert.strictEqual(matchesEl.textContent, '1 of 2');
+        // Append a matching message while chunk 2 is still queued.
+        consoleModel.addMessage(createConsoleMessage(target, 'Message #4'));
+        clock.tick(100);
+        assert.strictEqual(matchesEl.textContent, '1 of 5');
+        const firstMessage = consoleView.itemElement(0);
+        assert.isTrue(firstMessage.searchHighlightNode(0).classList.contains('current-search-result'));
+    });
+    it('highlights first match when updateMessageList interrupts a chunked search with no prior matches', async () => {
+        const { clock, matchesEl } = await setupChunkedSearchTest(['Other #0', 'Other #1', 'Needle #0', 'Needle #1'], 'Needle');
+        const firstNeedle = consoleView.itemElement(2);
+        const secondNeedle = consoleView.itemElement(3);
+        assert.strictEqual(firstNeedle.searchCount(), 0);
+        const groupSimilarSetting = Common.Settings.Settings.instance().resolve(Settings.ConsoleSettings.consoleGroupSimilarSettingDescriptor);
+        groupSimilarSetting.set(!groupSimilarSetting.get());
+        assert.strictEqual(matchesEl.textContent, '1 of 2');
+        assert.isTrue(firstNeedle.searchHighlightNode(0).classList.contains('current-search-result'));
+        assert.isFalse(secondNeedle.searchHighlightNode(0).classList.contains('current-search-result'));
+        clock.tick(200);
+        assert.strictEqual(matchesEl.textContent, '1 of 2');
     });
     it('verifies viewport stick-to-bottom behavior when Console is opened', async () => {
         const tabTarget = createTarget({ type: SDK.Target.Type.TAB });
@@ -1991,6 +2326,21 @@ describe('ConsoleView', () => {
             sinon.assert.calledOnceWithExactly(releaseObjectGroupSpy, { objectGroup: 'live-expression' });
         });
     });
+    async function renderConsoleMessages(buildMessages) {
+        universe.settings.resolve(Settings.ConsoleSettings.consoleGroupSimilarSettingDescriptor).set(false);
+        const target = universe.createTarget();
+        const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+        assert.exists(consoleModel);
+        renderElementIntoDOM(consoleView);
+        const messages = buildMessages(target.model(SDK.RuntimeModel.RuntimeModel));
+        for (const message of messages) {
+            message.timestamp = ++globalMessageTimestamp;
+            consoleModel.addMessage(message);
+        }
+        await consoleView.getScheduledRefreshPromiseForTest();
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.strictEqual(consoleView.itemCount(), messages.length);
+    }
     describe('copying truncated text from selections', () => {
         const LONG_URL = 'www.' +
             'z123456789'.repeat(15) + '.com';
@@ -2019,25 +2369,15 @@ describe('ConsoleView', () => {
             URL_WITH_HASHES,
             HIGHLIGHTED_URL,
         ]) {
-            universe.settings.resolve(Settings.ConsoleSettings.consoleGroupSimilarSettingDescriptor).set(false);
-            const target = universe.createTarget();
-            const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
-            assert.exists(consoleModel);
-            renderElementIntoDOM(consoleView);
             const sourceUrl = urlString `http://example.test/truncation.js`;
-            texts.forEach((text, index) => {
-                const message = new SDK.ConsoleModel.ConsoleMessage(target.model(SDK.RuntimeModel.RuntimeModel), "javascript" /* Protocol.Log.LogEntrySource.Javascript */, "info" /* Protocol.Log.LogEntryLevel.Info */, text, {
+            await renderConsoleMessages(runtimeModel => texts.map((text, index) => {
+                return new SDK.ConsoleModel.ConsoleMessage(runtimeModel, "javascript" /* Protocol.Log.LogEntrySource.Javascript */, "info" /* Protocol.Log.LogEntryLevel.Info */, text, {
                     type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
                     url: sourceUrl,
                     line: index,
                     column: 0,
                 });
-                message.timestamp = ++globalMessageTimestamp;
-                consoleModel.addMessage(message);
-            });
-            await consoleView.getScheduledRefreshPromiseForTest();
-            await UI.Widget.Widget.allUpdatesComplete;
-            assert.strictEqual(consoleView.itemCount(), texts.length);
+            }));
         }
         function messageTextContent(index) {
             const item = consoleView.itemElement(index);
@@ -2252,6 +2592,369 @@ describe('ConsoleView', () => {
                 assert.strictEqual(copySelectionBetweenMessages(0, 75, 0, 76), 'z'.repeat(59), `Query "${query}" (75..76)`);
                 assert.strictEqual(copySelectionBetweenMessages(0, 75, 0, 150), 'z'.repeat(129) + '.com', `Query "${query}" (75..150)`);
                 assert.strictEqual(copySelectionBetweenMessages(0, 76, 0, 150), 'z'.repeat(70) + '.com', `Query "${query}" (76..150)`);
+            }
+        });
+    });
+    describe('clicking messages', () => {
+        async function renderConsoleAPIMessage(options) {
+            await renderConsoleMessages(runtimeModel => {
+                return [new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, options.level, options.text, {
+                        type: options.type,
+                        parameters: options.parameters,
+                        stackTrace: options.stackTrace,
+                    })];
+            });
+            if (options.stackTrace) {
+                await universe.debuggerWorkspaceBinding.pendingLiveLocationChangesPromise();
+                await UI.Widget.Widget.allUpdatesComplete;
+            }
+            const messageItem = consoleView.itemElement(0);
+            assert.exists(messageItem);
+            const wrapper = messageItem.element();
+            assert.deepEqual({
+                selection: readUnselectedState(wrapper),
+                flavor: UI.Context.Context.instance().flavor(Console.ConsoleViewMessage.ConsoleViewMessage),
+                activeElement: UI.DOMUtilities.deepActiveElement(document),
+            }, {
+                selection: { hasSelectedClass: false, anySelectedElement: null },
+                flavor: null,
+                activeElement: document.body,
+            });
+            return { messageItem, wrapper };
+        }
+        function readUnselectedState(wrapper) {
+            return {
+                hasSelectedClass: wrapper.classList.contains('console-selected'),
+                anySelectedElement: consoleView.element.querySelector('.console-selected'),
+            };
+        }
+        function readSelectionState(wrapper) {
+            return {
+                ...readUnselectedState(wrapper),
+                flavor: UI.Context.Context.instance().flavor(Console.ConsoleViewMessage.ConsoleViewMessage),
+            };
+        }
+        async function clickAndFocus(element) {
+            element.focus();
+            element.click();
+            await consoleView.getScheduledRefreshPromiseForTest();
+            await UI.Widget.Widget.allUpdatesComplete;
+        }
+        async function resetFocusAndSelection(wrapper) {
+            consoleView.focusPrompt();
+            await consoleView.getScheduledRefreshPromiseForTest();
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.deepEqual({
+                selection: readUnselectedState(wrapper),
+                wrapperContainsActiveElement: wrapper.contains(UI.DOMUtilities.deepActiveElement(document)),
+                promptHasFocus: consoleView.prompt.hasFocus(),
+            }, {
+                selection: { hasSelectedClass: false, anySelectedElement: null },
+                wrapperContainsActiveElement: false,
+                promptHasFocus: true,
+            });
+        }
+        function getObjectControls(wrapper) {
+            const objectWidgetEl = wrapper.querySelector('.console-view-object-properties-section');
+            assert.exists(objectWidgetEl);
+            const section = UI.Widget.Widget.get(objectWidgetEl);
+            assert.instanceOf(section, ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget);
+            assert.exists(section.objectTree);
+            const tree = wrapper.querySelector('devtools-tree');
+            assert.exists(tree);
+            const rootTreeElement = tree.getInternalTreeOutlineForTest().firstChild();
+            assert.exists(rootTreeElement);
+            const rootItem = rootTreeElement.listItemElement;
+            const consoleObject = rootItem.querySelector('.console-object');
+            assert.exists(consoleObject);
+            return { section, consoleObject, rootTreeElement, rootItem };
+        }
+        function readObjectState(wrapper) {
+            const { section, rootTreeElement, rootItem } = getObjectControls(wrapper);
+            const propertyEl = rootTreeElement.childrenListElement.querySelector('[data-object-property-name-for-test="x"]');
+            return {
+                expanded: section.objectTree.expanded,
+                rootHasExpandedClass: rootItem.classList.contains('expanded'),
+                rootAriaExpanded: rootItem.getAttribute('aria-expanded'),
+                hasPropertyX: propertyEl !== null,
+                propertyIncludes1: propertyEl !== null && Boolean(propertyEl.textContent?.includes('1')),
+            };
+        }
+        const COLLAPSED_OBJECT_STATE = {
+            expanded: false,
+            rootHasExpandedClass: false,
+            rootAriaExpanded: 'false',
+            hasPropertyX: false,
+            propertyIncludes1: false,
+        };
+        const EXPANDED_OBJECT_STATE = {
+            expanded: true,
+            rootHasExpandedClass: true,
+            rootAriaExpanded: 'true',
+            hasPropertyX: true,
+            propertyIncludes1: true,
+        };
+        async function clickObject(wrapper) {
+            const { section, consoleObject, rootItem } = getObjectControls(wrapper);
+            const expandedChanged = section.objectTree.once("expanded-changed" /* ObjectUI.ObjectPropertiesSection.ObjectTreeNodeBase.Events.EXPANDED_CHANGED */);
+            consoleObject.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, composed: true, button: 0 }));
+            consoleObject.click();
+            await expandedChanged;
+            await consoleView.getScheduledRefreshPromiseForTest();
+            await UI.Widget.Widget.allUpdatesComplete;
+            return rootItem;
+        }
+        function readTraceState(wrapper) {
+            const toggle = wrapper.querySelector('.console-message-stack-trace-wrapper > div');
+            assert.exists(toggle);
+            const body = wrapper.querySelector('.console-message-stack-trace-wrapper > [role="group"]');
+            assert.exists(body);
+            const icon = toggle.querySelector('devtools-icon.console-message-expand-icon');
+            assert.exists(icon);
+            return {
+                toggle,
+                state: {
+                    ariaExpanded: toggle.getAttribute('aria-expanded'),
+                    hiddenClass: body.classList.contains('hidden-stack-trace'),
+                    iconName: icon.getAttribute('name'),
+                },
+            };
+        }
+        function readGroupState(groupMessage, wrapper) {
+            const icon = wrapper.querySelector('devtools-icon.expand-group-icon');
+            assert.exists(icon);
+            return {
+                collapsed: groupMessage.collapsed(),
+                iconName: icon.getAttribute('name'),
+            };
+        }
+        it('selects and focuses wrapper when clicking a plain log message', async () => {
+            const { messageItem, wrapper } = await renderConsoleAPIMessage({
+                text: '1',
+                type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
+                level: "info" /* Protocol.Log.LogEntryLevel.Info */,
+            });
+            await clickAndFocus(wrapper);
+            assert.deepEqual({
+                isGroupMessage: messageItem instanceof Console.ConsoleViewMessage.ConsoleGroupViewMessage,
+                objectSection: wrapper.querySelector('.console-view-object-properties-section'),
+                stackTraceAriaExpanded: wrapper.querySelector('.console-message-stack-trace-wrapper > [aria-expanded]'),
+                stackTraceTabIndex: wrapper.querySelector('.console-message-stack-trace-wrapper > [tabindex]'),
+                selection: readSelectionState(wrapper),
+                className: wrapper.className,
+                messageText: wrapper.querySelector('.console-message-text')?.textContent?.trim(),
+                activeElement: UI.DOMUtilities.deepActiveElement(document),
+            }, {
+                isGroupMessage: false,
+                objectSection: null,
+                stackTraceAriaExpanded: null,
+                stackTraceTabIndex: null,
+                selection: { hasSelectedClass: true, anySelectedElement: wrapper, flavor: messageItem },
+                className: 'console-message-wrapper console-from-api console-info-level console-selected',
+                messageText: '1',
+                activeElement: wrapper,
+            });
+        });
+        it('selects, focuses message text, and collapses group when clicking an expanded group', async () => {
+            const { messageItem, wrapper } = await renderConsoleAPIMessage({
+                text: 'group1',
+                type: "startGroup" /* Protocol.Runtime.ConsoleAPICalledEventType.StartGroup */,
+                level: "info" /* Protocol.Log.LogEntryLevel.Info */,
+            });
+            assert.instanceOf(messageItem, Console.ConsoleViewMessage.ConsoleGroupViewMessage);
+            const groupMessage = messageItem;
+            assert.deepEqual(readGroupState(groupMessage, wrapper), { collapsed: false, iconName: 'triangle-down' });
+            const messageElement = wrapper.querySelector('.console-message');
+            assert.exists(messageElement);
+            await clickAndFocus(messageElement);
+            assert.deepEqual({
+                objectSection: wrapper.querySelector('.console-view-object-properties-section'),
+                groupState: readGroupState(groupMessage, wrapper),
+                selection: readSelectionState(wrapper),
+                activeElement: UI.DOMUtilities.deepActiveElement(document),
+            }, {
+                objectSection: null,
+                groupState: { collapsed: true, iconName: 'triangle-right' },
+                selection: { hasSelectedClass: true, anySelectedElement: wrapper, flavor: messageItem },
+                activeElement: messageElement,
+            });
+        });
+        it('selects, focuses toggle, and expands trace when clicking a warning stack trace', async () => {
+            const { messageItem, wrapper } = await renderConsoleAPIMessage({
+                text: 'warning1',
+                type: "warning" /* Protocol.Runtime.ConsoleAPICalledEventType.Warning */,
+                level: "warning" /* Protocol.Log.LogEntryLevel.Warning */,
+                stackTrace: createStackTrace(['1::::https://example.com/a.js::1::0']),
+            });
+            const { toggle, state: initialTraceState } = readTraceState(wrapper);
+            assert.deepEqual(initialTraceState, { ariaExpanded: 'false', hiddenClass: true, iconName: 'triangle-right' });
+            await clickAndFocus(toggle);
+            assert.deepEqual({
+                objectSection: wrapper.querySelector('.console-view-object-properties-section'),
+                traceState: readTraceState(wrapper).state,
+                selection: readSelectionState(wrapper),
+                activeElement: UI.DOMUtilities.deepActiveElement(document),
+            }, {
+                objectSection: null,
+                traceState: { ariaExpanded: 'true', hiddenClass: false, iconName: 'triangle-down' },
+                selection: { hasSelectedClass: true, anySelectedElement: wrapper, flavor: messageItem },
+                activeElement: toggle,
+            });
+        });
+        it('selects, focuses tree item, and expands object when clicking an object preview', async () => {
+            const { messageItem, wrapper } = await renderConsoleAPIMessage({
+                text: '',
+                type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
+                level: "info" /* Protocol.Log.LogEntryLevel.Info */,
+                parameters: [SDK.RemoteObject.RemoteObject.fromLocalObject({ x: 1 })],
+            });
+            assert.deepEqual(readObjectState(wrapper), COLLAPSED_OBJECT_STATE);
+            const rootItem = await clickObject(wrapper);
+            assert.deepEqual({
+                objectState: readObjectState(wrapper),
+                rootItemSelected: rootItem.classList.contains('selected'),
+                activeElement: UI.DOMUtilities.deepActiveElement(document),
+                selection: readSelectionState(wrapper),
+            }, {
+                objectState: EXPANDED_OBJECT_STATE,
+                rootItemSelected: true,
+                activeElement: rootItem,
+                selection: { hasSelectedClass: true, anySelectedElement: wrapper, flavor: messageItem },
+            });
+        });
+        it('toggles object and warning stack trace independently with prompt reset in between', async () => {
+            const { messageItem, wrapper } = await renderConsoleAPIMessage({
+                text: '',
+                type: "warning" /* Protocol.Runtime.ConsoleAPICalledEventType.Warning */,
+                level: "warning" /* Protocol.Log.LogEntryLevel.Warning */,
+                parameters: ['warn', SDK.RemoteObject.RemoteObject.fromLocalObject({ x: 1 })],
+                stackTrace: createStackTrace(['1::::https://example.com/a.js::1::0']),
+            });
+            const { toggle, state: initialTraceState } = readTraceState(wrapper);
+            assert.deepEqual({ objectState: readObjectState(wrapper), traceState: initialTraceState }, {
+                objectState: COLLAPSED_OBJECT_STATE,
+                traceState: { ariaExpanded: 'false', hiddenClass: true, iconName: 'triangle-right' },
+            });
+            const rootItem = await clickObject(wrapper);
+            assert.deepEqual({
+                objectState: readObjectState(wrapper),
+                rootItemSelected: rootItem.classList.contains('selected'),
+                activeElement: UI.DOMUtilities.deepActiveElement(document),
+                traceState: readTraceState(wrapper).state,
+                selection: readSelectionState(wrapper),
+            }, {
+                objectState: EXPANDED_OBJECT_STATE,
+                rootItemSelected: true,
+                activeElement: rootItem,
+                traceState: { ariaExpanded: 'false', hiddenClass: true, iconName: 'triangle-right' },
+                selection: { hasSelectedClass: true, anySelectedElement: wrapper, flavor: messageItem },
+            });
+            await resetFocusAndSelection(wrapper);
+            await clickAndFocus(toggle);
+            assert.deepEqual({
+                objectState: readObjectState(wrapper),
+                traceState: readTraceState(wrapper).state,
+                selection: readSelectionState(wrapper),
+                activeElement: UI.DOMUtilities.deepActiveElement(document),
+            }, {
+                objectState: EXPANDED_OBJECT_STATE,
+                traceState: { ariaExpanded: 'true', hiddenClass: false, iconName: 'triangle-down' },
+                selection: { hasSelectedClass: true, anySelectedElement: wrapper, flavor: messageItem },
+                activeElement: toggle,
+            });
+        });
+        it('toggles object and expanded group independently with prompt reset in between', async () => {
+            const { messageItem, wrapper } = await renderConsoleAPIMessage({
+                text: '',
+                type: "startGroup" /* Protocol.Runtime.ConsoleAPICalledEventType.StartGroup */,
+                level: "info" /* Protocol.Log.LogEntryLevel.Info */,
+                parameters: ['group', SDK.RemoteObject.RemoteObject.fromLocalObject({ x: 1 })],
+            });
+            assert.instanceOf(messageItem, Console.ConsoleViewMessage.ConsoleGroupViewMessage);
+            const groupMessage = messageItem;
+            assert.deepEqual({ objectState: readObjectState(wrapper), groupState: readGroupState(groupMessage, wrapper) }, {
+                objectState: COLLAPSED_OBJECT_STATE,
+                groupState: { collapsed: false, iconName: 'triangle-down' },
+            });
+            const rootItem = await clickObject(wrapper);
+            assert.deepEqual({
+                objectState: readObjectState(wrapper),
+                rootItemSelected: rootItem.classList.contains('selected'),
+                activeElement: UI.DOMUtilities.deepActiveElement(document),
+                groupState: readGroupState(groupMessage, wrapper),
+                selection: readSelectionState(wrapper),
+            }, {
+                objectState: EXPANDED_OBJECT_STATE,
+                rootItemSelected: true,
+                activeElement: rootItem,
+                groupState: { collapsed: false, iconName: 'triangle-down' },
+                selection: { hasSelectedClass: true, anySelectedElement: wrapper, flavor: messageItem },
+            });
+            await resetFocusAndSelection(wrapper);
+            const messageElement = wrapper.querySelector('.console-message');
+            assert.exists(messageElement);
+            await clickAndFocus(messageElement);
+            assert.deepEqual({
+                objectState: readObjectState(wrapper),
+                groupState: readGroupState(groupMessage, wrapper),
+                selection: readSelectionState(wrapper),
+                activeElement: UI.DOMUtilities.deepActiveElement(document),
+            }, {
+                objectState: EXPANDED_OBJECT_STATE,
+                groupState: { collapsed: true, iconName: 'triangle-right' },
+                selection: { hasSelectedClass: true, anySelectedElement: wrapper, flavor: messageItem },
+                activeElement: messageElement,
+            });
+        });
+    });
+    describe('screenshots', () => {
+        async function populateConsoleMessages() {
+            const target = createTarget();
+            SDK.TargetManager.TargetManager.instance().setScopeTarget(target);
+            const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(consoleModel);
+            assert.exists(runtimeModel);
+            Common.Settings.Settings.instance().createSetting('console-show-settings-toolbar', false).set(true);
+            renderElementIntoDOM(consoleView, { includeCommonStyles: true, width: 800, height: 600 });
+            let timestamp = 1;
+            const addTimedMessage = (text, type, level, parameters) => {
+                consoleModel.addMessage(new SDK.ConsoleModel.ConsoleMessage(runtimeModel, "javascript" /* Protocol.Log.LogEntrySource.Javascript */, level, text, { type, parameters, timestamp: timestamp++ }));
+            };
+            addTimedMessage('Hello console', "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */, "info" /* Protocol.Log.LogEntryLevel.Info */);
+            addTimedMessage('Repeated log', "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */, "info" /* Protocol.Log.LogEntryLevel.Info */);
+            addTimedMessage('Repeated log', "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */, "info" /* Protocol.Log.LogEntryLevel.Info */);
+            addTimedMessage('Warning message', "warning" /* Protocol.Runtime.ConsoleAPICalledEventType.Warning */, "warning" /* Protocol.Log.LogEntryLevel.Warning */);
+            addTimedMessage('Error message', "error" /* Protocol.Runtime.ConsoleAPICalledEventType.Error */, "error" /* Protocol.Log.LogEntryLevel.Error */);
+            addTimedMessage('Group title', "startGroup" /* Protocol.Runtime.ConsoleAPICalledEventType.StartGroup */, "info" /* Protocol.Log.LogEntryLevel.Info */);
+            addTimedMessage('Grouped log', "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */, "info" /* Protocol.Log.LogEntryLevel.Info */);
+            addTimedMessage('', "endGroup" /* Protocol.Runtime.ConsoleAPICalledEventType.EndGroup */, "info" /* Protocol.Log.LogEntryLevel.Info */);
+            addTimedMessage('', "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */, "info" /* Protocol.Log.LogEntryLevel.Info */, [
+                SDK.RemoteObject.RemoteObject.fromLocalObject('\x1b[31mred\x1b[0m \x1b[32mgreen\x1b[0m \x1b[34mblue\x1b[0m'),
+            ]);
+            addTimedMessage('const answer = 42;', SDK.ConsoleModel.FrontendMessageType.Command, null);
+            addTimedMessage('', SDK.ConsoleModel.FrontendMessageType.Result, "info" /* Protocol.Log.LogEntryLevel.Info */, [
+                SDK.RemoteObject.RemoteObject.fromLocalObject(42),
+            ]);
+            await consoleView.getScheduledRefreshPromiseForTest();
+            await UI.Widget.Widget.allUpdatesComplete;
+            await doubleRaf();
+            await UI.Widget.Widget.allUpdatesComplete;
+            await doubleRaf();
+            document.activeElement?.blur();
+        }
+        it('renders toolbar, settings pane, log levels, groups, ANSI colors, and commands in light mode', async () => {
+            await populateConsoleMessages();
+            await assertScreenshot('console/console_view_messages_light.png');
+        });
+        it('renders toolbar, settings pane, log levels, groups, ANSI colors, and commands in dark mode', async () => {
+            setColorScheme('dark');
+            try {
+                await populateConsoleMessages();
+                await assertScreenshot('console/console_view_messages_dark.png');
+            }
+            finally {
+                setColorScheme('light');
             }
         });
     });

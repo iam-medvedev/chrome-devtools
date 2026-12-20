@@ -6,9 +6,11 @@ import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
+import { assertScreenshot, raf, renderElementIntoDOM, setTestUniverseForWidgets, } from '../../testing/DOMHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
+import * as UI from '../../ui/legacy/legacy.js';
 import { html, render } from '../../ui/lit/lit.js';
 import * as Profiler from './profiler.js';
 describe('HeapFlameChartDataProvider', () => {
@@ -64,7 +66,7 @@ describe('HeapFlameChartDataProvider', () => {
 });
 describe('HeapProfileView', () => {
     setupLocaleHooks();
-    setupGlobalTestUniverseHooks();
+    const env = setupGlobalTestUniverseHooks();
     function createMockHeader() {
         return {
             profileType: () => ({
@@ -218,6 +220,137 @@ describe('HeapProfileView', () => {
         const anonymousChildrenHeavy = anonymousNodeHeavy.children;
         const pageFunctionNodeHeavy = anonymousChildrenHeavy.find(node => node.functionName === 'pageFunction');
         assert.isDefined(pageFunctionNodeHeavy);
+    });
+    it('renders sampling heap profile data grid view', async () => {
+        setTestUniverseForWidgets(env.universe);
+        const mockProfileType = sinon.createStubInstance(Profiler.HeapProfileView.SamplingHeapProfileType);
+        mockProfileType.hasTemporaryView.returns(false);
+        const mockHeader = sinon.createStubInstance(Profiler.HeapProfileView.SamplingHeapProfileHeader);
+        mockHeader.profileType.returns(mockProfileType);
+        mockHeader.heapProfilerModel.returns(null);
+        mockHeader.protocolProfile.returns({
+            head: {
+                callFrame: {
+                    functionName: 'root',
+                    scriptId: '0',
+                    url: '',
+                    lineNumber: 0,
+                    columnNumber: 0,
+                },
+                selfSize: 0,
+                id: 0,
+                children: [
+                    {
+                        callFrame: {
+                            functionName: 'render',
+                            scriptId: '1',
+                            url: 'app.js',
+                            lineNumber: 12,
+                            columnNumber: 4,
+                        },
+                        selfSize: 24576,
+                        id: 1,
+                        children: [{
+                                callFrame: {
+                                    functionName: 'alloc',
+                                    scriptId: '1',
+                                    url: 'app.js',
+                                    lineNumber: 42,
+                                    columnNumber: 8,
+                                },
+                                selfSize: 75424,
+                                id: 2,
+                                children: [],
+                            }],
+                    },
+                    {
+                        callFrame: {
+                            functionName: 'work',
+                            scriptId: '2',
+                            url: 'b.js',
+                            lineNumber: 5,
+                            columnNumber: 2,
+                        },
+                        selfSize: 50000,
+                        id: 3,
+                        children: [],
+                    },
+                ],
+            },
+            samples: [],
+        });
+        const view = new Profiler.HeapProfileView.HeapProfileView(mockHeader);
+        renderElementIntoDOM(view, { includeCommonStyles: true, width: 600, height: 400 });
+        await UI.Widget.Widget.allUpdatesComplete;
+        await raf();
+        await UI.Widget.Widget.allUpdatesComplete;
+        await raf();
+        document.activeElement?.blur();
+        await assertScreenshot('profiler/heap_profile_view.png');
+    });
+    it('inherits selected row text color on script location links when focused', async () => {
+        setTestUniverseForWidgets(env.universe);
+        const mockProfileType = sinon.createStubInstance(Profiler.HeapProfileView.SamplingHeapProfileType);
+        mockProfileType.hasTemporaryView.returns(false);
+        const mockHeader = sinon.createStubInstance(Profiler.HeapProfileView.SamplingHeapProfileHeader);
+        mockHeader.profileType.returns(mockProfileType);
+        mockHeader.heapProfilerModel.returns(null);
+        mockHeader.protocolProfile.returns({
+            head: {
+                callFrame: {
+                    functionName: 'root',
+                    scriptId: '0',
+                    url: '',
+                    lineNumber: 0,
+                    columnNumber: 0,
+                },
+                selfSize: 0,
+                id: 0,
+                children: [{
+                        callFrame: {
+                            functionName: 'render',
+                            scriptId: '1',
+                            url: 'https://example.com/app.js',
+                            lineNumber: 12,
+                            columnNumber: 4,
+                        },
+                        selfSize: 24576,
+                        id: 1,
+                        children: [],
+                    }],
+            },
+            samples: [],
+        });
+        const view = new Profiler.HeapProfileView.HeapProfileView(mockHeader);
+        renderElementIntoDOM(view, { includeCommonStyles: true, width: 600, height: 400 });
+        try {
+            await UI.Widget.Widget.allUpdatesComplete;
+            await raf();
+            await UI.Widget.Widget.allUpdatesComplete;
+            await raf();
+            const dataGridHost = view.contentElement.querySelector('devtools-data-grid');
+            assert.exists(dataGridHost?.shadowRoot);
+            const dataGrid = dataGridHost.shadowRoot.querySelector('.data-grid');
+            assert.exists(dataGrid);
+            const row = dataGrid.querySelector('tbody tr.data-grid-data-grid-node');
+            assert.exists(row);
+            const link = row.querySelector('button.profile-node-file');
+            assert.exists(link);
+            const unselectedColor = getComputedStyle(link).color;
+            const unselectedRowColor = getComputedStyle(row).color;
+            assert.notStrictEqual(unselectedColor, unselectedRowColor);
+            row.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+            dataGrid.focus();
+            await raf();
+            assert.isTrue(row.classList.contains('selected'));
+            assert.isTrue(dataGrid.matches(':focus'));
+            assert.notStrictEqual(getComputedStyle(row).color, unselectedRowColor);
+            assert.strictEqual(getComputedStyle(link).color, getComputedStyle(row).color);
+            assert.notStrictEqual(getComputedStyle(link).color, unselectedColor);
+        }
+        finally {
+            view.detach();
+        }
     });
     describe('with the sampling heap profiler timeline', () => {
         const { HeapProfileView, SamplingHeapProfileHeader, SamplingHeapProfileType } = Profiler.HeapProfileView;

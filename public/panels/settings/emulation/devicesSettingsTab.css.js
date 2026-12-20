@@ -24,7 +24,7 @@ export default `/*
     color: var(--sys-color-on-surface-subtle);
     font-size: var(--sys-typescale-body5-size);
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.05em;
     margin: var(--sys-size-6) 0 var(--sys-size-3);
   }
 
@@ -60,8 +60,12 @@ export default `/*
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    padding-left: var(--sys-size-3);
-    margin-bottom: 5px;
+    padding-inline: var(--sys-size-3);
+    margin-bottom: var(--sys-size-3);
+  }
+
+  .devices-edit-fields .hbox {
+    gap: var(--sys-size-5);
   }
 
   .devices-edit-safe-area-group {
@@ -76,15 +80,15 @@ export default `/*
 
   .devices-edit-fields input {
     flex: auto;
-    margin: var(--sys-size-5) 5px 0;
+    margin: var(--sys-size-5) 0 0;
   }
 
   .devices-edit-fields .device-edit-fixed {
-    flex: 0 0 140px;
+    flex: 0 0 var(--sys-size-22);
   }
 
   .devices-edit-fields select {
-    margin: var(--sys-size-5) 5px 0;
+    margin: var(--sys-size-5) 0 0;
   }
 
   .editor-container {
@@ -92,6 +96,7 @@ export default `/*
     flex-direction: column;
     align-items: stretch;
     flex: none;
+    padding-inline: var(--sys-size-3);
     background: var(--sys-color-surface3);
     overflow: hidden;
   }
@@ -111,19 +116,24 @@ export default `/*
     background-color: var(--sys-color-cdt-base-container);
   }
 
+  .editor-content > devtools-widget {
+    margin-block: var(--sys-size-3);
+    margin-left: calc(-1 * var(--sys-size-2));
+  }
+
   .editor-buttons {
     flex: none;
     display: flex;
     flex-direction: row;
     align-items: center;
     justify-content: flex-start;
-    padding: 5px;
+    padding: var(--sys-size-3);
     gap: var(--sys-size-6);
   }
 
   .list-widget-input-validation-error {
     color: var(--sys-color-error);
-    margin: 0 5px;
+    margin: 0 var(--sys-size-3);
   }
 }
 

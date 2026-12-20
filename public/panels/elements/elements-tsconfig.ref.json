@@ -16,11 +16,17 @@
     "../../../../../../front_end/panels/elements/AccessibilityTreeUtils.ts",
     "../../../../../../front_end/panels/elements/AccessibilityTreeView.ts",
     "../../../../../../front_end/panels/elements/AdoptedStyleSheetTreeElement.ts",
+    "../../../../../../front_end/panels/elements/CSSAngle.ts",
+    "../../../../../../front_end/panels/elements/CSSAngleEditor.ts",
+    "../../../../../../front_end/panels/elements/CSSAngleSwatch.ts",
+    "../../../../../../front_end/panels/elements/CSSAngleUtils.ts",
     "../../../../../../front_end/panels/elements/CSSRuleValidator.ts",
     "../../../../../../front_end/panels/elements/CSSRuleValidatorHelper.ts",
+    "../../../../../../front_end/panels/elements/CSSShadowSwatch.ts",
     "../../../../../../front_end/panels/elements/CSSSpecificityBreakdown.ts",
     "../../../../../../front_end/panels/elements/CSSValueTraceView.ts",
     "../../../../../../front_end/panels/elements/ClassesPaneWidget.ts",
+    "../../../../../../front_end/panels/elements/ColorMixSwatch.ts",
     "../../../../../../front_end/panels/elements/ColorSwatchPopoverIcon.ts",
     "../../../../../../front_end/panels/elements/ComputedStyleWidget.ts",
     "../../../../../../front_end/panels/elements/DOMPath.ts",
@@ -150,6 +156,9 @@
     },
     {
       "path": "../../ui/components/tree_outline/bundle-tsconfig.ref.json"
+    },
+    {
+      "path": "../../ui/geometry/bundle-tsconfig.ref.json"
     },
     {
       "path": "../../ui/helpers/bundle-tsconfig.ref.json"

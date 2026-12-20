@@ -411,12 +411,12 @@ describe('DOMTreeElementWidget', () => {
         widget.expandNode = expandNode;
         widget.onbind();
         await UI.Widget.Widget.allUpdatesComplete;
-        const expandButton = widget.contentElement.querySelector('.elements-tree-expand-button');
-        assert.exists(expandButton);
-        const expandButtonWidget = UI.Widget.Widget.get(expandButton);
-        assert.exists(expandButtonWidget);
-        const button = expandButtonWidget.contentElement.querySelector('button');
+        const button = widget.contentElement.querySelector('button.expand-button');
         assert.exists(button);
+        assert.strictEqual(button.getAttribute('aria-label'), 'Expand');
+        assert.strictEqual(button.getAttribute('tabindex'), '-1');
+        assert.strictEqual(button.getAttribute('jslog'), 'Action; context: expand; track: click');
+        assert.strictEqual(button.innerText, '');
         button.click();
         sinon.assert.calledOnce(expandNode);
     });

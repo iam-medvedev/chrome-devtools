@@ -5,7 +5,6 @@ import { assert } from 'chai';
 import { describe, it } from 'mocha';
 import { assertScreenshot, raf, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
 import { setupLocaleHooks, } from '../../../testing/LocaleHelpers.js';
-import * as RenderCoordinator from '../render_coordinator/render_coordinator.js';
 import * as Dialogs from './dialogs.js';
 describe('ShortcutDialog', () => {
     setupLocaleHooks();
@@ -39,7 +38,6 @@ describe('ShortcutDialog', () => {
         // Render the ShortcutDialog in order to create the shadow root.
         container.append(shortcutDialog);
         renderElementIntoDOM(container, { includeCommonStyles: true });
-        await RenderCoordinator.done();
         await raf();
         // Set the dialog boundaries to match the container. Otherwise, the
         // boundaries match the view port and the dialog always renders to the right.
@@ -49,7 +47,6 @@ describe('ShortcutDialog', () => {
         if (open) {
             shortcutDialog.data = { ...shortcutDialog.data, open: true };
         }
-        await RenderCoordinator.done();
         await raf();
         return shortcutDialog;
     }
@@ -85,7 +82,6 @@ describe('ShortcutDialog', () => {
         shortcutDialog.data = { ...shortcutDialog.data, open: true };
         shortcutDialog.data = { ...shortcutDialog.data, open: false };
         assert.isTrue(shortcutDialog.data.open);
-        await RenderCoordinator.done();
         await raf();
         const buttonDialog = getDialogFromShortcutDialog(shortcutDialog);
         assert.isTrue(buttonDialog.open);

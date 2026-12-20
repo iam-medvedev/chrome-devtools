@@ -48,10 +48,11 @@ describe('ChangeManager', () => {
             className: 'ai-style-change-1',
             styles: {
                 color: 'blue',
+                '-webkit-background-clip': 'text',
             },
         });
         sinon.assert.calledOnce(cssModel.setStyleSheetText);
-        assert.deepEqual(cssModel.setStyleSheetText.lastCall.args, ['1', '.ai-style-change-1 {\n  div& {\n    color: blue;\n  }\n}', true]);
+        assert.deepEqual(cssModel.setStyleSheetText.lastCall.args, ['1', '.ai-style-change-1 {\n  div& {\n    color: blue;\n    -webkit-background-clip: text;\n  }\n}', true]);
     });
     it('can merge multiple changes with same className', async () => {
         const changeManager = new AiAssistanceModel.ChangeManager.ChangeManager(sinon.createStubInstance(SDK.TargetManager.TargetManager));

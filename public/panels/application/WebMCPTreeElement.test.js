@@ -5,8 +5,10 @@ import { assert } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Platform from '../../core/platform/platform.js';
+import * as WebMCP from '../../models/web_mcp/web_mcp.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
+import { TestUniverse } from '../../testing/TestUniverse.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Application from './application.js';
 const { urlString } = Platform.DevToolsPath;
@@ -67,6 +69,46 @@ describe('WebMCPTreeElement', () => {
         sinon.assert.calledTwice(panel.showView);
         assert.strictEqual(panel.showView.secondCall.args[0], shownView);
         sinon.assert.calledOnceWithExactly(panel.setLastSelectedItemPath, [urlString `webMcp://`]);
+    });
+    it('selects tree element and reveals tool in WebMCPView', async () => {
+        const universe = new TestUniverse();
+        try {
+            const target = universe.createTarget();
+            const tool1 = new WebMCP.WebMCPModel.Tool({
+                toolId: 'tool1-id',
+                name: 'tool1',
+                description: 'desc1',
+                inputSchema: { type: 'object' },
+                frameId: 'frame1',
+            }, target);
+            const tool2 = new WebMCP.WebMCPModel.Tool({
+                toolId: 'tool2-id',
+                name: 'tool2',
+                description: 'desc2',
+                inputSchema: { type: 'object' },
+                frameId: 'frame1',
+            }, target);
+            const panel = sinon.createStubInstance(Application.ResourcesPanel.ResourcesPanel);
+            const treeOutline = new UI.TreeOutline.TreeOutlineInShadow();
+            const treeElement = new Application.WebMCPTreeElement.WebMCPTreeElement(panel);
+            treeOutline.appendChild(treeElement);
+            const revealToolSpy = sinon.spy(Application.WebMCPView.WebMCPView.prototype, 'revealTool');
+            treeElement.revealTool(tool1);
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.isTrue(treeElement.selected);
+            sinon.assert.calledOnce(panel.showView);
+            const shownView = panel.showView.firstCall.args[0];
+            assert.instanceOf(shownView, Application.WebMCPView.WebMCPView);
+            sinon.assert.calledOnceWithExactly(revealToolSpy, tool1);
+            treeElement.revealTool(tool2);
+            await UI.Widget.Widget.allUpdatesComplete;
+            sinon.assert.calledOnce(panel.showView);
+            sinon.assert.calledTwice(revealToolSpy);
+            assert.strictEqual(revealToolSpy.secondCall.args[0], tool2);
+        }
+        finally {
+            universe.dispose();
+        }
     });
 });
 //# sourceMappingURL=WebMCPTreeElement.test.js.map

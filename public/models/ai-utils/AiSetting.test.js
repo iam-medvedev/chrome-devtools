@@ -26,7 +26,7 @@ describe('AiSetting', () => {
         sinon.stub(hostConfigTracker, 'pollAidaAvailability');
     });
     afterEach(() => {
-        hostConfigTracker.dispose();
+        hostConfigTracker[Symbol.dispose]();
     });
     it('reports disabled=false, unavailable=false, and empty disabledReasons when descriptor is available', () => {
         const descriptor = {

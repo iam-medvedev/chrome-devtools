@@ -68,6 +68,7 @@ import { AnnotationModifiedEvent, ModificationsManager } from './ModificationsMa
 import * as Overlays from './overlays/overlays.js';
 import { traceJsonGenerator } from './SaveFileFormatter.js';
 import { StatusDialog } from './StatusDialog.js';
+import { isWorkerTargetOfInspectedPage } from './TargetForEvent.js';
 import { TimelineController } from './TimelineController.js';
 import { Tab } from './TimelineDetailsView.js';
 import { TimelineFlameChartView } from './TimelineFlameChartView.js';
@@ -587,12 +588,13 @@ function renderSplitPane(input) {
       </devtools-widget>
       <devtools-widget slot="main" ${widget(UI.Widget.VBox)}>
         <div id="timeline-overview-panel" class="hbox">
-          <devtools-widget data-timeline-minimap
-              ${widget(TimelineMiniMap, { data: input.minimapData })}
-              ${widgetRef(TimelineMiniMap, () => { })}
-              @OverviewPaneMouseMove=${(event) => input.onOverviewMouseMove(event.detail.timeInMicroSeconds)}
-              @OverviewPaneMouseLeave=${() => input.onOverviewMouseLeave()}>
-          </devtools-widget>
+          ${input.mountTraceView ? html `
+            <devtools-widget data-timeline-minimap
+                ${widget(TimelineMiniMap, { data: input.minimapData })}
+                ${widgetRef(TimelineMiniMap, () => { })}
+                @OverviewPaneMouseMove=${(event) => input.onOverviewMouseMove(event.detail.timeInMicroSeconds)}
+                @OverviewPaneMouseLeave=${() => input.onOverviewMouseLeave()}>
+            </devtools-widget>` : nothing}
         </div>
         <div class=${classMap({
         'status-pane-container': true,
@@ -607,34 +609,35 @@ function renderSplitPane(input) {
             </devtools-widget>` : nothing}
           ${input.statusDialog ? widget(StatusDialog, { config: input.statusDialog }) : nothing}
         </div>
-        <devtools-widget class="searchable-view"
-            ${widget(UI.SearchableView.SearchableView, { minimalSearchQuerySize: 2 })}
-            ${widgetRef(UI.SearchableView.SearchableView, sv => {
+        ${input.mountTraceView ? html `
+          <devtools-widget class="searchable-view"
+              ${widget(UI.SearchableView.SearchableView, { minimalSearchQuerySize: 2 })}
+              ${widgetRef(UI.SearchableView.SearchableView, sv => {
         sv.setMinimumSize(0, 100);
         searchableViewWidget = sv;
         syncSearchable();
     })}>
-          <devtools-widget data-timeline-flamechart
-              ${widget((el) => new TimelineFlameChartView(el, [input.commentManager]), {
+            <devtools-widget data-timeline-flamechart
+                ${widget((el) => new TimelineFlameChartView(el, [input.commentManager]), {
         delegate: input.flameChartDelegate,
         commentManager: input.commentManager,
         showMemoryGraph: input.showMemoryGraph,
     })}
-              ${widgetRef(TimelineFlameChartView, fc => {
+                ${widgetRef(TimelineFlameChartView, fc => {
         flameChartWidget = fc;
         syncSearchable();
     })}
-              @MainEntryHovered=${(event) => input.onMainEntryHovered(event.detail)}
-              @TimeRangeMouseOver=${(event) => {
+                @MainEntryHovered=${(event) => input.onMainEntryHovered(event.detail)}
+                @TimeRangeMouseOver=${(event) => {
         const overlayBounds = Overlays.Overlays.traceWindowContainingOverlays([event.detail]);
         if (overlayBounds) {
             input.onTimeRangeBoundsHovered(overlayBounds);
         }
     }}
-              @TimeRangeMouseOut=${() => input.onTimeRangeBoundsHovered(null)}
-              @EntryLabelAnnotationClicked=${(event) => input.onEntryLabelAnnotationClicked(event.detail.entry)}>
-          </devtools-widget>
-        </devtools-widget>
+                @TimeRangeMouseOut=${() => input.onTimeRangeBoundsHovered(null)}
+                @EntryLabelAnnotationClicked=${(event) => input.onEntryLabelAnnotationClicked(event.detail.entry)}>
+            </devtools-widget>
+          </devtools-widget>` : nothing}
       </devtools-widget>
     </devtools-split-view>`;
     // clang-format on
@@ -702,6 +705,12 @@ export class TimelinePanel extends TimelinePanelBase {
     #annotationsData = { annotations: [], annotationEntryToColorMap: new Map() };
     #statusDialogConfig = null;
     #viewMode = { mode: 'LANDING_PAGE' };
+    /**
+     * The minimap and the flame chart only display a trace, so they stay
+     * unmounted until the panel first leaves the landing page. This keeps
+     * opening the panel cheap.
+     */
+    #traceViewMounted = false;
     #dimThirdPartiesSetting = null;
     #isNode = Root.Runtime.Runtime.isNodeApp();
     #onAnnotationModifiedEventBound = this.#onAnnotationModifiedEvent.bind(this);
@@ -968,6 +977,7 @@ export class TimelinePanel extends TimelinePanelBase {
             parsedTrace: this.#activeParsedTrace,
             annotationsData: this.#annotationsData,
             showLandingPage: this.#viewMode.mode === 'LANDING_PAGE',
+            mountTraceView: this.#traceViewMounted,
             statusDialog: this.#statusDialogConfig,
             onOverviewMouseMove: this.#onOverviewMouseMoveBound,
             onOverviewMouseLeave: this.#onOverviewMouseLeaveBound,
@@ -1201,11 +1211,23 @@ export class TimelinePanel extends TimelinePanelBase {
         this.loader = TimelineLoader.loadFromTraceFile(traceFile, this);
     }
     getFlameChart() {
+        this.#mountTraceView();
         const flameChart = this.#tryGetFlameChart();
         if (!flameChart) {
             throw new Error('TimelineFlameChartView is not initialized');
         }
         return flameChart;
+    }
+    /**
+     * Mounts the minimap and the flame chart. This renders synchronously,
+     * because callers use these widgets right after this call.
+     */
+    #mountTraceView() {
+        if (this.#traceViewMounted) {
+            return;
+        }
+        this.#traceViewMounted = true;
+        this.performUpdate();
     }
     /**
      * Determine if two view modes are equivalent. Useful because if
@@ -1264,6 +1286,10 @@ export class TimelinePanel extends TimelinePanelBase {
         }
         this.#viewMode = newMode;
         this.updateTimelineControls();
+        if (newMode.mode !== 'LANDING_PAGE') {
+            // Only the landing page works without the minimap and the flame chart.
+            this.#mountTraceView();
+        }
         /**
          * Note that the TimelinePanel UI is really rendered in two distinct layers.
          * 1. status-pane-container: this is what renders both the StatusPane
@@ -2213,11 +2239,15 @@ export class TimelinePanel extends TimelinePanelBase {
         // Annotation Overlays.
         currentManager?.addEventListener(AnnotationModifiedEvent.eventName, this.#onAnnotationModifiedEventBound);
         // To calculate the activity we might want to zoom in, we use the top-most main-thread track.
-        // If the trace has an active breadcrumb that is not the initial full trace breadcrumb, we do
-        // not zoom in, but keep the window at the active breadcrumb bounds.
+        // If the trace has an active breadcrumb that is not the initial full trace breadcrumb, restore
+        // its bounds in BoundsManager instead of auto-zooming (since resetWithNewBounds() above resets
+        // BoundsManager to the full trace bounds on every trace switch).
         const breadcrumbs = currentManager?.getTimelineBreadcrumbs();
         const hasActiveBreadcrumb = breadcrumbs ? breadcrumbs.activeBreadcrumb !== breadcrumbs.initialBreadcrumb : false;
-        if (!hasActiveBreadcrumb) {
+        if (hasActiveBreadcrumb && breadcrumbs) {
+            breadcrumbs.setActiveBreadcrumb(breadcrumbs.activeBreadcrumb, { removeChildBreadcrumbs: false, updateVisibleWindow: true });
+        }
+        else {
             const topMostMainThreadAppender = flameChart?.getMainDataProvider().compatibilityTracksAppenderInstance().threadAppenders().at(0);
             const zoomWindow = calculateAutoZoomWindow(parsedTrace.data.Meta.traceBounds, topMostMainThreadAppender?.getEntries());
             if (zoomWindow) {
@@ -2627,6 +2657,53 @@ export class TimelinePanel extends TimelinePanelBase {
      */
     async #retainSourceMapsForEnhancedTrace(parsedTrace, metadata, sourceMapPromisesByUrl) {
         const debuggerModelForFrameId = this.#getDebuggerModelForFrameId();
+        const workerIdByProcessAndThread = new Map();
+        for (const sessionEvent of parsedTrace.data.Workers.workerSessionIdEvents) {
+            if (sessionEvent.args.data) {
+                workerIdByProcessAndThread.set(`${sessionEvent.pid}:${sessionEvent.args.data.workerThreadId}`, sessionEvent.args.data.workerId);
+            }
+        }
+        const findLiveWorkerTarget = (script) => {
+            if (script.frame || script.pid === undefined || script.tid === undefined) {
+                return null;
+            }
+            const workerId = workerIdByProcessAndThread.get(`${script.pid}:${script.tid}`);
+            const workerTarget = workerId ? this.#targetManager.targetById(workerId) : null;
+            return workerTarget && isWorkerTargetOfInspectedPage(workerTarget, this.#targetManager) ? workerTarget : null;
+        };
+        // Reuse an existing fetch from #createSourceMapResolver or start a new one
+        // only if the script's frame or worker target is still live.
+        const loadRawSourceMap = async (script, sourceMapUrl) => {
+            let target = debuggerModelForFrameId.get(script.frame)?.target();
+            let frameId = script.frame;
+            if (!target) {
+                const workerTarget = findLiveWorkerTarget(script);
+                if (!workerTarget) {
+                    return null;
+                }
+                const debuggerModel = workerTarget.model(SDK.DebuggerModel.DebuggerModel);
+                const sdkScript = debuggerModel?.scriptForId(script.scriptId);
+                if (debuggerModel && sdkScript && (!script.url || script.url === sdkScript.sourceURL)) {
+                    const existing = (await debuggerModel.sourceMapManager().sourceMapForClientPromise(sdkScript))?.json();
+                    if (existing) {
+                        return existing;
+                    }
+                }
+                target = workerTarget;
+                frameId = null;
+            }
+            let payloadPromise = sourceMapPromisesByUrl.get(sourceMapUrl);
+            if (!payloadPromise) {
+                const initiator = {
+                    target,
+                    frameId,
+                    initiatorUrl: script.url,
+                };
+                payloadPromise = SDK.SourceMapManager.tryLoadSourceMap(this.#resourceLoader, sourceMapUrl, initiator);
+                sourceMapPromisesByUrl.set(sourceMapUrl, payloadPromise);
+            }
+            return await payloadPromise;
+        };
         const handleScript = async (script) => {
             if (script.sourceMapUrlElided) {
                 if (metadata.sourceMaps?.find(m => m.url === script.url)) {
@@ -2657,24 +2734,7 @@ export class TimelinePanel extends TimelinePanelBase {
             }
             // TimelineController sets `SDK.SourceMap.SourceMap.retainRawSourceMaps` to true,
             // which means the raw source map is present (assuming `script.sourceMap` is too).
-            let rawSourceMap = script.sourceMap?.json();
-            // If the raw map is not present, reuse an existing fetch from #createSourceMapResolver
-            // or start a new one using the frame's target (or primaryPageTarget fallback) so CSP is enforced.
-            if (!rawSourceMap) {
-                let payloadPromise = sourceMapPromisesByUrl.get(sourceMapUrl);
-                if (!payloadPromise) {
-                    // Resolve the frame's target or fall back to primaryPageTarget so CSP is enforced.
-                    const target = debuggerModelForFrameId.get(script.frame)?.target() ?? this.#targetManager.primaryPageTarget();
-                    const initiator = {
-                        target,
-                        frameId: script.frame,
-                        initiatorUrl: script.url,
-                    };
-                    payloadPromise = SDK.SourceMapManager.tryLoadSourceMap(this.#resourceLoader, sourceMapUrl, initiator);
-                    sourceMapPromisesByUrl.set(sourceMapUrl, payloadPromise);
-                }
-                rawSourceMap = (await payloadPromise) ?? undefined;
-            }
+            const rawSourceMap = script.sourceMap?.json() ?? await loadRawSourceMap(script, sourceMapUrl);
             if (rawSourceMap && !metadata.sourceMaps?.find(m => m.sourceMapUrl === sourceMapUrl)) {
                 metadata.sourceMaps?.push({ url: script.url, sourceMapUrl, sourceMap: rawSourceMap });
             }
@@ -2693,7 +2753,6 @@ export class TimelinePanel extends TimelinePanelBase {
     #createSourceMapResolver(isFreshRecording, metadata, sourceMapPromisesByUrl) {
         const debuggerModelForFrameId = this.#getDebuggerModelForFrameId();
         const resourceLoader = this.#resourceLoader;
-        const targetManager = this.#targetManager;
         async function getExistingSourceMap(frame, scriptId, scriptUrl) {
             const debuggerModel = debuggerModelForFrameId.get(frame);
             if (!debuggerModel) {
@@ -2739,19 +2798,17 @@ export class TimelinePanel extends TimelinePanelBase {
             }
             // In all other cases, fetch the source map.
             //
-            // 1) data urls
-            // 2) fresh recording + source map not for active frame
-            //
-            // For example, since the debugger model is disable during recording, any
-            // non-final navigations during the trace will never have their source maps
-            // fetched by the debugger model. That's only ever done here.
+            // 1) data urls (decoded locally, no network request)
+            // 2) fresh recording + live frame whose source map was not already fetched by the debugger model
+            const target = isDataUrl ? null : (debuggerModelForFrameId.get(frame)?.target() ?? null);
+            if (!isDataUrl && !target) {
+                return null;
+            }
             // Reuse any in-flight or completed fetch for the same sourceMapUrl across trace
             // parsing and #retainSourceMapsForEnhancedTrace so duplicate or failed fetches
             // are not repeated.
             let payloadPromise = sourceMapPromisesByUrl.get(sourceMapUrl);
             if (!payloadPromise) {
-                // Fall back to primaryPageTarget for departed frames so the page's CSP is enforced.
-                const target = debuggerModelForFrameId.get(frame)?.target() ?? targetManager.primaryPageTarget();
                 const initiator = {
                     target,
                     frameId: frame,

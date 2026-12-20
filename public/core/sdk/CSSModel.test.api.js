@@ -34,12 +34,17 @@ describe('CSSModel API Test', () => {
            </style>
            <div id="formatted">Formatted</div>
          `);
+            // Wait for any in-flight document request triggered by DocumentUpdated during navigation,
+            // then request a fresh document snapshot once the page load has completed.
+            await domModel.requestDocument();
+            domModel.setDocumentForTest(null);
             const documentNode = await domModel.requestDocument();
             assert.isNotNull(documentNode);
             // Retrieve the subtree to populate the DOMModel cache.
             await documentNode.getSubtree(5, true);
             const nodeId = await domModel.querySelector(documentNode.id, '#formatted');
             assert.isNotNull(nodeId);
+            assert.isNotNull(domModel.nodeForId(nodeId));
             const matchedResult = await cssModel.getMatchedStyles(nodeId);
             assert.isNotNull(matchedResult);
             const style = matchedResult.nodeStyles()[1];

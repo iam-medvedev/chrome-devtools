@@ -34,9 +34,6 @@ export const DISABLED_RULES = {
     'aria-allowed-role': {
         enabled: false,
     },
-    'aria-dpub-role-fallback': {
-        enabled: false,
-    },
     'audio-caption': {
         enabled: false,
     },
@@ -106,9 +103,6 @@ export const DISABLED_RULES = {
     'video-caption': {
         enabled: false,
     },
-    'video-description': {
-        enabled: false,
-    },
     'valid-lang': {
         enabled: false,
     },
@@ -141,7 +135,7 @@ export async function getAxeViolations(element, rules) {
     }
     axeInstance.configure({ ...DEFAULT_CONFIG });
     const target = element instanceof ShadowRoot ? element.host : element;
-    const results = await axeInstance.run(target, { rules: { ...DISABLED_RULES, ...rules } });
+    const results = await axeInstance.run(target, { elementRef: true, rules: { ...DISABLED_RULES, ...rules } });
     return results.violations.map(violation => ({
         ruleId: violation.id,
         ruleDescription: violation.description,
@@ -150,6 +144,7 @@ export async function getAxeViolations(element, rules) {
             target: node.target,
             html: node.html,
             failureSummary: node.failureSummary,
+            element: node.element,
         })),
     }));
 }
@@ -170,6 +165,12 @@ export const A11Y_AUDIT_RULE_OVERRIDES = {
     'aria-toggle-field-name': { enabled: true },
 };
 let requestedAudit = null;
+/** Returns whether `./dt test --audit-a11y` enabled auditing for every unit test. */
+export function isA11yAuditEnabled() {
+    // eslint-disable-next-line @typescript-eslint/naming-convention
+    const karma = globalThis.__karma__;
+    return karma?.config?.auditA11y === true;
+}
 /**
  * Asks the root `afterEach` hook to audit the test DOM of the current test before teardown,
  * even without `--audit-a11y`. Called by `renderElementIntoDOM(el, {auditA11y: true})`.
@@ -212,10 +213,61 @@ export async function assertNoAxeViolations(elements, options = {}) {
         if (!root.isConnected) {
             continue;
         }
-        violations.push(...await getAxeViolations(element, { ...A11Y_AUDIT_RULE_OVERRIDES, ...options.rules }));
+        const found = await getAxeViolations(element, { ...A11Y_AUDIT_RULE_OVERRIDES, ...options.rules });
+        violations.push(...filterKnownAxeFalsePositives(found, root));
     }
     if (violations.length > 0) {
         throw new Error(formatAxeViolations(violations));
     }
+}
+function composedParent(element) {
+    if (element.assignedSlot) {
+        return element.assignedSlot;
+    }
+    if (element.parentElement) {
+        return element.parentElement;
+    }
+    const root = element.getRootNode();
+    return root instanceof ShadowRoot ? root.host : null;
+}
+const SEMANTIC_CONTAINERS = new Set(['UL', 'OL', 'MENU', 'TABLE', 'SELECT', 'DATALIST']);
+/** Whether `element` has a role-bearing ancestor up to and including `auditedRoot`. */
+function hasSemanticAncestor(element, auditedRoot) {
+    if (element === auditedRoot) {
+        return false;
+    }
+    for (let node = composedParent(element); node; node = composedParent(node)) {
+        if (node.hasAttribute('role') || SEMANTIC_CONTAINERS.has(node.tagName)) {
+            return true;
+        }
+        if (node === auditedRoot) {
+            break;
+        }
+    }
+    return false;
+}
+/**
+ * Drops violations that only appear because unit tests render components in isolation:
+ * `aria-required-parent` on an item without any role-bearing ancestor inside the audited root
+ * (for example a tree element or styles section tested on its own). Items with a wrong parent
+ * role, such as `role=option` inside `role=menu`, are still reported.
+ */
+export function filterKnownAxeFalsePositives(violations, auditedRoot) {
+    const isFalsePositive = (ruleId, node) => {
+        const element = node.element;
+        if (!element) {
+            return false;
+        }
+        if (ruleId === 'aria-required-parent') {
+            return !hasSemanticAncestor(element, auditedRoot);
+        }
+        return false;
+    };
+    return violations
+        .map(violation => ({
+        ...violation,
+        failedNodes: violation.failedNodes.filter(node => !isFalsePositive(violation.ruleId, node)),
+    }))
+        .filter(violation => violation.failedNodes.length > 0);
 }
 //# sourceMappingURL=AxeHelpers.js.map

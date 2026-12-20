@@ -14,20 +14,30 @@ import * as UI from './legacy.js';
 /**
  * Builds a stub `PlusButtonTabbedPane`. `visible` is an array (not a
  * Set) so the layout — visible tabs first, then hidden tabs — has a
- * defined order. `firstHidden` defaults to `visible.length` (so the
- * tab strip is `[...visible, ...hidden]`); pass it explicitly only for
- * edge cases (e.g. `firstHidden: 0` to test the "no visible tabs"
- * branch in `revealOverflowTab`).
+ * defined order unless `order` is provided explicitly (for interleaved
+ * hidden-gap tests). `lastShown` defaults to the index of the last
+ * entry in `order` that belongs to `visible` (or `-1` if none).
  */
 function makeStubTabbedPane(opts = {}) {
     const hidden = opts.hidden ?? [];
     const visible = opts.visible ?? [];
-    const present = new Set([...visible, ...hidden.map(t => t.id)]);
+    const visibleSet = new Set(visible);
+    const order = opts.order ?? [...visible, ...hidden.map(t => t.id)];
+    const present = new Set(order);
+    const computedLastShown = (() => {
+        for (let i = order.length - 1; i >= 0; --i) {
+            if (visibleSet.has(order[i])) {
+                return i;
+            }
+        }
+        return -1;
+    })();
     return {
         element: document.createElement('div'),
         hiddenTabs: () => hidden,
         hasTab: (id) => present.has(id),
-        firstHiddenTabIndex: () => opts.firstHidden ?? (hidden.length === 0 ? -1 : visible.length),
+        lastShownTabIndex: () => opts.lastShown ?? computedLastShown,
+        tabIndex: (id) => order.indexOf(id),
         moveTab: sinon.spy(() => { }),
         selectTab: sinon.spy(() => true),
     };
@@ -262,11 +272,10 @@ describe('PlusButton', () => {
             }));
             sinon.assert.notCalled(viewsForLocationSpy);
         });
-        it('selecting an overflow item reorders it to firstHidden-1 and selects it', () => {
+        it('selecting an overflow item reorders it to the last shown tab slot and selects it', () => {
             const tabbedPane = makeStubTabbedPane({
                 visible: ['v1', 'v2', 'v3'],
                 hidden: [{ id: 'v4', title: 'V4' }, { id: 'v5', title: 'V5' }],
-                firstHidden: 3,
             });
             const menu = makeContextMenu();
             UI.PlusButton.populatePlusButtonMenu(menu, makeContext({ tabbedPane }));
@@ -306,20 +315,39 @@ describe('PlusButton', () => {
         });
     });
     describe('revealOverflowTab', () => {
-        it('reorders the tab to firstHidden-1 before selecting it', () => {
+        it('reorders the tab to the last shown tab slot before selecting it', () => {
             const tabbedPane = makeStubTabbedPane({
                 visible: ['a', 'b'],
                 hidden: [{ id: 'c', title: 'C' }],
-                firstHidden: 2,
             });
             UI.PlusButton.revealOverflowTab(tabbedPane, 'c');
             sinon.assert.calledOnceWithExactly(tabbedPane.moveTab, 'c', 1);
             sinon.assert.calledOnceWithExactly(tabbedPane.selectTab, 'c', true, true);
         });
-        it('skips the reorder when the overflow tab is already the first item', () => {
+        it('replaces the last shown tab when hidden tabs sit earlier in the strip', () => {
+            const tabbedPane = makeStubTabbedPane({
+                order: ['elements', 'console', 'sources', 'network', 'timeline'],
+                visible: ['elements', 'console', 'network'],
+                hidden: [{ id: 'sources', title: 'Sources' }, { id: 'timeline', title: 'Timeline' }],
+            });
+            UI.PlusButton.revealOverflowTab(tabbedPane, 'timeline');
+            sinon.assert.calledOnceWithExactly(tabbedPane.moveTab, 'timeline', 3);
+            sinon.assert.calledOnceWithExactly(tabbedPane.selectTab, 'timeline', true, true);
+        });
+        it('places an earlier hidden tab right before the last shown tab', () => {
+            const tabbedPane = makeStubTabbedPane({
+                order: ['elements', 'console', 'sources', 'network', 'timeline'],
+                visible: ['elements', 'console', 'network'],
+                hidden: [{ id: 'sources', title: 'Sources' }, { id: 'timeline', title: 'Timeline' }],
+            });
+            UI.PlusButton.revealOverflowTab(tabbedPane, 'sources');
+            sinon.assert.calledOnceWithExactly(tabbedPane.moveTab, 'sources', 2);
+            sinon.assert.calledOnceWithExactly(tabbedPane.selectTab, 'sources', true, true);
+        });
+        it('skips the reorder when no tab is currently shown', () => {
             const tabbedPane = makeStubTabbedPane({
                 hidden: [{ id: 'only', title: 'Only' }],
-                firstHidden: 0,
+                lastShown: -1,
             });
             UI.PlusButton.revealOverflowTab(tabbedPane, 'only');
             sinon.assert.notCalled(tabbedPane.moveTab);

@@ -1,3 +1,4 @@
+export declare const SHELL_META_REPLACEMENTS: Record<string, string>;
 export declare function escapeTestIdBlock(block: string): string;
 /**
  * Build test ID is like the test ID used on the CLI but the path part of it is

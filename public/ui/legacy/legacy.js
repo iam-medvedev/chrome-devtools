@@ -628,7 +628,7 @@ __export(ARIAUtils_exports, {
   setValueText: () => setValueText,
   unsetExpandable: () => unsetExpandable
 });
-import * as Platform17 from "../../core/platform/platform.js";
+import * as Platform18 from "../../core/platform/platform.js";
 
 // ../../front_end/ui/legacy/Dialog.ts
 var Dialog_exports = {};
@@ -822,7 +822,7 @@ __export(Toolbar_exports, {
 });
 import * as Common14 from "../../core/common/common.js";
 import * as i18n23 from "../../core/i18n/i18n.js";
-import * as Platform14 from "../../core/platform/platform.js";
+import * as Platform15 from "../../core/platform/platform.js";
 import * as Root8 from "../../core/root/root.js";
 import * as Buttons6 from "../components/buttons/buttons.js";
 import * as VisualLogging14 from "../visual_logging/visual_logging.js";
@@ -1417,7 +1417,7 @@ var ShortcutRegistry = class _ShortcutRegistry {
           handled = await handlers[action6.id()]();
         }
         if (!handlers) {
-          handled = await action6.execute();
+          handled = await action6.execute(event2 ? { keyboardEvent: event2 } : void 0);
         }
         if (handled) {
           Host2.userMetrics.keyboardShortcutFired(action6.id());
@@ -1631,12 +1631,14 @@ __export(InspectorView_exports, {
   DEFAULT_VIEW: () => DEFAULT_VIEW3,
   DockMode: () => DockMode,
   DrawerOrientation: () => DrawerOrientation,
+  ESCAPE_DRAWER_SUPPRESSION_WINDOW_MS: () => ESCAPE_DRAWER_SUPPRESSION_WINDOW_MS,
   InspectorView: () => InspectorView,
   InspectorViewTabDelegate: () => InspectorViewTabDelegate
 });
 import * as Common11 from "../../core/common/common.js";
 import * as Host7 from "../../core/host/host.js";
 import * as i18n17 from "../../core/i18n/i18n.js";
+import * as Platform10 from "../../core/platform/platform.js";
 import * as Root6 from "../../core/root/root.js";
 import * as SDK from "../../core/sdk/sdk.js";
 import * as Buttons4 from "../components/buttons/buttons.js";
@@ -2705,6 +2707,7 @@ var Widget = class _Widget {
   #updateComplete = UPDATE_COMPLETE;
   #updateController;
   #updateState = "NORMAL" /* NORMAL */;
+  #mountDisposables;
   constructor(elementOrOptions, options) {
     if (elementOrOptions instanceof HTMLElement) {
       this.element = elementOrOptions;
@@ -2888,9 +2891,71 @@ var Widget = class _Widget {
     this.notify(this.willHide);
     this.#isShowing = false;
   }
+  #deferOnVisibleChildren(stack, method) {
+    const copy = this.#children.slice();
+    for (let i = copy.length - 1; i >= 0; --i) {
+      const child = copy[i];
+      stack.defer(() => {
+        if (child.#parentWidget === this && child.#visible) {
+          method.call(child);
+        }
+      });
+    }
+  }
   processWasHidden() {
-    this.callOnVisibleChildren(this.processWasHidden);
-    this.notify(this.wasHidden);
+    if (this.#children.length === 0 && !this.#mountDisposables) {
+      this.notify(this.wasHidden);
+      return;
+    }
+    using stack = new DisposableStack();
+    stack.defer(() => this.#disposeMountDisposables());
+    stack.defer(() => this.notify(this.wasHidden));
+    this.#deferOnVisibleChildren(stack, this.processWasHidden);
+  }
+  /**
+   * Registers a mount/visibility-scoped disposable that is automatically disposed
+   * when `wasHidden()` or `detach()` runs.
+   *
+   * Must only be called while the widget is showing (e.g. inside `wasShown()`).
+   */
+  registerMountDisposable(disposable) {
+    if (!this.isShowing()) {
+      throw new Error(
+        "registerMountDisposable() must only be called while the widget is showing (e.g. in wasShown())."
+      );
+    }
+    this.#mountDisposables ??= new DisposableStack();
+    return this.#mountDisposables.use(disposable);
+  }
+  /**
+   * Registers a mount/visibility-scoped cleanup callback that is automatically
+   * invoked when `wasHidden()` or `detach()` runs.
+   *
+   * Must only be called while the widget is showing (e.g. inside `wasShown()`).
+   */
+  registerMountDeferred(onDispose) {
+    if (!this.isShowing()) {
+      throw new Error("registerMountDeferred() must only be called while the widget is showing (e.g. in wasShown()).");
+    }
+    this.#mountDisposables ??= new DisposableStack();
+    this.#mountDisposables.defer(onDispose);
+  }
+  #disposeMountDisposables() {
+    const stack = this.#mountDisposables;
+    if (!stack) {
+      return;
+    }
+    this.#mountDisposables = void 0;
+    stack.dispose();
+  }
+  #disposeMountDisposablesTree() {
+    if (this.#children.length === 0) {
+      this.#disposeMountDisposables();
+      return;
+    }
+    using stack = new DisposableStack();
+    stack.defer(() => this.#disposeMountDisposables());
+    this.#deferOnVisibleChildren(stack, this.#disposeMountDisposablesTree);
   }
   processOnResize() {
     if (this.inNotification()) {
@@ -3017,20 +3082,31 @@ var Widget = class _Widget {
   #hideWidget(removeFromDOM) {
     this.#visible = false;
     const { parentElement } = this.element;
-    if (this.parentIsShowing()) {
-      this.processWillHide();
-    }
-    if (removeFromDOM) {
-      if (parentElement) {
-        decrementWidgetCounter(parentElement, this.element);
-        originalRemoveChild.call(parentElement, this.element);
+    const wasParentShowing = this.parentIsShowing();
+    let didProcessWasHidden = false;
+    {
+      using stack = wasParentShowing ? new DisposableStack() : null;
+      stack?.defer(() => {
+        if (!didProcessWasHidden) {
+          this.#disposeMountDisposablesTree();
+        }
+      });
+      if (wasParentShowing) {
+        this.processWillHide();
       }
-      this.onDetach();
-    } else {
-      this.element.classList.add("hidden");
-    }
-    if (this.parentIsShowing()) {
-      this.processWasHidden();
+      if (removeFromDOM) {
+        if (parentElement) {
+          decrementWidgetCounter(parentElement, this.element);
+          originalRemoveChild.call(parentElement, this.element);
+        }
+        this.onDetach();
+      } else {
+        this.element.classList.add("hidden");
+      }
+      if (this.parentIsShowing()) {
+        didProcessWasHidden = true;
+        this.processWasHidden();
+      }
     }
     if (this.#parentWidget && this.hasNonZeroConstraints()) {
       this.#parentWidget.invalidateConstraints();
@@ -4331,6 +4407,10 @@ var SplitWidget = class extends SplitWidgetBase {
     } else {
       console.error("Could not swap split widget side. Both children widgets contain iframes.");
       this.#secondIsSidebar = !secondIsSidebar;
+      return;
+    }
+    if (this.isShowing()) {
+      this.#forceUpdateLayout();
     }
   }
   resizerElement() {
@@ -4904,6 +4984,11 @@ var SplitWidgetElement = class extends WidgetElement {
       return widget2;
     }));
   }
+  controlsChildWidget(child) {
+    const splitWidget = this.getWidget();
+    const childWidget = Widget.get(child);
+    return Boolean(splitWidget && childWidget && (splitWidget.mainWidget() === childWidget || splitWidget.sidebarWidget() === childWidget));
+  }
   connectedCallback() {
     super.connectedCallback();
     this.#syncResizers();
@@ -5358,7 +5443,9 @@ var tabbedPane_css_default = `/*
 
 .tabbed-pane-shadow.vertical-tab-layout .tabbed-pane-header-contents {
   margin: 0;
-  flex: none;
+  overflow: hidden auto;
+  /* Override base \\'pointer-events: none\\' so wheel and scrollbar scrolling work. */
+  pointer-events: auto;
 }
 
 .tabbed-pane-shadow.vertical-tab-layout .tabbed-pane-header-tabs {
@@ -5366,6 +5453,8 @@ var tabbedPane_css_default = `/*
   flex-direction: column;
   width: var(--sys-size-24);
   margin-right: var(--sys-size-5);
+  /* Leave room for the focus ring so the scroll container does not clip it. */
+  padding: var(--sys-size-2) 0 var(--sys-size-5);
 }
 
 .tabbed-pane-shadow.vertical-tab-layout .tabbed-pane-header-tab {
@@ -5440,11 +5529,19 @@ var tabbedPane_css_default = `/*
 .tabbed-pane-left-toolbar {
   margin-right: calc(-1 * var(--sys-size-3));
   flex: none;
+
+  &::slotted(*) {
+    flex: none;
+  }
 }
 
 .tabbed-pane-right-toolbar {
   margin-left: calc(-1 * var(--sys-size-3));
   flex: none;
+
+  &::slotted(*) {
+    flex: none;
+  }
 }
 
 .preview-icon {
@@ -5634,6 +5731,8 @@ var TabbedPane = class extends TabbedPaneBase {
   #trailingSlot;
   #headerResizeObserver = new ResizeObserver(() => this.requestUpdate());
   #lastDispatchedHiddenTabIds = "";
+  #overflowPriorityTabIds = [];
+  #scrollSelectedTabIntoView = false;
   #zoomManager = ZoomManager.instance();
   allowTabReorder;
   automaticReorder;
@@ -5890,6 +5989,7 @@ var TabbedPane = class extends TabbedPaneBase {
     this.showTab(tab);
     this.resumeInvalidations();
     this.currentTab = tab;
+    this.#scrollSelectedTabIntoView = true;
     this.tabsHistory.splice(this.tabsHistory.indexOf(tab), 1);
     this.tabsHistory.splice(0, 0, tab);
     this.requestUpdate();
@@ -5914,11 +6014,19 @@ var TabbedPane = class extends TabbedPaneBase {
     return index;
   }
   moveTabBackward(id2, index) {
-    this.insertBefore(this.tabsById.get(id2), index - 1);
+    const tab = this.tabsById.get(id2);
+    if (!tab) {
+      return;
+    }
+    this.insertBefore(tab, index - 1);
     this.updateTabSlider();
   }
   moveTabForward(id2, index) {
-    this.insertBefore(this.tabsById.get(id2), index + 2);
+    const tab = this.tabsById.get(id2);
+    if (!tab) {
+      return;
+    }
+    this.insertBefore(tab, index + 2);
     this.updateTabSlider();
   }
   lastOpenedTabIds(tabsCount) {
@@ -6046,6 +6154,7 @@ var TabbedPane = class extends TabbedPaneBase {
     if (effectiveTab && this.autoSelectFirstItemOnShow) {
       this.selectTab(effectiveTab.id);
     }
+    this.#scrollSelectedTabIntoView = Boolean(this.currentTab);
     this.requestUpdate();
     this.dispatchEventToListeners("PaneVisibilityChanged" /* PaneVisibilityChanged */, { isVisible: true });
   }
@@ -6125,7 +6234,31 @@ var TabbedPane = class extends TabbedPaneBase {
     this.adjustToolbarWidth();
     this.updateWidths();
     this.updateTabsDropDown();
+    this.#scrollSelectedTabIntoViewIfNeeded();
     this.updateTabSlider();
+  }
+  #scrollSelectedTabIntoViewIfNeeded() {
+    if (!this.#scrollSelectedTabIntoView) {
+      return;
+    }
+    this.#scrollSelectedTabIntoView = false;
+    if (!this.verticalTabLayout || !this.currentTab?.shown) {
+      return;
+    }
+    const container = this.headerContentsElement;
+    if (container.scrollHeight <= container.clientHeight) {
+      return;
+    }
+    const tabsStyle = getComputedStyle(this.tabsElement);
+    const paddingTop = parseFloat(tabsStyle.paddingTop) || 0;
+    const paddingBottom = parseFloat(tabsStyle.paddingBottom) || 0;
+    const containerRect = container.getBoundingClientRect();
+    const tabRect = this.currentTab.tabElement.getBoundingClientRect();
+    if (tabRect.top - paddingTop < containerRect.top) {
+      container.scrollTop -= containerRect.top - (tabRect.top - paddingTop);
+    } else if (tabRect.bottom + paddingBottom > containerRect.bottom) {
+      container.scrollTop += tabRect.bottom + paddingBottom - containerRect.bottom;
+    }
   }
   adjustToolbarWidth() {
     if (!this.#rightToolbar || !this.measuredDropDownButtonWidth) {
@@ -6298,11 +6431,16 @@ var TabbedPane = class extends TabbedPaneBase {
     }));
   }
   /**
-   * Returns the index in tab order of the first overflowed (hidden) tab,
-   * or -1 if every tab fits.
+   * Returns the index in tab order of the last currently-shown (visible) tab,
+   * or -1 if no tab is currently shown.
    */
-  firstHiddenTabIndex() {
-    return this.#tabs.findIndex((tab) => !tab.shown);
+  lastShownTabIndex() {
+    for (let i = this.#tabs.length - 1; i >= 0; --i) {
+      if (this.#tabs[i].shown) {
+        return i;
+      }
+    }
+    return -1;
   }
   /**
    * Reorders `tabId` to position `newIndex` in the tab list. Unlike
@@ -6321,11 +6459,14 @@ var TabbedPane = class extends TabbedPaneBase {
       return;
     }
     const targetIndex = Math.max(0, Math.min(newIndex, this.#tabs.length - 1));
-    if (oldIndex === targetIndex) {
+    if (oldIndex === targetIndex && (this.#overflowPriorityTabIds.length === 0 || tab.shown)) {
       return;
     }
-    this.#tabs.splice(oldIndex, 1);
-    this.#tabs.splice(targetIndex, 0, tab);
+    if (oldIndex !== targetIndex) {
+      this.#tabs.splice(oldIndex, 1);
+      this.#tabs.splice(targetIndex, 0, tab);
+    }
+    this.#clearOverflowPriorityOnReorder(tab);
     const eventData = { tabId: tab.id, view: tab.view };
     this.dispatchEventToListeners("TabOrderChanged" /* TabOrderChanged */, eventData);
     this.requestUpdate();
@@ -6403,20 +6544,48 @@ var TabbedPane = class extends TabbedPaneBase {
     }
     return totalWidth / measuredWidths.length;
   }
+  #tabsInOverflowPriorityOrder(tabsOrdered) {
+    const tabsToLookAt = tabsOrdered.slice(0);
+    if (this.#overflowPriorityTabIds.length > 0) {
+      const priorityRank = /* @__PURE__ */ new Map();
+      this.#overflowPriorityTabIds.forEach((id2, index) => priorityRank.set(id2, index));
+      tabsToLookAt.sort((a, b) => {
+        const rankA = priorityRank.get(a.id);
+        const rankB = priorityRank.get(b.id);
+        if (rankA !== void 0 && rankB !== void 0) {
+          return rankA - rankB;
+        }
+        if (rankA !== void 0) {
+          return -1;
+        }
+        if (rankB !== void 0) {
+          return 1;
+        }
+        return 0;
+      });
+    }
+    if (this.currentTab !== void 0) {
+      const index = tabsToLookAt.indexOf(this.currentTab);
+      if (index !== -1) {
+        tabsToLookAt.unshift(tabsToLookAt.splice(index, 1)[0]);
+      }
+    }
+    if (this.lastSelectedOverflowTab !== void 0) {
+      const index = tabsToLookAt.indexOf(this.lastSelectedOverflowTab);
+      if (index !== -1) {
+        tabsToLookAt.unshift(tabsToLookAt.splice(index, 1)[0]);
+      }
+    }
+    return tabsToLookAt;
+  }
   tabsToShowIndexes(tabsOrdered, tabsHistory, totalWidth, measuredDropDownButtonWidth) {
     const tabsToShowIndexes = [];
     let totalTabsWidth = 0;
     const tabCount = tabsOrdered.length;
-    const tabsToLookAt = tabsOrdered.slice(0);
-    if (this.currentTab !== void 0) {
-      tabsToLookAt.unshift(tabsToLookAt.splice(tabsToLookAt.indexOf(this.currentTab), 1)[0]);
-    }
-    if (this.lastSelectedOverflowTab !== void 0) {
-      tabsToLookAt.unshift(tabsToLookAt.splice(tabsToLookAt.indexOf(this.lastSelectedOverflowTab), 1)[0]);
-    }
+    const tabsToLookAt = this.automaticReorder ? tabsHistory : this.#tabsInOverflowPriorityOrder(tabsOrdered);
     const reserveOnLastTab = this.#trailingSlot.assignedElements().length > 0;
     for (let i = 0; i < tabCount; ++i) {
-      const tab = this.automaticReorder ? tabsHistory[i] : tabsToLookAt[i];
+      const tab = tabsToLookAt[i];
       totalTabsWidth += tab.width();
       let minimalRequiredWidth = totalTabsWidth;
       if (i !== tabCount - 1 || reserveOnLastTab) {
@@ -6478,14 +6647,63 @@ var TabbedPane = class extends TabbedPaneBase {
   elementsToRestoreScrollPositionsFor() {
     return [this.#contentElement];
   }
-  insertBefore(tab, index) {
-    this.tabsElement.insertBefore(tab.tabElement, this.tabsElement.childNodes[index]);
-    const oldIndex = this.#tabs.indexOf(tab);
-    this.#tabs.splice(oldIndex, 1);
-    if (oldIndex < index) {
-      --index;
+  /**
+   * Clears overflow priority once tabs are manually reordered so user-arranged
+   * tabs follow left-to-right visibility. When hidden tabs were interleaved
+   * among currently visible tabs, promotes the visible tabs (and `movedTab`)
+   * ahead of hidden tabs before persisting so no visible tab jumps into
+   * overflow on the next layout pass.
+   */
+  #clearOverflowPriorityOnReorder(movedTab) {
+    if (this.#overflowPriorityTabIds.length === 0) {
+      return;
     }
-    this.#tabs.splice(index, 0, tab);
+    this.#overflowPriorityTabIds = [];
+    if (this.#tabs.some((tab) => tab.shown)) {
+      const promoted = [];
+      const hidden = [];
+      for (const tab of this.#tabs) {
+        if (tab.shown || tab === movedTab) {
+          promoted.push(tab);
+        } else {
+          hidden.push(tab);
+        }
+      }
+      this.#tabs = [...promoted, ...hidden];
+    }
+  }
+  insertBefore(tab, index) {
+    const oldDomIndex = Array.prototype.indexOf.call(this.tabsElement.children, tab.tabElement);
+    if (oldDomIndex !== -1) {
+      const clampedIndex = Math.max(0, Math.min(index, this.tabsElement.children.length));
+      if (clampedIndex === oldDomIndex || clampedIndex === oldDomIndex + 1) {
+        return;
+      }
+      const movingRight = clampedIndex > oldDomIndex;
+      const referenceNode = this.tabsElement.children[clampedIndex] ?? null;
+      const anchorNode = this.tabsElement.children[movingRight ? clampedIndex - 1 : clampedIndex] ?? null;
+      this.tabsElement.insertBefore(tab.tabElement, referenceNode);
+      const oldModelIndex = this.#tabs.indexOf(tab);
+      if (oldModelIndex !== -1) {
+        this.#tabs.splice(oldModelIndex, 1);
+        const anchorTab = anchorNode ? this.#tabs.find((t) => t.tabElement === anchorNode) : void 0;
+        const anchorModelIndex = anchorTab ? this.#tabs.indexOf(anchorTab) : -1;
+        if (anchorModelIndex !== -1) {
+          this.#tabs.splice(movingRight ? anchorModelIndex + 1 : anchorModelIndex, 0, tab);
+        } else {
+          this.#tabs.splice(movingRight ? this.#tabs.length : 0, 0, tab);
+        }
+      }
+    } else {
+      this.tabsElement.insertBefore(tab.tabElement, this.tabsElement.children[index] ?? null);
+      const oldIndex = this.#tabs.indexOf(tab);
+      this.#tabs.splice(oldIndex, 1);
+      if (oldIndex < index) {
+        --index;
+      }
+      this.#tabs.splice(index, 0, tab);
+    }
+    this.#clearOverflowPriorityOnReorder(tab);
     const eventData = { tabId: tab.id, view: tab.view };
     this.dispatchEventToListeners("TabOrderChanged" /* TabOrderChanged */, eventData);
   }
@@ -6516,6 +6734,19 @@ var TabbedPane = class extends TabbedPaneBase {
   setAllowTabReorder(allow, automatic) {
     this.allowTabReorder = allow;
     this.automaticReorder = automatic;
+  }
+  /**
+   * Sets tab IDs that stay visible ahead of other tabs when the header
+   * overflows. Visible tabs are still rendered in their tab-strip order.
+   * Reordering tabs clears this priority so manual tab order controls
+   * left-to-right overflow visibility.
+   */
+  setOverflowPriorityTabIds(tabIds) {
+    if (this.#overflowPriorityTabIds === tabIds || this.#overflowPriorityTabIds.length === tabIds.length && this.#overflowPriorityTabIds.every((id2, index) => id2 === tabIds[index])) {
+      return;
+    }
+    this.#overflowPriorityTabIds = tabIds;
+    this.requestUpdate();
   }
   keyDown(event) {
     if (!this.currentTab) {
@@ -6950,11 +7181,11 @@ var TabbedPaneTab = class {
     function closeToTheRight() {
       this.closeTabs(this.tabbedPane.tabsToTheRight(this.id));
     }
-    function moveTabForward(tabIndex2) {
-      this.tabbedPane.moveTabForward(this.id, tabIndex2);
+    function moveTabForward(tabIndex) {
+      this.tabbedPane.moveTabForward(this.id, tabIndex);
     }
-    function moveTabBackward(tabIndex2) {
-      this.tabbedPane.moveTabBackward(this.id, tabIndex2);
+    function moveTabBackward(tabIndex) {
+      this.tabbedPane.moveTabBackward(this.id, tabIndex);
     }
     const contextMenu = new ContextMenu(event);
     if (this.closeable) {
@@ -6978,18 +7209,18 @@ var TabbedPaneTab = class {
     if (this.delegate) {
       this.delegate.onContextMenu(this.id, contextMenu);
     }
-    const tabIndex = this.tabbedPane.getTabIndex(this.id);
-    if (tabIndex > 0) {
+    const visibleIndex = Array.prototype.indexOf.call(this.tabbedPane.tabsElement.children, this.tabElement);
+    if (visibleIndex > 0) {
       contextMenu.defaultSection().appendItem(
         i18nString4(UIStrings4.moveTabLeft),
-        moveTabBackward.bind(this, tabIndex),
+        moveTabBackward.bind(this, visibleIndex),
         { jslogContext: "move-tab-backward" }
       );
     }
-    if (tabIndex < this.tabbedPane.tabsElement.childNodes.length - 1) {
+    if (visibleIndex !== -1 && visibleIndex < this.tabbedPane.tabsElement.children.length - 1) {
       contextMenu.defaultSection().appendItem(
         i18nString4(UIStrings4.moveTabRight),
-        moveTabForward.bind(this, tabIndex),
+        moveTabForward.bind(this, visibleIndex),
         { jslogContext: "move-tab-forward" }
       );
     }
@@ -7322,7 +7553,7 @@ var TabbedPaneElement = class extends WidgetElement {
           }
           const currentIndex = widget2.tabIndex(tab.id);
           if (currentIndex !== index) {
-            widget2.insertBefore(existingTab, index);
+            widget2.moveTab(tab.id, index);
           }
         } else {
           widget2.appendTab(
@@ -7609,9 +7840,13 @@ function populatePlusButtonMenu(contextMenu, context) {
   }
 }
 function revealOverflowTab(tabbedPane, tabId) {
-  const firstHidden = tabbedPane.firstHiddenTabIndex();
-  if (firstHidden > 0) {
-    tabbedPane.moveTab(tabId, firstHidden - 1);
+  if (tabbedPane.hiddenTabs().some((tab) => tab.id === tabId)) {
+    const lastShown = tabbedPane.lastShownTabIndex();
+    if (lastShown >= 0) {
+      const currentIndex = tabbedPane.tabIndex(tabId);
+      const targetIndex = currentIndex !== -1 && currentIndex < lastShown ? lastShown - 1 : lastShown;
+      tabbedPane.moveTab(tabId, targetIndex);
+    }
   }
   tabbedPane.selectTab(
     tabId,
@@ -9248,6 +9483,14 @@ var MIN_VERTICAL_DRAWER_WIDTH = 280;
 var MIN_INSPECTOR_WIDTH_HORIZONTAL_DRAWER = 250;
 var MIN_INSPECTOR_WIDTH_VERTICAL_DRAWER = 530;
 var MIN_INSPECTOR_HEIGHT = 72;
+var ESCAPE_DRAWER_SUPPRESSION_WINDOW_MS = 500;
+var CORE_MAIN_PANEL_OVERFLOW_PRIORITY = [
+  "elements",
+  "console",
+  "network",
+  "sources",
+  "resources"
+];
 var DrawerOrientation = /* @__PURE__ */ ((DrawerOrientation2) => {
   DrawerOrientation2["VERTICAL"] = "vertical";
   DrawerOrientation2["HORIZONTAL"] = "horizontal";
@@ -9327,6 +9570,7 @@ var InspectorView = class _InspectorView extends VBox {
   #resizeObserver;
   #drawerShowModeBeforeDockSideChange = null;
   #drawerMinimizedBeforeDockSideChange = null;
+  #lastEscapeDismissTime = null;
   constructor(element, view = DEFAULT_VIEW3) {
     super(element);
     this.#view = view;
@@ -9453,6 +9697,9 @@ var InspectorView = class _InspectorView extends VBox {
     );
     const tabbedPane = tabbedLocation.tabbedPane();
     tabbedPane.setMinimumSize(MIN_MAIN_PANEL_WIDTH, 0);
+    if (!this.#hasCustomMainPanelOrder(tabbedPane.tabIds())) {
+      tabbedPane.setOverflowPriorityTabIds(CORE_MAIN_PANEL_OVERFLOW_PRIORITY);
+    }
     tabbedPane.element.classList.add("main-tabbed-pane");
     const allocatedSpace = Root6.Runtime.conditions.canDock() ? "69px" : "41px";
     tabbedPane.leftToolbar().style.minWidth = allocatedSpace;
@@ -9479,6 +9726,38 @@ var InspectorView = class _InspectorView extends VBox {
       tabbedPane.setAutoSelectFirstItemOnShow(false);
     }
     return tabbedLocation;
+  }
+  #hasCustomMainPanelOrder(tabIds) {
+    const persistedOrder = Common11.Settings.Settings.instance().createSetting("panel-tab-order", {}).get();
+    const views = ViewManager.instance().viewsForLocation("panel");
+    const defaultIndexById = /* @__PURE__ */ new Map();
+    const closeableIds = /* @__PURE__ */ new Set();
+    views.forEach((view, index) => {
+      const id2 = view.viewId();
+      defaultIndexById.set(id2, index);
+      if (view.isCloseable()) {
+        closeableIds.add(id2);
+      }
+    });
+    let maxSeenDefaultIndex = -1;
+    for (const id2 of tabIds) {
+      if (!Object.hasOwn(persistedOrder, id2)) {
+        continue;
+      }
+      const defaultIndex = defaultIndexById.get(id2);
+      if (defaultIndex === void 0) {
+        continue;
+      }
+      if (closeableIds.has(id2)) {
+        maxSeenDefaultIndex = Math.max(maxSeenDefaultIndex, defaultIndex);
+      } else {
+        if (defaultIndex < maxSeenDefaultIndex) {
+          return true;
+        }
+        maxSeenDefaultIndex = defaultIndex;
+      }
+    }
+    return false;
   }
   static instance(opts = { forceNew: null }) {
     const { forceNew, element, view } = opts;
@@ -10009,6 +10288,16 @@ var InspectorView = class _InspectorView extends VBox {
     this.requestUpdate();
     void this.updateComplete.then(() => this.doResize());
   }
+  suppressEscapeDrawerToggle() {
+    this.#lastEscapeDismissTime = performance.now();
+  }
+  isEscapeDrawerToggleSuppressed() {
+    if (this.#lastEscapeDismissTime === null) {
+      return false;
+    }
+    const elapsed = performance.now() - this.#lastEscapeDismissTime;
+    return elapsed >= 0 && elapsed < ESCAPE_DRAWER_SUPPRESSION_WINDOW_MS;
+  }
 };
 function getDisableLocaleInfoBarSetting() {
   return Common11.Settings.Settings.instance().createSetting("disable-locale-info-bar", false);
@@ -10076,9 +10365,13 @@ function reloadDebuggedTab() {
   void ActionRegistry.instance().getAction("inspector-main.reload").execute();
 }
 var ActionDelegate = class {
-  handleAction(_context, actionId) {
+  handleAction(_context, actionId, opts) {
     switch (actionId) {
-      case "main.toggle-drawer":
+      case "main.toggle-drawer": {
+        const keyboardEvent = opts?.["keyboardEvent"];
+        if (keyboardEvent instanceof KeyboardEvent && Platform10.KeyboardUtilities.isEscKey(keyboardEvent) && InspectorView.instance().isEscapeDrawerToggleSuppressed()) {
+          return false;
+        }
         if (InspectorView.instance().drawerVisible()) {
           InspectorView.instance().closeDrawer();
         } else {
@@ -10088,6 +10381,7 @@ var ActionDelegate = class {
           });
         }
         return true;
+      }
       case "main.toggle-drawer-orientation":
         InspectorView.instance().toggleDrawerOrientation();
         return true;
@@ -11900,7 +12194,7 @@ __export(TextPrompt_exports, {
   TextPromptElement: () => TextPromptElement
 });
 import * as Common13 from "../../core/common/common.js";
-import * as Platform13 from "../../core/platform/platform.js";
+import * as Platform14 from "../../core/platform/platform.js";
 import * as TextUtils from "../../core/text_utils/text_utils.js";
 import * as VisualLogging13 from "../visual_logging/visual_logging.js";
 
@@ -11910,7 +12204,7 @@ __export(SuggestBox_exports, {
   SuggestBox: () => SuggestBox
 });
 import * as i18n21 from "../../core/i18n/i18n.js";
-import * as Platform12 from "../../core/platform/platform.js";
+import * as Platform13 from "../../core/platform/platform.js";
 import * as Geometry4 from "../geometry/geometry.js";
 import { html as html8, nothing as nothing7, render as render10 } from "../lit/lit.js";
 import * as VisualLogging12 from "../visual_logging/visual_logging.js";
@@ -11921,7 +12215,7 @@ __export(ListControl_exports, {
   ListControl: () => ListControl,
   ListMode: () => ListMode
 });
-import * as Platform11 from "../../core/platform/platform.js";
+import * as Platform12 from "../../core/platform/platform.js";
 import * as VisualLogging11 from "../visual_logging/visual_logging.js";
 
 // ../../front_end/ui/legacy/ListModel.ts
@@ -11931,7 +12225,7 @@ __export(ListModel_exports, {
   ListModel: () => ListModel
 });
 import * as Common12 from "../../core/common/common.js";
-import * as Platform10 from "../../core/platform/platform.js";
+import * as Platform11 from "../../core/platform/platform.js";
 var ListModel = class extends Common12.ObjectWrapper.ObjectWrapper {
   items;
   constructor(items) {
@@ -11967,7 +12261,7 @@ var ListModel = class extends Common12.ObjectWrapper.ObjectWrapper {
     this.replaced(index, [], 1);
   }
   insertWithComparator(value, comparator) {
-    this.insert(Platform10.ArrayUtilities.lowerBound(this.items, value, comparator), value);
+    this.insert(Platform11.ArrayUtilities.lowerBound(this.items, value, comparator), value);
   }
   join(separator) {
     return this.items.join(separator);
@@ -12138,7 +12432,7 @@ var ListControl = class {
     const viewportHeight = this.element.offsetHeight;
     this.clearViewport();
     this.updateViewport(
-      Platform11.NumberUtilities.clamp(scrollTop, 0, this.totalHeight() - viewportHeight),
+      Platform12.NumberUtilities.clamp(scrollTop, 0, this.totalHeight() - viewportHeight),
       viewportHeight
     );
   }
@@ -12279,7 +12573,7 @@ var ListControl = class {
     if (center) {
       const scrollTo = (top + bottom) / 2 - viewportHeight / 2;
       this.updateViewport(
-        Platform11.NumberUtilities.clamp(scrollTo, 0, this.totalHeight() - viewportHeight),
+        Platform12.NumberUtilities.clamp(scrollTo, 0, this.totalHeight() - viewportHeight),
         viewportHeight
       );
       return;
@@ -12336,10 +12630,10 @@ var ListControl = class {
     if (this.mode === "UI.ListMode.VariousHeightItems" /* VariousHeightItems */) {
       return Math.min(
         this.model.length - 1,
-        Platform11.ArrayUtilities.lowerBound(
+        Platform12.ArrayUtilities.lowerBound(
           this.variableOffsets,
           offset,
-          Platform11.ArrayUtilities.DEFAULT_COMPARATOR,
+          Platform12.ArrayUtilities.DEFAULT_COMPARATOR,
           0,
           this.model.length
         )
@@ -12492,7 +12786,7 @@ var ListControl = class {
     const scrollTop = this.element.scrollTop;
     if (this.renderedHeight < viewportHeight || totalHeight < viewportHeight) {
       this.clearViewport();
-      this.updateViewport(Platform11.NumberUtilities.clamp(scrollTop, 0, totalHeight - viewportHeight), viewportHeight);
+      this.updateViewport(Platform12.NumberUtilities.clamp(scrollTop, 0, totalHeight - viewportHeight), viewportHeight);
       return;
     }
     const heightDelta = totalHeight - this.renderedHeight;
@@ -12515,7 +12809,7 @@ var ListControl = class {
       return;
     }
     this.clearViewport();
-    this.updateViewport(Platform11.NumberUtilities.clamp(scrollTop, 0, totalHeight - viewportHeight), viewportHeight);
+    this.updateViewport(Platform12.NumberUtilities.clamp(scrollTop, 0, totalHeight - viewportHeight), viewportHeight);
     this.refreshARIA();
   }
   invalidateNonViewportMode(start, remove, add) {
@@ -12838,7 +13132,7 @@ var SuggestBox = class {
     }
     element.tabIndex = -1;
     const maxTextLength = 50 + query.length;
-    const displayText = Platform12.StringUtilities.trimEndWithMaxLength((item8.title || item8.text).trim(), maxTextLength).replace(/\n/g, "\u21B5");
+    const displayText = Platform13.StringUtilities.trimEndWithMaxLength((item8.title || item8.text).trim(), maxTextLength).replace(/\n/g, "\u21B5");
     const titleElement = element.createChild("span", "suggestion-title");
     const index = displayText.toLowerCase().indexOf(query.toLowerCase());
     if (index > 0) {
@@ -12851,7 +13145,7 @@ var SuggestBox = class {
     titleElement.createChild("span", "spacer");
     if (!item8.subtitleTemplate && item8.subtitle) {
       const subtitleElement = element.createChild("span", "suggestion-subtitle");
-      subtitleElement.textContent = Platform12.StringUtilities.trimEndWithMaxLength(item8.subtitle, maxTextLength - displayText.length);
+      subtitleElement.textContent = Platform13.StringUtilities.trimEndWithMaxLength(item8.subtitle, maxTextLength - displayText.length);
     }
     if (item8.subtitleTemplate || item8.iconTemplate) {
       render10(html8`${item8.subtitleTemplate ?? nothing7}${item8.iconTemplate ?? nothing7}`, element);
@@ -13244,7 +13538,7 @@ var TextPromptElement = class _TextPromptElement extends HTMLElement {
         /* commit=*/
         true
       );
-    } else if (Platform13.KeyboardUtilities.isEscKey(event)) {
+    } else if (Platform14.KeyboardUtilities.isEscKey(event)) {
       this.#done(
         event,
         /* commit=*/
@@ -13515,8 +13809,8 @@ var TextPrompt = class extends Common13.ObjectWrapper.ObjectWrapper {
     if (!this.element().hasFocus()) {
       if (this.#savedSelection) {
         const textLength = this.text().length;
-        const anchorColumn = Platform13.NumberUtilities.clamp(this.#savedSelection.anchorColumn, 0, textLength);
-        const focusColumn = Platform13.NumberUtilities.clamp(this.#savedSelection.focusColumn, 0, textLength);
+        const anchorColumn = Platform14.NumberUtilities.clamp(this.#savedSelection.anchorColumn, 0, textLength);
+        const focusColumn = Platform14.NumberUtilities.clamp(this.#savedSelection.focusColumn, 0, textLength);
         this.setDOMSelection(anchorColumn, focusColumn);
       } else {
         this.moveCaretToEndOfPrompt();
@@ -13678,7 +13972,7 @@ var TextPrompt = class extends Common13.ObjectWrapper.ObjectWrapper {
     let text = this.text();
     const currentEntry = event.data;
     if (event.inputType === "insertFromPaste" && text.includes("\n")) {
-      text = Platform13.StringUtilities.stripLineBreaks(text);
+      text = Platform14.StringUtilities.stripLineBreaks(text);
       this.setText(text);
     }
     const caretPosition = this.getCaretPosition();
@@ -13706,7 +14000,7 @@ var TextPrompt = class extends Common13.ObjectWrapper.ObjectWrapper {
     const beforeRange = document.createRange();
     beforeRange.setStart(this.element(), 0);
     beforeRange.setEnd(container, offset);
-    return Platform13.NumberUtilities.clamp(beforeRange.toString().length, 0, textLength);
+    return Platform14.NumberUtilities.clamp(beforeRange.toString().length, 0, textLength);
   }
   #saveSelection() {
     if (!this.#element || !this.element().isConnected || !this.element().hasFocus()) {
@@ -13921,8 +14215,8 @@ var TextPrompt = class extends Common13.ObjectWrapper.ObjectWrapper {
       return;
     }
     const length = node.length;
-    const anchorOffset = Platform13.NumberUtilities.clamp(startColumn, 0, length);
-    const focusOffset = Platform13.NumberUtilities.clamp(endColumn, 0, length);
+    const anchorOffset = Platform14.NumberUtilities.clamp(startColumn, 0, length);
+    const focusOffset = Platform14.NumberUtilities.clamp(endColumn, 0, length);
     this.#savedSelection = { anchorColumn: anchorOffset, focusColumn: focusOffset };
     this.element().getComponentSelection()?.setBaseAndExtent(node, anchorOffset, node, focusOffset);
   }
@@ -14210,10 +14504,10 @@ var Toolbar = class _Toolbar extends HTMLElement {
       item8.setCompactLayout(enable);
     }
   }
-  static createActionButton(actionOrActionId, options = {}) {
+  static createActionButton(actionOrActionId, options) {
     const action6 = typeof actionOrActionId === "string" ? ActionRegistry.instance().getAction(actionOrActionId) : actionOrActionId;
     const button = action6.toggleable() ? makeToggle() : makeButton();
-    if (options.label) {
+    if (options?.label) {
       button.setText(options.label() || action6.title());
     }
     const handler = () => {
@@ -14225,8 +14519,9 @@ var Toolbar = class _Toolbar extends HTMLElement {
     return button;
     function makeButton() {
       const button2 = new ToolbarButton(action6.title(), action6.icon(), void 0, action6.id());
-      if (action6.title()) {
-        Tooltip.installWithActionBinding(button2.element, action6.title(), action6.id());
+      const tooltip = options?.tooltip ? options.tooltip() : action6.title();
+      if (tooltip) {
+        Tooltip.installWithActionBinding(button2.element, tooltip, action6.id());
       }
       return button2;
     }
@@ -14242,7 +14537,10 @@ var Toolbar = class _Toolbar extends HTMLElement {
         toggleButton.setToggled(action6.toggled());
         if (action6.title()) {
           toggleButton.setTitle(action6.title());
-          Tooltip.installWithActionBinding(toggleButton.element, action6.title(), action6.id());
+        }
+        const tooltip = options?.tooltip ? options.tooltip() : action6.title();
+        if (tooltip) {
+          Tooltip.installWithActionBinding(toggleButton.element, tooltip, action6.id());
         }
       }
     }
@@ -14371,12 +14669,12 @@ var Toolbar = class _Toolbar extends HTMLElement {
     });
     const filtered = extensions.filter((e) => e.location === location);
     const items = await Promise.all(filtered.map((extension) => {
-      const { separator, actionId, label, loadItem } = extension;
+      const { separator, actionId, label, tooltip, loadItem } = extension;
       if (separator) {
         return new ToolbarSeparator();
       }
       if (actionId) {
-        return _Toolbar.createActionButton(actionId, { label });
+        return _Toolbar.createActionButton(actionId, { label, tooltip });
       }
       if (!loadItem) {
         throw new Error("Could not load a toolbar item registration with no loadItem function");
@@ -14666,7 +14964,7 @@ var ToolbarInput = class _ToolbarInput extends ToolbarItem {
     if (event.key === "Enter" && this.prompt.text()) {
       this.dispatchEventToListeners(_ToolbarInput.Event.ENTER_PRESSED, this.prompt.text());
     }
-    if (!Platform14.KeyboardUtilities.isEscKey(event) || !this.prompt.text()) {
+    if (!Platform15.KeyboardUtilities.isEscKey(event) || !this.prompt.text()) {
       return;
     }
     this.setValue("", true);
@@ -15068,7 +15366,7 @@ var ToolbarComboBox = class extends ToolbarItem {
       option.value = value;
     }
     if (!jslogContext) {
-      jslogContext = value ? Platform14.StringUtilities.toKebabCase(value) : void 0;
+      jslogContext = value ? Platform15.StringUtilities.toKebabCase(value) : void 0;
     }
     option.setAttribute("jslog", `${VisualLogging14.item(jslogContext).track({ click: true })}`);
     return option;
@@ -15230,7 +15528,7 @@ var ToolbarItemLocation = /* @__PURE__ */ ((ToolbarItemLocation2) => {
 import * as Common15 from "../../core/common/common.js";
 import * as Host9 from "../../core/host/host.js";
 import * as i18n25 from "../../core/i18n/i18n.js";
-import * as Platform16 from "../../core/platform/platform.js";
+import * as Platform17 from "../../core/platform/platform.js";
 import * as Buttons7 from "../components/buttons/buttons.js";
 import * as Geometry5 from "../geometry/geometry.js";
 import { Icon as Icon2 } from "../kit/kit.js";
@@ -16987,7 +17285,7 @@ function modifiedHexValue(hexString, event) {
     delta *= -1;
   }
   const maxValue = Math.pow(16, hexStrLen) - 1;
-  const result = Platform16.NumberUtilities.clamp(number + delta, 0, maxValue);
+  const result = Platform17.NumberUtilities.clamp(number + delta, 0, maxValue);
   let resultString = result.toString(16).toUpperCase();
   for (let i = 0, lengthDelta = hexStrLen - resultString.length; i < lengthDelta; ++i) {
     resultString = "0" + resultString;
@@ -17287,7 +17585,7 @@ var LongClickController = class _LongClickController {
   editKey;
   longClickData;
   longClickInterval;
-  constructor(element, callback, isEditKeyFunc = (event) => Platform16.KeyboardUtilities.isEnterOrSpaceKey(event)) {
+  constructor(element, callback, isEditKeyFunc = (event) => Platform17.KeyboardUtilities.isEnterOrSpaceKey(event)) {
     this.element = element;
     this.callback = callback;
     this.editKey = isEditKeyFunc;
@@ -17428,12 +17726,12 @@ function createSelect(name, options) {
         optGroup.label = key;
         for (const child of value) {
           if (typeof child === "string") {
-            optGroup.appendChild(createOption(child, child, Platform16.StringUtilities.toKebabCase(child)));
+            optGroup.appendChild(createOption(child, child, Platform17.StringUtilities.toKebabCase(child)));
           }
         }
       }
     } else if (typeof option === "string") {
-      select.add(createOption(option, option, Platform16.StringUtilities.toKebabCase(option)));
+      select.add(createOption(option, option, Platform17.StringUtilities.toKebabCase(option)));
     }
   }
   return select;
@@ -17794,10 +18092,10 @@ function trimText(context, text, maxWidth, trimFunction) {
   return text !== "\u2026" ? text : "";
 }
 function trimTextMiddle(context, text, maxWidth) {
-  return trimText(context, text, maxWidth, (text2, width) => Platform16.StringUtilities.trimMiddle(text2, width));
+  return trimText(context, text, maxWidth, (text2, width) => Platform17.StringUtilities.trimMiddle(text2, width));
 }
 function trimTextEnd(context, text, maxWidth) {
-  return trimText(context, text, maxWidth, (text2, width) => Platform16.StringUtilities.trimEndWithMaxLength(text2, width));
+  return trimText(context, text, maxWidth, (text2, width) => Platform17.StringUtilities.trimEndWithMaxLength(text2, width));
 }
 function measureTextWidth(context, text) {
   const maxCacheableLength = 200;
@@ -17998,8 +18296,9 @@ function focusChanged(event) {
   const element = document2 ? deepActiveElement(document2) : null;
   updateWidgetfocusWidgetForNode(element);
 }
-function createShadowRootWithCoreStyles(element, options = {}) {
-  const { cssFile, delegatesFocus } = options;
+function createShadowRootWithCoreStyles(element, options) {
+  const cssFile = options?.cssFile;
+  const delegatesFocus = options?.delegatesFocus;
   const shadowRoot = element.attachShadow({ mode: "open", delegatesFocus });
   appendStyle(shadowRoot, inspectorCommon_css_default, Buttons7.textButtonStyles);
   if (Array.isArray(cssFile)) {
@@ -18593,7 +18892,7 @@ var ClonedRefDirective = class _ClonedRefDirective extends Lit4.AsyncDirective.A
       return;
     }
     const directives = _ClonedRefDirective.#directivesByElement;
-    Platform16.MapUtilities.getWithDefault(directives, this.#templateElement, () => /* @__PURE__ */ new Set()).add(this);
+    Platform17.MapUtilities.getWithDefault(directives, this.#templateElement, () => /* @__PURE__ */ new Set()).add(this);
   }
   #untrackTemplateElement() {
     if (this.#templateElement) {
@@ -19690,7 +19989,7 @@ var LiveAnnouncer = class _LiveAnnouncer {
     const dialog3 = Dialog.getInstance();
     const element = _LiveAnnouncer.getOrCreateAnnouncerElement(dialog3?.isShowing() ? dialog3.contentElement : void 0, role);
     const announcedMessage = element.textContent === message ? `${message}\xA0` : message;
-    element.textContent = Platform17.StringUtilities.trimEndWithMaxLength(announcedMessage, 1e4);
+    element.textContent = Platform18.StringUtilities.trimEndWithMaxLength(announcedMessage, 1e4);
   }
   static getOrCreateAnnouncerElement(container = document.body, role, opts) {
     const existingAnnouncerElement = _LiveAnnouncer.#announcerElementsByRole[role].get(container);
@@ -19953,7 +20252,7 @@ __export(FilterBar_exports, {
 import * as Common17 from "../../core/common/common.js";
 import * as Host10 from "../../core/host/host.js";
 import * as i18n31 from "../../core/i18n/i18n.js";
-import * as Platform19 from "../../core/platform/platform.js";
+import * as Platform20 from "../../core/platform/platform.js";
 import * as VisualLogging18 from "../visual_logging/visual_logging.js";
 
 // gen/front_end/ui/legacy/filter.css.js
@@ -19963,183 +20262,193 @@ var filter_css_default = `/*
  * found in the LICENSE file.
  */
 
-.filter-bar,
-.filter-bar.hbox {
-  background-color: var(--sys-color-cdt-base-container);
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-  color: var(--sys-color-on-surface-subtle);
-}
-
-.text-filter {
-  flex-grow: 1;
-  min-width: var(--sys-size-25);
-  max-width: var(--sys-size-36);
-}
-
-.filter-bitset-filter {
-  padding: var(--sys-size-2);
-  display: inline-flex;
-  overflow: hidden;
-  min-height: var(--sys-size-11);
-  height: auto;
-  flex-wrap: wrap;
-  row-gap: var(--sys-size-2);
-  position: relative;
-  margin: 0;
-}
-
-.filter-bitset-filter span {
-  color: var(--sys-color-on-surface);
-  outline: var(--sys-size-1) solid var(--sys-color-neutral-outline);
-  outline-offset: calc(-1 * var(--sys-size-1));
-  box-sizing: border-box;
-  display: inline-block;
-  flex: none;
-  margin: auto var(--sys-size-2);
-  /* 16px line-height (--sys-typescale-body5-medium) + 2*2px vertical padding (--sys-size-2)
-   * = 20px (--sys-size-9) pill inside 24px (--sys-size-11) .filter-bitset-filter bar. */
-  padding: var(--sys-size-2) var(--sys-size-4);
-  background: transparent;
-  border-radius: var(--sys-size-4);
-  overflow: hidden;
-  cursor: pointer;
-  font: var(--sys-typescale-body5-medium);
-}
-
-.filter-bitset-filter span:focus-visible {
-  outline: var(--sys-size-2) solid var(--sys-color-state-focus-ring);
-}
-
-.filter-bitset-filter span:hover {
-  background: var(--sys-color-state-hover-on-subtle);
-}
-
-.filter-bitset-filter span:hover:not(:focus-visible) {
-  outline: none;
-}
-
-.filter-bitset-filter span.selected,
-.filter-bitset-filter span:active {
-  color: var(--sys-color-on-tonal-container);
-  background-color: var(--sys-color-tonal-container);
-}
-
-.filter-bitset-filter span.selected:not(:focus-visible),
-.filter-bitset-filter span:active:not(:focus-visible) {
-  outline: none;
-}
-
-.filter-bitset-filter-divider {
-  background-color: var(--sys-color-divider);
-  height: var(--sys-size-8);
-  width: var(--sys-size-1);
-  margin: auto var(--sys-size-2);
-  display: inline-block;
-}
-
-.filter-checkbox-filter {
-  padding-left: var(--sys-size-1);
-  padding-right: var(--sys-size-4);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  display: inline-flex;
-  vertical-align: middle;
-  height: var(--sys-size-11);
-  position: relative;
-}
-
-.filter-checkbox-filter > devtools-checkbox {
-  display: flex;
-  margin: auto 0;
-}
-
-.toolbar-has-dropdown-shrinkable {
-  flex-shrink: 1;
-}
-
-.filter-divider {
-  background-color: var(--sys-color-divider);
-  width: var(--sys-size-1);
-  margin: var(--sys-size-3);
-  height: var(--sys-size-8);
-}
-
-.toolbar-button {
-  white-space: nowrap;
-  overflow: hidden;
-  min-width: var(--sys-size-12);
-  background: transparent;
-  border-radius: 0;
-}
-
-.toolbar-button .active-filters-count {
-  margin-right: var(--sys-size-3);
-
-  --override-adorner-background-color: var(--sys-color-tonal-container);
-  --override-adorner-border-color: var(--sys-color-tonal-container);
-  --override-adorner-text-color: var(--sys-color-primary);
-  --override-adorner-font-size: var(--sys-typescale-body5-size);
-
-  font-weight: 700;
-
-  span {
-    line-height: 1;
-  }
-}
-
-.toolbar-text {
-  margin: 0 var(--sys-size-3) 0 0;
-  text-overflow: ellipsis;
-  flex: auto;
-  overflow: hidden;
-  text-align: right;
-}
-
-.dropdown-filterbar {
-  justify-content: space-between;
-  align-items: center;
-  height: var(--sys-size-9);
-  margin: 0 var(--sys-size-3) 0 var(--sys-size-5);
-  border: none;
-  border-radius: var(--sys-shape-corner-extra-small);
-  display: flex;
-  background-color: transparent;
-  color: var(--sys-color-on-surface-subtle);
-
-  .toolbar-dropdown-arrow {
-    top: var(--sys-size-1);
+@scope to (devtools-widget > *) {
+  :scope.filter-bar,
+  :scope.filter-bar.hbox,
+  .filter-bar,
+  .filter-bar.hbox {
+    background-color: var(--sys-color-cdt-base-container);
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
+    color: var(--sys-color-on-surface-subtle);
   }
 
-  &:hover {
-    background-color: var(--sys-color-state-hover-on-subtle);
+  .text-filter {
+    flex-grow: 1;
+    min-width: var(--sys-size-25);
+    max-width: var(--sys-size-36);
   }
 
-  &:active {
-    background-color: var(--sys-color-state-ripple-neutral-on-subtle);
+  .filter-bitset-filter {
+    padding: var(--sys-size-2);
+    display: inline-flex;
+    overflow: hidden;
+    min-height: var(--sys-size-11);
+    height: auto;
+    flex-wrap: wrap;
+    row-gap: var(--sys-size-2);
+    position: relative;
+    margin: 0;
   }
 
-  &:hover:active {
-    background:
-      linear-gradient(var(--sys-color-state-hover-on-subtle), var(--sys-color-state-hover-on-subtle)),
-      linear-gradient(var(--sys-color-state-ripple-neutral-on-subtle), var(--sys-color-state-ripple-neutral-on-subtle));
+  .filter-bitset-filter span {
+    color: var(--sys-color-on-surface);
+    outline: var(--sys-size-1) solid var(--sys-color-neutral-outline);
+    outline-offset: calc(-1 * var(--sys-size-1));
+    box-sizing: border-box;
+    display: inline-block;
+    flex: none;
+    margin: auto var(--sys-size-2);
+    /* 16px line-height (--sys-typescale-body5-medium) + 2*2px vertical padding (--sys-size-2)
+     * = 20px (--sys-size-9) pill inside 24px (--sys-size-11) .filter-bitset-filter bar. */
+    padding: var(--sys-size-2) var(--sys-size-4);
+    background: transparent;
+    border-radius: var(--sys-size-4);
+    overflow: hidden;
+    cursor: pointer;
+    font: var(--sys-typescale-body5-medium);
   }
 
-  &:focus-visible {
+  .filter-bitset-filter span:focus-visible {
     outline: var(--sys-size-2) solid var(--sys-color-state-focus-ring);
   }
-}
 
-@media (forced-colors: active) {
-  .filter-bitset-filter span:hover,
+  .filter-bitset-filter span:hover {
+    background: var(--sys-color-state-hover-on-subtle);
+  }
+
+  .filter-bitset-filter span:hover:not(:focus-visible) {
+    outline: none;
+  }
+
   .filter-bitset-filter span.selected,
   .filter-bitset-filter span:active {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
+    color: var(--sys-color-on-tonal-container);
+    background-color: var(--sys-color-tonal-container);
+  }
+
+  .filter-bitset-filter span.selected:not(:focus-visible),
+  .filter-bitset-filter span:active:not(:focus-visible) {
+    outline: none;
+  }
+
+  .filter-bitset-filter-divider {
+    background-color: var(--sys-color-divider);
+    height: var(--sys-size-8);
+    width: var(--sys-size-1);
+    margin: auto var(--sys-size-2);
+    display: inline-block;
+  }
+
+  .filter-checkbox-filter {
+    padding-left: var(--sys-size-1);
+    padding-right: var(--sys-size-4);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    display: inline-flex;
+    vertical-align: middle;
+    height: var(--sys-size-11);
+    position: relative;
+  }
+
+  .filter-checkbox-filter > devtools-checkbox {
+    display: flex;
+    margin: auto 0;
+  }
+
+  .toolbar-has-dropdown-shrinkable {
+    flex-shrink: 1;
+  }
+
+  .filter-divider {
+    background-color: var(--sys-color-divider);
+    width: var(--sys-size-1);
+    margin: var(--sys-size-3);
+    height: var(--sys-size-8);
+  }
+
+  .toolbar-button {
+    white-space: nowrap;
+    overflow: hidden;
+    min-width: var(--sys-size-12);
+    background: transparent;
+    border-radius: 0;
+  }
+
+  .toolbar-button .active-filters-count {
+    margin-right: var(--sys-size-3);
+
+    --override-adorner-background-color: var(--sys-color-tonal-container);
+    --override-adorner-border-color: var(--sys-color-tonal-container);
+    --override-adorner-text-color: var(--sys-color-primary);
+    --override-adorner-font-size: var(--sys-typescale-body5-size);
+
+    font-weight: 700;
+
+    span {
+      line-height: 1;
+    }
+  }
+
+  .toolbar-text {
+    margin: 0 var(--sys-size-3) 0 0;
+    text-overflow: ellipsis;
+    flex: auto;
+    overflow: hidden;
+    text-align: right;
+  }
+
+  .dropdown-filterbar {
+    justify-content: space-between;
+    align-items: center;
+    height: var(--sys-size-9);
+    margin: 0 var(--sys-size-3) 0 var(--sys-size-5);
+    border: none;
+    border-radius: var(--sys-shape-corner-extra-small);
+    display: flex;
+    background-color: transparent;
+    color: var(--sys-color-on-surface-subtle);
+
+    .toolbar-dropdown-arrow {
+      top: var(--sys-size-1);
+    }
+
+    &:hover {
+      background-color: var(--sys-color-state-hover-on-subtle);
+    }
+
+    &:active {
+      background-color: var(--sys-color-state-ripple-neutral-on-subtle);
+    }
+
+    &:hover:active {
+      background:
+        linear-gradient(
+          var(--sys-color-state-hover-on-subtle),
+          var(--sys-color-state-hover-on-subtle)
+        ),
+        linear-gradient(
+          var(--sys-color-state-ripple-neutral-on-subtle),
+          var(--sys-color-state-ripple-neutral-on-subtle)
+        );
+    }
+
+    &:focus-visible {
+      outline: var(--sys-size-2) solid var(--sys-color-state-focus-ring);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .filter-bitset-filter span:hover,
+    .filter-bitset-filter span.selected,
+    .filter-bitset-filter span:active {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
   }
 }
 
@@ -20252,7 +20561,14 @@ var FilterBar = class extends FilterBarBase {
     this.#filterButton.setChecked(isActive);
   }
   clear() {
-    this.element.removeChildren();
+    for (const child of [...this.element.childNodes]) {
+      if (!(child instanceof HTMLStyleElement)) {
+        child.remove();
+      }
+    }
+    for (const filter of this.filters) {
+      filter.removeEventListener("FilterChanged" /* FILTER_CHANGED */, this.filterChanged, this);
+    }
     this.filters = [];
     this.updateFilterButton();
   }
@@ -20474,7 +20790,7 @@ var NamedBitSetFilterUI = class _NamedBitSetFilterUI extends Common17.ObjectWrap
       )) {
         event.consume(true);
       }
-    } else if (Platform19.KeyboardUtilities.isEnterOrSpaceKey(event)) {
+    } else if (Platform20.KeyboardUtilities.isEnterOrSpaceKey(event)) {
       this.onTypeFilterClicked(event);
     }
   }
@@ -20565,7 +20881,7 @@ var FilterSuggestionBuilder_exports = {};
 __export(FilterSuggestionBuilder_exports, {
   FilterSuggestionBuilder: () => FilterSuggestionBuilder
 });
-import * as Platform20 from "../../core/platform/platform.js";
+import * as Platform21 from "../../core/platform/platform.js";
 var FilterSuggestionBuilder = class {
   keys;
   valueSorter;
@@ -20586,7 +20902,7 @@ var FilterSuggestionBuilder = class {
     const valueDelimiterIndex = prefix.indexOf(":");
     const suggestions = [];
     if (valueDelimiterIndex === -1) {
-      const matcher = new RegExp("^" + Platform20.StringUtilities.escapeForRegExp(prefix), "i");
+      const matcher = new RegExp("^" + Platform21.StringUtilities.escapeForRegExp(prefix), "i");
       for (const key of this.keys) {
         if (matcher.test(key)) {
           suggestions.push({ text: modifier + key + ":" });
@@ -20595,7 +20911,7 @@ var FilterSuggestionBuilder = class {
     } else {
       const key = prefix.substring(0, valueDelimiterIndex).toLowerCase();
       const value = prefix.substring(valueDelimiterIndex + 1);
-      const matcher = new RegExp("^" + Platform20.StringUtilities.escapeForRegExp(value), "i");
+      const matcher = new RegExp("^" + Platform21.StringUtilities.escapeForRegExp(value), "i");
       const values = Array.from(this.valuesMap.get(key) || /* @__PURE__ */ new Set());
       this.valueSorter(key, values);
       for (const item8 of values) {
@@ -20656,7 +20972,7 @@ __export(InplaceEditor_exports, {
   Config: () => Config,
   InplaceEditor: () => InplaceEditor
 });
-import * as Platform21 from "../../core/platform/platform.js";
+import * as Platform22 from "../../core/platform/platform.js";
 var inplaceEditorInstance = null;
 var InplaceEditor = class _InplaceEditor {
   focusRestorer;
@@ -20757,7 +21073,7 @@ var InplaceEditor = class _InplaceEditor {
       if (event.key === "Enter" && !event.shiftKey) {
         return "commit";
       }
-      if (event.keyCode === Keys.Esc.code || event.key === Platform21.KeyboardUtilities.ESCAPE_KEY) {
+      if (event.keyCode === Keys.Esc.code || event.key === Platform22.KeyboardUtilities.ESCAPE_KEY) {
         return "cancel";
       }
       if (event.key === "Tab") {
@@ -20862,7 +21178,7 @@ __export(ListWidget_exports, {
   ListWidget: () => ListWidget
 });
 import * as i18n33 from "../../core/i18n/i18n.js";
-import * as Platform22 from "../../core/platform/platform.js";
+import * as Platform23 from "../../core/platform/platform.js";
 import * as Buttons9 from "../components/buttons/buttons.js";
 import { html as html12, nothing as nothing11, render as render16 } from "../lit/lit.js";
 import * as VisualLogging19 from "../visual_logging/visual_logging.js";
@@ -21307,7 +21623,7 @@ var Editor = class {
     this.element.setAttribute("jslog", `${VisualLogging19.pane("editor").track({ resize: true })}`);
     this.element.addEventListener(
       "keydown",
-      onKeyDown.bind(null, Platform22.KeyboardUtilities.isEscKey, this.cancelClicked.bind(this)),
+      onKeyDown.bind(null, Platform23.KeyboardUtilities.isEscKey, this.cancelClicked.bind(this)),
       false
     );
     this.#contentElement = this.element.createChild("div", "editor-content");
@@ -21364,7 +21680,7 @@ var Editor = class {
       option.textContent = options[index];
       option.setAttribute(
         "jslog",
-        `${VisualLogging19.item(Platform22.StringUtilities.toKebabCase(options[index])).track({ click: true })}`
+        `${VisualLogging19.item(Platform23.StringUtilities.toKebabCase(options[index])).track({ click: true })}`
       );
     }
     if (title) {
@@ -21468,11 +21784,12 @@ import * as VisualLogging20 from "../visual_logging/visual_logging.js";
 var Panel = class extends VBox {
   panelName;
   constructor(name, useShadowDom) {
-    super({ useShadowDom });
-    this.element.setAttribute("jslog", `${VisualLogging20.panel().context(name).track({ resize: true })}`);
-    this.element.classList.add("panel");
+    super({
+      useShadowDom,
+      classes: ["panel", name],
+      jslog: `${VisualLogging20.panel().context(name).track({ resize: true })}`
+    });
     this.element.setAttribute("aria-label", name);
-    this.element.classList.add(name);
     this.panelName = name;
     self.UI = self.UI || {};
     self.UI.panels = self.UI.panels || {};
@@ -22357,8 +22674,10 @@ var Section2 = class extends VBox {
 // ../../front_end/ui/legacy/RootView.ts
 var RootView_exports = {};
 __export(RootView_exports, {
+  DEFAULT_VIEW: () => DEFAULT_VIEW6,
   RootView: () => RootView
 });
+import { html as html14, render as render18 } from "../lit/lit.js";
 
 // gen/front_end/ui/legacy/rootView.css.js
 var rootView_css_default = `/*
@@ -22367,7 +22686,7 @@ var rootView_css_default = `/*
  * found in the LICENSE file.
  */
 
-.root-view {
+:host {
   background-color: var(--sys-color-cdt-base-container);
   overflow: hidden;
   position: absolute !important; /* stylelint-disable-line declaration-no-important */
@@ -22377,40 +22696,98 @@ var rootView_css_default = `/*
 /*# sourceURL=${import.meta.resolve("./rootView.css")} */`;
 
 // ../../front_end/ui/legacy/RootView.ts
-var RootView = class extends VBox {
-  window;
-  #onWindowResize = () => this.doResize();
-  constructor(universe) {
-    super();
-    this.markAsRoot();
-    this.element.classList.add("root-view");
-    this.registerRequiredCSS(rootView_css_default);
-    this.element.setAttribute("spellcheck", "false");
-    this.element.addEventListener(UniverseRequestEvent.eventName, (event) => {
-      event.universe = universe;
+var DEFAULT_VIEW6 = (input, _output, target) => {
+  const onUniverseRequest = (event) => {
+    if (event instanceof UniverseRequestEvent) {
+      event.universe = input.universe;
       event.stopPropagation();
-    });
+    }
+  };
+  const style = input.marginRight !== void 0 && input.marginBottom !== void 0 ? `margin-right: ${input.marginRight}px; margin-bottom: ${input.marginBottom}px;` : void 0;
+  render18(
+    html14`
+    <style>${rootView_css_default}</style>
+    <slot></slot>`,
+    target,
+    {
+      container: {
+        classes: ["root-view"],
+        attributes: {
+          spellcheck: "false",
+          style
+        },
+        listeners: {
+          [UniverseRequestEvent.eventName]: onUniverseRequest
+        }
+      }
+    }
+  );
+};
+var RootView = class extends VBox {
+  #window;
+  #onWindowResize = () => this.doResize();
+  #universe;
+  #marginRight;
+  #marginBottom;
+  #view;
+  constructor(elementOrUniverse, universeOrView, view = DEFAULT_VIEW6) {
+    const element = elementOrUniverse instanceof HTMLElement ? elementOrUniverse : void 0;
+    super(element, { useShadowDom: "pure" });
+    if (elementOrUniverse && !(elementOrUniverse instanceof HTMLElement)) {
+      this.#universe = elementOrUniverse;
+    } else if (universeOrView && typeof universeOrView !== "function") {
+      this.#universe = universeOrView;
+    }
+    this.#view = typeof universeOrView === "function" ? universeOrView : view;
+    if (!this.element.parentElement) {
+      this.markAsRoot();
+    }
+    this.performUpdate();
+  }
+  get universe() {
+    return this.#universe;
+  }
+  set universe(universe) {
+    if (this.#universe === universe) {
+      return;
+    }
+    this.#universe = universe;
+    this.requestUpdate();
+  }
+  performUpdate() {
+    this.#view(
+      {
+        universe: this.#universe,
+        marginRight: this.#marginRight,
+        marginBottom: this.#marginBottom
+      },
+      void 0,
+      this.contentElement
+    );
   }
   attachToDocument(document2) {
-    this.window?.removeEventListener("resize", this.#onWindowResize, false);
-    this.window = document2.defaultView;
-    this.window?.addEventListener("resize", this.#onWindowResize, false);
+    this.#window?.removeEventListener("resize", this.#onWindowResize, false);
+    this.#window = document2.defaultView;
+    this.#window?.addEventListener("resize", this.#onWindowResize, false);
     this.doResize();
     this.show(document2.body);
   }
   onDetach() {
-    this.window?.removeEventListener("resize", this.#onWindowResize, false);
-    this.window = null;
+    this.#window?.removeEventListener("resize", this.#onWindowResize, false);
+    this.#window = null;
     super.onDetach();
   }
   doResize() {
-    if (this.window) {
+    if (this.#window) {
       const size = this.constraints().minimum;
       const zoom = ZoomManager.instance().zoomFactor();
-      const right = Math.min(0, this.window.innerWidth - size.width / zoom);
-      this.element.style.marginRight = right + "px";
-      const bottom = Math.min(0, this.window.innerHeight - size.height / zoom);
-      this.element.style.marginBottom = bottom + "px";
+      const marginRight = Math.min(0, this.#window.innerWidth - size.width / zoom) || 0;
+      const marginBottom = Math.min(0, this.#window.innerHeight - size.height / zoom) || 0;
+      if (this.#marginRight !== marginRight || this.#marginBottom !== marginBottom) {
+        this.#marginRight = marginRight;
+        this.#marginBottom = marginBottom;
+        this.performUpdate();
+      }
     }
     super.doResize();
   }
@@ -22419,13 +22796,13 @@ var RootView = class extends VBox {
 // ../../front_end/ui/legacy/SearchableView.ts
 var SearchableView_exports = {};
 __export(SearchableView_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW6,
+  DEFAULT_VIEW: () => DEFAULT_VIEW7,
   SearchConfig: () => SearchConfig,
   SearchableView: () => SearchableView
 });
 import * as Common18 from "../../core/common/common.js";
 import * as i18n37 from "../../core/i18n/i18n.js";
-import * as Platform23 from "../../core/platform/platform.js";
+import * as Platform24 from "../../core/platform/platform.js";
 import * as VisualLogging23 from "../visual_logging/visual_logging.js";
 import * as Buttons11 from "../components/buttons/buttons.js";
 import * as Lit5 from "../lit/lit.js";
@@ -22599,7 +22976,7 @@ var searchableView_css_default = `/*
 /*# sourceURL=${import.meta.resolve("./searchableView.css")} */`;
 
 // ../../front_end/ui/legacy/SearchableView.ts
-var { html: html14, nothing: nothing12, render: render18, Directives: Directives7 } = Lit5;
+var { html: html15, nothing: nothing12, render: render19, Directives: Directives7 } = Lit5;
 var UIStrings19 = {
   /**
    * @description Button text and placeholder to replace the current search match in the search bar.
@@ -22674,7 +23051,7 @@ var UIStrings19 = {
 var str_19 = i18n37.i18n.registerUIStrings("ui/legacy/SearchableView.ts", UIStrings19);
 var i18nString19 = i18n37.i18n.getLocalizedString.bind(void 0, str_19);
 function renderClearButton(jslogContext, onClick) {
-  return html14`
+  return html15`
     <devtools-button class="clear-button" tabindex="-1" aria-label=${i18nString19(UIStrings19.clearInput)}
         .data=${{
     variant: Buttons11.Button.Variant.ICON,
@@ -22686,7 +23063,7 @@ function renderClearButton(jslogContext, onClick) {
         @click=${onClick}></devtools-button>`;
 }
 function renderConfigToggle(iconName, label, toggled, onClick) {
-  return html14`
+  return html15`
     <devtools-button aria-label=${label}
         .data=${{
     variant: Buttons11.Button.Variant.ICON_TOGGLE,
@@ -22700,9 +23077,9 @@ function renderConfigToggle(iconName, label, toggled, onClick) {
   }}
         @click=${onClick}></devtools-button>`;
 }
-var DEFAULT_VIEW6 = (input, output, target) => {
+var DEFAULT_VIEW7 = (input, output, target) => {
   const replaceLabel = input.secondRowVisible ? i18nString19(UIStrings19.disableFindAndReplace) : i18nString19(UIStrings19.enableFindAndReplace);
-  render18(html14`
+  render19(html15`
     <style>${searchableView_css_default}</style>
     <slot></slot>
     <div class="search-bar ${input.searchIsVisible ? "" : "hidden"} ${input.secondRowVisible ? "replaceable" : ""}"
@@ -22833,7 +23210,7 @@ var DEFAULT_VIEW6 = (input, output, target) => {
 var SearchableView = class extends VBox {
   #view;
   #viewOutput = {};
-  #searchProvider;
+  #searchProvider = null;
   #searchTarget = null;
   replaceProvider = null;
   #setting = null;
@@ -22853,7 +23230,7 @@ var SearchableView = class extends VBox {
   #historyPosition = 0;
   currentQuery;
   valueChangedTimeoutId;
-  constructor(searchableOrElement, replaceableOrView, settingName, element, view = DEFAULT_VIEW6) {
+  constructor(searchableOrElement, replaceableOrView, settingName, element, view = DEFAULT_VIEW7) {
     const isElement = searchableOrElement instanceof HTMLElement || searchableOrElement === void 0;
     super(isElement ? searchableOrElement : element, { useShadowDom: true });
     this.#view = isElement && typeof replaceableOrView === "function" ? replaceableOrView : view;
@@ -22942,6 +23319,9 @@ var SearchableView = class extends VBox {
     if (this.#searchProvider === searchable) {
       return;
     }
+    if (!searchable) {
+      this.cancelSearch();
+    }
     this.#searchProvider = searchable;
     this.#loadSetting();
     this.performUpdate();
@@ -22982,7 +23362,10 @@ var SearchableView = class extends VBox {
   static fromElement(element) {
     let view = null;
     while (element && !view) {
-      view = searchableViewsByElement.get(element) || null;
+      const candidate = searchableViewsByElement.get(element) || null;
+      if (candidate && candidate.#searchProvider) {
+        view = candidate;
+      }
       element = element.parentElementOrShadowHost();
     }
     return view;
@@ -23045,24 +23428,24 @@ var SearchableView = class extends VBox {
     this.replaceable = replaceable;
   }
   updateSearchMatchesCount(matches) {
-    if (this.searchProvider.currentSearchMatches === matches) {
+    if (!this.#searchProvider || this.#searchProvider.currentSearchMatches === matches) {
       return;
     }
-    this.searchProvider.currentSearchMatches = matches;
-    this.updateSearchMatchesCountAndCurrentMatchIndex(this.searchProvider.currentQuery ? matches : 0, -1);
+    this.#searchProvider.currentSearchMatches = matches;
+    this.updateSearchMatchesCountAndCurrentMatchIndex(this.#searchProvider.currentQuery ? matches : 0, -1);
   }
   updateCurrentMatchIndex(currentMatchIndex) {
-    if (!this.searchProvider.currentSearchMatches) {
+    if (!this.#searchProvider?.currentSearchMatches) {
       return;
     }
-    this.updateSearchMatchesCountAndCurrentMatchIndex(this.searchProvider.currentSearchMatches, currentMatchIndex);
+    this.updateSearchMatchesCountAndCurrentMatchIndex(this.#searchProvider.currentSearchMatches, currentMatchIndex);
   }
   closeSearch() {
     this.cancelSearch();
     if (this.footerElementContainer?.hasFocus()) {
       this.focus();
     }
-    this.searchProvider.onSearchClosed?.();
+    this.#searchProvider?.onSearchClosed?.();
   }
   toggleSearchBar(toggled) {
     this.searchIsVisible = toggled;
@@ -23084,27 +23467,30 @@ var SearchableView = class extends VBox {
     this.performUpdate();
   }
   refreshSearch() {
-    if (!this.searchIsVisible) {
+    if (!this.searchIsVisible || !this.#searchProvider) {
       return;
     }
     this.resetSearch();
     this.performSearch(false, false);
   }
   handleFindNextShortcut() {
-    if (!this.searchIsVisible) {
+    if (!this.searchIsVisible || !this.#searchProvider) {
       return false;
     }
-    this.searchProvider.jumpToNextSearchResult();
+    this.#searchProvider.jumpToNextSearchResult();
     return true;
   }
   handleFindPreviousShortcut() {
-    if (!this.searchIsVisible) {
+    if (!this.searchIsVisible || !this.#searchProvider) {
       return false;
     }
-    this.searchProvider.jumpToPreviousSearchResult();
+    this.#searchProvider.jumpToPreviousSearchResult();
     return true;
   }
   handleFindShortcut() {
+    if (!this.#searchProvider) {
+      return false;
+    }
     this.showSearchField();
     return true;
   }
@@ -23113,6 +23499,7 @@ var SearchableView = class extends VBox {
       return false;
     }
     this.closeSearch();
+    InspectorView.maybeGetInspectorViewInstance()?.suppressEscapeDrawerToggle();
     return true;
   }
   updateSearchMatchesCountAndCurrentMatchIndex(matches, currentMatchIndex) {
@@ -23132,6 +23519,9 @@ var SearchableView = class extends VBox {
     this.performUpdate();
   }
   showSearchField() {
+    if (!this.#searchProvider) {
+      return;
+    }
     if (this.searchIsVisible) {
       this.cancelSearch();
     }
@@ -23178,8 +23568,9 @@ var SearchableView = class extends VBox {
       event.consume(true);
       return;
     }
-    if (Platform23.KeyboardUtilities.isEscKey(event)) {
+    if (Platform24.KeyboardUtilities.isEscKey(event)) {
       this.closeSearch();
+      InspectorView.maybeGetInspectorViewInstance()?.suppressEscapeDrawerToggle();
       event.consume(true);
       return;
     }
@@ -23198,18 +23589,24 @@ var SearchableView = class extends VBox {
     }
   }
   onReplaceKeyDown(event) {
+    if (Platform24.KeyboardUtilities.isEscKey(event)) {
+      this.closeSearch();
+      InspectorView.maybeGetInspectorViewInstance()?.suppressEscapeDrawerToggle();
+      event.consume(true);
+      return;
+    }
     if (event.key === "Enter") {
       this.replace();
     }
   }
   jumpToNextSearchResult(isBackwardSearch) {
-    if (!this.currentQuery) {
+    if (!this.currentQuery || !this.#searchProvider) {
       return;
     }
     if (isBackwardSearch) {
-      this.searchProvider.jumpToPreviousSearchResult();
+      this.#searchProvider.jumpToPreviousSearchResult();
     } else {
-      this.searchProvider.jumpToNextSearchResult();
+      this.#searchProvider.jumpToNextSearchResult();
     }
   }
   onNextButtonSearch() {
@@ -23220,22 +23617,25 @@ var SearchableView = class extends VBox {
   }
   clearSearch() {
     this.currentQuery = void 0;
-    if (Boolean(this.searchProvider.currentQuery)) {
-      this.searchProvider.currentQuery = void 0;
-      this.searchProvider.onSearchCanceled();
+    if (this.#searchProvider?.currentQuery) {
+      this.#searchProvider.currentQuery = void 0;
+      this.#searchProvider.onSearchCanceled();
     }
     this.updateSearchMatchesCountAndCurrentMatchIndex(0, -1);
   }
   performSearch(forceSearch, shouldJump, jumpBackwards) {
+    if (!this.#searchProvider) {
+      return;
+    }
     const query = this.searchInputElement?.value ?? "";
     if (!query || !forceSearch && query.length < this.minimalSearchQuerySize && !this.currentQuery) {
       this.clearSearch();
       return;
     }
     this.currentQuery = query;
-    this.searchProvider.currentQuery = query;
+    this.#searchProvider.currentQuery = query;
     const searchConfig = this.currentSearchConfig();
-    this.searchProvider.performSearch(searchConfig, shouldJump, jumpBackwards);
+    this.#searchProvider.performSearch(searchConfig, shouldJump, jumpBackwards);
   }
   currentSearchConfig() {
     const query = this.searchInputElement?.value ?? "";
@@ -23314,7 +23714,7 @@ var SearchConfig = class {
     } catch {
     }
     if (!regex) {
-      regex = Platform23.StringUtilities.createPlainTextSearchRegex(query, modifiers);
+      regex = Platform24.StringUtilities.createPlainTextSearchRegex(query, modifiers);
     }
     if (this.wholeWord) {
       let { source } = regex;
@@ -23721,7 +24121,7 @@ var SoftDropDown = class {
     );
   }
   updateSelectedItemARIA(_fromElement, _toElement) {
-    return false;
+    return true;
   }
   selectHighlightedItem() {
     this.selectItem(this.list.selectedItem());
@@ -23743,7 +24143,7 @@ var View_exports = {};
 __export(View_exports, {
   SimpleView: () => SimpleView
 });
-import * as Platform24 from "../../core/platform/platform.js";
+import * as Platform25 from "../../core/platform/platform.js";
 import { nothing as nothing13 } from "../lit/lit.js";
 var SimpleView = class extends VBox {
   #title;
@@ -23753,7 +24153,7 @@ var SimpleView = class extends VBox {
     const optionsObj = elementOrOptions instanceof HTMLElement || elementOrOptions === void 0 ? options : elementOrOptions;
     this.#title = optionsObj.title;
     this.#viewId = optionsObj.viewId;
-    if (!Platform24.StringUtilities.isExtendedKebabCase(this.#viewId)) {
+    if (!Platform25.StringUtilities.isExtendedKebabCase(this.#viewId)) {
       throw new TypeError(`Invalid view ID '${this.#viewId}'`);
     }
   }
@@ -23789,9 +24189,9 @@ var SimpleView = class extends VBox {
 };
 
 // ../../front_end/ui/legacy/StackPane.ts
-var { html: html15, render: render19 } = Lit6;
+var { html: html16, render: render20 } = Lit6;
 var SLOT_VIEW = (input, _output, target) => {
-  render19(html15`<slot name=${input.name}></slot>`, target);
+  render20(html16`<slot name=${input.name}></slot>`, target);
 };
 var SlotView = class extends SimpleView {
   #pane;
@@ -23816,7 +24216,7 @@ var SlotView = class extends SimpleView {
   }
 };
 var STACK_VIEW = (input, _output, target) => {
-  render19(html15`<devtools-widget ${widget(WrapperWidget, { widget: input.location.widget() })}></devtools-widget>`, target);
+  render20(html16`<devtools-widget ${widget(WrapperWidget, { widget: input.location.widget() })}></devtools-widget>`, target);
 };
 var StackPaneElement = class extends HTMLElement {
   #location = ViewManager.instance().createStackLocation();
@@ -23881,11 +24281,11 @@ customElements.define("devtools-stack-pane", StackPaneElement);
 // ../../front_end/ui/legacy/TargetCrashedScreen.ts
 var TargetCrashedScreen_exports = {};
 __export(TargetCrashedScreen_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW7,
+  DEFAULT_VIEW: () => DEFAULT_VIEW8,
   TargetCrashedScreen: () => TargetCrashedScreen
 });
 import * as i18n41 from "../../core/i18n/i18n.js";
-import { html as html16, render as render20 } from "../lit/lit.js";
+import { html as html17, render as render21 } from "../lit/lit.js";
 
 // gen/front_end/ui/legacy/targetCrashedScreen.css.js
 var targetCrashedScreen_css_default = `/*
@@ -23920,9 +24320,9 @@ var UIStrings21 = {
 };
 var str_21 = i18n41.i18n.registerUIStrings("ui/legacy/TargetCrashedScreen.ts", UIStrings21);
 var i18nString21 = i18n41.i18n.getLocalizedString.bind(void 0, str_21);
-var DEFAULT_VIEW7 = (input, _output, target) => {
-  render20(
-    html16`
+var DEFAULT_VIEW8 = (input, _output, target) => {
+  render21(
+    html17`
     <style>${targetCrashedScreen_css_default}</style>
     <div class="message">${i18nString21(UIStrings21.devtoolsWasDisconnectedFromThe)}</div>
     <div class="message">${i18nString21(UIStrings21.oncePageIsReloadedDevtoolsWill)}</div>`,
@@ -23931,7 +24331,7 @@ var DEFAULT_VIEW7 = (input, _output, target) => {
 };
 var TargetCrashedScreen = class extends VBox {
   hideCallback;
-  constructor(hideCallback, view = DEFAULT_VIEW7) {
+  constructor(hideCallback, view = DEFAULT_VIEW8) {
     super({ useShadowDom: true });
     view({}, void 0, this.contentElement);
     this.hideCallback = hideCallback;
@@ -23958,7 +24358,7 @@ __export(Treeoutline_exports, {
 import * as Common19 from "../../core/common/common.js";
 import * as Host13 from "../../core/host/host.js";
 import * as i18n43 from "../../core/i18n/i18n.js";
-import * as Platform26 from "../../core/platform/platform.js";
+import * as Platform27 from "../../core/platform/platform.js";
 import * as SDK2 from "../../core/sdk/sdk.js";
 import * as Highlighting from "../components/highlighting/highlighting.js";
 import * as Lit7 from "../lit/lit.js";
@@ -24307,7 +24707,7 @@ var UIStrings22 = {
 var str_22 = i18n43.i18n.registerUIStrings("ui/legacy/Treeoutline.ts", UIStrings22);
 var i18nString22 = i18n43.i18n.getLocalizedString.bind(void 0, str_22);
 var nodeToParentTreeElementMap = /* @__PURE__ */ new WeakMap();
-var { render: render21 } = Lit7;
+var { render: render22 } = Lit7;
 var Events11 = /* @__PURE__ */ ((Events12) => {
   Events12["ElementAttached"] = "ElementAttached";
   Events12["ElementsDetached"] = "ElementsDetached";
@@ -24552,7 +24952,7 @@ var TreeOutline = class extends Common19.ObjectWrapper.ObjectWrapper {
       let scrollParentElement = this.element;
       while (getComputedStyle(scrollParentElement).overflow === "visible" && scrollParentElement.parentElementOrShadowHost()) {
         const parent = scrollParentElement.parentElementOrShadowHost();
-        Platform26.assertNotNullOrUndefined(parent);
+        Platform27.assertNotNullOrUndefined(parent);
         scrollParentElement = parent;
       }
       const viewRect = scrollParentElement.getBoundingClientRect();
@@ -24768,9 +25168,9 @@ var TreeElement = class {
     }
     let insertionIndex;
     if (comparator) {
-      insertionIndex = Platform26.ArrayUtilities.lowerBound(this.childrenInternal, child, comparator);
+      insertionIndex = Platform27.ArrayUtilities.lowerBound(this.childrenInternal, child, comparator);
     } else if (this.treeOutline?.comparator) {
-      insertionIndex = Platform26.ArrayUtilities.lowerBound(this.childrenInternal, child, this.treeOutline.comparator);
+      insertionIndex = Platform27.ArrayUtilities.lowerBound(this.childrenInternal, child, this.treeOutline.comparator);
     } else {
       insertionIndex = this.childrenInternal.length;
     }
@@ -24965,7 +25365,7 @@ var TreeElement = class {
       this.listItemNode.insertBefore(this.leadingIconsElement, this.titleElement);
       this.ensureSelection();
     }
-    render21(icons, this.leadingIconsElement);
+    render22(icons, this.leadingIconsElement);
   }
   setTrailingIcons(icons) {
     if (!this.trailingIconsElement && !icons.length) {
@@ -24978,7 +25378,7 @@ var TreeElement = class {
       this.listItemNode.appendChild(this.trailingIconsElement);
       this.ensureSelection();
     }
-    render21(icons, this.trailingIconsElement);
+    render22(icons, this.trailingIconsElement);
   }
   get tooltip() {
     return this.tooltipInternal;
@@ -25521,12 +25921,12 @@ var TreeSearch = class _TreeSearch extends Common19.ObjectWrapper.ObjectWrapper 
     view.updateCurrentMatchIndex(this.#currentMatchIndex);
   }
   next() {
-    this.#currentMatchIndex = Platform26.NumberUtilities.mod(this.#currentMatchIndex + 1, this.#matches.length);
+    this.#currentMatchIndex = Platform27.NumberUtilities.mod(this.#currentMatchIndex + 1, this.#matches.length);
     this.dispatchEventToListeners(_TreeSearch.Events.SEARCH_CHANGED);
     return this.currentMatch();
   }
   prev() {
-    this.#currentMatchIndex = Platform26.NumberUtilities.mod(this.#currentMatchIndex - 1, this.#matches.length);
+    this.#currentMatchIndex = Platform27.NumberUtilities.mod(this.#currentMatchIndex - 1, this.#matches.length);
     this.dispatchEventToListeners(_TreeSearch.Events.SEARCH_CHANGED);
     return this.currentMatch();
   }
@@ -25572,7 +25972,7 @@ var TreeSearch = class _TreeSearch extends Common19.ObjectWrapper.ObjectWrapper 
     this.#reset();
     for (const _ of this.#innerSearch(node, currentMatch, jumpBackwards, match)) {
     }
-    this.#currentMatchIndex = Platform26.NumberUtilities.mod(this.#currentMatchIndex, this.#matches.length);
+    this.#currentMatchIndex = Platform27.NumberUtilities.mod(this.#currentMatchIndex, this.#matches.length);
     this.dispatchEventToListeners(_TreeSearch.Events.SEARCH_CHANGED);
     return this.#matches.length;
   }

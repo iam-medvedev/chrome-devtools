@@ -2,7 +2,6 @@ import * as Common from '../../core/common/common.js';
 import type * as SDK from '../../core/sdk/sdk.js';
 import * as HeapSnapshotModel from '../../models/heap_snapshot/heap_snapshot.js';
 import * as DataGrid from '../../ui/legacy/components/data_grid/data_grid.js';
-import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import { type HeapSnapshotGridNode, HeapSnapshotObjectNode, HeapSnapshotRetainingObjectNode } from './HeapSnapshotGridNodes.js';
 import type { HeapProfileHeader } from './HeapSnapshotView.js';
@@ -139,11 +138,8 @@ export declare class HeapSnapshotDiffDataGrid extends HeapSnapshotViewportDataGr
     populateChildren(): Promise<void>;
 }
 export declare class AllocationDataGrid extends HeapSnapshotViewportDataGrid {
-    readonly linkifierInternal: Components.Linkifier.Linkifier;
     topNodes?: HeapSnapshotModel.HeapSnapshotModel.SerializedAllocationNode[];
     constructor(heapProfilerModel: SDK.HeapProfilerModel.HeapProfilerModel | null, dataDisplayDelegate: DataDisplayDelegate);
-    get linkifier(): Components.Linkifier.Linkifier;
-    dispose(): void;
     setDataSource(snapshot: HeapSnapshotModel.HeapSnapshotProxy.HeapSnapshotProxy, _nodeIndex: number): Promise<void>;
     populateChildren(): void;
     sortingChanged(): void;

@@ -359,6 +359,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
+    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -526,12 +527,6 @@ var Audits;
     PropertyRuleIssueReason2["InvalidInherits"] = "InvalidInherits";
     PropertyRuleIssueReason2["InvalidName"] = "InvalidName";
   })(PropertyRuleIssueReason = Audits2.PropertyRuleIssueReason || (Audits2.PropertyRuleIssueReason = {}));
-  let UserReidentificationIssueType;
-  ((UserReidentificationIssueType2) => {
-    UserReidentificationIssueType2["BlockedFrameNavigation"] = "BlockedFrameNavigation";
-    UserReidentificationIssueType2["BlockedSubresource"] = "BlockedSubresource";
-    UserReidentificationIssueType2["NoisedCanvasReadback"] = "NoisedCanvasReadback";
-  })(UserReidentificationIssueType = Audits2.UserReidentificationIssueType || (Audits2.UserReidentificationIssueType = {}));
   let PermissionElementIssueType;
   ((PermissionElementIssueType2) => {
     PermissionElementIssueType2["InvalidType"] = "InvalidType";
@@ -578,6 +573,31 @@ var Audits;
     WebMCPToolRejectionReason2["Quality"] = "Quality";
     WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
   })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
+  let BuiltInAIApi;
+  ((BuiltInAIApi2) => {
+    BuiltInAIApi2["Translator"] = "Translator";
+    BuiltInAIApi2["LanguageDetector"] = "LanguageDetector";
+    BuiltInAIApi2["LanguageModel"] = "LanguageModel";
+    BuiltInAIApi2["Summarizer"] = "Summarizer";
+    BuiltInAIApi2["Writer"] = "Writer";
+    BuiltInAIApi2["Rewriter"] = "Rewriter";
+    BuiltInAIApi2["Proofreader"] = "Proofreader";
+  })(BuiltInAIApi = Audits2.BuiltInAIApi || (Audits2.BuiltInAIApi = {}));
+  let BuiltInAIIssueReason;
+  ((BuiltInAIIssueReason2) => {
+    BuiltInAIIssueReason2["UnsupportedLanguage"] = "UnsupportedLanguage";
+    BuiltInAIIssueReason2["UnsupportedDevice"] = "UnsupportedDevice";
+    BuiltInAIIssueReason2["DisallowedByPolicy"] = "DisallowedByPolicy";
+    BuiltInAIIssueReason2["InvalidStoragePartition"] = "InvalidStoragePartition";
+    BuiltInAIIssueReason2["Offline"] = "Offline";
+    BuiltInAIIssueReason2["DataSaverEnabled"] = "DataSaverEnabled";
+    BuiltInAIIssueReason2["MeteredConnectionBlocked"] = "MeteredConnectionBlocked";
+    BuiltInAIIssueReason2["DownloadFailed"] = "DownloadFailed";
+    BuiltInAIIssueReason2["InsufficientDiskSpace"] = "InsufficientDiskSpace";
+    BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
+    BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
+    BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+  })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -604,7 +624,6 @@ var Audits;
     InspectorIssueCode2["SRIMessageSignatureIssue"] = "SRIMessageSignatureIssue";
     InspectorIssueCode2["UnencodedDigestIssue"] = "UnencodedDigestIssue";
     InspectorIssueCode2["ConnectionAllowlistIssue"] = "ConnectionAllowlistIssue";
-    InspectorIssueCode2["UserReidentificationIssue"] = "UserReidentificationIssue";
     InspectorIssueCode2["PermissionElementIssue"] = "PermissionElementIssue";
     InspectorIssueCode2["PerformanceIssue"] = "PerformanceIssue";
     InspectorIssueCode2["SelectivePermissionsInterventionIssue"] = "SelectivePermissionsInterventionIssue";
@@ -613,6 +632,7 @@ var Audits;
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
+    InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -1560,6 +1580,9 @@ var Network;
     DeviceBoundSessionFetchResult2["AttestationSigningError"] = "AttestationSigningError";
     DeviceBoundSessionFetchResult2["FederatedRegistrationRedirected"] = "FederatedRegistrationRedirected";
     DeviceBoundSessionFetchResult2["CrossSiteRefreshSessionConfig"] = "CrossSiteRefreshSessionConfig";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyInUse"] = "PreProvisionedKeyInUse";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyDeletedDuringRegistration"] = "PreProvisionedKeyDeletedDuringRegistration";
+    DeviceBoundSessionFetchResult2["CrossSiteRegistrationSessionConfig"] = "CrossSiteRegistrationSessionConfig";
   })(DeviceBoundSessionFetchResult = Network3.DeviceBoundSessionFetchResult || (Network3.DeviceBoundSessionFetchResult = {}));
   let RefreshEventDetailsRefreshResult;
   ((RefreshEventDetailsRefreshResult2) => {
@@ -2401,6 +2424,12 @@ var SystemInfo;
     ImageType2["Webp"] = "webp";
     ImageType2["Unknown"] = "unknown";
   })(ImageType = SystemInfo2.ImageType || (SystemInfo2.ImageType = {}));
+  let ScrollbarType;
+  ((ScrollbarType2) => {
+    ScrollbarType2["Overlay"] = "overlay";
+    ScrollbarType2["Classic"] = "classic";
+    ScrollbarType2["Default"] = "default";
+  })(ScrollbarType = SystemInfo2.ScrollbarType || (SystemInfo2.ScrollbarType = {}));
 })(SystemInfo || (SystemInfo = {}));
 var Target;
 ((Target6) => {
@@ -2763,9 +2792,10 @@ var Runtime;
 // ../../front_end/panels/application/ApplicationPanelSidebar.ts
 import * as AiAssistance2 from "../../models/ai_assistance/ai_assistance.js";
 import { createIcon as createIcon10 } from "../../ui/kit/kit.js";
-import * as SourceFrame6 from "../../ui/legacy/components/source_frame/source_frame.js";
+import * as SourceFrame4 from "../../ui/legacy/components/source_frame/source_frame.js";
 import * as UI32 from "../../ui/legacy/legacy.js";
 import { Directives as Directives10, html as html22, render as render23 } from "../../ui/lit/lit.js";
+import * as PanelsCommon3 from "../common/common.js";
 
 // ../../front_end/panels/application/ApplicationPanelTreeElement.ts
 var ApplicationPanelTreeElement_exports = {};
@@ -13192,7 +13222,7 @@ import * as SDK23 from "../../core/sdk/sdk.js";
 import * as Buttons11 from "../../ui/components/buttons/buttons.js";
 import * as uiI18n from "../../ui/i18n/i18n.js";
 import * as UI27 from "../../ui/legacy/legacy.js";
-import { Directives as Directives8, html as html19, nothing as nothing12, render as render20 } from "../../ui/lit/lit.js";
+import { Directives as Directives8, html as html19, nothing as nothing13, render as render20 } from "../../ui/lit/lit.js";
 import * as VisualLogging19 from "../../ui/visual_logging/visual_logging.js";
 
 // ../../front_end/panels/application/ResourcesPanel.ts
@@ -13203,15 +13233,16 @@ __export(ResourcesPanel_exports, {
   ResourceRevealer: () => ResourceRevealer,
   ResourcesPanel: () => ResourcesPanel,
   RuleSetViewRevealer: () => RuleSetViewRevealer,
-  StorageBucketRevealer: () => StorageBucketRevealer
+  StorageBucketRevealer: () => StorageBucketRevealer,
+  WebMCPToolRevealer: () => WebMCPToolRevealer
 });
 import "../../ui/legacy/legacy.js";
 import * as Common16 from "../../core/common/common.js";
 import * as Platform9 from "../../core/platform/platform.js";
 import * as SDK22 from "../../core/sdk/sdk.js";
-import * as SourceFrame5 from "../../ui/legacy/components/source_frame/source_frame.js";
+import * as SourceFrame3 from "../../ui/legacy/components/source_frame/source_frame.js";
 import * as UI26 from "../../ui/legacy/legacy.js";
-import { nothing as nothing11, render as render19 } from "../../ui/lit/lit.js";
+import { nothing as nothing12, render as render19 } from "../../ui/lit/lit.js";
 import * as VisualLogging18 from "../../ui/visual_logging/visual_logging.js";
 
 // ../../front_end/panels/application/CookieItemsView.ts
@@ -13282,6 +13313,24 @@ import * as UI20 from "../../ui/legacy/legacy.js";
 import * as Lit2 from "../../ui/lit/lit.js";
 import * as VisualLogging12 from "../../ui/visual_logging/visual_logging.js";
 import * as ApplicationComponents10 from "./components/components.js";
+
+// gen/front_end/panels/application/storageItemsToolbar.css.js
+var storageItemsToolbar_css_default = `/*
+ * Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file.
+ */
+
+@scope to (devtools-widget > *) {
+  .top-resources-toolbar {
+    border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
+    background-color: var(--sys-color-cdt-base-container);
+  }
+}
+
+/*# sourceURL=${import.meta.resolve("./storageItemsToolbar.css")} */`;
+
+// ../../front_end/panels/application/StorageItemsToolbar.ts
 var UIStrings21 = {
   /**
    * @description Tooltip text for the refresh button in the storage items toolbar of the Application panel.
@@ -13291,6 +13340,14 @@ var UIStrings21 = {
    * @description Tooltip text for the clear all button in the storage items toolbar of the Application panel.
    */
   clearAll: "Clear all",
+  /**
+   * @description Tooltip text and accessible label for the menu button next to the clear all button in the storage items toolbar of the Application panel.
+   */
+  moreClearOptions: "More clear options",
+  /**
+   * @description Menu item in the storage items toolbar of the Application panel that clears all storage types for the current origin.
+   */
+  clearAllSiteDataForOrigin: "Clear all site data for origin",
   /**
    * @description Tooltip text for the delete selected button in the storage items toolbar of the Application panel.
    */
@@ -13302,11 +13359,34 @@ var UIStrings21 = {
 };
 var str_21 = i18n41.i18n.registerUIStrings("panels/application/StorageItemsToolbar.ts", UIStrings21);
 var i18nString21 = i18n41.i18n.getLocalizedString.bind(void 0, str_21);
-var { html: html15, render: render15 } = Lit2;
+var { html: html15, nothing: nothing9, render: render15 } = Lit2;
 var DEFAULT_VIEW11 = (input, _output, target) => {
+  const openClearOptionsMenu = (event) => {
+    const button = event.currentTarget;
+    const rect = button.getBoundingClientRect();
+    const contextMenu = new UI20.ContextMenu.ContextMenu(event, {
+      useSoftMenu: true,
+      x: rect.left,
+      y: rect.bottom,
+      onSoftMenuClosed: input.onClearOptionsMenuClosed
+    });
+    contextMenu.defaultSection().appendItem(
+      input.deleteAllButtonTitle,
+      input.onDeleteAll,
+      { disabled: !input.deleteAllButtonEnabled, jslogContext: "storage-items-view.clear-all" }
+    );
+    contextMenu.defaultSection().appendItem(
+      i18nString21(UIStrings21.clearAllSiteDataForOrigin),
+      input.onClearOriginSiteData,
+      { jslogContext: "storage-items-view.clear-origin-site-data" }
+    );
+    input.onClearOptionsMenuOpen();
+    void contextMenu.show();
+  };
   render15(
     // clang-format off
     html15`
+      <style>${storageItemsToolbar_css_default}</style>
       <devtools-toolbar class="top-resources-toolbar"
                         jslog=${VisualLogging12.toolbar()}>
         <devtools-button title=${i18nString21(UIStrings21.refresh)}
@@ -13330,6 +13410,19 @@ var DEFAULT_VIEW11 = (input, _output, target) => {
     })}
                          .iconName=${input.deleteAllButtonIconName}
                          .variant=${Buttons10.Button.Variant.TOOLBAR}></devtools-button>
+        ${input.canClearOriginSiteData ? html15`
+        <devtools-button .title=${i18nString21(UIStrings21.moreClearOptions)}
+                         .accessibleLabel=${i18nString21(UIStrings21.moreClearOptions)}
+                         .accessibleExpanded=${input.clearOptionsMenuOpen}
+                         aria-haspopup="menu"
+                         @click=${openClearOptionsMenu}
+                         id="storage-items-clear-options"
+                         jslog=${VisualLogging12.dropDown("storage-items-view.clear-options").track({
+      click: true
+    })}
+                         .iconName=${"triangle-down"}
+                         .size=${Buttons10.Button.Size.MICRO}
+                         .variant=${Buttons10.Button.Variant.TOOLBAR}></devtools-button>` : nothing9}
         <devtools-button title=${i18nString21(UIStrings21.deleteSelected)}
                          @click=${input.onDeleteSelected}
                          ?disabled=${!input.deleteSelectedButtonDisabled}
@@ -13353,6 +13446,8 @@ var StorageItemsToolbar = class _StorageItemsToolbar extends StorageItemsToolbar
   #metadataView;
   #view;
   #deleteAllButtonEnabled = true;
+  #canClearOriginSiteData = false;
+  #clearOptionsMenuOpen = false;
   #deleteSelectedButtonDisabled = true;
   #filterItemEnabled = true;
   #deleteAllButtonIconName = "clear";
@@ -13375,6 +13470,8 @@ var StorageItemsToolbar = class _StorageItemsToolbar extends StorageItemsToolbar
   performUpdate() {
     const viewInput = {
       deleteAllButtonEnabled: this.#deleteAllButtonEnabled,
+      canClearOriginSiteData: this.#canClearOriginSiteData,
+      clearOptionsMenuOpen: this.#clearOptionsMenuOpen,
       deleteSelectedButtonDisabled: this.#deleteSelectedButtonDisabled,
       filterItemEnabled: this.#filterItemEnabled,
       deleteAllButtonIconName: this.#deleteAllButtonIconName,
@@ -13388,6 +13485,21 @@ var StorageItemsToolbar = class _StorageItemsToolbar extends StorageItemsToolbar
       },
       onDeleteAll: () => {
         this.dispatchEventToListeners(_StorageItemsToolbar.Events.DELETE_ALL);
+      },
+      onClearOriginSiteData: () => {
+        this.dispatchEventToListeners(_StorageItemsToolbar.Events.CLEAR_ORIGIN_SITE_DATA);
+      },
+      onClearOptionsMenuOpen: () => {
+        if (!this.#clearOptionsMenuOpen) {
+          this.#clearOptionsMenuOpen = true;
+          this.requestUpdate();
+        }
+      },
+      onClearOptionsMenuClosed: () => {
+        if (this.#clearOptionsMenuOpen) {
+          this.#clearOptionsMenuOpen = false;
+          this.requestUpdate();
+        }
       },
       onDeleteSelected: () => {
         this.dispatchEventToListeners(_StorageItemsToolbar.Events.DELETE_SELECTED);
@@ -13421,6 +13533,16 @@ var StorageItemsToolbar = class _StorageItemsToolbar extends StorageItemsToolbar
     this.#deleteAllButtonEnabled = enabled;
     this.requestUpdate();
   }
+  setCanClearOriginSiteData(enabled) {
+    if (this.#canClearOriginSiteData === enabled) {
+      return;
+    }
+    this.#canClearOriginSiteData = enabled;
+    if (!enabled) {
+      this.#clearOptionsMenuOpen = false;
+    }
+    this.requestUpdate();
+  }
   setCanDeleteSelected(enabled) {
     this.#deleteSelectedButtonDisabled = enabled;
     this.requestUpdate();
@@ -13436,6 +13558,7 @@ var StorageItemsToolbar = class _StorageItemsToolbar extends StorageItemsToolbar
     Events6["REFRESH"] = "Refresh";
     Events6["FILTER_CHANGED"] = "FilterChanged";
     Events6["DELETE_ALL"] = "DeleteAll";
+    Events6["CLEAR_ORIGIN_SITE_DATA"] = "ClearOriginSiteData";
     Events6["DELETE_SELECTED"] = "DeleteSelected";
   })(Events5 = StorageItemsToolbar2.Events || (StorageItemsToolbar2.Events = {}));
 })(StorageItemsToolbar || (StorageItemsToolbar = {}));
@@ -13478,7 +13601,11 @@ var UIStrings22 = {
    * @description Screen reader announcement for the number of cookies shown in the table of the Application panel.
    * @example {5} PH1
    */
-  numberOfCookiesShownInTableS: "Number of cookies shown in table: {PH1}"
+  numberOfCookiesShownInTableS: "Number of cookies shown in table: {PH1}",
+  /**
+   * @description Screen reader announcement when all site data for the current origin is cleared from the Cookies view toolbar.
+   */
+  siteDataCleared: "Site data cleared"
 };
 var str_22 = i18n43.i18n.registerUIStrings("panels/application/CookieItemsView.ts", UIStrings22);
 var i18nString22 = i18n43.i18n.getLocalizedString.bind(void 0, str_22);
@@ -13557,6 +13684,7 @@ var DEFAULT_VIEW12 = (input, output, target) => {
         class=flex-none
         @Refresh=${input.onRefreshItems}
         @DeleteAll=${input.onDeleteAllItems}
+        @ClearOriginSiteData=${input.onClearOriginSiteData}
         @DeleteSelected=${input.onDeleteSelectedItems}
         ${UI21.Widget.widgetRef(StorageItemsToolbar, (toolbar9) => {
       output.toolbar = toolbar9;
@@ -13627,6 +13755,7 @@ var CookieItemsView = class extends UI21.Widget.VBox {
     this.#model.removeEventListener(SDK20.CookieModel.Events.COOKIE_LIST_UPDATED, this.#onCookieListUpdate, this);
     this.#model = model;
     this.#cookieDomain = domain;
+    this.#toolbar?.setCanClearOriginSiteData(Boolean(this.#clearableOrigin(domain)));
     this.refreshItems();
     this.#model.addEventListener(SDK20.CookieModel.Events.COOKIE_LIST_UPDATED, this.#onCookieListUpdate, this);
   }
@@ -13639,6 +13768,7 @@ var CookieItemsView = class extends UI21.Widget.VBox {
         }
         that.#toolbar = toolbar9;
         that.#toolbar.appendToolbarItem(that.#onlyIssuesFilterUI);
+        that.#toolbar.setCanClearOriginSiteData(Boolean(that.#clearableOrigin(that.#cookieDomain)));
         that.#updateWithCookies(that.#allCookies);
       }
     };
@@ -13657,6 +13787,7 @@ var CookieItemsView = class extends UI21.Widget.VBox {
       onDelete: this.#deleteCookie.bind(this),
       onDeleteSelectedItems: this.deleteSelectedItem.bind(this),
       onDeleteAllItems: this.deleteAllItems.bind(this),
+      onClearOriginSiteData: this.clearOriginSiteData.bind(this),
       onRefreshItems: this.refreshItems.bind(this),
       selectedCookie: this.#selectedCookie,
       aiButtonIsEnabled: this.#isAiButtonEnabled(),
@@ -13749,6 +13880,32 @@ var CookieItemsView = class extends UI21.Widget.VBox {
     this.#showPreview(null);
     void this.#model.deleteCookies(this.#shownCookies);
   }
+  #clearableOrigin(domain) {
+    const parsedURL = Common13.ParsedURL.ParsedURL.fromString(domain);
+    if (!parsedURL || !parsedURL.host) {
+      return null;
+    }
+    const origin = parsedURL.securityOrigin();
+    if (!origin || origin === "data:" || origin === "null") {
+      return null;
+    }
+    return origin;
+  }
+  clearOriginSiteData() {
+    const origin = this.#clearableOrigin(this.#cookieDomain);
+    if (!origin) {
+      return;
+    }
+    const target = this.#model.target();
+    const storageKeyManager = target.model(SDK20.StorageKeyManager.StorageKeyManager);
+    const storageKeys = storageKeyManager?.storageKeys() ?? [];
+    const firstPartyKey = `${origin}/`;
+    const storageKey = storageKeys.find((key) => key === firstPartyKey) ?? storageKeys.find((key) => SDK20.StorageKeyManager.parseStorageKey(key).origin === origin) ?? firstPartyKey;
+    UI21.Context.Context.instance().setFlavor(AiAssistanceModel.StorageItem.StorageItem, null);
+    this.#showPreview(null);
+    StorageView.clear(target, storageKey, origin, AllStorageTypes, false);
+    UI21.ARIAUtils.LiveAnnouncer.alert(i18nString22(UIStrings22.siteDataCleared));
+  }
   deleteSelectedItem() {
     const cookie = this.#selectedCookie;
     if (cookie) {
@@ -13795,7 +13952,7 @@ import "../../ui/legacy/components/data_grid/data_grid.js";
 import * as i18n45 from "../../core/i18n/i18n.js";
 import * as SourceFrame2 from "../../ui/legacy/components/source_frame/source_frame.js";
 import * as UI22 from "../../ui/legacy/legacy.js";
-import { Directives as Directives7, html as html17, nothing as nothing9, render as render17 } from "../../ui/lit/lit.js";
+import { Directives as Directives7, html as html17, nothing as nothing10, render as render17 } from "../../ui/lit/lit.js";
 import * as VisualLogging14 from "../../ui/visual_logging/visual_logging.js";
 
 // gen/front_end/panels/application/deviceBoundSessionsView.css.js
@@ -14369,10 +14526,10 @@ var DEFAULT_VIEW13 = (input, _output, target) => {
         <devtools-toolbar class="device-bound-sessions-toolbar">
         <devtools-checkbox title=${i18nString23(UIStrings23.doNotClearLogOnPageReload)} ${UI22.UIUtils.bindToSetting(preserveLogSetting)}>${i18nString23(UIStrings23.preserveLog)}</devtools-checkbox>
         </devtools-toolbar>
-  ` : nothing9;
+  ` : nothing10;
   if (!sessionAndEvents) {
     if (!defaultTitle || !defaultDescription) {
-      render17(nothing9, target);
+      render17(nothing10, target);
       return;
     }
     render17(
@@ -14433,7 +14590,7 @@ var DEFAULT_VIEW13 = (input, _output, target) => {
               </table>
             </devtools-data-grid>
           </div>
-        ` : nothing9}
+        ` : nothing10}
         <devtools-report-section-header role="heading" aria-level="2">${i18nString23(UIStrings23.cookieCravings)}</devtools-report-section-header>
         ${cookieCravings.length > 0 ? html17`
           <div class="device-bound-session-grid-wrapper">
@@ -14464,7 +14621,7 @@ var DEFAULT_VIEW13 = (input, _output, target) => {
               </table>
             </devtools-data-grid>
           </div>
-        ` : nothing9}`;
+        ` : nothing10}`;
   }
   const events = [...sessionAndEvents.eventsById.values()];
   const eventsHtml = html17`
@@ -14502,7 +14659,7 @@ var DEFAULT_VIEW13 = (input, _output, target) => {
           ` : html17`<div class="device-bound-session-no-events-wrapper">${i18nString23(UIStrings23.noEvents)}</div>`}`;
   const failedRequestDetailsGetter = (failedRequest) => {
     if (!failedRequest) {
-      return nothing9;
+      return nothing10;
     }
     return html17`${failedRequest.requestUrl && html17`
           <devtools-report-key>${i18nString23(UIStrings23.failedRequestUrl)}</devtools-report-key>
@@ -14512,7 +14669,7 @@ var DEFAULT_VIEW13 = (input, _output, target) => {
           <devtools-report-value>${failedRequest.netError}</devtools-report-value>`}
         ${failedRequest.responseError !== void 0 ? html17`
           <devtools-report-key>${i18nString23(UIStrings23.failedRequestResponseCode)}</devtools-report-key>
-          <devtools-report-value>${failedRequest.responseError}</devtools-report-value>` : nothing9}
+          <devtools-report-value>${failedRequest.responseError}</devtools-report-value>` : nothing10}
         ${failedRequest.responseErrorBody && html17`
           <devtools-report-key>${i18nString23(UIStrings23.failedRequestResponseBody)}</devtools-report-key>
           <devtools-report-value>
@@ -14581,7 +14738,7 @@ var DEFAULT_VIEW13 = (input, _output, target) => {
         ${toolbarHtml}
         <devtools-split-view sidebar-position="second">
           <div slot="main" class="device-bound-session-view-wrapper" role="region" aria-label=${i18nString23(UIStrings23.sessionDetails)}>
-            ${sessionDetailsHtml || nothing9}
+            ${sessionDetailsHtml || nothing10}
             ${eventsHtml}
           </div>
           <div slot="sidebar" class="device-bound-session-sidebar" role="region" aria-label=${i18nString23(UIStrings23.eventDetails)}>
@@ -14912,9 +15069,9 @@ import * as i18n49 from "../../core/i18n/i18n.js";
 import * as SDK21 from "../../core/sdk/sdk.js";
 import * as TextUtils6 from "../../core/text_utils/text_utils.js";
 import * as AiAssistanceModel2 from "../../models/ai_assistance/ai_assistance.js";
-import * as SourceFrame3 from "../../ui/legacy/components/source_frame/source_frame.js";
 import * as UI24 from "../../ui/legacy/legacy.js";
 import * as VisualLogging16 from "../../ui/visual_logging/visual_logging.js";
+import * as PanelsCommon from "../common/common.js";
 
 // ../../front_end/panels/application/KeyValueStorageItemsView.ts
 var KeyValueStorageItemsView_exports = {};
@@ -14952,7 +15109,7 @@ var dataGridAiButton_css_default = `/*
 
 // ../../front_end/panels/application/KeyValueStorageItemsView.ts
 import * as UI23 from "../../ui/legacy/legacy.js";
-import { Directives as LitDirectives, html as html18, nothing as nothing10, render as render18 } from "../../ui/lit/lit.js";
+import { Directives as LitDirectives, html as html18, nothing as nothing11, render as render18 } from "../../ui/lit/lit.js";
 import * as VisualLogging15 from "../../ui/visual_logging/visual_logging.js";
 import * as ApplicationComponents11 from "./components/components.js";
 var STORAGE_FLOATING_BUTTON_ACTION_ID = "ai-assistance.storage-floating-button";
@@ -15010,6 +15167,7 @@ var KeyValueStorageItemsView = class extends UI23.Widget.VBox {
               class=flex-none
               @Refresh=${input.onRefresh}
               @DeleteAll=${input.onDeleteAll}
+              @ClearOriginSiteData=${input.onClearOriginSiteData}
               @DeleteSelected=${input.onDeleteSelected}
               ${UI23.Widget.widgetRef(StorageItemsToolbar, (view2) => {
             output.toolbar = view2;
@@ -15032,7 +15190,7 @@ var KeyValueStorageItemsView = class extends UI23.Widget.VBox {
                   <table>
                     ${input.showAiButton ? html18`
                       <style>@scope to (devtools-widget > *) { ${dataGridAiButton_css_default} }</style>
-                    ` : nothing10}
+                    ` : nothing11}
                     <tr>
                       <th id="key" sortable ?editable=${input.editable}>
                         ${i18nString24(UIStrings24.key)}
@@ -15047,7 +15205,7 @@ var KeyValueStorageItemsView = class extends UI23.Widget.VBox {
                           @edit=${(e) => input.onEdit(item4.key, item4.value, e.detail.columnId, e.detail.valueBeforeEditing, e.detail.newText)}
                           @delete=${() => input.onDelete(item4.key)}
                           @contextmenu=${(e) => input.onContextMenu?.(item4, e.detail)}
-                          selected=${input.selectedKey === item4.key || nothing10}>
+                          selected=${input.selectedKey === item4.key || nothing11}>
                         <td>${input.showAiButton ? html18`
                             <span class="ai-button-container">
                               <devtools-floating-button
@@ -15056,7 +15214,7 @@ var KeyValueStorageItemsView = class extends UI23.Widget.VBox {
                                 @click=${(e) => input.onAiButtonClick?.(item4, e)}
                               ></devtools-floating-button>
                             </span>
-                          ` : nothing10}${item4.key}</td>
+                          ` : nothing11}${item4.key}</td>
                         <td>${item4.value.substr(0, MAX_VALUE_LENGTH)}</td>
                       </tr>`)}
                       <tr placeholder></tr>
@@ -15136,6 +15294,9 @@ var KeyValueStorageItemsView = class extends UI23.Widget.VBox {
       onDeleteAll: () => {
         this.deleteAllItems();
       },
+      onClearOriginSiteData: () => {
+        this.clearOriginSiteData();
+      },
       onRefresh: () => {
         this.refreshItems();
       }
@@ -15156,6 +15317,8 @@ var KeyValueStorageItemsView = class extends UI23.Widget.VBox {
   refreshItems() {
   }
   deleteAllItems() {
+  }
+  clearOriginSiteData() {
   }
   itemsCleared() {
     this.#items = [];
@@ -15310,7 +15473,11 @@ var UIStrings25 = {
   /**
    * @description Screen reader announcement when a DOM storage key-value item is deleted.
    */
-  domStorageItemDeleted: "The storage item was deleted"
+  domStorageItemDeleted: "The storage item was deleted",
+  /**
+   * @description Screen reader announcement when all site data for the current origin is cleared from the DOM storage view toolbar.
+   */
+  siteDataCleared: "Site data cleared"
 };
 var str_25 = i18n49.i18n.registerUIStrings("panels/application/DOMStorageItemsView.ts", UIStrings25);
 var i18nString25 = i18n49.i18n.getLocalizedString.bind(void 0, str_25);
@@ -15346,7 +15513,7 @@ var DOMStorageItemsView = class extends KeyValueStorageItemsView {
       Common14.ResourceType.resourceTypes.XHR,
       value
     );
-    return SourceFrame3.PreviewFactory.PreviewFactory.createPreview(
+    return PanelsCommon.PreviewFactory.PreviewFactory.createPreview(
       provider,
       "text/plain"
     );
@@ -15359,6 +15526,7 @@ var DOMStorageItemsView = class extends KeyValueStorageItemsView {
     if (domStorage.storageKey) {
       this.toolbar?.setStorageKey(domStorage.storageKey);
     }
+    this.toolbar?.setCanClearOriginSiteData(Boolean(domStorage.storageKey));
     this.#eventListeners = [
       this.#domStorage.addEventListener(
         SDK21.DOMStorageModel.DOMStorage.Events.DOM_STORAGE_ITEMS_CLEARED,
@@ -15454,6 +15622,22 @@ var DOMStorageItemsView = class extends KeyValueStorageItemsView {
     this.#domStorage.clear();
     this.#domStorageItemsCleared();
   }
+  clearOriginSiteData() {
+    const storageKey = this.#domStorage.storageKey;
+    if (!storageKey) {
+      return;
+    }
+    const target = SDK21.TargetManager.TargetManager.instance().targets().find(
+      (candidate) => candidate.model(SDK21.DOMStorageModel.DOMStorageModel)?.storageForId(this.#domStorage.id) === this.#domStorage
+    ) ?? SDK21.TargetManager.TargetManager.instance().primaryPageTarget();
+    if (!target) {
+      return;
+    }
+    const origin = SDK21.StorageKeyManager.parseStorageKey(storageKey).origin || null;
+    StorageView.clear(target, storageKey, origin, AllStorageTypes, false);
+    super.itemsCleared();
+    UI24.ARIAUtils.LiveAnnouncer.alert(i18nString25(UIStrings25.siteDataCleared));
+  }
   selectedItemChanged(item4) {
     this.#setAiStorageContext(item4);
   }
@@ -15494,9 +15678,9 @@ import * as Common15 from "../../core/common/common.js";
 import * as i18n51 from "../../core/i18n/i18n.js";
 import * as TextUtils7 from "../../core/text_utils/text_utils.js";
 import * as JSON5 from "../../third_party/json5/json5.js";
-import * as SourceFrame4 from "../../ui/legacy/components/source_frame/source_frame.js";
 import * as UI25 from "../../ui/legacy/legacy.js";
 import * as VisualLogging17 from "../../ui/visual_logging/visual_logging.js";
+import * as PanelsCommon2 from "../common/common.js";
 var UIStrings26 = {
   /**
    * @description Accessible name for the extension storage items datagrid in the Application panel.
@@ -15565,7 +15749,7 @@ var ExtensionStorageItemsView = class extends KeyValueStorageItemsView {
       Common15.ResourceType.resourceTypes.XHR,
       value
     );
-    return SourceFrame4.PreviewFactory.PreviewFactory.createPreview(
+    return PanelsCommon2.PreviewFactory.PreviewFactory.createPreview(
       provider,
       "text/plain"
     );
@@ -15647,48 +15831,45 @@ var resourcesPanel_css_default = `/*
  * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-.resources-toolbar {
-  border-top: var(--sys-size-1) solid var(--sys-color-divider);
-  background-color: var(--sys-color-cdt-base-container);
-}
+@scope to (devtools-widget > *) {
+  .resources-toolbar {
+    border-top: var(--sys-size-1) solid var(--sys-color-divider);
+    background-color: var(--sys-color-cdt-base-container);
+  }
 
-.top-resources-toolbar {
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-  background-color: var(--sys-color-cdt-base-container);
-}
+  :scope.resources.panel .status {
+    float: right;
+    height: var(--sys-size-8);
+    margin-top: var(--sys-size-1);
+    margin-left: var(--sys-size-3);
+    line-height: 1em;
+  }
 
-.resources.panel .status {
-  float: right;
-  height: var(--sys-size-8);
-  margin-top: var(--sys-size-1);
-  margin-left: var(--sys-size-3);
-  line-height: 1em;
-}
+  .storage-view {
+    display: flex;
+    overflow: hidden;
+  }
 
-.storage-view {
-  display: flex;
-  overflow: hidden;
-}
+  .storage-view .data-grid:not(.inline) {
+    border: none;
+    flex: auto;
+  }
 
-.storage-view .data-grid:not(.inline) {
-  border: none;
-  flex: auto;
-}
+  .storage-view.query {
+    padding: var(--sys-size-2) 0;
+    overflow: hidden auto;
+  }
 
-.storage-view.query {
-  padding: var(--sys-size-2) 0;
-  overflow: hidden auto;
-}
+  .storage-view .filter-bar {
+    border-top: none;
+    border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
+  }
 
-.storage-view .filter-bar {
-  border-top: none;
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-}
-
-.resources-sidebar {
-  padding: 0;
-  overflow-x: auto;
-  background-color: var(--sys-color-cdt-base-container);
+  .resources-sidebar {
+    padding: 0;
+    overflow-x: auto;
+    background-color: var(--sys-color-cdt-base-container);
+  }
 }
 
 /*# sourceURL=${import.meta.resolve("./resourcesPanel.css")} */`;
@@ -15737,9 +15918,9 @@ var ResourcesPanel = class _ResourcesPanel extends UI26.Panel.PanelWithSidebar {
   }
   static shouldCloseOnReset(view) {
     const viewClassesToClose = [
-      SourceFrame5.ResourceSourceFrame.ResourceSourceFrame,
-      SourceFrame5.ImageView.ImageView,
-      SourceFrame5.FontView.FontView,
+      SourceFrame3.ResourceSourceFrame.ResourceSourceFrame,
+      SourceFrame3.ImageView.ImageView,
+      SourceFrame3.FontView.FontView,
       StorageItemsToolbar
     ];
     return viewClassesToClose.some((type) => view instanceof type);
@@ -15778,7 +15959,7 @@ var ResourcesPanel = class _ResourcesPanel extends UI26.Panel.PanelWithSidebar {
     this.storageViewToolbar.classList.toggle("hidden", true);
     if (view instanceof UI26.View.SimpleView) {
       void view.toolbarItems().then((items) => {
-        if (items === nothing11) {
+        if (items === nothing12) {
           this.storageViewToolbar.classList.toggle("hidden", true);
         } else {
           render19(items, this.storageViewToolbar);
@@ -15901,6 +16082,12 @@ var StorageBucketRevealer = class {
     sidebar.showStorageBucket(revealInfo.bucketInfo);
   }
 };
+var WebMCPToolRevealer = class {
+  async reveal(tool) {
+    const sidebar = await ResourcesPanel.showAndGetSidebar();
+    await sidebar.showWebMCPTool(tool);
+  }
+};
 
 // gen/front_end/panels/application/storageView.css.js
 var storageView_css_default = `/*
@@ -15929,7 +16116,7 @@ devtools-report-section:has(.quota-override-error:empty) {
 
 .clear-site-data-checkboxes-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--sys-size-27), 1fr));
   gap: var(--sys-size-5) var(--sys-size-10);
   align-items: start;
 }
@@ -15953,9 +16140,9 @@ devtools-report-section:has(.quota-override-error:empty) {
   display: flex;
   flex: auto;
   margin-right: var(--sys-size-3);
-  max-width: 200px;
-  min-width: 50px;
-  min-height: 19px;
+  max-width: var(--sys-size-26);
+  min-width: var(--sys-size-16);
+  min-height: var(--sys-size-9);
   padding-left: var(--sys-size-3);
 
   &:focus {
@@ -15968,7 +16155,7 @@ devtools-report-section:has(.quota-override-error:empty) {
 }
 
 .quota-override-error:not(:empty) {
-  padding-top: 10px;
+  padding-top: var(--sys-size-5);
   color: var(--sys-color-error);
 }
 
@@ -15981,7 +16168,7 @@ devtools-report-section:has(.quota-override-error:empty) {
 }
 
 .clear-storage-header {
-  min-width: 400px;
+  min-width: var(--sys-size-32);
   /* Keep in sync with ui/legacy/checkboxTextLabel.css (12px input, 6px margins). */
   --nested-checkbox-indent: var(--sys-size-11);
 }
@@ -16202,7 +16389,7 @@ var DEFAULT_VIEW14 = (input, output, target) => {
   }
   function renderQuotaRow() {
     if (input.quotaUsage === null || input.quotaQuota === null) {
-      return nothing12;
+      return nothing13;
     }
     const quotaAsString = i18n53.ByteUtilities.bytesToString(input.quotaQuota);
     const usageAsString = i18n53.ByteUtilities.bytesToString(input.quotaUsage);
@@ -16212,7 +16399,7 @@ var DEFAULT_VIEW14 = (input, output, target) => {
       ${uiI18n.getFormatLocalizedStringTemplate(str_27, UIStrings27.storageQuotaUsed, { PH1: usageAsString, PH2: quota })}
       ${!input.quotaOverrideActive && input.quotaQuota < 125829120 ? html19`
         <devtools-icon name="info" class="small" style="color: var(--icon-info)"
-            title=${i18nString27(UIStrings27.storageQuotaIsLimitedIn)}></devtools-icon>` : nothing12}`;
+            title=${i18nString27(UIStrings27.storageQuotaIsLimitedIn)}></devtools-icon>` : nothing13}`;
   }
   function renderUsage() {
     const pieChartData = {
@@ -16278,7 +16465,7 @@ var DEFAULT_VIEW14 = (input, output, target) => {
   render20(html19`
     <style>${storageView_css_default}</style>
     <devtools-report class="clear-storage-header" .data=${{ reportTitle: i18nString27(UIStrings27.storageTitle) }}>
-      ${input.subtitle ? html19`<div class="report-subtitle" slot="toolbar">${input.subtitle}</div>` : nothing12}
+      ${input.subtitle ? html19`<div class="report-subtitle" slot="toolbar">${input.subtitle}</div>` : nothing13}
       ${renderClearSiteData()}
       <devtools-report-divider></devtools-report-divider>
       ${renderUsage()}
@@ -16986,7 +17173,7 @@ import * as UI30 from "../../ui/legacy/legacy.js";
 import {
   Directives as Directives9,
   html as html21,
-  nothing as nothing13,
+  nothing as nothing14,
   render as render22
 } from "../../ui/lit/lit.js";
 import * as VisualLogging21 from "../../ui/visual_logging/visual_logging.js";
@@ -17810,7 +17997,7 @@ var DEFAULT_VIEW16 = (input, output, target) => {
                             ${!input.selectedCall ? html21`
                     <th id="input" weight="30">${i18nString30(UIStrings30.input)}</th>
                     <th id="output" weight="30">${i18nString30(UIStrings30.output)}</th>
-                            ` : nothing13}
+                            ` : nothing14}
                   </tr>
                       ${Directives9.repeat(
     input.toolCalls,
@@ -17877,7 +18064,7 @@ var DEFAULT_VIEW16 = (input, output, target) => {
       e.stopPropagation();
       input.onCallSelect(call, "webmcp.call-outputs" /* OUTPUT */);
     }}>${call.result?.output !== void 0 ? JSON.stringify(call.result.output) : call.result?.errorText ?? ""}</td>
-                        ` : nothing13}
+                        ` : nothing14}
                     </tr>
                   `
   )}
@@ -18048,7 +18235,7 @@ var DEFAULT_VIEW16 = (input, output, target) => {
       });
     }
   }}>${i18nString30(UIStrings30.runTool)}</devtools-button>
-          ` : nothing13}
+          ` : nothing14}
         </div>
       </devtools-split-view>
     </devtools-split-view>
@@ -18083,6 +18270,12 @@ var WebMCPView = class extends UI30.Widget.VBox {
     model.removeEventListener(WebMCP2.WebMCPModel.Events.TOOLS_REMOVED, this.#toolsRemoved, this);
     model.removeEventListener(WebMCP2.WebMCPModel.Events.TOOL_INVOKED, this.#toolInvoked, this);
     model.removeEventListener(WebMCP2.WebMCPModel.Events.TOOL_RESPONDED, this.requestUpdate, this);
+    if (this.#selectedTool && model.toolForId(this.#selectedTool.tool.toolId) === this.#selectedTool.tool) {
+      this.#selectedTool = null;
+    }
+    if (this.isShowing()) {
+      this.requestUpdate();
+    }
   }
   #toolInvoked(event) {
     const call = event.data;
@@ -18113,6 +18306,17 @@ var WebMCPView = class extends UI30.Widget.VBox {
     const models = SDK24.TargetManager.TargetManager.instance().models(WebMCP2.WebMCPModel.WebMCPModel);
     const tools = models.flatMap((model) => model.tools.toArray());
     return tools.sort((a, b) => a.name.localeCompare(b.name));
+  }
+  revealTool(tool) {
+    if (!this.#getTools().includes(tool)) {
+      return;
+    }
+    this.#selectedTool = { tool };
+    this.requestUpdate();
+  }
+  wasShown() {
+    super.wasShown();
+    this.requestUpdate();
   }
   performUpdate() {
     const models = SDK24.TargetManager.TargetManager.instance().models(WebMCP2.WebMCPModel.WebMCPModel);
@@ -18200,7 +18404,7 @@ function getSchemaObjectTree(schema) {
 }
 var PAYLOAD_DEFAULT_VIEW = (input, output, target) => {
   if (input.valueObject === void 0 && input.valueString === void 0 && !input.errorText && !input.symbolizedError) {
-    render22(nothing13, target);
+    render22(nothing14, target);
     return;
   }
   const isParsable = input.valueObject !== void 0;
@@ -18217,7 +18421,7 @@ var PAYLOAD_DEFAULT_VIEW = (input, output, target) => {
           <ul role="tree">
             <li role=treeitem class="object-properties-section-root-element object-properties-section source-code" open>
               ${object.description}
-              ${object.hasChildren ? ObjectUI2.ObjectPropertiesSection.renderObjectTree(objectTree) : nothing13}
+              ${object.hasChildren ? ObjectUI2.ObjectPropertiesSection.renderObjectTree(objectTree) : nothing14}
             </li>
           </ul>
         `}></devtools-tree>`;
@@ -18226,7 +18430,7 @@ var PAYLOAD_DEFAULT_VIEW = (input, output, target) => {
   const createErrorText = (text) => html21`<div class="payload-value source-code error-text">${text}</div>`;
   const createException = (error) => {
     if (!error) {
-      return nothing13;
+      return nothing14;
     }
     return html21`
       <div class="payload-value source-code error-text">
@@ -18241,7 +18445,7 @@ var PAYLOAD_DEFAULT_VIEW = (input, output, target) => {
     <style>${webMCPView_css_default}</style>
     <div class="call-payload-view">
       <div class="call-payload-content">
-            ${isParsable ? createPayload(input.valueObject) : input.valueString !== void 0 ? createSourceText(input.valueString) : input.symbolizedError ? createException(input.symbolizedError) : input.errorText ? createErrorText(input.errorText) : nothing13}
+            ${isParsable ? createPayload(input.valueObject) : input.valueString !== void 0 ? createSourceText(input.valueString) : input.symbolizedError ? createException(input.symbolizedError) : input.errorText ? createErrorText(input.errorText) : nothing14}
       </div>
     </div>
   `,
@@ -18315,7 +18519,7 @@ var PayloadWidget = class extends UI30.Widget.Widget {
 };
 var TOOL_DETAILS_VIEW = (input, output, target) => {
   if (!input.tool) {
-    render22(nothing13, target);
+    render22(nothing14, target);
     return;
   }
   const tool = input.tool;
@@ -18337,7 +18541,7 @@ var TOOL_DETAILS_VIEW = (input, output, target) => {
       ${flags.length > 0 ? html21`
       <div class="label">${i18nString30(UIStrings30.flags)}</div>
       <div class="value">${formattedFlags}</div>
-      ` : nothing13}
+      ` : nothing14}
       ${outputSchema ? html21`
       <div class="label">${i18nString30(UIStrings30.outputSchema)}</div>
       <div class="value schema">
@@ -18347,11 +18551,11 @@ var TOOL_DETAILS_VIEW = (input, output, target) => {
     showOverflow: false
   })}
       </div>
-      ` : nothing13}
+      ` : nothing14}
       ${tool.frame ? html21`
       <div class="label">${i18nString30(UIStrings30.frame)}</div>
       <div class="value">${Components4.Linkifier.Linkifier.linkifyRevealable(tool.frame, tool.frame.displayName())}</div>
-      ` : nothing13}
+      ` : nothing14}
       ${origin instanceof SDK24.DOMModel.DOMNode ? html21`
       <div class="label">${i18nString30(UIStrings30.origin)}</div>
       <div class="value tool-origin-container">
@@ -18383,7 +18587,7 @@ var TOOL_DETAILS_VIEW = (input, output, target) => {
     Components4.JSPresentationUtils.StackTracePreviewContent,
     { stackTrace: origin, options: { expandable: true } }
   )}
-      </div>` : nothing13}
+      </div>` : nothing14}
     </div>
     ${input.isUnregistered ? html21`
       <div class="call-to-action">
@@ -18394,7 +18598,7 @@ var TOOL_DETAILS_VIEW = (input, output, target) => {
           </div>
         </div>
       </div>
-    ` : nothing13}
+    ` : nothing14}
   `, target);
 };
 var ToolDetailsWidget = class extends UI30.Widget.Widget {
@@ -18690,6 +18894,13 @@ var WebMCPTreeElement = class extends ApplicationPanelTreeElement {
     this.showView(this.#view);
     UI31.UIUserMetrics.UIUserMetrics.instance().panelShown("web-mcp");
     return false;
+  }
+  revealTool(tool) {
+    if (!this.#view) {
+      this.#view = new WebMCPView();
+    }
+    this.#view.revealTool(tool);
+    this.revealAndSelect(true);
   }
 };
 
@@ -19022,6 +19233,7 @@ var ApplicationPanelSidebar = class extends UI32.Widget.VBox {
   preloadingSummaryTreeElement;
   resourcesSection;
   domStorageTreeElements;
+  #reselectRemovedDOMStorage = null;
   extensionIdToStorageTreeParentElement;
   extensionStorageModels;
   extensionStorageTreeElements;
@@ -19205,9 +19417,7 @@ var ApplicationPanelSidebar = class extends UI32.Widget.VBox {
         return;
       }
       this.sidebarTree.addEventListener(UI32.TreeOutline.Events.ElementAttached, this.treeElementAdded, this);
-      for (let current = this.sidebarTree.firstChild(); current; current = current.traverseNextTreeElement(false, null, true)) {
-        this.treeElementAdded({ data: current });
-      }
+      this.treeElementAdded({ data: this.sidebarTree.rootElement() });
       const currentSelection = this.panel.lastSelectedItemPath();
       if (!currentSelection.length && !this.sidebarTree.selectedTreeElement) {
         manifestTreeElement.selectWithoutTriggeringOnSelect();
@@ -19394,24 +19604,45 @@ var ApplicationPanelSidebar = class extends UI32.Widget.VBox {
     if (!selection.length) {
       return;
     }
-    const element = event.data;
-    const elementPath = [element];
-    for (let parent = element.parent; parent && "itemURL" in parent && parent.itemURL; parent = parent.parent) {
-      elementPath.push(parent);
+    const getElementPath = (element) => {
+      const elementPath = [element];
+      for (let parent = element.parent; parent && "itemURL" in parent && parent.itemURL; parent = parent.parent) {
+        elementPath.push(parent);
+      }
+      return elementPath;
+    };
+    let bestMatchDepth = 0;
+    if (this.sidebarTree?.selectedTreeElement) {
+      const selectedPath = getElementPath(this.sidebarTree.selectedTreeElement);
+      let i = selection.length - 1;
+      let j = selectedPath.length - 1;
+      while (i >= 0 && j >= 0 && selection[i] === selectedPath[j].itemURL) {
+        bestMatchDepth++;
+        i--;
+        j--;
+      }
     }
-    let i = selection.length - 1;
-    let j = elementPath.length - 1;
-    while (i >= 0 && j >= 0 && selection[i] === elementPath[j].itemURL) {
-      if (!elementPath[j].expanded) {
-        if (i > 0) {
+    let elementToSelect = null;
+    for (let element = event.data; element; element = element.traverseNextTreeElement(false, event.data, true)) {
+      const elementPath = getElementPath(element);
+      let i = selection.length - 1;
+      let j = elementPath.length - 1;
+      let matchDepth = 0;
+      while (i >= 0 && j >= 0 && selection[i] === elementPath[j].itemURL) {
+        matchDepth++;
+        if (i > 0 && !elementPath[j].expanded) {
           elementPath[j].expand();
         }
-        if (!elementPath[j].selected) {
-          elementPath[j].select();
+        if (matchDepth > bestMatchDepth) {
+          bestMatchDepth = matchDepth;
+          elementToSelect = elementPath[j];
         }
+        i--;
+        j--;
       }
-      i--;
-      j--;
+    }
+    if (elementToSelect && !elementToSelect.selected) {
+      elementToSelect.select();
     }
   }
   reset() {
@@ -19474,6 +19705,12 @@ var ApplicationPanelSidebar = class extends UI32.Widget.VBox {
     } else {
       this.sessionStorageListTreeElement.appendChild(domStorageTreeElement, comparator);
     }
+    if (this.#reselectRemovedDOMStorage && this.#reselectRemovedDOMStorage.storageKey === domStorage.storageKey && this.#reselectRemovedDOMStorage.isLocalStorage === domStorage.isLocalStorage) {
+      this.#reselectRemovedDOMStorage = null;
+      if (!domStorageTreeElement.selected) {
+        domStorageTreeElement.select();
+      }
+    }
     function comparator(a, b) {
       const aTitle = a.titleAsText().toLocaleLowerCase();
       const bTitle = b.titleAsText().toLocaleUpperCase();
@@ -19494,6 +19731,15 @@ var ApplicationPanelSidebar = class extends UI32.Widget.VBox {
     if (parentListTreeElement) {
       parentListTreeElement.removeChild(treeElement);
       if (wasSelected) {
+        if (domStorage.storageKey) {
+          const pendingReselect = { storageKey: domStorage.storageKey, isLocalStorage: domStorage.isLocalStorage };
+          this.#reselectRemovedDOMStorage = pendingReselect;
+          queueMicrotask(() => {
+            if (this.#reselectRemovedDOMStorage === pendingReselect) {
+              this.#reselectRemovedDOMStorage = null;
+            }
+          });
+        }
         parentListTreeElement.select();
       }
     }
@@ -19599,6 +19845,11 @@ var ApplicationPanelSidebar = class extends UI32.Widget.VBox {
   // Selects the Storage tree element in the sidebar (which opens the StorageView component for the main Storage tab).
   showStorage() {
     this.storageTreeElement?.select();
+  }
+  async showWebMCPTool(tool) {
+    this.requestUpdate();
+    await this.updateComplete;
+    this.webMcpTreeElement?.revealTool(tool);
   }
   #onTreeElementHover = (element) => {
     if (this.previousHoveredElement === element) {
@@ -20975,7 +21226,7 @@ var FrameResourceTreeElement = class extends ApplicationPanelTreeElement {
     if (this.previewPromise) {
       return this.previewPromise;
     }
-    const viewPromise = SourceFrame6.PreviewFactory.PreviewFactory.createPreview(this.resource, this.resource.mimeType);
+    const viewPromise = PanelsCommon3.PreviewFactory.PreviewFactory.createPreview(this.resource, this.resource.mimeType);
     this.previewPromise = viewPromise.then((view) => view ?? new UI32.EmptyWidget.EmptyWidget("", this.resource.url));
     return this.previewPromise;
   }
@@ -21023,7 +21274,7 @@ var FrameResourceTreeElement = class extends ApplicationPanelTreeElement {
   async revealResource(lineNumber, columnNumber) {
     this.revealAndSelect(true);
     const view = await this.panel.scheduleShowView(this.preparePreview());
-    if (!(view instanceof SourceFrame6.ResourceSourceFrame.ResourceSourceFrame) || typeof lineNumber !== "number") {
+    if (!(view instanceof SourceFrame4.ResourceSourceFrame.ResourceSourceFrame) || typeof lineNumber !== "number") {
       return;
     }
     view.revealPosition({ lineNumber, columnNumber }, true);

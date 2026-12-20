@@ -54,6 +54,14 @@ describe('renderApprovalDescription', () => {
 describe('PermissionPrompt', () => {
     setupLocaleHooks();
     setupGlobalTestUniverseHooks();
+    const PAGE_TOOL_ACTION = {
+        kind: 'page-tool',
+        name: 'search_books',
+        origin: 'https://example.com',
+        argumentsJson: '{"query": "dune"}',
+    };
+    const HOSTILE_NAME = 'a` **b**\u202E [c](https://evil.example)\u0000\n `d';
+    const LARGE_JSON = JSON.stringify({ items: Array.from({ length: 500 }, (_, i) => i) }, null, 2);
     function createStep(dialog = {}) {
         return {
             state: {
@@ -67,7 +75,7 @@ describe('PermissionPrompt', () => {
                 },
             },
             title: 'Reading cookie values and metadata',
-            action: 'getCookieValues({cookieNames: ["session"]})',
+            action: { kind: 'call', code: 'getCookieValues({cookieNames: ["session"]})' },
         };
     }
     function renderPrompt(step, target = document.createElement('div')) {
@@ -78,7 +86,7 @@ describe('PermissionPrompt', () => {
         return Array.from(target.querySelectorAll('.permission-prompt devtools-button'));
     }
     it('renders nothing for a step that does not need approval', () => {
-        const target = renderPrompt({ state: { type: 'completed' }, action: 'getCookieValues()' });
+        const target = renderPrompt({ state: { type: 'completed' }, action: { kind: 'call', code: 'getCookieValues()' } });
         assert.isNull(target.querySelector('.permission-prompt'));
     });
     it('renders the title and description', () => {
@@ -99,11 +107,46 @@ describe('PermissionPrompt', () => {
         assert.isNull(target.querySelector('devtools-code-block'));
     });
     it('renders the code block for tools that execute JavaScript', () => {
-        const target = renderPrompt({ ...createStep(), javascriptCode: 'document.title = "Hello";' });
+        const target = renderPrompt({ ...createStep(), action: { kind: 'javascript', code: 'document.title = "Hello";' } });
         const codeBlock = querySelectorErrorOnMissing(target, 'devtools-code-block');
         assert.strictEqual(codeBlock.code, 'document.title = "Hello";');
         assert.strictEqual(codeBlock.shadowRoot?.querySelector('.heading-text')?.textContent, 'Code to execute');
         assert.include(codeBlock.shadowRoot?.querySelector('.notice')?.textContent, 'Use code snippets with caution');
+    });
+    it('renders a sanitized, bidi-isolated tool name without Markdown parsing', () => {
+        const target = document.createElement('div');
+        renderElementIntoDOM(target);
+        renderPrompt({ ...createStep(), action: { ...PAGE_TOOL_ACTION, name: HOSTILE_NAME } }, target);
+        const call = querySelectorErrorOnMissing(target, '.page-tool-call');
+        const codeElements = Array.from(call.querySelectorAll('code'));
+        const cleanedName = 'a` **b** [c](https://evil.example) `d';
+        assert.lengthOf(codeElements, 1);
+        assert.strictEqual(codeElements[0].textContent, cleanedName);
+        assert.strictEqual(getComputedStyle(codeElements[0]).unicodeBidi, 'isolate');
+        assert.isNull(call.querySelector('strong, a, devtools-link'));
+        assert.strictEqual(call.textContent, `${cleanedName} on https://example.com`);
+    });
+    it('truncates a tool name at 128 UTF-16 code units without splitting combining marks', () => {
+        const name = `${'a'.repeat(126)}b${'\u0301'.repeat(10)}`;
+        const target = renderPrompt({ ...createStep(), action: { ...PAGE_TOOL_ACTION, name } });
+        const code = querySelectorErrorOnMissing(target, '.page-tool-call code');
+        assert.strictEqual(code.textContent, `${'a'.repeat(126)}…`);
+    });
+    it('wraps a long origin inside the prompt', () => {
+        const target = document.createElement('div');
+        renderElementIntoDOM(target, { width: 300 });
+        renderPrompt({ ...createStep(), action: { ...PAGE_TOOL_ACTION, origin: `https://${'a'.repeat(200)}.example` } }, target);
+        const call = querySelectorErrorOnMissing(target, '.page-tool-call');
+        assert.strictEqual(call.scrollWidth, call.clientWidth);
+    });
+    it('limits the height of the tool arguments block', () => {
+        const target = document.createElement('div');
+        renderElementIntoDOM(target);
+        renderPrompt({ ...createStep(), action: { ...PAGE_TOOL_ACTION, argumentsJson: LARGE_JSON } }, target);
+        const codeBlock = querySelectorErrorOnMissing(target, 'devtools-code-block.page-tool-arguments');
+        assert.strictEqual(codeBlock.code, LARGE_JSON);
+        assert.strictEqual(codeBlock.header, 'Tool arguments');
+        assert.strictEqual(getComputedStyle(codeBlock).getPropertyValue('--code-block-max-code-height').trim(), '112px');
     });
     it('falls back to a generic title when the tool has none', () => {
         const target = renderPrompt(createStep({ permissionTitle: undefined }));
@@ -219,7 +262,7 @@ describe('PermissionPrompt', () => {
                 description: 'AI assistance wants to change the document title.',
                 permissionTitle: 'Allow executing JavaScript?',
             }),
-            javascriptCode: 'document.title = "Hello";',
+            action: { kind: 'javascript', code: 'document.title = "Hello";' },
         }, target);
         await assertScreenshot('ai_assistance/permission_prompt_javascript_code.png');
     });

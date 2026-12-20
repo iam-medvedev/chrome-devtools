@@ -1030,7 +1030,7 @@ describe('ContextSelectionAgent', function () {
             assert.isString(callId);
             assert.deepEqual(actionWithoutCallId, {
                 type: "action" /* AiAgent.ResponseType.ACTION */,
-                action: 'listSourceFiles()',
+                action: { kind: 'call', code: 'listSourceFiles()' },
                 output: '[{"file":"script.js","id":1}]',
                 toolName: 'listSourceFiles',
                 widgets: [{
@@ -1129,7 +1129,7 @@ describe('ContextSelectionAgent', function () {
             assert.isString(callId);
             assert.deepEqual(actionWithoutCallId, {
                 type: "action" /* AiAgent.ResponseType.ACTION */,
-                action: 'listSourceFiles()',
+                action: { kind: 'call', code: 'listSourceFiles()' },
                 output: '[{"file":"script.js","id":1}]',
                 toolName: 'listSourceFiles',
                 widgets: [{

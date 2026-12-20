@@ -10,7 +10,7 @@ import * as Bindings from '../../models/bindings/bindings.js';
 import * as WebMCP from '../../models/web_mcp/web_mcp.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { findMenuItemWithLabel, getContextMenuForElement, getMenu, } from '../../testing/ContextMenuHelpers.js';
-import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import { assertScreenshot, doubleRaf, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { createTarget, deinitializeGlobalVars, initializeGlobalVars, } from '../../testing/EnvironmentHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
@@ -18,7 +18,6 @@ import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
 import { StubParsedErrorStackTrace, StubStackTrace } from '../../testing/StackTraceHelpers.js';
 import { TestUniverse } from '../../testing/TestUniverse.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
-import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as ProtocolMonitor from '../protocol_monitor/protocol_monitor.js';
 import * as Application from './application.js';
@@ -77,7 +76,7 @@ describe('WebMCPView (View)', () => {
             onCallSelect,
         }, undefined, target);
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done({ waitForWork: true });
+        await doubleRaf();
         const grid = target.querySelector('devtools-data-grid');
         assert.isNotNull(grid);
         const shadowRoot = grid.shadowRoot;
@@ -121,7 +120,7 @@ describe('WebMCPView (View)', () => {
             toolCalls: [call],
         }, undefined, target);
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done({ waitForWork: true });
+        await doubleRaf();
         const grid = target.querySelector('devtools-data-grid');
         assert.isNotNull(grid);
         const shadowRoot = grid.shadowRoot;
@@ -177,7 +176,7 @@ describe('WebMCPView (View)', () => {
             onRevealTool,
         }, undefined, target);
         await UI.Widget.Widget.allUpdatesComplete;
-        await RenderCoordinator.done({ waitForWork: true });
+        await doubleRaf();
         const grid = target.querySelector('devtools-data-grid');
         assert.isNotNull(grid);
         const shadowRoot = grid.shadowRoot;
@@ -283,7 +282,7 @@ describe('WebMCPView (View)', () => {
         }, undefined, target);
         const grid = target.querySelector('devtools-data-grid');
         assert.isNotNull(grid);
-        await RenderCoordinator.done({ waitForWork: true });
+        await doubleRaf();
         const row = grid.shadowRoot?.querySelector('tbody tr.selected');
         assert.isNotNull(row);
         // Focus the datagrid wrapper to trigger focus-within on host-context
@@ -502,7 +501,7 @@ describe('WebMCPView (View)', () => {
         const dataGrid = target.querySelector('devtools-data-grid');
         assert.isNotNull(dataGrid);
         // Wait for the data grid to fully render its shadow DOM and internal legacy grid
-        await RenderCoordinator.done({ waitForWork: true });
+        await doubleRaf();
         const nameCell = dataGrid.shadowRoot?.querySelector('.name-cell');
         assert.isNotNull(nameCell);
         const row = nameCell.closest('tr');
@@ -528,9 +527,9 @@ describe('WebMCPView Presenter', () => {
         target = createTarget();
         const model = target.model(WebMCP.WebMCPModel.WebMCPModel);
         const viewStub = createViewFunctionStub(WebMCPView);
-        new WebMCPView(document.createElement('div'), viewStub);
+        const widget = new WebMCPView(document.createElement('div'), viewStub);
         await viewStub.nextInput;
-        return { model, viewStub };
+        return { model, viewStub, widget };
     }
     afterEach(() => {
         target?.dispose('test');
@@ -575,6 +574,111 @@ describe('WebMCPView Presenter', () => {
         viewStub.input.onToolSelect(tool);
         const nextInput = await viewStub.nextInput;
         assert.strictEqual(nextInput.selectedTool?.tool, tool);
+    });
+    it('updates selected tool via revealTool', async () => {
+        const { model, viewStub, widget } = await setup();
+        model.toolsAdded({
+            tools: [
+                {
+                    toolId: 'tool1-id',
+                    name: 'tool1',
+                    description: 'desc1',
+                    inputSchema: { type: 'object' },
+                    frameId: 'frame1',
+                },
+                {
+                    toolId: 'tool2-id',
+                    name: 'tool2',
+                    description: 'desc2',
+                    inputSchema: { type: 'object' },
+                    frameId: 'frame1',
+                },
+            ],
+        });
+        const input = await viewStub.nextInput;
+        const [tool1, tool2] = input.tools;
+        widget.revealTool(tool1);
+        let nextInput = await viewStub.nextInput;
+        assert.deepEqual(nextInput.selectedTool, { tool: tool1 });
+        widget.revealTool(tool2);
+        nextInput = await viewStub.nextInput;
+        assert.deepEqual(nextInput.selectedTool, { tool: tool2 });
+    });
+    it('ignores revealTool for unregistered tools', async () => {
+        const { model, viewStub, widget } = await setup();
+        const protocolTool = {
+            toolId: 'tool1-id',
+            name: 'tool1',
+            description: 'desc1',
+            inputSchema: { type: 'object' },
+            frameId: 'frame1',
+        };
+        model.toolsAdded({ tools: [protocolTool] });
+        const input = await viewStub.nextInput;
+        const [tool] = input.tools;
+        model.toolsRemoved({ tools: [protocolTool] });
+        const afterRemove = await viewStub.nextInput;
+        assert.isNull(afterRemove.selectedTool);
+        const callCount = viewStub.callCount;
+        widget.revealTool(tool);
+        await UI.Widget.Widget.allUpdatesComplete;
+        sinon.assert.callCount(viewStub, callCount);
+        assert.isNull(viewStub.input.selectedTool);
+    });
+    it('clears selected tool when its model is removed', async () => {
+        const { model, viewStub, widget } = await setup();
+        renderElementIntoDOM(widget);
+        await UI.Widget.Widget.allUpdatesComplete;
+        model.toolsAdded({
+            tools: [
+                {
+                    toolId: 'tool1-id',
+                    name: 'tool1',
+                    description: 'desc1',
+                    inputSchema: { type: 'object' },
+                    frameId: 'frame1',
+                },
+            ],
+        });
+        const input = await viewStub.nextInput;
+        const [tool] = input.tools;
+        widget.revealTool(tool);
+        const selectedInput = await viewStub.nextInput;
+        assert.deepEqual(selectedInput.selectedTool, { tool });
+        target.dispose('test');
+        const afterDispose = await viewStub.nextInput;
+        assert.isNull(afterDispose.selectedTool);
+        assert.isEmpty(afterDispose.tools);
+    });
+    it('refreshes on re-show after a model is removed while hidden', async () => {
+        const { model, viewStub, widget } = await setup();
+        renderElementIntoDOM(widget);
+        await viewStub.nextInput;
+        model.toolsAdded({
+            tools: [
+                {
+                    toolId: 'tool1-id',
+                    name: 'tool1',
+                    description: 'desc1',
+                    inputSchema: { type: 'object' },
+                    frameId: 'frame1',
+                },
+            ],
+        });
+        const input = await viewStub.nextInput;
+        const [tool] = input.tools;
+        widget.revealTool(tool);
+        const selectedInput = await viewStub.nextInput;
+        assert.deepEqual(selectedInput.selectedTool, { tool });
+        widget.detach();
+        const callCountWhileHidden = viewStub.callCount;
+        target.dispose('test');
+        await UI.Widget.Widget.allUpdatesComplete;
+        sinon.assert.callCount(viewStub, callCountWhileHidden);
+        renderElementIntoDOM(widget);
+        const afterShow = await viewStub.nextInput;
+        assert.isNull(afterShow.selectedTool);
+        assert.isEmpty(afterShow.tools);
     });
     it('updates selected tool and parameters on reveal tool', async () => {
         const { model, viewStub } = await setup();

@@ -101,6 +101,7 @@ describe('ContextMenu', () => {
     });
     it('logs impressions and clicks for hosted menu', async () => {
         const throttler = new Common.Throttler.Throttler(1000000000);
+        await throttler.schedule(async () => { });
         await VisualLogging.startLogging({ processingThrottler: throttler });
         sinon.stub(Host.InspectorFrontendHost.InspectorFrontendHostInstance, 'isHostedMode').returns(false);
         sinon.stub(Host.InspectorFrontendHost.InspectorFrontendHostInstance, 'showContextMenuAtPoint');
@@ -129,6 +130,7 @@ describe('ContextMenu', () => {
     });
     it('does not log menu impression or resize for empty hosted menu', async () => {
         const throttler = new Common.Throttler.Throttler(1000000000);
+        await throttler.schedule(async () => { });
         await VisualLogging.startLogging({ processingThrottler: throttler });
         try {
             sinon.stub(Host.InspectorFrontendHost.InspectorFrontendHostInstance, 'isHostedMode').returns(false);

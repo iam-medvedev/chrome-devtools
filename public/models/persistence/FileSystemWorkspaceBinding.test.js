@@ -215,7 +215,7 @@ describe('FileSystemWorkspaceBinding', () => {
             finally {
                 removeFileSystem();
                 binding.dispose();
-                manager.dispose();
+                manager[Symbol.dispose]();
             }
         });
         it('uses canonical URLs, but keeps the embedder path verbatim', async () => {
@@ -241,7 +241,7 @@ describe('FileSystemWorkspaceBinding', () => {
             finally {
                 removeFileSystem();
                 binding.dispose();
-                manager.dispose();
+                manager[Symbol.dispose]();
             }
         });
         it('removes the file system when the embedder reports its removal', async () => {
@@ -259,7 +259,7 @@ describe('FileSystemWorkspaceBinding', () => {
             }
             finally {
                 binding.dispose();
-                manager.dispose();
+                manager[Symbol.dispose]();
             }
         });
     });

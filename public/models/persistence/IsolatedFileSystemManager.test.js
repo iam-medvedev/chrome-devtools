@@ -100,7 +100,7 @@ describe('IsolatedFileSystemManager', () => {
         for (const event of registeredEvents) {
             assert.isTrue(events.hasEventListeners(event), `Expected listener for ${event} to be registered`);
         }
-        manager.dispose();
+        manager[Symbol.dispose]();
         for (const event of registeredEvents) {
             assert.isFalse(events.hasEventListeners(event), `Expected listener for ${event} to be unregistered`);
         }

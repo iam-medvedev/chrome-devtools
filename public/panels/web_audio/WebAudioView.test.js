@@ -125,7 +125,7 @@ describe('WebAudioView', () => {
         const widget = new WebAudio.WebAudioView.WebAudioView(undefined, view);
         renderElementIntoDOM(widget);
         model.dispatchEventToListeners("ContextCreated" /* WebAudio.WebAudioModel.Events.CONTEXT_CREATED */, context1);
-        await clock.tickAsync(1000);
+        await clock.tickAsync(1);
         sinon.assert.calledOnce(requestRealtimeData);
         suspended.returns(true);
         targetManager.dispatchEventToListeners("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */);
@@ -160,7 +160,7 @@ describe('WebAudioView', () => {
         const widget = new WebAudio.WebAudioView.WebAudioView(undefined, view);
         renderElementIntoDOM(widget);
         model.dispatchEventToListeners("ContextCreated" /* WebAudio.WebAudioModel.Events.CONTEXT_CREATED */, context1);
-        await clock.tickAsync(1000);
+        await clock.tickAsync(1);
         sinon.assert.calledOnce(request);
         suspended.returns(true);
         targetManager.dispatchEventToListeners("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */);

@@ -33,8 +33,8 @@ var RequestHeadersView_css_default = `/*
     background-color: var(--sys-color-surface1);
     border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
     border-top: var(--sys-size-1) solid var(--sys-color-divider);
-    line-height: 25px;
-    padding: 0 5px;
+    line-height: var(--sys-typescale-body1-line-height);
+    padding: 0 var(--sys-size-3);
   }
 
   .header::marker {
@@ -63,13 +63,18 @@ var RequestHeadersView_css_default = `/*
     display: revert;
   }
 
+  details[open] .header-grid-container > .hide-when-closed {
+    display: flex;
+    align-items: center;
+  }
+
   details summary input {
     vertical-align: middle;
   }
 
   .row {
     display: flex;
-    line-height: 18px;
+    line-height: var(--sys-typescale-body3-5-line-height);
     padding-left: var(--sys-size-5);
     gap: var(--sys-size-6);
     user-select: text;
@@ -175,10 +180,11 @@ var RequestHeadersView_css_default = `/*
 
   .header-grid-container {
     display: inline-grid;
-    grid-template-columns: 156px 50px 1fr;
+    grid-template-columns: var(--sys-size-23) var(--sys-size-17) 1fr;
     gap: var(--sys-size-3);
+    align-items: center;
     /* Make this fit into the same line as the summary marker */
-    width: calc(100% - 15px);
+    width: calc(100% - var(--sys-size-8));
   }
 
   .header-grid-container div:last-child {
@@ -195,7 +201,7 @@ var RequestHeadersView_css_default = `/*
   }
 
   devtools-link .inline-icon {
-    padding-right: 3px;
+    padding-right: var(--sys-size-3);
     vertical-align: middle;
   }
 
@@ -206,9 +212,9 @@ var RequestHeadersView_css_default = `/*
     height: var(--sys-size-4);
     border-radius: var(--sys-shape-corner-full);
     outline: var(--sys-size-1) solid var(--icon-gap-toolbar);
-    left: 9px;
+    left: var(--sys-size-5);
     position: absolute;
-    top: 11px;
+    top: var(--sys-size-6);
     z-index: 1;
   }
 
@@ -217,10 +223,6 @@ var RequestHeadersView_css_default = `/*
     align-items: center;
     vertical-align: middle;
     gap: var(--sys-size-3);
-  }
-
-  summary devtools-checkbox {
-    margin-top: var(--sys-size-1);
   }
 
   .backend-link-button {
@@ -671,7 +673,8 @@ var HeaderSectionRow_css_default = `/*
 
 .row {
   display: flex;
-  line-height: 18px;
+  align-items: baseline;
+  line-height: var(--sys-typescale-body3-line-height);
   padding-left: var(--sys-size-5);
   gap: var(--sys-size-6);
   user-select: text;
@@ -684,6 +687,7 @@ var HeaderSectionRow_css_default = `/*
 
 .header-name {
   font: var(--sys-typescale-body5-medium);
+  line-height: inherit;
   color: var(--sys-color-on-surface-subtle);
   width: 30%;
   min-width: var(--sys-size-23);
@@ -721,6 +725,16 @@ var HeaderSectionRow_css_default = `/*
   font-size: var(--monospace-font-size);
 }
 
+/* Preserve a first-line text baseline when the header value is empty. */
+.header-value:not(.flex-columns)::before {
+  content: '\\200b';
+}
+
+.row .editable {
+  baseline-source: first;
+  line-height: inherit;
+}
+
 .header-badge-text {
   font-variant: small-caps;
   font-weight: 500;
@@ -741,7 +755,7 @@ var HeaderSectionRow_css_default = `/*
 .call-to-action {
   background-color: var(--sys-color-neutral-container);
   padding: var(--sys-size-5);
-  border-radius: 5px;
+  border-radius: var(--sys-shape-corner-extra-small);
   margin: var(--sys-size-3);
 }
 
@@ -751,7 +765,7 @@ var HeaderSectionRow_css_default = `/*
   padding: var(--sys-size-4) 0;
   margin-left: var(--sys-size-1);
   border-left: var(--sys-size-2) solid var(--issue-color-yellow);
-  padding-left: 11px;
+  padding-left: var(--sys-size-6);
   line-height: var(--sys-typescale-body3-line-height);
 }
 
@@ -784,7 +798,8 @@ var HeaderSectionRow_css_default = `/*
 }
 
 .row-flex-icon {
-  margin: var(--sys-size-2) 5px 0;
+  align-self: center;
+  margin: 0 var(--sys-size-3);
 }
 
 .header-value code {
@@ -795,7 +810,7 @@ var HeaderSectionRow_css_default = `/*
 }
 
 devtools-link .inline-icon {
-  padding-right: 3px;
+  padding-right: var(--sys-size-3);
 }
 
 .header-highlight {
@@ -808,21 +823,25 @@ devtools-link .inline-icon {
 
 .header-overridden {
   background-color: var(--sys-color-tertiary-container);
-  border-left: 3px solid var(--sys-color-tertiary);
-  padding-left: 5px;
+  border-left: var(--sys-size-2) solid var(--sys-color-tertiary);
+  /* Align text with sibling .row padding-left minus border-left width. */
+  padding-left: calc(var(--sys-size-5) - var(--sys-size-2));
 }
 
 .header-deleted {
   background-color: var(--sys-color-surface-error);
-  border-left: 3px solid var(--sys-color-error-bright);
+  border-left: var(--sys-size-2) solid var(--sys-color-error-bright);
+  /* Align text with sibling .row padding-left minus border-left width. */
+  padding-left: calc(var(--sys-size-5) - var(--sys-size-2));
   color: var(--sys-color-token-subtle);
   text-decoration: line-through;
 }
 
 .header-highlight.header-overridden {
   background-color: var(--sys-color-yellow-container);
-  border-left: 3px solid var(--sys-color-tertiary);
-  padding-left: 5px;
+  border-left: var(--sys-size-2) solid var(--sys-color-tertiary);
+  /* Align text with sibling .row padding-left minus border-left width. */
+  padding-left: calc(var(--sys-size-5) - var(--sys-size-2));
 }
 
 .inline-button {
@@ -830,6 +849,7 @@ devtools-link .inline-icon {
 }
 
 .row .inline-button {
+  align-self: center;
   opacity: 0%;
   visibility: hidden;
   transition: opacity 200ms;
@@ -1776,6 +1796,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
+    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -1943,12 +1964,6 @@ var Audits;
     PropertyRuleIssueReason2["InvalidInherits"] = "InvalidInherits";
     PropertyRuleIssueReason2["InvalidName"] = "InvalidName";
   })(PropertyRuleIssueReason = Audits2.PropertyRuleIssueReason || (Audits2.PropertyRuleIssueReason = {}));
-  let UserReidentificationIssueType;
-  ((UserReidentificationIssueType2) => {
-    UserReidentificationIssueType2["BlockedFrameNavigation"] = "BlockedFrameNavigation";
-    UserReidentificationIssueType2["BlockedSubresource"] = "BlockedSubresource";
-    UserReidentificationIssueType2["NoisedCanvasReadback"] = "NoisedCanvasReadback";
-  })(UserReidentificationIssueType = Audits2.UserReidentificationIssueType || (Audits2.UserReidentificationIssueType = {}));
   let PermissionElementIssueType;
   ((PermissionElementIssueType2) => {
     PermissionElementIssueType2["InvalidType"] = "InvalidType";
@@ -1995,6 +2010,31 @@ var Audits;
     WebMCPToolRejectionReason2["Quality"] = "Quality";
     WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
   })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
+  let BuiltInAIApi;
+  ((BuiltInAIApi2) => {
+    BuiltInAIApi2["Translator"] = "Translator";
+    BuiltInAIApi2["LanguageDetector"] = "LanguageDetector";
+    BuiltInAIApi2["LanguageModel"] = "LanguageModel";
+    BuiltInAIApi2["Summarizer"] = "Summarizer";
+    BuiltInAIApi2["Writer"] = "Writer";
+    BuiltInAIApi2["Rewriter"] = "Rewriter";
+    BuiltInAIApi2["Proofreader"] = "Proofreader";
+  })(BuiltInAIApi = Audits2.BuiltInAIApi || (Audits2.BuiltInAIApi = {}));
+  let BuiltInAIIssueReason;
+  ((BuiltInAIIssueReason2) => {
+    BuiltInAIIssueReason2["UnsupportedLanguage"] = "UnsupportedLanguage";
+    BuiltInAIIssueReason2["UnsupportedDevice"] = "UnsupportedDevice";
+    BuiltInAIIssueReason2["DisallowedByPolicy"] = "DisallowedByPolicy";
+    BuiltInAIIssueReason2["InvalidStoragePartition"] = "InvalidStoragePartition";
+    BuiltInAIIssueReason2["Offline"] = "Offline";
+    BuiltInAIIssueReason2["DataSaverEnabled"] = "DataSaverEnabled";
+    BuiltInAIIssueReason2["MeteredConnectionBlocked"] = "MeteredConnectionBlocked";
+    BuiltInAIIssueReason2["DownloadFailed"] = "DownloadFailed";
+    BuiltInAIIssueReason2["InsufficientDiskSpace"] = "InsufficientDiskSpace";
+    BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
+    BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
+    BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+  })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -2021,7 +2061,6 @@ var Audits;
     InspectorIssueCode2["SRIMessageSignatureIssue"] = "SRIMessageSignatureIssue";
     InspectorIssueCode2["UnencodedDigestIssue"] = "UnencodedDigestIssue";
     InspectorIssueCode2["ConnectionAllowlistIssue"] = "ConnectionAllowlistIssue";
-    InspectorIssueCode2["UserReidentificationIssue"] = "UserReidentificationIssue";
     InspectorIssueCode2["PermissionElementIssue"] = "PermissionElementIssue";
     InspectorIssueCode2["PerformanceIssue"] = "PerformanceIssue";
     InspectorIssueCode2["SelectivePermissionsInterventionIssue"] = "SelectivePermissionsInterventionIssue";
@@ -2030,6 +2069,7 @@ var Audits;
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
+    InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -2977,6 +3017,9 @@ var Network;
     DeviceBoundSessionFetchResult2["AttestationSigningError"] = "AttestationSigningError";
     DeviceBoundSessionFetchResult2["FederatedRegistrationRedirected"] = "FederatedRegistrationRedirected";
     DeviceBoundSessionFetchResult2["CrossSiteRefreshSessionConfig"] = "CrossSiteRefreshSessionConfig";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyInUse"] = "PreProvisionedKeyInUse";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyDeletedDuringRegistration"] = "PreProvisionedKeyDeletedDuringRegistration";
+    DeviceBoundSessionFetchResult2["CrossSiteRegistrationSessionConfig"] = "CrossSiteRegistrationSessionConfig";
   })(DeviceBoundSessionFetchResult = Network2.DeviceBoundSessionFetchResult || (Network2.DeviceBoundSessionFetchResult = {}));
   let RefreshEventDetailsRefreshResult;
   ((RefreshEventDetailsRefreshResult2) => {
@@ -3818,6 +3861,12 @@ var SystemInfo;
     ImageType2["Webp"] = "webp";
     ImageType2["Unknown"] = "unknown";
   })(ImageType = SystemInfo2.ImageType || (SystemInfo2.ImageType = {}));
+  let ScrollbarType;
+  ((ScrollbarType2) => {
+    ScrollbarType2["Overlay"] = "overlay";
+    ScrollbarType2["Classic"] = "classic";
+    ScrollbarType2["Default"] = "default";
+  })(ScrollbarType = SystemInfo2.ScrollbarType || (SystemInfo2.ScrollbarType = {}));
 })(SystemInfo || (SystemInfo = {}));
 var Target;
 ((Target2) => {

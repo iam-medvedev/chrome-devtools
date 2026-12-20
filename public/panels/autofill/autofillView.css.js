@@ -12,6 +12,8 @@ export default `/*
 @scope to (devtools-widget > *) {
   main {
     height: 100%;
+    display: flex;
+    flex-direction: column;
     overflow: auto;
   }
 
@@ -23,7 +25,7 @@ export default `/*
   }
 
   .placeholder-container {
-    height: calc(100% - 29px);
+    flex: 1;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -31,7 +33,7 @@ export default `/*
   }
 
   .address {
-    padding: 10px;
+    padding: var(--sys-size-5);
     border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
   }
 
@@ -63,7 +65,7 @@ export default `/*
   }
 
   .label-container {
-    padding: 5px;
+    padding: var(--sys-size-3);
     display: flex;
     align-items: flex-start;
   }
@@ -72,8 +74,9 @@ export default `/*
     border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
     display: flex;
     flex-wrap: wrap;
-    padding: 5px;
-    gap: 10px;
+    flex-shrink: 0;
+    padding: var(--sys-size-3);
+    gap: var(--sys-size-5);
   }
 
   .matches-filled-field {
@@ -90,7 +93,7 @@ export default `/*
   }
 
   .feedback {
-    margin: auto 5px auto auto;
+    margin: auto var(--sys-size-3) auto auto;
     font-size: var(--sys-typescale-body4-size);
   }
 }

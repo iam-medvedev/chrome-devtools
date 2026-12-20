@@ -7,7 +7,6 @@ import * as Common from '../../../core/common/common.js';
 import { renderElementIntoDOM, setColorScheme } from '../../../testing/DOMHelpers.js';
 import { setupLocaleHooks, } from '../../../testing/LocaleHelpers.js';
 import * as Dialogs from '../dialogs/dialogs.js';
-import * as RenderCoordinator from '../render_coordinator/render_coordinator.js';
 import * as Menus from './menus.js';
 function createMenu() {
     const menuItems = [
@@ -87,7 +86,6 @@ describe('Menu', () => {
                 assert.strictEqual(getComputedStyle(firstItem, '::after').outlineStyle, 'none');
                 assert.strictEqual(getComputedStyle(secondItem, '::after').outlineStyle, 'solid');
                 await dialog.setDialogVisible(false);
-                await RenderCoordinator.done();
             });
         }
     });
@@ -149,6 +147,34 @@ describe('Menu', () => {
         assert.strictEqual(menu.style.getPropertyValue('--override-divider-line'), 'none');
         assert.strictEqual(menu.style.getPropertyValue('--menu-checkmark-width'), 'var(--sys-size-8)');
         assert.strictEqual(menu.style.getPropertyValue('--menu-checkmark-height'), '12px');
+    });
+    it('marks items as menuitemradios checked like the checkmark when the menu shows the selected item', () => {
+        const menu = createMenu();
+        renderElementIntoDOM(menu);
+        const items = [...menu.querySelectorAll('devtools-menu-item')];
+        items[1].selected = true;
+        assert.deepEqual(items.map(item => item.getAttribute('role')), Array(4).fill('menuitemradio'));
+        assert.deepEqual(items.map(item => item.getAttribute('aria-checked')), ['false', 'true', 'false', 'false']);
+        assert.isFalse(items.some(item => item.hasAttribute('aria-selected')));
+    });
+    it('marks items as plain menuitems when the menu does not show the selected item', () => {
+        const menu = createMenu();
+        menu.showSelectedItem = false;
+        renderElementIntoDOM(menu);
+        const [item] = menu.querySelectorAll('devtools-menu-item');
+        item.selected = true;
+        assert.strictEqual(item.getAttribute('role'), 'menuitem');
+        assert.isFalse(item.hasAttribute('aria-checked'));
+    });
+    it('updates item roles when showSelectedItem changes', () => {
+        const menu = createMenu();
+        menu.showSelectedItem = false;
+        renderElementIntoDOM(menu);
+        const [item] = menu.querySelectorAll('devtools-menu-item');
+        item.selected = true;
+        menu.showSelectedItem = true;
+        assert.strictEqual(item.getAttribute('role'), 'menuitemradio');
+        assert.strictEqual(item.getAttribute('aria-checked'), 'true');
     });
 });
 //# sourceMappingURL=Menu.test.js.map

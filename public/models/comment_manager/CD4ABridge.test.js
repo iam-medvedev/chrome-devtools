@@ -204,7 +204,7 @@ describe('CD4ABridge', () => {
         bridge.addEventListener("CommentThreadsChanged" /* CommentManager.CD4ABridge.Events.COMMENT_THREADS_CHANGED */, () => {
             eventFired = true;
         });
-        bridge.dispose();
+        bridge[Symbol.dispose]();
         commentManager.createCommentThread({
             vePath: 'Panel: elements',
             textSignature: 'h1',

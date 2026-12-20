@@ -17,6 +17,7 @@
     "../../../../../../../../front_end/ui/legacy/components/perf_ui/FilmStripView.test.ts",
     "../../../../../../../../front_end/ui/legacy/components/perf_ui/FlameChart.test.ts",
     "../../../../../../../../front_end/ui/legacy/components/perf_ui/LineLevelProfile.test.ts",
+    "../../../../../../../../front_end/ui/legacy/components/perf_ui/OverviewGrid.test.ts",
     "../../../../../../../../front_end/ui/legacy/components/perf_ui/PieChart.test.ts",
     "../../../../../../../../front_end/ui/legacy/components/perf_ui/TimelineGrid.test.ts",
     "../../../../../../../../front_end/ui/legacy/components/perf_ui/TimelineOverviewCalculator.test.ts",
@@ -61,13 +62,13 @@
       "path": "../../../../panels/timeline/extensions/bundle-tsconfig.ref.json"
     },
     {
+      "path": "../../../../services/trace_bounds/bundle-tsconfig.ref.json"
+    },
+    {
       "path": "../../../../testing/testing-tsconfig.ref.json"
     },
     {
       "path": "../../../settings/bundle-tsconfig.ref.json"
-    },
-    {
-      "path": "../../../components/render_coordinator/bundle-tsconfig.ref.json"
     },
     {
       "path": "../../../visual_logging/bundle-tsconfig.ref.json"

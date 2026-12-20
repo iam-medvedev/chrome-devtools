@@ -1,8 +1,11 @@
 import '../../ui/kit/kit.js';
 import * as Common from '../../core/common/common.js';
+import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
+import type * as Protocol from '../../generated/protocol.js';
 import * as HeapSnapshotModel from '../../models/heap_snapshot/heap_snapshot.js';
 import * as DataGrid from '../../ui/legacy/components/data_grid/data_grid.js';
+import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import { type AllocationDataGrid, type HeapSnapshotConstructorsDataGrid, type HeapSnapshotDiffDataGrid, type HeapSnapshotSortableDataGrid } from './HeapSnapshotDataGrids.js';
 import type { DataDisplayDelegate } from './ProfileHeader.js';
@@ -16,19 +19,6 @@ export interface ValueCellViewInput {
     percent?: string;
     tooltip?: string;
     accessibleName?: string;
-}
-/**
- * A plain text cell, used for the constructor and diff nodes.
- */
-export interface TextCellViewInput {
-    type: 'text';
-    columnId: string;
-    text: string;
-    numeric: boolean;
-    disclosure: boolean;
-    indent: number;
-    /** The number of objects shown after the constructor name, or `null` if it is not shown. */
-    objectsCount: string | null;
 }
 /**
  * The edge name and separator shown before the object name in containment and retainer trees.
@@ -62,11 +52,43 @@ export interface ObjectCellViewInput {
  * The part of the object cell input that differs between the object node subclasses.
  */
 export type ObjectCellPrefixViewInput = Pick<ObjectCellViewInput, 'prefix' | 'isCycledWithAncestor' | 'isUnreachable'>;
-export type CellViewInput = ValueCellViewInput | ObjectCellViewInput | TextCellViewInput;
+/**
+ * A plain text cell, used for the constructor and diff nodes.
+ */
+export interface TextCellViewInput {
+    type: 'text';
+    columnId: string;
+    text: string;
+    numeric: boolean;
+    disclosure: boolean;
+    indent: number;
+    /** The number of objects shown after the constructor name, or `null` if it is not shown. */
+    objectsCount: string | null;
+}
+export interface AllocationScriptLocation {
+    target: SDK.Target.Target | undefined;
+    scriptId: Protocol.Runtime.ScriptId;
+    sourceURL: Platform.DevToolsPath.UrlString;
+    lineNumber: number;
+    options: Components.Linkifier.LinkifyOptions;
+}
+/**
+ * The function name cell of the allocation tree.
+ */
+export interface AllocationNameCellViewInput {
+    type: 'allocation-name';
+    name: string;
+    scriptLocation: AllocationScriptLocation | null;
+    indent: number;
+}
+export type CellViewInput = ValueCellViewInput | ObjectCellViewInput | TextCellViewInput | AllocationNameCellViewInput;
 export interface ViewInput {
     cells: readonly CellViewInput[];
 }
 export type View = (input: ViewInput, output: undefined, target: HTMLElement) => void;
+/**
+ * Renders the cells of a heap snapshot grid row into the `<tr>` element of the grid node.
+ */
 export declare const DEFAULT_VIEW: View;
 declare class HeapSnapshotGridNodeRawBase extends DataGrid.DataGrid.DataGridNode<HeapSnapshotGridNode> {
 }
@@ -112,10 +134,9 @@ export declare class HeapSnapshotGridNode extends HeapSnapshotGridNodeBase {
     allChildren(): HeapSnapshotGridNode[];
     removeChildByIndex(index: number): void;
     childForPosition(nodePosition: number): HeapSnapshotGridNode | null;
-    protected createCellsWithView(element: Element): void;
+    createCells(element: Element): void;
     cellViewInput(columnId: string): CellViewInput;
     protected valueCellViewInput(columnId: string): ValueCellViewInput;
-    createValueCell(columnId: string): HTMLElement;
     populate(): void;
     expandWithoutPopulate(): Promise<void>;
     childHashForEntity(entity: HeapSnapshotModel.HeapSnapshotModel.Node | HeapSnapshotModel.HeapSnapshotModel.Edge): number;
@@ -150,7 +171,6 @@ export declare abstract class HeapSnapshotGenericObjectNode extends HeapSnapshot
         snapshotNodeIndex: number;
         snapshotNodeId: number | undefined;
     } | null;
-    createCells(element: Element): void;
     cellViewInput(columnId: string): CellViewInput;
     prefixObjectCell(): ObjectCellPrefixViewInput;
     linkifySourceLocation(): Promise<Element | null>;
@@ -229,7 +249,6 @@ export declare class HeapSnapshotConstructorNode extends HeapSnapshotGridNode {
     createProvider(): HeapSnapshotModel.HeapSnapshotProxy.HeapSnapshotProviderProxy;
     populateNodeBySnapshotObjectId(snapshotObjectId: number): Promise<HeapSnapshotGridNode[]>;
     filteredOut(filterValue: string): boolean;
-    createCells(element: Element): void;
     cellViewInput(columnId: string): CellViewInput;
     createChildNode(item: HeapSnapshotModel.HeapSnapshotModel.Node | HeapSnapshotModel.HeapSnapshotModel.Edge): HeapSnapshotInstanceNode;
     comparator(): HeapSnapshotModel.HeapSnapshotModel.ComparatorConfig;
@@ -259,7 +278,6 @@ export declare class HeapSnapshotDiffNode extends HeapSnapshotGridNode {
     constructor(dataGrid: HeapSnapshotDiffDataGrid, classKey: string, diffForClass: HeapSnapshotModel.HeapSnapshotModel.Diff);
     get name(): string | undefined;
     createProvider(): HeapSnapshotDiffNodesProvider;
-    createCells(element: Element): void;
     cellViewInput(columnId: string): CellViewInput;
     createChildNode(item: HeapSnapshotModel.HeapSnapshotModel.Node | HeapSnapshotModel.HeapSnapshotModel.Edge): HeapSnapshotInstanceNode;
     comparator(): HeapSnapshotModel.HeapSnapshotModel.ComparatorConfig;
@@ -267,13 +285,14 @@ export declare class HeapSnapshotDiffNode extends HeapSnapshotGridNode {
     signForDelta(delta: number): '' | '+' | '−';
 }
 export declare class AllocationGridNode extends HeapSnapshotGridNode {
+    #private;
     populated: boolean;
     readonly allocationNode: HeapSnapshotModel.HeapSnapshotModel.SerializedAllocationNode;
     constructor(dataGrid: AllocationDataGrid, data: HeapSnapshotModel.HeapSnapshotModel.SerializedAllocationNode);
     populate(): void;
     doPopulate(): Promise<void>;
     expand(): void;
-    createCell(columnId: string): HTMLElement;
+    cellViewInput(columnId: string): CellViewInput;
     allocationNodeId(): number;
 }
 export {};

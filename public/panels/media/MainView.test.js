@@ -10,7 +10,6 @@ import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
-import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Media from './media.js';
 const PLAYER_ID = 'PLAYER_ID';
@@ -42,7 +41,6 @@ describe('MediaMainView', () => {
         const data = { playerId: PLAYER_ID, properties: field, events: field, messages: field, errors: field };
         model.dispatchEventToListeners(event, ...[data]);
         assert.strictEqual(expectedCall.called, inScope);
-        await RenderCoordinator.done();
         mainView.detach();
     };
     it('reacts to properties on in scope event', testUiUpdate("PlayerPropertiesChanged" /* Media.MediaModel.Events.PLAYER_PROPERTIES_CHANGED */, 'onProperty', true));

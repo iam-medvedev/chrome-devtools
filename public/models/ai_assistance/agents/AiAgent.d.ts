@@ -7,7 +7,7 @@ import type * as LHModel from '../../lighthouse/lighthouse.js';
 import type * as Trace from '../../trace/trace.js';
 import type * as Workspace from '../../workspace/workspace.js';
 import type { AlwaysAllowedTools } from '../AlwaysAllowedTools.js';
-import { type ContextHandlerResult, type DataHandlerResult, PermissionDecision, PermissionPrompt } from '../tools/Tool.js';
+import { type ContextHandlerResult, type DataHandlerResult, PermissionDecision, PermissionPrompt, type StepAction } from '../tools/Tool.js';
 type UrlString = Platform.DevToolsPath.UrlString;
 export declare const SUGGEST_FOLLOW_UPS_FUNCTION_NAME = "suggestFollowUps";
 /**
@@ -27,6 +27,11 @@ export declare const SUGGEST_FOLLOW_UPS_FUNCTION_NAME = "suggestFollowUps";
  *     ANSWER (complete: false)*, [ANSWER (complete: true)],
  *       <tool call events>+                                one or more function calls, optionally with text
  *     ERROR                                                the run ends
+ * if step MAX_STEPS ran tool calls (final tool-free step):
+ *   QUERYING
+ *   one of:
+ *     ANSWER (complete: false)*, ANSWER (complete: true)
+ *     [ANSWER (complete: false)*,] ERROR (MAX_STEPS | ABORT | BLOCK)
  * ```
  *
  * When a model response contains several function calls,
@@ -37,9 +42,12 @@ export declare const SUGGEST_FOLLOW_UPS_FUNCTION_NAME = "suggestFollowUps";
  * call.
  *
  * An `ERROR` can also follow the tool call events, for example when the user
- * aborts, the page navigates cross-origin, or the run reaches `MAX_STEPS`.
- * The remaining calls in that model response do not run after an abort or a
- * cross-origin navigation.
+ * aborts or the page navigates cross-origin. The remaining calls in that model
+ * response do not run after an abort or a cross-origin navigation. If step
+ * `MAX_STEPS` still requests tool calls, `AiAgent` executes them and issues
+ * one final tool-free request; it yields `ERROR` with `ErrorType.MAX_STEPS`
+ * only if that last request fails (other than abort or block) or returns no
+ * usable text.
  *
  * ## Events for one tool call
  *
@@ -92,8 +100,8 @@ export declare const SUGGEST_FOLLOW_UPS_FUNCTION_NAME = "suggestFollowUps";
  * ## Saved history
  *
  * `AiConversation` saves every event except `CONTEXT_CHANGE` and partial
- * `ANSWER`s. `AiConversation#serialize()` removes `confirm`, images and
- * widgets, and redacts the `ACTION` output of tools annotated with
+ * `ANSWER`s. `AiConversation#serialize()` removes `confirm`, `validationUrl`,
+ * images and widgets, and redacts the `ACTION` output of tools annotated with
  * `REDACT_FROM_HISTORY`. Saved data has no version field, so new fields must
  * be optional.
  *
@@ -128,7 +136,8 @@ export declare const enum ErrorType {
     BLOCK = "block",
     CROSS_ORIGIN = "cross-origin",
     QUOTA = "quota",
-    PAYLOAD_TOO_LARGE = "payload-too-large"
+    PAYLOAD_TOO_LARGE = "payload-too-large",
+    VALIDATION_REQUIRED = "validation-required"
 }
 export declare const enum MultimodalInputType {
     SCREENSHOT = "screenshot",
@@ -158,6 +167,7 @@ export interface SuggestionsResponse {
 export interface ErrorResponse {
     type: ResponseType.ERROR;
     error: ErrorType;
+    validationUrl?: Platform.DevToolsPath.UrlString;
 }
 export interface ContextDetail {
     title: string;
@@ -225,7 +235,6 @@ export interface ThoughtResponse extends ToolCallEvent {
 export interface SideEffectResponse extends ToolCallEvent {
     type: ResponseType.SIDE_EFFECT;
     description: string | null;
-    javascriptCode?: string;
     confirm: (decision: PermissionDecision) => void;
     permissionPrompt?: PermissionPrompt;
     permissionTitle?: string;
@@ -268,12 +277,10 @@ interface SerializedSideEffectResponse extends Omit<SideEffectResponse, 'confirm
 export interface ActionResponse extends ToolCallEvent {
     type: ResponseType.ACTION;
     /**
-     * The text shown in the step's code box, from
-     * `displayInfoFromArgs().action`. It is real code only for tools that run
-     * code, such as `executeJavaScript`. For other tools it is a readable form of
-     * the call.
+     * The structured action shown in the step and approval prompts, from
+     * `displayInfoFromArgs().action` or overridden by `ToolApprovalResult.action`.
      */
-    action?: string;
+    action?: StepAction;
     /**
      * The tool's result, error message, or the denial message. Missing on the
      * code-only `ACTION` that precedes an approval prompt.
@@ -530,6 +537,10 @@ export interface NetworkRequestsListAiWidget {
     name: 'NETWORK_REQUESTS_LIST';
     data: {
         requests: SDK.NetworkRequest.NetworkRequest[];
+        pagination?: {
+            startIndex: number;
+            totalCount: number;
+        };
     };
 }
 export interface NetworkTrackAiWidget {
@@ -612,20 +623,14 @@ export interface FunctionDeclaration<Args extends Record<string, unknown>, Retur
      *
      * - `title`: the step heading, sent as `TITLE`.
      * - `thought`: optional explanation shown in the step, sent as `THOUGHT`.
-     * - `action`: the text shown in the step's code box, sent as
-     *   `ACTION.action`. It is a readable form of the call, for example
-     *   `getInsightDetails('NAVIGATION_0', 'LCPBreakdown')`, and is never
-     *   executed.
-     * - `javascriptCode`: the exact JavaScript the tool runs in the page, sent
-     *   as `SIDE_EFFECT.javascriptCode` and shown in the permission prompt.
-     *   Only set by tools that execute JavaScript, such as `executeJavaScript`.
+     * - `action`: the structured `StepAction` shown in the step and approval
+     *   prompts, sent as `ACTION.action`. See `StepAction` for available kinds.
      * - `suggestions`: `AiAgent` does not use this field.
      */
     displayInfoFromArgs?: (args: Args) => {
         title?: string;
         thought?: string;
-        action?: string;
-        javascriptCode?: string;
+        action?: StepAction;
         suggestions?: [string, ...string[]];
     };
     /**

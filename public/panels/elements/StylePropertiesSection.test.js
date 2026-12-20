@@ -19,7 +19,7 @@ import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { getMatchedStylesWithBlankRule, getMatchedStylesWithStylesheet } from '../../testing/StyleHelpers.js';
 import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
-import { render } from '../../ui/lit/lit.js';
+import { nothing, render } from '../../ui/lit/lit.js';
 import * as ElementsComponents from './components/components.js';
 import * as Elements from './elements.js';
 describe('StylesPropertySection', () => {
@@ -2122,11 +2122,11 @@ describe('StylesPropertySection', () => {
         assert.isTrue(firstPopover.element.isConnected);
         assert.deepEqual(queryWidget.children(), [firstPopover]);
     });
-    describe('selector filter highlighting', () => {
+    describe('view', () => {
         const origin = "regular" /* Protocol.CSS.StyleSheetOrigin.Regular */;
         const styleSheetId = '0';
         const range = { startLine: 0, startColumn: 0, endLine: 0, endColumn: 10 };
-        async function createSectionWithFilter(filterRegex) {
+        async function createSection({ view, filterRegex, rule } = {}) {
             const cssModel = createTarget({ connection }).model(SDK.CSSModel.CSSModel);
             assert.exists(cssModel);
             const stylesSidebarPane = new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel);
@@ -2144,15 +2144,176 @@ describe('StylesPropertySection', () => {
                             origin,
                             styleSheetId,
                             style: { styleSheetId, cssProperties: [{ name: 'color', value: 'red', range }], shorthandEntries: [], range },
+                            ...rule,
                         },
                         matchingSelectors: [1],
                     }],
                 connection,
             });
-            return new Elements.StylePropertiesSection.StylePropertiesSection(stylesSidebarPane, matchedStyles, matchedStyles.nodeStyles()[0], 0, null, null, null);
+            const section = new Elements.StylePropertiesSection.StylePropertiesSection(stylesSidebarPane, matchedStyles, matchedStyles.nodeStyles()[0], 0, null, null, null, undefined, view);
+            return { section, stylesSidebarPane };
         }
+        function createViewInput(overrides = {}) {
+            return {
+                ariaLabel: '.foo, css selector',
+                navigable: true,
+                editable: true,
+                inactive: false,
+                hovered: false,
+                collapsible: false,
+                collapsed: false,
+                visible: true,
+                blank: false,
+                onKeyDown: () => false,
+                onCopySelector: () => { },
+                onCopyRule: () => { },
+                onCopyAllDeclarations: () => { },
+                onMouseDown: () => { },
+                onSectionClick: () => 'none',
+                onMouseMove: () => { },
+                onMouseLeave: () => { },
+                ruleOrigin: nothing,
+                ancestorRulesKey: 0,
+                queryContainers: [],
+                ancestorRules: [],
+                indent: '  ',
+                nestingLevel: 0,
+                hasHeaderText: true,
+                hasRule: true,
+                isImplicitNestedRule: false,
+                selectorClass: 'selector',
+                selectorKey: 0,
+                selectorText: '.foo',
+                selectors: null,
+                propertiesId: 'props-1',
+                noAffect: false,
+                showAllText: null,
+                showNewRuleButton: true,
+                onToggleCollapsed: () => { },
+                onSelectorMouseEnter: () => { },
+                onSelectorMouseLeave: () => { },
+                onSelectorClick: () => false,
+                onShowAll: () => { },
+                onNewRule: () => { },
+                ...overrides,
+            };
+        }
+        it('renders the section structure in DEFAULT_VIEW', () => {
+            const target = document.createElement('div');
+            const output = {};
+            Elements.StylePropertiesSection.DEFAULT_VIEW(createViewInput(), output, target);
+            assert.isTrue(target.classList.contains('styles-section'));
+            assert.isFalse(target.hidden);
+            assert.exists(output.createPropertiesTreeOutline);
+            assert.exists(target.querySelector('#props-1'));
+            assert.exists(target.querySelector('.selector'));
+            assert.exists(target.querySelector('.styles-show-all'));
+        });
+        it('passes the state of the section to the view', async () => {
+            const view = sinon.spy(Elements.StylePropertiesSection.DEFAULT_VIEW);
+            const { section } = await createSection({ view });
+            sinon.assert.called(view);
+            const [input, , target] = view.lastCall.args;
+            assert.strictEqual(target, section.element);
+            assert.strictEqual(input.ariaLabel, '.foo, .bar, css selector');
+            assert.strictEqual(input.selectorClass, 'selector');
+            assert.isTrue(input.editable);
+            assert.isTrue(input.hasHeaderText);
+            assert.isTrue(input.hasRule);
+            assert.isFalse(input.isImplicitNestedRule);
+            assert.isTrue(input.showNewRuleButton);
+            assert.isTrue(input.visible);
+            assert.isFalse(input.collapsed);
+            assert.isNull(input.showAllText);
+            assert.deepEqual(input.ancestorRules, []);
+            assert.deepEqual(input.selectors?.map(({ text, matches, filterMatch }) => ({ text, matches, filterMatch })), [{ text: '.foo', matches: false, filterMatch: false }, { text: '.bar', matches: true, filterMatch: false }]);
+            assert.strictEqual(section.propertiesTreeOutline.element.id, input.propertiesId);
+        });
+        it('renders the section element attributes and children in DEFAULT_VIEW', () => {
+            const target = document.createElement('div');
+            Elements.StylePropertiesSection.DEFAULT_VIEW(createViewInput({ ariaLabel: '.foo, .bar, css selector', selectorText: '.foo, .bar' }), {}, target);
+            assert.isTrue(target.classList.contains('styles-section'));
+            assert.isTrue(target.classList.contains('matched-styles'));
+            assert.isTrue(target.classList.contains('monospace'));
+            assert.isFalse(target.classList.contains('read-only'));
+            assert.strictEqual(target.getAttribute('role'), 'listitem');
+            assert.strictEqual(target.getAttribute('aria-label'), '.foo, .bar, css selector');
+            assert.strictEqual(target.getAttribute('tabindex'), '-1');
+            assert.deepEqual([...target.children].map(child => child.classList[0]), [
+                'styles-section-subtitle',
+                'ancestor-rule-list',
+                'style-rule',
+                'ancestor-closing-braces',
+                'sidebar-pane-section-toolbar',
+            ]);
+            assert.strictEqual(target.querySelector('.selector-container')?.textContent, '.foo, .bar {');
+            assert.strictEqual(target.querySelector('.style-rule > .sidebar-pane-closing-brace')?.textContent, '}');
+            assert.isTrue(target.querySelector('#props-1')?.classList.contains('style-properties'));
+        });
+        it('calls onToggleCollapsed on collapse icon click in DEFAULT_VIEW', () => {
+            const target = document.createElement('div');
+            const onToggleCollapsed = sinon.spy();
+            Elements.StylePropertiesSection.DEFAULT_VIEW(createViewInput({ onToggleCollapsed }), {}, target);
+            const icon = target.querySelector('.section-collapse-icon');
+            assert.exists(icon);
+            assert.strictEqual(icon.getAttribute('name'), 'triangle-down');
+            assert.strictEqual(icon.getAttribute('aria-expanded'), 'true');
+            assert.strictEqual(icon.getAttribute('aria-controls'), 'props-1');
+            icon.click();
+            sinon.assert.calledOnce(onToggleCollapsed);
+        });
+        it('calls onToggleCollapsed on collapse icon keydown in DEFAULT_VIEW', () => {
+            const target = document.createElement('div');
+            const onToggleCollapsed = sinon.spy();
+            Elements.StylePropertiesSection.DEFAULT_VIEW(createViewInput({ onToggleCollapsed }), {}, target);
+            const icon = target.querySelector('.section-collapse-icon');
+            assert.exists(icon);
+            icon.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+            sinon.assert.calledOnce(onToggleCollapsed);
+        });
+        it('renders the collapsed state in DEFAULT_VIEW', () => {
+            const target = document.createElement('div');
+            Elements.StylePropertiesSection.DEFAULT_VIEW(createViewInput({ collapsed: true }), {}, target);
+            const icon = target.querySelector('.section-collapse-icon');
+            const properties = target.querySelector('#props-1');
+            assert.exists(icon);
+            assert.exists(properties);
+            assert.isTrue(target.classList.contains('collapsed'));
+            assert.strictEqual(icon.getAttribute('name'), 'triangle-right');
+            assert.strictEqual(icon.getAttribute('aria-expanded'), 'false');
+            assert.isTrue(properties.hidden);
+        });
+        it('toggles the collapsed state when the view requests it', async () => {
+            const view = sinon.fake();
+            const { section } = await createSection({ view });
+            assert.isFalse(view.lastCall.args[0].collapsed);
+            view.lastCall.args[0].onToggleCollapsed();
+            assert.isTrue(section.isCollapsed());
+            assert.isTrue(view.lastCall.args[0].collapsed);
+            view.lastCall.args[0].onToggleCollapsed();
+            assert.isFalse(section.isCollapsed());
+            assert.isFalse(view.lastCall.args[0].collapsed);
+        });
+        it('hides the section when its block is collapsed', async () => {
+            const { section } = await createSection();
+            section.setVisible(false);
+            assert.isTrue(section.element.hidden);
+            section.setVisible(true);
+            assert.isFalse(section.element.hidden);
+        });
+        it('hides the section when the filter does not match it', async () => {
+            const { section, stylesSidebarPane } = await createSection();
+            const filterRegex = sinon.stub(stylesSidebarPane, 'filterRegex').returns(/no-match/);
+            assert.isFalse(section.updateFilter());
+            assert.isTrue(section.isHidden());
+            assert.isTrue(section.element.hidden);
+            filterRegex.returns(null);
+            assert.isTrue(section.updateFilter());
+            assert.isFalse(section.isHidden());
+            assert.isFalse(section.element.hidden);
+        });
         it('highlights only the simple selectors that match the filter', async () => {
-            const section = await createSectionWithFilter(/foo/);
+            const { section } = await createSection({ filterRegex: /foo/ });
             const simpleSelectors = section.element.querySelectorAll('.selector .simple-selector');
             assert.lengthOf(simpleSelectors, 2);
             assert.isTrue(simpleSelectors[0].classList.contains('filter-match'));
@@ -2161,11 +2322,149 @@ describe('StylesPropertySection', () => {
             assert.isTrue(simpleSelectors[1].classList.contains('selector-matches'));
         });
         it('does not highlight simple selectors without a filter', async () => {
-            const section = await createSectionWithFilter();
+            const { section } = await createSection();
             const simpleSelectors = section.element.querySelectorAll('.selector .simple-selector');
             assert.lengthOf(simpleSelectors, 2);
             assert.isFalse(simpleSelectors[0].classList.contains('filter-match'));
             assert.isFalse(simpleSelectors[1].classList.contains('filter-match'));
+        });
+        it('shows the selector as plain text while it is edited', async () => {
+            const { section, stylesSidebarPane } = await createSection();
+            let editedElement;
+            let cancelHandler;
+            sinon.stub(UI.InplaceEditor.InplaceEditor, 'startEditing').callsFake((element, config) => {
+                editedElement = element;
+                cancelHandler = config.cancelHandler;
+                return { cancel: () => { }, commit: () => { } };
+            });
+            const selectorElement = section.element.querySelector('.selector');
+            assert.exists(selectorElement);
+            assert.lengthOf(selectorElement.querySelectorAll('.simple-selector'), 2);
+            section.startEditingSelector();
+            assert.strictEqual(editedElement, selectorElement);
+            assert.isTrue(stylesSidebarPane.isEditingStyle);
+            assert.strictEqual(selectorElement.textContent, '.foo, .bar');
+            assert.lengthOf(selectorElement.querySelectorAll('.simple-selector'), 0);
+            assert.exists(cancelHandler);
+            cancelHandler(selectorElement, undefined);
+            assert.isFalse(stylesSidebarPane.isEditingStyle);
+            const newSelectorElement = section.element.querySelector('.selector');
+            assert.exists(newSelectorElement);
+            assert.notStrictEqual(newSelectorElement, selectorElement);
+            assert.lengthOf(newSelectorElement.querySelectorAll('.simple-selector'), 2);
+        });
+        it('calls onNewRule when the insert style rule below button is clicked in DEFAULT_VIEW', () => {
+            const target = document.createElement('div');
+            const onNewRule = sinon.spy();
+            Elements.StylePropertiesSection.DEFAULT_VIEW(createViewInput({ showNewRuleButton: true, onNewRule }), {}, target);
+            const button = target.querySelector('.new-rule-toolbar devtools-button');
+            assert.exists(button);
+            assert.strictEqual(button.getAttribute('accessibleLabel'), 'Insert style rule below');
+            button.click();
+            sinon.assert.calledOnce(onNewRule);
+        });
+        it('adds a blank section when the view requests a new rule', async () => {
+            const view = sinon.fake();
+            const { section, stylesSidebarPane } = await createSection({ view });
+            const addBlankSection = sinon.stub(stylesSidebarPane, 'addBlankSection');
+            view.lastCall.args[0].onNewRule();
+            sinon.assert.calledOnceWithExactly(addBlankSection, section, sinon.match.object, sinon.match.object);
+        });
+        it('passes ancestor rules in outer-to-inner order with nesting level to the view', async () => {
+            Common.Settings.Settings.instance().resolve(SDK.SDKSettings.textEditorIndentSettingDescriptor).set('  ');
+            const view = sinon.fake();
+            await createSection({
+                rule: {
+                    media: [{ text: '(min-width: 100px)', source: "mediaRule" /* Protocol.CSS.CSSMediaSource.MediaRule */ }],
+                    supports: [{ text: '(display: grid)', active: true }],
+                    ruleTypes: ["MediaRule" /* Protocol.CSS.CSSRuleType.MediaRule */, "SupportsRule" /* Protocol.CSS.CSSRuleType.SupportsRule */],
+                },
+                view,
+            });
+            const [lastInput] = view.lastCall.args;
+            assert.strictEqual(lastInput.indent, '  ');
+            assert.strictEqual(lastInput.nestingLevel, 2);
+            assert.deepEqual(lastInput.ancestorRules.map(rule => rule.type === 'query' ? [rule.data.queryPrefix, rule.data.queryText] : []), [['@supports', '(display: grid)'], ['@media', '(min-width: 100px)']]);
+        });
+        it('renders ancestor rules with indentation and closing braces in DEFAULT_VIEW', () => {
+            const target = document.createElement('div');
+            Elements.StylePropertiesSection.DEFAULT_VIEW(createViewInput({
+                indent: '  ',
+                nestingLevel: 2,
+                selectorText: '.foo, .bar',
+                selectors: null,
+                ancestorRules: [
+                    { type: 'query', data: { queryPrefix: '@supports', queryText: '(display: grid)', jslogContext: 'supports' } },
+                    {
+                        type: 'query',
+                        data: { queryPrefix: '@media', queryText: '(min-width: 100px)', jslogContext: 'media-query' },
+                    },
+                ],
+            }), {}, target);
+            const ancestorRules = [...target.querySelectorAll('.ancestor-rule-list > devtools-widget')];
+            assert.lengthOf(ancestorRules, 2);
+            for (const ancestorRule of ancestorRules) {
+                assert.instanceOf(UI.Widget.Widget.get(ancestorRule), ElementsComponents.CSSQuery.CSSQuery);
+            }
+            assert.deepEqual(ancestorRules.map(ancestorRule => ancestorRule.style.paddingLeft), ['0ch', '1ch']);
+            assert.deepEqual(ancestorRules.map(ancestorRule => ancestorRule.querySelector('[slot="indent"]')?.textContent), ['', '  ']);
+            assert.strictEqual(target.querySelector('.style-rule')?.style.paddingLeft, '2ch');
+            assert.strictEqual(target.querySelector('.selector-container')?.textContent, '    .foo, .bar {');
+            const closingBraces = [...target.querySelectorAll('.ancestor-closing-braces > div')];
+            assert.deepEqual(closingBraces.map(brace => brace.textContent), ['  }', '}']);
+            assert.deepEqual(closingBraces.map(brace => brace.style.paddingLeft), ['1ch', '0ch']);
+        });
+        it('increments ancestorRulesKey when the style sheet is edited', async () => {
+            const view = sinon.fake();
+            const { section } = await createSection({
+                rule: {
+                    media: [{ text: '(min-width: 100px)', source: "mediaRule" /* Protocol.CSS.CSSMediaSource.MediaRule */ }],
+                    ruleTypes: ["MediaRule" /* Protocol.CSS.CSSRuleType.MediaRule */],
+                },
+                view,
+            });
+            const initialKey = view.lastCall.args[0].ancestorRulesKey;
+            section.styleSheetEdited(new SDK.CSSModel.Edit(styleSheetId, new TextUtils.TextRange.TextRange(5, 0, 5, 0), '', null));
+            assert.isAbove(view.lastCall.args[0].ancestorRulesKey, initialKey);
+        });
+        it('recreates ancestor rule widgets when ancestorRulesKey changes in DEFAULT_VIEW', () => {
+            const target = document.createElement('div');
+            const ancestorRules = [
+                { type: 'query', data: { queryPrefix: '@media', queryText: '(min-width: 100px)', jslogContext: 'media-query' } },
+            ];
+            Elements.StylePropertiesSection.DEFAULT_VIEW(createViewInput({ ancestorRulesKey: 0, ancestorRules }), {}, target);
+            const ancestorRule = target.querySelector('.ancestor-rule-list > devtools-widget');
+            assert.exists(ancestorRule);
+            Elements.StylePropertiesSection.DEFAULT_VIEW(createViewInput({ ancestorRulesKey: 1, ancestorRules }), {}, target);
+            const newAncestorRule = target.querySelector('.ancestor-rule-list > devtools-widget');
+            assert.exists(newAncestorRule);
+            assert.notStrictEqual(newAncestorRule, ancestorRule);
+            assert.isFalse(ancestorRule.isConnected);
+        });
+        it('keeps the widgets of the ancestor rules when the Styles pane detaches its child widgets', async () => {
+            const { section } = await createSection({
+                rule: {
+                    media: [{ text: '(min-width: 100px)', source: "mediaRule" /* Protocol.CSS.CSSMediaSource.MediaRule */ }],
+                    ruleTypes: ["MediaRule" /* Protocol.CSS.CSSRuleType.MediaRule */],
+                },
+            });
+            const container = new UI.Widget.Widget();
+            container.markAsRoot();
+            renderElementIntoDOM(container);
+            container.contentElement.append(section.element);
+            const ancestorRule = section.element.querySelector('.ancestor-rule-list > devtools-widget');
+            assert.exists(ancestorRule);
+            const ancestorRuleWidget = UI.Widget.Widget.get(ancestorRule);
+            assert.exists(ancestorRuleWidget);
+            assert.include(container.children(), ancestorRuleWidget);
+            // The Styles pane detaches its child widgets and appends the reused sections again.
+            container.detachChildWidgets();
+            section.element.remove();
+            container.contentElement.append(section.element);
+            assert.isTrue(ancestorRule.isConnected);
+            assert.isFalse(ancestorRule.classList.contains('hidden'));
+            assert.include(container.children(), ancestorRuleWidget);
+            container.detach();
         });
     });
     describe('FunctionRuleSection', () => {
@@ -2366,6 +2665,49 @@ describe('StylesPropertySection', () => {
         selectorSpan.dispatchEvent(new MouseEvent('mouseenter'));
         clock.tick(tooltip.hoverDelay);
         assert.isTrue(tooltip.open, 'Expected specificity tooltip to open on selector hover after editing');
+    });
+    it('keeps the rule origin link clickable when an ancestor @media query is present', async () => {
+        const cssModel = createTarget({ connection }).model(SDK.CSSModel.CSSModel);
+        assert.exists(cssModel);
+        const origin = "regular" /* Protocol.CSS.StyleSheetOrigin.Regular */;
+        const styleSheetId = '0';
+        const range = { startLine: 0, startColumn: 0, endLine: 0, endColumn: 10 };
+        const matchedStyles = await getMatchedStylesWithStylesheet({
+            cssModel,
+            origin,
+            styleSheetId,
+            sourceURL: 'http://example.com/styles.css',
+            matchedPayload: [{
+                    rule: {
+                        selectorList: { selectors: [{ text: 'body', range }], text: 'body' },
+                        origin,
+                        styleSheetId,
+                        media: [{ text: '(max-width: 1400px)', source: "mediaRule" /* Protocol.CSS.CSSMediaSource.MediaRule */, styleSheetId, range }],
+                        ruleTypes: ["MediaRule" /* Protocol.CSS.CSSRuleType.MediaRule */],
+                        style: { cssProperties: [{ name: 'font-size', value: '36px' }], shorthandEntries: [], styleSheetId, range },
+                    },
+                    matchingSelectors: [0],
+                }],
+            connection,
+        });
+        const section = new Elements.StylePropertiesSection.StylePropertiesSection(new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel), matchedStyles, matchedStyles.nodeStyles()[0], 0, null, null, null);
+        const container = new UI.Widget.VBox({ useShadowDom: true });
+        renderElementIntoDOM(container, { width: 400, height: 120 });
+        Elements.StandaloneStylesContainer.DEFAULT_VIEW({ sections: [section] }, undefined, container.contentElement);
+        await raf();
+        await UI.Widget.Widget.allUpdatesComplete;
+        const subtitleLink = section.element.querySelector('.styles-section-subtitle .devtools-link');
+        assert.exists(subtitleLink);
+        const rect = subtitleLink.getBoundingClientRect();
+        assert.isAbove(rect.width, 0);
+        assert.isAbove(rect.height, 0);
+        const shadowRoot = container.element.shadowRoot;
+        assert.exists(shadowRoot);
+        const x = rect.left + rect.width / 2;
+        for (const y of [rect.top + 1, rect.top + rect.height / 2, rect.bottom - 1]) {
+            const hitTarget = shadowRoot.elementFromPoint(x, y);
+            assert.isTrue(subtitleLink.contains(hitTarget), `Expected rule origin link to receive hit test at y=${y}, got ${hitTarget?.outerHTML}`);
+        }
     });
 });
 //# sourceMappingURL=StylePropertiesSection.test.js.map

@@ -12,6 +12,8 @@ import { createTarget } from '../../../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../../../testing/ExpectStubCall.js';
 import { setupGlobalTestUniverseHooks } from '../../../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
+import { MockCDPConnection } from '../../../../testing/MockCDPConnection.js';
+import { setupRuntimeHooks } from '../../../../testing/RuntimeHelpers.js';
 import { setupSettingsHooks } from '../../../../testing/SettingsHelpers.js';
 import { html, render } from '../../../lit/lit.js';
 import * as UI from '../../legacy.js';
@@ -108,7 +110,8 @@ export function createDeepRemoteObjectMock(runtimeModel, definition) {
 }
 describe('ObjectPropertiesSection', () => {
     setupLocaleHooks();
-    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
+    const env = setupGlobalTestUniverseHooks();
     const expandedPropertyNames = async (value, options) => {
         const object = SDK.RemoteObject.RemoteObject.fromLocalObject(value);
         const tree = new ObjectUI.ObjectPropertiesSection.ObjectTree(object, {
@@ -1134,6 +1137,371 @@ describe('ObjectPropertiesSection', () => {
         assert.strictEqual(nameElements[1].textContent, '"  \uD835\uDC14\uD835\uDC0D\uD835\uDC08\uD835\uDC02\uD835\uDC0E\uD835\uDC03\\uD835"');
         assert.strictEqual(valueElements[1].textContent, '\'foo\'');
     });
+    describe('ES6 Map and Set iterators', () => {
+        let propertyMap;
+        let runtimeModel;
+        const ownProp = (name, value, enumerable = true) => ({
+            name,
+            value,
+            writable: enumerable,
+            configurable: true,
+            enumerable,
+            isOwn: true,
+        });
+        const numRemote = (value) => ({
+            type: "number" /* Protocol.Runtime.RemoteObjectType.Number */,
+            value,
+            description: String(value),
+        });
+        const boolRemote = (value) => ({
+            type: "boolean" /* Protocol.Runtime.RemoteObjectType.Boolean */,
+            value,
+            description: String(value),
+        });
+        const strRemote = (value) => ({
+            type: "string" /* Protocol.Runtime.RemoteObjectType.String */,
+            value,
+            description: value,
+        });
+        const fnRemote = (id, description) => ({
+            type: "function" /* Protocol.Runtime.RemoteObjectType.Function */,
+            className: 'Function',
+            description,
+            objectId: id,
+        });
+        const numPreview = (value) => ({
+            type: "number" /* Protocol.Runtime.ObjectPreviewType.Number */,
+            description: value,
+            overflow: false,
+            properties: [],
+        });
+        const objPreview = {
+            type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+            description: 'Object',
+            overflow: false,
+            properties: [],
+        };
+        const createFooObject = (id, fooValue) => {
+            propertyMap.set(id, {
+                own: [ownProp('foo', numRemote(fooValue))],
+                internal: [{
+                        name: '[[Prototype]]',
+                        value: {
+                            type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                            className: 'Object',
+                            description: 'Object',
+                            objectId: 'empty-object-proto',
+                        },
+                    }],
+            });
+            return {
+                type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                className: 'Object',
+                description: 'Object',
+                objectId: id,
+                preview: {
+                    type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                    description: 'Object',
+                    overflow: false,
+                    properties: [{
+                            name: 'foo',
+                            type: "number" /* Protocol.Runtime.PropertyPreviewType.Number */,
+                            value: String(fooValue),
+                        }],
+                },
+            };
+        };
+        const createEntryObject = (id, description, key, value) => {
+            propertyMap.set(id, {
+                own: [ownProp('key', key), ownProp('value', value)],
+            });
+            return {
+                type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                subtype: 'internal#entry',
+                description,
+                objectId: id,
+                preview: {
+                    type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                    subtype: 'internal#entry',
+                    description,
+                    overflow: false,
+                    properties: [],
+                },
+            };
+        };
+        const createIteratorObject = (options) => {
+            const entriesId = `${options.id}-entries`;
+            propertyMap.set(entriesId, {
+                own: [
+                    ...options.entryDescriptors,
+                    ownProp('length', numRemote(options.entryDescriptors.length), false),
+                ],
+            });
+            const iteratorPreview = {
+                type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                subtype: "iterator" /* Protocol.Runtime.ObjectPreviewSubtype.Iterator */,
+                description: options.description,
+                overflow: false,
+                properties: [],
+                entries: options.previewEntries,
+            };
+            propertyMap.set(options.id, {
+                own: [],
+                // Iterator.prototype.constructor is an inherited side-effect-free builtin getter; V8 invokes it
+                // during Runtime.getProperties({accessorPropertiesOnly: true}) and omits get/set when value is set.
+                inheritedAccessors: [{
+                        name: 'constructor',
+                        value: fnRemote('fn-iterator', 'function Iterator() { [native code] }'),
+                        writable: false,
+                        configurable: true,
+                        enumerable: false,
+                        isOwn: false,
+                    }],
+                internal: [
+                    {
+                        name: '[[Entries]]',
+                        value: {
+                            type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                            subtype: "array" /* Protocol.Runtime.RemoteObjectSubtype.Array */,
+                            className: 'Array',
+                            description: `Array(${options.entryDescriptors.length})`,
+                            objectId: entriesId,
+                        },
+                    },
+                    {
+                        name: '[[Prototype]]',
+                        value: {
+                            type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                            className: 'Object',
+                            description: options.protoId === 'map-iter-proto' ? 'Map Iterator' : 'Set Iterator',
+                            objectId: options.protoId,
+                        },
+                    },
+                    { name: '[[IteratorHasMore]]', value: boolRemote(true) },
+                    { name: '[[IteratorIndex]]', value: numRemote(options.index) },
+                    { name: '[[IteratorKind]]', value: strRemote(options.kind) },
+                ],
+            });
+            return new SDK.RemoteObject.RemoteObjectImpl(runtimeModel, options.id, 'object', 'iterator', undefined, undefined, options.description, iteratorPreview);
+        };
+        const expandAndFlush = async (remoteObject, options = {}) => {
+            const section = new ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget();
+            section.root = remoteObject;
+            section.title =
+                html `<span>${ObjectUI.ObjectPropertiesSection.renderPropertyValue(remoteObject, false, true)}</span>`;
+            assert.exists(section.objectTree);
+            section.objectTree.expanded = true;
+            renderElementIntoDOM(section);
+            await UI.Widget.Widget.allUpdatesComplete;
+            await raf();
+            if (options.expandEntriesChildren) {
+                const internalProps = section.objectTree.children?.internalProperties;
+                const entriesNode = internalProps?.find(p => p.name === '[[Entries]]');
+                assert.exists(entriesNode);
+                await entriesNode.expandRecursively(3);
+                await UI.Widget.Widget.allUpdatesComplete;
+                await raf();
+            }
+            return section;
+        };
+        beforeEach(() => {
+            propertyMap = new Map();
+            const connection = new MockCDPConnection();
+            connection.setSuccessHandler('Runtime.getProperties', ({ objectId, ownProperties, accessorPropertiesOnly }) => {
+                const entry = propertyMap.get(objectId);
+                if (accessorPropertiesOnly) {
+                    return { result: entry?.inheritedAccessors ?? [] };
+                }
+                if (!ownProperties) {
+                    return {
+                        result: [...(entry?.inheritedAccessors ?? []), ...(entry?.own ?? [])],
+                        internalProperties: entry?.internal ?? [],
+                    };
+                }
+                return {
+                    result: entry?.own ?? [],
+                    internalProperties: entry?.internal ?? [],
+                };
+            });
+            const target = env.universe.createTarget({ connection });
+            const model = target.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(model);
+            runtimeModel = model;
+        });
+        it('auto-expands [[Entries]] without synthetic length on MapIterator', async () => {
+            const objFoo1 = createFooObject('obj-foo-1', 1);
+            const iteratorRemote = createIteratorObject({
+                id: 'iter-map-keys',
+                description: 'MapIterator',
+                kind: 'keys',
+                index: 0,
+                protoId: 'map-iter-proto',
+                previewEntries: [{ value: numPreview('41') }, { value: objPreview }],
+                entryDescriptors: [ownProp('0', numRemote(41)), ownProp('1', objFoo1)],
+            });
+            const section = await expandAndFlush(iteratorRemote);
+            const entriesNode = section.objectTree?.children?.internalProperties?.find(p => p.name === '[[Entries]]');
+            assert.exists(entriesNode);
+            assert.isTrue(entriesNode.expanded);
+            const treeLines = dumpTree(getRootTreeElement(section)).map(line => line.replace(/\xa0/g, ' '));
+            assert.deepEqual(treeLines, [
+                'MapIterator {41, {…}}',
+                '    [[Entries]]',
+                '        0: 41',
+                '        1: {foo: 1}',
+                '    constructor: ƒ Iterator()',
+                '    [[Prototype]]: Map Iterator',
+                '    [[IteratorHasMore]]: true',
+                '    [[IteratorIndex]]: 0',
+                '    [[IteratorKind]]: "keys"',
+            ]);
+        });
+        it('expands internal#entry key and value children for MapIterator.entries()', async () => {
+            const objFoo1 = createFooObject('obj-foo-1', 1);
+            const objFoo2 = createFooObject('obj-foo-2', 2);
+            const entryMapPrimitive = createEntryObject('entry-map-prim', '{41 => 42}', numRemote(41), numRemote(42));
+            const entryMapObject = createEntryObject('entry-map-obj', '{Object => Object}', objFoo1, objFoo2);
+            const iteratorRemote = createIteratorObject({
+                id: 'iter-map-entries',
+                description: 'MapIterator',
+                kind: 'entries',
+                index: 0,
+                protoId: 'map-iter-proto',
+                previewEntries: [
+                    { key: numPreview('41'), value: numPreview('42') },
+                    { key: objPreview, value: objPreview },
+                ],
+                entryDescriptors: [ownProp('0', entryMapPrimitive), ownProp('1', entryMapObject)],
+            });
+            const section = await expandAndFlush(iteratorRemote, { expandEntriesChildren: true });
+            const treeLines = dumpTree(getRootTreeElement(section)).map(line => line.replace(/\xa0/g, ' '));
+            assert.deepEqual(treeLines, [
+                'MapIterator {41 => 42, {…} => {…}}',
+                '    [[Entries]]',
+                '        0: {41 => 42}',
+                '            key: 41',
+                '            value: 42',
+                '        1: {Object => Object}',
+                '            key: ',
+                '                foo: 1',
+                '                [[Prototype]]: Object',
+                '            value: ',
+                '                foo: 2',
+                '                [[Prototype]]: Object',
+                '    constructor: ƒ Iterator()',
+                '    [[Prototype]]: Map Iterator',
+                '    [[IteratorHasMore]]: true',
+                '    [[IteratorIndex]]: 0',
+                '    [[IteratorKind]]: "entries"',
+            ]);
+        });
+        it('renders non-zero [[IteratorIndex]] and remaining entry for MapIterator', async () => {
+            const objFoo2 = createFooObject('obj-foo-2', 2);
+            const iteratorRemote = createIteratorObject({
+                id: 'iter-map-next',
+                description: 'MapIterator',
+                kind: 'values',
+                index: 1,
+                protoId: 'map-iter-proto',
+                previewEntries: [{ value: objPreview }],
+                entryDescriptors: [ownProp('0', objFoo2)],
+            });
+            const section = await expandAndFlush(iteratorRemote, { expandEntriesChildren: true });
+            const treeLines = dumpTree(getRootTreeElement(section)).map(line => line.replace(/\xa0/g, ' '));
+            assert.deepEqual(treeLines, [
+                'MapIterator {{…}}',
+                '    [[Entries]]',
+                '        0: ',
+                '            foo: 2',
+                '            [[Prototype]]: Object',
+                '    constructor: ƒ Iterator()',
+                '    [[Prototype]]: Map Iterator',
+                '    [[IteratorHasMore]]: true',
+                '    [[IteratorIndex]]: 1',
+                '    [[IteratorKind]]: "values"',
+            ]);
+        });
+        it('expands SetIterator [[Entries]] with inherited constructor and internal properties', async () => {
+            const objFoo1 = createFooObject('obj-foo-1', 1);
+            const iteratorRemote = createIteratorObject({
+                id: 'iter-set-values',
+                description: 'SetIterator',
+                kind: 'values',
+                index: 0,
+                protoId: 'set-iter-proto',
+                previewEntries: [{ value: numPreview('41') }, { value: objPreview }],
+                entryDescriptors: [ownProp('0', numRemote(41)), ownProp('1', objFoo1)],
+            });
+            const section = await expandAndFlush(iteratorRemote, { expandEntriesChildren: true });
+            const treeLines = dumpTree(getRootTreeElement(section)).map(line => line.replace(/\xa0/g, ' '));
+            assert.deepEqual(treeLines, [
+                'SetIterator {41, {…}}',
+                '    [[Entries]]',
+                '        0: 41',
+                '        1: ',
+                '            foo: 1',
+                '            [[Prototype]]: Object',
+                '    constructor: ƒ Iterator()',
+                '    [[Prototype]]: Set Iterator',
+                '    [[IteratorHasMore]]: true',
+                '    [[IteratorIndex]]: 0',
+                '    [[IteratorKind]]: "values"',
+            ]);
+        });
+        it('renders an iterator element inside an expanded Array property tree', async () => {
+            const iteratorPreview = {
+                type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                subtype: "iterator" /* Protocol.Runtime.ObjectPreviewSubtype.Iterator */,
+                description: 'MapIterator',
+                overflow: false,
+                properties: [],
+                entries: [{ value: numPreview('41') }, { value: objPreview }],
+            };
+            propertyMap.set('array-iter-map', {
+                own: [
+                    ownProp('0', {
+                        type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                        subtype: "iterator" /* Protocol.Runtime.RemoteObjectSubtype.Iterator */,
+                        description: 'MapIterator',
+                        objectId: 'iter-map-keys',
+                        preview: iteratorPreview,
+                    }),
+                    ownProp('length', numRemote(1), false),
+                ],
+                internal: [{
+                        name: '[[Prototype]]',
+                        value: {
+                            type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                            subtype: "array" /* Protocol.Runtime.RemoteObjectSubtype.Array */,
+                            className: 'Array',
+                            description: 'Array(0)',
+                            objectId: 'array-proto',
+                        },
+                    }],
+            });
+            const arrayPreview = {
+                type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                subtype: "array" /* Protocol.Runtime.ObjectPreviewSubtype.Array */,
+                description: 'Array(1)',
+                overflow: false,
+                properties: [{
+                        name: '0',
+                        type: "object" /* Protocol.Runtime.PropertyPreviewType.Object */,
+                        subtype: "iterator" /* Protocol.Runtime.PropertyPreviewSubtype.Iterator */,
+                        value: 'MapIterator',
+                    }],
+            };
+            const arrayRemote = new SDK.RemoteObject.RemoteObjectImpl(runtimeModel, 'array-iter-map', 'object', 'array', undefined, undefined, 'Array(1)', arrayPreview);
+            const section = await expandAndFlush(arrayRemote);
+            const treeLines = dumpTree(getRootTreeElement(section)).map(line => line.replace(/\xa0/g, ' '));
+            assert.deepEqual(treeLines, [
+                '[MapIterator]',
+                '    0: MapIterator {41, {…}}',
+                '    length: 1',
+                '    [[Prototype]]: Array(0)',
+            ]);
+        });
+    });
 });
 describe('ObjectTreeNode', () => {
     setupLocaleHooks();
@@ -1520,6 +1888,232 @@ describe('ObjectTreeExpansionTracker', () => {
         assert.exists(initialTree);
         section.root = secondWrapper;
         assert.strictEqual(section.objectTree, initialTree);
+    });
+});
+describe('ObjectTree auto-expand and search helpers', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    const createLocalTree = (value, search) => new ObjectUI.ObjectPropertiesSection.ObjectTree(SDK.RemoteObject.RemoteObject.fromLocalObject(value), {
+        readOnly: true,
+        propertiesMode: 1 /* ObjectUI.ObjectPropertiesSection.ObjectPropertiesMode.OWN_AND_INTERNAL_AND_INHERITED */,
+        search,
+    });
+    const findProperty = (node, name) => node.children?.properties?.find(p => p.name === name);
+    it('auto-expands single-child wrapper chains up to maxDepth', async () => {
+        const tree = createLocalTree({ a: { b: { c: { d: { leaf: 1 } } } } });
+        tree.expanded = true;
+        const completed = await ObjectUI.ObjectPropertiesSection.autoExpandObjectTree(tree);
+        assert.isTrue(completed);
+        const a = findProperty(tree, 'a');
+        assert.exists(a);
+        assert.isTrue(a.expanded);
+        const b = findProperty(a, 'b');
+        assert.exists(b);
+        assert.isTrue(b.expanded);
+        const c = findProperty(b, 'c');
+        assert.exists(c);
+        assert.isTrue(c.expanded);
+        const d = findProperty(c, 'd');
+        assert.exists(d);
+        assert.isFalse(d.expanded);
+    });
+    it('expands small levels atomically within the row budget', async () => {
+        const smallTree = createLocalTree({ first: { x: 1, y: 2 }, second: { z: 3 } });
+        smallTree.expanded = true;
+        assert.isTrue(await ObjectUI.ObjectPropertiesSection.autoExpandObjectTree(smallTree));
+        assert.isTrue(findProperty(smallTree, 'first')?.expanded);
+        assert.isTrue(findProperty(smallTree, 'second')?.expanded);
+    });
+    it('stops expanding a level when it exceeds the row budget', async () => {
+        const largeItems = Array.from({ length: 35 }, (_, i) => ({ id: i }));
+        const largeTree = createLocalTree({ items: largeItems, meta: { total: 35 } });
+        largeTree.expanded = true;
+        assert.isTrue(await ObjectUI.ObjectPropertiesSection.autoExpandObjectTree(largeTree));
+        assert.isFalse(findProperty(largeTree, 'items')?.expanded);
+        assert.isFalse(findProperty(largeTree, 'meta')?.expanded);
+    });
+    it('aborts auto-expand when canceled', async () => {
+        const tree = createLocalTree({ data: { user: { id: 1 } } });
+        tree.expanded = true;
+        const completed = await ObjectUI.ObjectPropertiesSection.autoExpandObjectTree(tree, {
+            isCanceled: () => true,
+        });
+        assert.isFalse(completed);
+        assert.isFalse(findProperty(tree, 'data')?.expanded);
+    });
+    it('matches bracket paths in nested branches and reveals ancestors', async () => {
+        const search = new UI.TreeOutline.TreeSearch();
+        const tree = createLocalTree({ items: [{ id: 'first' }, { id: 'target' }] }, search);
+        const config = new UI.SearchableView.SearchConfig('items[1].id', false, false, false);
+        const completed = await ObjectUI.ObjectPropertiesSection.searchObjectTree(tree, search, config);
+        assert.isTrue(completed);
+        const match = search.currentMatch();
+        assert.exists(match);
+        assert.instanceOf(match.node, ObjectUI.ObjectPropertiesSection.ObjectTreeNode);
+        assert.strictEqual(match.node.path, 'items[1].id');
+        ObjectUI.ObjectPropertiesSection.revealObjectTreeNode(match.node);
+        const items = findProperty(tree, 'items');
+        assert.exists(items);
+        assert.isTrue(tree.expanded);
+        assert.isTrue(items.expanded);
+        assert.isTrue(items.showAllChildren);
+        const secondItem = findProperty(items, '1');
+        assert.exists(secondItem);
+        assert.isTrue(secondItem.expanded);
+        assert.isTrue(secondItem.showAllChildren);
+    });
+    it('matches dot-notation array index paths', async () => {
+        const search = new UI.TreeOutline.TreeSearch();
+        const tree = createLocalTree({ items: [{ id: 'first' }, { id: 'target' }] }, search);
+        const dotConfig = new UI.SearchableView.SearchConfig('items.1.id', false, false, false);
+        assert.isTrue(await ObjectUI.ObjectPropertiesSection.searchObjectTree(tree, search, dotConfig));
+        assert.strictEqual(search.currentMatch()?.node?.path, 'items[1].id');
+    });
+    it('aborts search when canceled', async () => {
+        const search = new UI.TreeOutline.TreeSearch();
+        const tree = createLocalTree({ outer: { needle: 'found' } }, search);
+        const config = new UI.SearchableView.SearchConfig('found', false, false, false);
+        const completed = await ObjectUI.ObjectPropertiesSection.searchObjectTree(tree, search, config, {
+            isCanceled: () => true,
+        });
+        assert.isFalse(completed);
+        assert.isUndefined(search.currentMatch());
+    });
+    describe('singleOwnDataPropertyOnly (Console envelope unwrap)', () => {
+        function createFakeRemoteObject(options) {
+            const stub = sinon.createStubInstance(SDK.RemoteObject.RemoteObjectImpl);
+            stub.customPreview.returns(null);
+            stub.arrayLength.returns(options.arrayLength ?? 0);
+            stub.getOwnProperties.callsFake(async () => {
+                options.getOwnPropertiesSpy?.();
+                return { properties: options.properties ?? [], internalProperties: null };
+            });
+            stub.getAllProperties.resolves({ properties: [], internalProperties: null });
+            sinon.stub(stub, 'type').get(() => 'object');
+            sinon.stub(stub, 'subtype').get(() => options.subtype);
+            sinon.stub(stub, 'className').get(() => options.className === undefined ? 'Object' : options.className);
+            sinon.stub(stub, 'objectId').get(() => options.objectId);
+            sinon.stub(stub, 'hasChildren').get(() => true);
+            return stub;
+        }
+        it('unwraps chains of single own enumerable data properties on plain Objects and Arrays', async () => {
+            const leaf = createLocalTree({ data: [{ user: { id: 1, name: 'Ada' } }] });
+            leaf.expanded = true;
+            const applied = await ObjectUI.ObjectPropertiesSection.autoExpandObjectTree(leaf, { singleOwnDataPropertyOnly: true });
+            assert.isTrue(applied);
+            const data = findProperty(leaf, 'data');
+            assert.isTrue(data?.expanded);
+            const first = findProperty(data, '0');
+            assert.isTrue(first?.expanded);
+            const user = findProperty(first, 'user');
+            assert.isTrue(user?.expanded);
+            assert.exists(findProperty(user, 'id'));
+            assert.exists(findProperty(user, 'name'));
+        });
+        it('does not unwrap objects with multiple own properties', async () => {
+            const tree = createLocalTree({ meta: 'ok', data: { user: { id: 1 } } });
+            tree.expanded = true;
+            const applied = await ObjectUI.ObjectPropertiesSection.autoExpandObjectTree(tree, { singleOwnDataPropertyOnly: true });
+            assert.isTrue(applied);
+            assert.isFalse(findProperty(tree, 'data')?.expanded);
+        });
+        it('does not populate or unwrap proxy children', async () => {
+            const proxyPopulateSpy = sinon.spy();
+            const proxyChild = createFakeRemoteObject({
+                objectId: 'proxy-1',
+                subtype: 'proxy',
+                className: 'Proxy',
+                getOwnPropertiesSpy: proxyPopulateSpy,
+            });
+            const proxyWrapper = createFakeRemoteObject({
+                objectId: 'wrap-proxy',
+                properties: [new SDK.RemoteObject.RemoteObjectProperty('data', proxyChild, true, true, true)],
+            });
+            const proxyTree = new ObjectUI.ObjectPropertiesSection.ObjectTree(proxyWrapper, {
+                readOnly: true,
+                propertiesMode: 1 /* ObjectUI.ObjectPropertiesSection.ObjectPropertiesMode.OWN_AND_INTERNAL_AND_INHERITED */,
+            });
+            proxyTree.expanded = true;
+            await ObjectUI.ObjectPropertiesSection.autoExpandObjectTree(proxyTree, { singleOwnDataPropertyOnly: true });
+            sinon.assert.notCalled(proxyPopulateSpy);
+            assert.isFalse(findProperty(proxyTree, 'data')?.expanded);
+        });
+        it('does not populate or unwrap custom class instances', async () => {
+            const customClassPopulateSpy = sinon.spy();
+            const customChild = createFakeRemoteObject({
+                objectId: 'custom-1',
+                className: 'CustomWidget',
+                getOwnPropertiesSpy: customClassPopulateSpy,
+            });
+            const customWrapper = createFakeRemoteObject({
+                objectId: 'wrap-custom',
+                properties: [new SDK.RemoteObject.RemoteObjectProperty('widget', customChild, true, true, true)],
+            });
+            const customTree = new ObjectUI.ObjectPropertiesSection.ObjectTree(customWrapper, {
+                readOnly: true,
+                propertiesMode: 1 /* ObjectUI.ObjectPropertiesSection.ObjectPropertiesMode.OWN_AND_INTERNAL_AND_INHERITED */,
+            });
+            customTree.expanded = true;
+            await ObjectUI.ObjectPropertiesSection.autoExpandObjectTree(customTree, { singleOwnDataPropertyOnly: true });
+            sinon.assert.notCalled(customClassPopulateSpy);
+        });
+        it('does not unwrap or invoke getter accessor properties', async () => {
+            const getterFn = createFakeRemoteObject({ objectId: 'getter-fn', className: 'Function' });
+            const getterProp = new SDK.RemoteObject.RemoteObjectProperty('secret', null, true, false, true);
+            getterProp.getter = getterFn;
+            const getterWrapper = createFakeRemoteObject({
+                objectId: 'wrap-getter',
+                properties: [getterProp],
+            });
+            getterWrapper.getAllProperties.resolves({ properties: [getterProp], internalProperties: null });
+            const getterTree = new ObjectUI.ObjectPropertiesSection.ObjectTree(getterWrapper, {
+                readOnly: true,
+                propertiesMode: 1 /* ObjectUI.ObjectPropertiesSection.ObjectPropertiesMode.OWN_AND_INTERNAL_AND_INHERITED */,
+            });
+            getterTree.expanded = true;
+            await ObjectUI.ObjectPropertiesSection.autoExpandObjectTree(getterTree, { singleOwnDataPropertyOnly: true });
+            const secret = findProperty(getterTree, 'secret');
+            assert.exists(secret);
+            assert.isFalse(secret.expanded);
+            sinon.assert.notCalled(getterWrapper.callFunction);
+        });
+        it('halts on cyclic object references', async () => {
+            const cycleObj = createFakeRemoteObject({ objectId: 'cycle-1', properties: [] });
+            const selfProp = new SDK.RemoteObject.RemoteObjectProperty('self', cycleObj, true, true, true);
+            cycleObj.getOwnProperties.resolves({ properties: [selfProp], internalProperties: null });
+            const cycleTree = new ObjectUI.ObjectPropertiesSection.ObjectTree(cycleObj, {
+                readOnly: true,
+                propertiesMode: 1 /* ObjectUI.ObjectPropertiesSection.ObjectPropertiesMode.OWN_AND_INTERNAL_AND_INHERITED */,
+            });
+            cycleTree.expanded = true;
+            await ObjectUI.ObjectPropertiesSection.autoExpandObjectTree(cycleTree, { singleOwnDataPropertyOnly: true });
+            assert.isFalse(findProperty(cycleTree, 'self')?.expanded);
+        });
+        it('stops unwrapping when leaf exceeds the row budget', async () => {
+            const bigLeaf = {};
+            for (let i = 0; i < 40; i++) {
+                bigLeaf[`k${i}`] = i;
+            }
+            const budgetedTree = createLocalTree({ data: bigLeaf });
+            budgetedTree.expanded = true;
+            await ObjectUI.ObjectPropertiesSection.autoExpandObjectTree(budgetedTree, { singleOwnDataPropertyOnly: true, rowBudget: 30 });
+            assert.isFalse(findProperty(budgetedTree, 'data')?.expanded);
+        });
+        it('auto-unwraps on user expand of ObjectPropertiesSectionWidget when opted in', async () => {
+            const section = new ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget();
+            section.autoExpandSingleChildChain = true;
+            section.root = SDK.RemoteObject.RemoteObject.fromLocalObject({ data: { user: { id: 7 } } });
+            section.title = html `root`;
+            renderElementIntoDOM(section);
+            await UI.Widget.Widget.allUpdatesComplete;
+            section.onExpand(true);
+            await raf();
+            await UI.Widget.Widget.allUpdatesComplete;
+            const data = findProperty(section.objectTree, 'data');
+            assert.isTrue(data?.expanded);
+            const user = findProperty(data, 'user');
+            assert.isTrue(user?.expanded);
+        });
     });
 });
 describe('defaultObjectPresentation', () => {

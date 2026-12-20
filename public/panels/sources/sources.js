@@ -433,7 +433,7 @@ var breakpointEditDialog_css_default = `/*
   z-index: 30;
   padding: var(--sys-size-3);
   background-color: var(--sys-color-surface3);
-  border-radius: 7px;
+  border-radius: var(--sys-shape-corner-small);
   border: var(--sys-size-2) solid var(--sys-color-divider);
   width: 90%;
   pointer-events: auto;
@@ -443,16 +443,16 @@ var breakpointEditDialog_css_default = `/*
   border-radius: 0;
   z-index: 30;
   background-color: var(--sys-color-surface3);
-  width: 555px;
+  width: var(--sys-size-35);
   pointer-events: auto;
   margin-left: calc(-1 * var(--sys-size-1));
-  padding: 0 10px 10px 5px;
+  padding: 0 0 var(--sys-size-5) var(--sys-size-4);
   border: var(--sys-size-1) solid var(--sys-color-divider);
 }
 
 :host-context(.sources-edit-breakpoint-dialog) .condition-editor {
   background-color: var(--sys-color-cdt-base-container);
-  margin: 0 var(--sys-size-4) var(--sys-size-9) 3px;
+  margin: 0 var(--sys-size-4) var(--sys-size-9) var(--sys-size-2);
 }
 
 :host-context(.sources-edit-breakpoint-dialog) .source-frame-breakpoint-toolbar {
@@ -464,7 +464,7 @@ var breakpointEditDialog_css_default = `/*
 .devtools-link {
   font-family: var(--default-font-family);
   font-size: var(--sys-typescale-body4-size);
-  margin: 0 3px;
+  margin: 0 var(--sys-size-2);
 }
 
 :host-context(.sources-edit-breakpoint-dialog) devtools-icon.link-icon {
@@ -801,7 +801,6 @@ import * as TextUtils from "../../core/text_utils/text_utils.js";
 import * as Bindings from "../../models/bindings/bindings.js";
 import * as Breakpoints from "../../models/breakpoints/breakpoints.js";
 import * as Workspace from "../../models/workspace/workspace.js";
-import * as RenderCoordinator from "../../ui/components/render_coordinator/render_coordinator.js";
 import * as UI4 from "../../ui/legacy/legacy.js";
 import * as Lit from "../../ui/lit/lit.js";
 import * as VisualLogging3 from "../../ui/visual_logging/visual_logging.js";
@@ -1127,7 +1126,7 @@ function findNextNodeForPauseOnExceptions(target, key) {
   }
   return nextNode;
 }
-async function findNextNodeForKeyboardNavigation(target, key, setGroupExpandedStateCallback) {
+function findNextNodeForKeyboardNavigation(target, key, setGroupExpandedStateCallback) {
   if (domNodeIsPauseOnExceptionsNode(target)) {
     return findNextNodeForPauseOnExceptions(target, key);
   }
@@ -1140,7 +1139,7 @@ async function findNextNodeForKeyboardNavigation(target, key, setGroupExpandedSt
     case Platform.KeyboardUtilities.ArrowKey.LEFT: {
       if (domNodeIsSummaryNode(target)) {
         if (groupIsExpanded(detailsElement)) {
-          await setGroupExpandedStateCallback(detailsElement, false);
+          setGroupExpandedStateCallback(detailsElement, false);
         }
       } else {
         return getCurrentSummaryNode(detailsElement);
@@ -1152,7 +1151,7 @@ async function findNextNodeForKeyboardNavigation(target, key, setGroupExpandedSt
         if (groupIsExpanded(detailsElement)) {
           return getFirstBreakpointItemInGroup(detailsElement);
         }
-        await setGroupExpandedStateCallback(detailsElement, true);
+        setGroupExpandedStateCallback(detailsElement, true);
       }
       break;
     }
@@ -1847,9 +1846,9 @@ var BreakpointsView = class _BreakpointsView extends UI4.Widget.VBox {
       element?.setAttribute("tabindex", "0");
     }
   }
-  async #clickHandler(event) {
+  #clickHandler(event) {
     const currentTarget = event.currentTarget;
-    await this.#setSelected(currentTarget);
+    this.#setSelected(currentTarget);
     event.consume();
   }
   #groupContextMenuHandler(group, event) {
@@ -1861,9 +1860,9 @@ var BreakpointsView = class _BreakpointsView extends UI4.Widget.VBox {
     group.expanded = htmlDetails.open;
     void this.#controller.expandedStateChanged(group.url, group.expanded);
   }
-  async #groupClickHandler(event) {
+  #groupClickHandler(event) {
     const selected = event.currentTarget;
-    await this.#setSelected(selected);
+    this.#setSelected(selected);
     Host2.userMetrics.actionTaken(Host2.UserMetrics.Action.BreakpointGroupExpandedStateChanged);
     event.consume();
   }
@@ -1886,9 +1885,9 @@ var BreakpointsView = class _BreakpointsView extends UI4.Widget.VBox {
     this.#onBreakpointEntryContextMenu(event, item2, editable);
     event.consume();
   }
-  async #itemClickHandler(event) {
+  #itemClickHandler(event) {
     const target = event.currentTarget;
-    await this.#setSelected(target);
+    this.#setSelected(target);
     event.consume();
   }
   #itemSnippetClickHandler(item2, event) {
@@ -1908,73 +1907,72 @@ var BreakpointsView = class _BreakpointsView extends UI4.Widget.VBox {
     void this.#controller.breakpointsRemoved([item2]);
     event.consume();
   }
-  async #keyDownHandler(event) {
+  #keyDownHandler(event) {
     if (!event.target || !(event.target instanceof HTMLElement)) {
       return;
     }
     if (event.key === "Home" || event.key === "End") {
       event.consume(true);
-      return await this.#handleHomeOrEndKey(event.key);
+      this.#handleHomeOrEndKey(event.key);
+      return;
     }
     if (Platform2.KeyboardUtilities.keyIsArrowKey(event.key)) {
       event.consume(true);
-      return await this.#handleArrowKey(event.key, event.target);
+      this.#handleArrowKey(event.key, event.target);
+      return;
     }
     if (Platform2.KeyboardUtilities.isEnterOrSpaceKey(event)) {
       const currentTarget = event.currentTarget;
-      await this.#setSelected(currentTarget);
+      this.#setSelected(currentTarget);
       const checkbox = currentTarget.querySelector("devtools-checkbox");
       if (checkbox) {
         checkbox.click();
       }
       event.consume();
     }
-    return;
   }
-  async #setSelected(element) {
+  #setSelected(element) {
     if (!element) {
       return;
     }
-    void RenderCoordinator.write("BreakpointsView focus on selected element", () => {
-      const prevSelected = this.contentElement.querySelector('[tabindex="0"]');
-      prevSelected?.setAttribute("tabindex", "-1");
-      element.setAttribute("tabindex", "0");
-      element.focus();
-    });
+    const prevSelected = this.contentElement.querySelector('[tabindex="0"]');
+    prevSelected?.setAttribute("tabindex", "-1");
+    element.setAttribute("tabindex", "0");
+    element.focus();
   }
-  async #handleArrowKey(key, target) {
+  #handleArrowKey(key, target) {
     const setGroupExpandedState = (detailsElement, expanded) => {
       if (expanded) {
-        return RenderCoordinator.write("BreakpointsView expand", () => {
-          detailsElement.setAttribute("open", "");
-        });
-      }
-      return RenderCoordinator.write("BreakpointsView expand", () => {
+        detailsElement.setAttribute("open", "");
+      } else {
         detailsElement.removeAttribute("open");
-      });
+      }
     };
-    const nextNode = await findNextNodeForKeyboardNavigation(target, key, setGroupExpandedState);
-    return await this.#setSelected(nextNode);
+    const nextNode = findNextNodeForKeyboardNavigation(target, key, setGroupExpandedState);
+    this.#setSelected(nextNode);
   }
-  async #handleHomeOrEndKey(key) {
+  #handleHomeOrEndKey(key) {
     if (key === "Home") {
       const pauseOnExceptionsNode = this.contentElement.querySelector("[data-first-pause]");
-      return await this.#setSelected(pauseOnExceptionsNode);
+      this.#setSelected(pauseOnExceptionsNode);
+      return;
     }
     if (key === "End") {
       const numGroups = this.#breakpointGroups.length;
       if (numGroups === 0) {
         const lastPauseOnExceptionsNode = this.contentElement.querySelector("[data-last-pause]");
-        return await this.#setSelected(lastPauseOnExceptionsNode);
+        this.#setSelected(lastPauseOnExceptionsNode);
+        return;
       }
       const lastGroupIndex = numGroups - 1;
       const lastGroup = this.#breakpointGroups[lastGroupIndex];
       if (lastGroup.expanded) {
         const lastBreakpointItem = this.contentElement.querySelector("[data-last-group] > [data-last-breakpoint]");
-        return await this.#setSelected(lastBreakpointItem);
+        this.#setSelected(lastBreakpointItem);
+        return;
       }
       const lastGroupSummaryElement = this.contentElement.querySelector("[data-last-group] > summary");
-      return await this.#setSelected(lastGroupSummaryElement);
+      this.#setSelected(lastGroupSummaryElement);
     }
   }
   #onBreakpointGroupContextMenu(event, breakpointGroup) {
@@ -2137,9 +2135,11 @@ var callStackSidebarPane_css_default = `/*
  */
 
 .call-frame-warnings-message {
+  position: relative;
   text-align: center;
   font-style: italic;
   padding: var(--sys-size-3);
+  line-height: var(--sys-typescale-body4-line-height);
   color: var(--sys-color-on-surface-yellow);
   background-color: var(--sys-color-surface-yellow);
 }
@@ -2155,7 +2155,7 @@ var callStackSidebarPane_css_default = `/*
 }
 
 .show-more-message > .link {
-  margin-left: 5px;
+  margin-left: var(--sys-size-3);
 }
 
 .show-more-message {
@@ -2170,10 +2170,14 @@ var callStackSidebarPane_css_default = `/*
 }
 
 .call-frame-item {
-  padding: 3px var(--sys-size-5) 3px var(--sys-size-9);
+  /* Split the space between min-height (--sys-size-10) and --sys-typescale-body4-line-height
+     evenly into top and bottom padding. */
+  --call-frame-padding-block: calc((var(--sys-size-10) - var(--sys-typescale-body4-line-height)) / 2);
+
+  padding: var(--call-frame-padding-block) var(--sys-size-5) var(--call-frame-padding-block) var(--sys-size-9);
   position: relative;
-  min-height: 18px;
-  line-height: 15px;
+  min-height: var(--sys-size-10);
+  line-height: var(--sys-typescale-body4-line-height);
   display: flex;
   flex-wrap: wrap;
 }
@@ -2201,8 +2205,8 @@ var callStackSidebarPane_css_default = `/*
   font-weight: bold;
   color: var(--sys-color-on-surface);
   background-color: var(--sys-color-cdt-base-container);
-  margin-left: -5px;
-  padding: 0 5px;
+  margin-left: calc(-1 * var(--sys-size-3));
+  padding: 0 var(--sys-size-3);
   z-index: 1;
 }
 
@@ -2218,7 +2222,7 @@ var callStackSidebarPane_css_default = `/*
 .call-frame-location {
   color: var(--sys-color-token-subtle);
   margin-left: auto;
-  padding: 0 10px;
+  padding: 0 var(--sys-size-6) 0 var(--sys-size-5);
 }
 
 .async-header::before {
@@ -2238,7 +2242,9 @@ var callStackSidebarPane_css_default = `/*
 .selected-call-frame-icon {
   display: none;
   position: absolute;
-  top: 3px;
+  /* Center the small icon (--sys-size-7) within the single-line .call-frame-item padding box
+     (--sys-size-10), keeping it aligned on the first line of wrapped rows. */
+  top: calc((var(--sys-size-10) - var(--sys-size-7)) / 2);
   left: var(--sys-size-3);
 }
 
@@ -2249,8 +2255,15 @@ var callStackSidebarPane_css_default = `/*
 .call-frame-warning-icon {
   display: block;
   position: absolute;
-  top: 3px;
+  /* Center the small icon (--sys-size-7) within the single-line .call-frame-item padding box
+     (--sys-size-10), keeping it aligned on the first line of wrapped rows. */
+  top: calc((var(--sys-size-10) - var(--sys-size-7)) / 2);
   right: var(--sys-size-3);
+}
+
+.call-frame-warnings-message .call-frame-warning-icon {
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 @media (forced-colors: active) {
@@ -2619,6 +2632,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
+    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -2786,12 +2800,6 @@ var Audits;
     PropertyRuleIssueReason2["InvalidInherits"] = "InvalidInherits";
     PropertyRuleIssueReason2["InvalidName"] = "InvalidName";
   })(PropertyRuleIssueReason = Audits2.PropertyRuleIssueReason || (Audits2.PropertyRuleIssueReason = {}));
-  let UserReidentificationIssueType;
-  ((UserReidentificationIssueType2) => {
-    UserReidentificationIssueType2["BlockedFrameNavigation"] = "BlockedFrameNavigation";
-    UserReidentificationIssueType2["BlockedSubresource"] = "BlockedSubresource";
-    UserReidentificationIssueType2["NoisedCanvasReadback"] = "NoisedCanvasReadback";
-  })(UserReidentificationIssueType = Audits2.UserReidentificationIssueType || (Audits2.UserReidentificationIssueType = {}));
   let PermissionElementIssueType;
   ((PermissionElementIssueType2) => {
     PermissionElementIssueType2["InvalidType"] = "InvalidType";
@@ -2838,6 +2846,31 @@ var Audits;
     WebMCPToolRejectionReason2["Quality"] = "Quality";
     WebMCPToolRejectionReason2["ScanPending"] = "ScanPending";
   })(WebMCPToolRejectionReason = Audits2.WebMCPToolRejectionReason || (Audits2.WebMCPToolRejectionReason = {}));
+  let BuiltInAIApi;
+  ((BuiltInAIApi2) => {
+    BuiltInAIApi2["Translator"] = "Translator";
+    BuiltInAIApi2["LanguageDetector"] = "LanguageDetector";
+    BuiltInAIApi2["LanguageModel"] = "LanguageModel";
+    BuiltInAIApi2["Summarizer"] = "Summarizer";
+    BuiltInAIApi2["Writer"] = "Writer";
+    BuiltInAIApi2["Rewriter"] = "Rewriter";
+    BuiltInAIApi2["Proofreader"] = "Proofreader";
+  })(BuiltInAIApi = Audits2.BuiltInAIApi || (Audits2.BuiltInAIApi = {}));
+  let BuiltInAIIssueReason;
+  ((BuiltInAIIssueReason2) => {
+    BuiltInAIIssueReason2["UnsupportedLanguage"] = "UnsupportedLanguage";
+    BuiltInAIIssueReason2["UnsupportedDevice"] = "UnsupportedDevice";
+    BuiltInAIIssueReason2["DisallowedByPolicy"] = "DisallowedByPolicy";
+    BuiltInAIIssueReason2["InvalidStoragePartition"] = "InvalidStoragePartition";
+    BuiltInAIIssueReason2["Offline"] = "Offline";
+    BuiltInAIIssueReason2["DataSaverEnabled"] = "DataSaverEnabled";
+    BuiltInAIIssueReason2["MeteredConnectionBlocked"] = "MeteredConnectionBlocked";
+    BuiltInAIIssueReason2["DownloadFailed"] = "DownloadFailed";
+    BuiltInAIIssueReason2["InsufficientDiskSpace"] = "InsufficientDiskSpace";
+    BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
+    BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
+    BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+  })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
     InspectorIssueCode2["CookieIssue"] = "CookieIssue";
@@ -2864,7 +2897,6 @@ var Audits;
     InspectorIssueCode2["SRIMessageSignatureIssue"] = "SRIMessageSignatureIssue";
     InspectorIssueCode2["UnencodedDigestIssue"] = "UnencodedDigestIssue";
     InspectorIssueCode2["ConnectionAllowlistIssue"] = "ConnectionAllowlistIssue";
-    InspectorIssueCode2["UserReidentificationIssue"] = "UserReidentificationIssue";
     InspectorIssueCode2["PermissionElementIssue"] = "PermissionElementIssue";
     InspectorIssueCode2["PerformanceIssue"] = "PerformanceIssue";
     InspectorIssueCode2["SelectivePermissionsInterventionIssue"] = "SelectivePermissionsInterventionIssue";
@@ -2873,6 +2905,7 @@ var Audits;
     InspectorIssueCode2["WebInstallIssue"] = "WebInstallIssue";
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
+    InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -3820,6 +3853,9 @@ var Network;
     DeviceBoundSessionFetchResult2["AttestationSigningError"] = "AttestationSigningError";
     DeviceBoundSessionFetchResult2["FederatedRegistrationRedirected"] = "FederatedRegistrationRedirected";
     DeviceBoundSessionFetchResult2["CrossSiteRefreshSessionConfig"] = "CrossSiteRefreshSessionConfig";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyInUse"] = "PreProvisionedKeyInUse";
+    DeviceBoundSessionFetchResult2["PreProvisionedKeyDeletedDuringRegistration"] = "PreProvisionedKeyDeletedDuringRegistration";
+    DeviceBoundSessionFetchResult2["CrossSiteRegistrationSessionConfig"] = "CrossSiteRegistrationSessionConfig";
   })(DeviceBoundSessionFetchResult = Network2.DeviceBoundSessionFetchResult || (Network2.DeviceBoundSessionFetchResult = {}));
   let RefreshEventDetailsRefreshResult;
   ((RefreshEventDetailsRefreshResult2) => {
@@ -4661,6 +4697,12 @@ var SystemInfo;
     ImageType2["Webp"] = "webp";
     ImageType2["Unknown"] = "unknown";
   })(ImageType = SystemInfo2.ImageType || (SystemInfo2.ImageType = {}));
+  let ScrollbarType;
+  ((ScrollbarType2) => {
+    ScrollbarType2["Overlay"] = "overlay";
+    ScrollbarType2["Classic"] = "classic";
+    ScrollbarType2["Default"] = "default";
+  })(ScrollbarType = SystemInfo2.ScrollbarType || (SystemInfo2.ScrollbarType = {}));
 })(SystemInfo || (SystemInfo = {}));
 var Target;
 ((Target6) => {
@@ -5210,8 +5252,8 @@ var debuggerPausedMessage_css_default = `/*
 
 .paused-status {
   margin: var(--sys-size-4);
-  padding: var(--sys-size-3) 10px;
-  border-radius: 10px;
+  padding: var(--sys-size-3) var(--sys-size-5);
+  border-radius: var(--sys-shape-corner-small);
   background-color: var(--sys-color-yellow-container);
   color: var(--sys-color-on-yellow-container);
 }
@@ -5221,14 +5263,19 @@ var debuggerPausedMessage_css_default = `/*
   color: var(--sys-color-on-surface-error);
 }
 
+.status-main,
+.status-sub:not(:empty) {
+  /* devtools-icon.medium width (--sys-size-8) minus left offset (--sys-size-1) plus icon-to-text gap (--sys-size-3) */
+  padding-left: calc(var(--sys-size-8) - var(--sys-size-1) + var(--sys-size-3));
+}
+
 .status-main {
-  padding-left: 18px;
+  line-height: var(--sys-typescale-body4-line-height);
   position: relative;
 }
 
 .status-sub:not(:empty) {
-  padding-left: 15px;
-  padding-top: 5px;
+  padding-top: var(--sys-size-3);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -5242,15 +5289,17 @@ var debuggerPausedMessage_css_default = `/*
 
 .paused-status.error-reason .status-sub {
   color: var(--sys-color-error);
-  line-height: 11px;
-  max-height: 27px;
+  line-height: var(--sys-typescale-monospace-line-height);
+  /* 4px padding-top plus 2 lines of monospace error text (box-sizing: border-box) */
+  max-height: calc(var(--sys-size-3) + 2 * var(--sys-typescale-monospace-line-height) * var(--monospace-font-size));
   user-select: text;
 }
 
 devtools-icon {
   position: absolute;
   left: calc(-1 * var(--sys-size-1));
-  top: calc(-1 * var(--sys-size-1));
+  /* Center devtools-icon.medium (--sys-size-8) vertically with the first line of .status-main */
+  top: calc((var(--sys-typescale-body4-line-height) - var(--sys-size-8)) / 2);
 }
 
 devtools-icon[name="info"] {
@@ -6693,6 +6742,9 @@ var NavigatorView = class _NavigatorView extends NavigatorViewBase {
   #groupByFolder;
   #selectedNode = null;
   #expandedNodes = /* @__PURE__ */ new WeakSet();
+  #primaryOriginDomainNodes = /* @__PURE__ */ new WeakSet();
+  #autoExpandedFolders = /* @__PURE__ */ new WeakSet();
+  #userCollapsedNodeIds = /* @__PURE__ */ new Set();
   #renamingNode = null;
   #view;
   constructor(element, [
@@ -7044,18 +7096,51 @@ var NavigatorView = class _NavigatorView extends NavigatorViewBase {
     this.#selectedNode = node;
     this.requestUpdate();
   }
+  #mergedChain(node) {
+    const chain = [node];
+    let curr = node;
+    while (curr instanceof NavigatorFolderTreeNode) {
+      const children = curr.children();
+      if (children.length === 1 && children[0].isMerged) {
+        curr = children[0];
+        chain.push(curr);
+      } else {
+        break;
+      }
+    }
+    return chain;
+  }
   expandNode(node) {
     const leaf = node instanceof NavigatorFolderTreeNode ? node.mergedLeafNode() : node;
+    for (const chainNode of this.#mergedChain(node)) {
+      this.#autoExpandedFolders.delete(chainNode);
+      this.#userCollapsedNodeIds.delete(this.#collapseKey(chainNode));
+    }
     this.#expandedNodes.add(node);
     this.#expandedNodes.add(leaf);
     node.populate();
     leaf.populate();
     this.requestUpdate();
   }
+  #collapseKey(node) {
+    if (node.type === Types.Domain && node.parent) {
+      return `${node.parent.id}/${node.id}`;
+    }
+    return node.id;
+  }
+  #autoExpandNode(node) {
+    if (this.#mergedChain(node).some((chainNode) => this.#userCollapsedNodeIds.has(this.#collapseKey(chainNode)))) {
+      return false;
+    }
+    this.expandNode(node);
+    return true;
+  }
   collapseNode(node) {
-    const leaf = node instanceof NavigatorFolderTreeNode ? node.mergedLeafNode() : node;
-    this.#expandedNodes.delete(node);
-    this.#expandedNodes.delete(leaf);
+    for (const chainNode of this.#mergedChain(node)) {
+      this.#autoExpandedFolders.delete(chainNode);
+      this.#userCollapsedNodeIds.add(this.#collapseKey(chainNode));
+      this.#expandedNodes.delete(chainNode);
+    }
     this.requestUpdate();
   }
   isNodeExpanded(node) {
@@ -7087,14 +7172,27 @@ var NavigatorView = class _NavigatorView extends NavigatorViewBase {
   }
   #onExpand(node, expanded) {
     const leaf = node instanceof NavigatorFolderTreeNode ? node.mergedLeafNode() : node;
+    const isCurrentlyExpanded = this.#expandedNodes.has(node) || this.#expandedNodes.has(leaf);
+    if (expanded === isCurrentlyExpanded) {
+      return;
+    }
+    const chain = this.#mergedChain(node);
+    for (const chainNode of chain) {
+      this.#autoExpandedFolders.delete(chainNode);
+    }
     if (expanded) {
+      for (const chainNode of chain) {
+        this.#userCollapsedNodeIds.delete(this.#collapseKey(chainNode));
+      }
       this.#expandedNodes.add(node);
       this.#expandedNodes.add(leaf);
       node.populate();
       leaf.populate();
     } else {
-      this.#expandedNodes.delete(node);
-      this.#expandedNodes.delete(leaf);
+      for (const chainNode of chain) {
+        this.#userCollapsedNodeIds.add(this.#collapseKey(chainNode));
+        this.#expandedNodes.delete(chainNode);
+      }
     }
     this.requestUpdate();
   }
@@ -7382,6 +7480,24 @@ var NavigatorView = class _NavigatorView extends NavigatorViewBase {
     folderNode = new NavigatorFolderTreeNode(this, project, folderId, type, folderPath, name, projectOrigin);
     this.#subfolderNodes.set(folderId, folderNode);
     parentNode.appendChild(folderNode);
+    if (this.#primaryOriginDomainNodes.has(parentNode)) {
+      const folderChildren = parentNode.children().filter((child) => child instanceof NavigatorFolderTreeNode);
+      if (folderChildren.length === 1) {
+        if (this.isNodeExpanded(parentNode) && this.#autoExpandNode(folderNode)) {
+          this.#autoExpandedFolders.add(folderNode);
+        }
+      } else {
+        for (const sibling of folderChildren) {
+          if (sibling !== folderNode && this.#autoExpandedFolders.has(sibling)) {
+            for (const chainNode of this.#mergedChain(sibling)) {
+              this.#autoExpandedFolders.delete(chainNode);
+              this.#expandedNodes.delete(chainNode);
+            }
+            this.requestUpdate();
+          }
+        }
+      }
+    }
     return folderNode;
   }
   #domainNode(uiSourceCode, project, target, frame, projectOrigin) {
@@ -7401,12 +7517,16 @@ var NavigatorView = class _NavigatorView extends NavigatorViewBase {
       Types.Domain,
       this.#computeProjectDisplayName(target, projectOrigin)
     );
+    const isMainFramePrimaryOrigin = Boolean(frame && !frame.parentFrame() && projectOrigin === Common8.ParsedURL.ParsedURL.extractOrigin(frame.url));
     if (frame && projectOrigin === Common8.ParsedURL.ParsedURL.extractOrigin(frame.url)) {
       domainNode.boostOrder = true;
     }
+    if (isMainFramePrimaryOrigin) {
+      this.#primaryOriginDomainNodes.add(domainNode);
+    }
     frameNode.appendChild(domainNode);
-    if (isAuthored && this.#groupByAuthored) {
-      this.expandNode(domainNode);
+    if (isAuthored && this.#groupByAuthored || isMainFramePrimaryOrigin) {
+      this.#autoExpandNode(domainNode);
     }
     return domainNode;
   }
@@ -7434,7 +7554,7 @@ var NavigatorView = class _NavigatorView extends NavigatorViewBase {
     }
     this.#frameNode(project, parentFrame ? parentFrame.resourceTreeModel().target() : target, parentFrame, isAuthored).appendChild(frameNode);
     if (!parentFrame) {
-      this.expandNode(frameNode);
+      this.#autoExpandNode(frameNode);
     }
     return frameNode;
   }
@@ -7450,7 +7570,7 @@ var NavigatorView = class _NavigatorView extends NavigatorViewBase {
           i18nString5(UIStrings6.authoredTooltip)
         );
         this.rootNode.appendChild(this.#authoredNode);
-        this.expandNode(this.#authoredNode);
+        this.#autoExpandNode(this.#authoredNode);
       }
       return this.#authoredNode;
     }
@@ -7627,6 +7747,8 @@ var NavigatorView = class _NavigatorView extends NavigatorViewBase {
     this.#selectedNode = null;
     this.#renamingNode = null;
     this.#expandedNodes = /* @__PURE__ */ new WeakSet();
+    this.#primaryOriginDomainNodes = /* @__PURE__ */ new WeakSet();
+    this.#autoExpandedFolders = /* @__PURE__ */ new WeakSet();
     this.#uiSourceCodeNodes.clear();
     this.#subfolderNodes.clear();
     this.#frameNodes.clear();

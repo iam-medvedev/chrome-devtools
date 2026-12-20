@@ -61,6 +61,12 @@ export declare class Menu extends HTMLElement {
 export declare class MenuItem extends HTMLElement {
     #private;
     connectedCallback(): void;
+    /**
+     * Items in a menu that marks the selected item are `menuitemradio`s whose `aria-checked`
+     * matches the checkmark. Items in other menus are plain `menuitem`s, which do not support
+     * a selected or checked state.
+     */
+    updateAriaState(): void;
     get preventMenuCloseOnSelection(): boolean;
     set preventMenuCloseOnSelection(preventMenuCloseOnSelection: boolean);
     get value(): MenuItemValue;

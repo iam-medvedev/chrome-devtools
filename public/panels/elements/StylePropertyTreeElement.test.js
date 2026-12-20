@@ -212,7 +212,7 @@ describe('StylePropertyTreeElement', () => {
             it('should show color mix swatch when color-mix is used with a color', async () => {
                 const stylePropertyTreeElement = getTreeElement('color', 'color-mix(in srgb, red, blue)');
                 await updateTitle(stylePropertyTreeElement);
-                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-color-mix-swatch');
+                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('.color-mix-swatch');
                 const colorSwatches = Array.from(stylePropertyTreeElement.valueElement?.querySelectorAll('devtools-color-swatch') || []);
                 assert.exists(colorMixSwatch);
                 assert.exists(colorSwatches.find(colorSwatch => colorSwatch.nextElementSibling?.textContent === 'red'));
@@ -222,30 +222,30 @@ describe('StylePropertyTreeElement', () => {
                 it(`should show color mix swatch for ${value}`, async () => {
                     const stylePropertyTreeElement = getTreeElement('color', value);
                     await updateTitle(stylePropertyTreeElement);
-                    const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-color-mix-swatch');
-                    assert.exists(colorMixSwatch);
-                    assert.strictEqual(colorMixSwatch.getText(), value);
-                    assert.strictEqual(stylePropertyTreeElement.valueElement?.textContent, value);
+                    const colorMixSwatchEl = stylePropertyTreeElement.valueElement?.querySelector('.color-mix-swatch');
+                    assert.exists(colorMixSwatchEl);
+                    assert.strictEqual(colorMixSwatchEl.getAttribute('aria-label'), value);
+                    assert.strictEqual(stylePropertyTreeElement.valueElement?.innerText, value);
                 });
             }
             it('updates the color mix swatch when the third color changes', async () => {
                 const stylePropertyTreeElement = getTreeElement('color', 'color-mix(in srgb, red, red, red)');
                 await updateTitle(stylePropertyTreeElement);
                 assert.exists(stylePropertyTreeElement.valueElement);
-                const colorMixSwatch = stylePropertyTreeElement.valueElement.querySelector('devtools-color-mix-swatch');
-                assert.exists(colorMixSwatch);
+                const colorMixSwatchEl = stylePropertyTreeElement.valueElement.querySelector('.color-mix-swatch');
+                assert.exists(colorMixSwatchEl);
                 const colorSwatches = stylePropertyTreeElement.valueElement.querySelectorAll('devtools-color-swatch');
                 assert.lengthOf(colorSwatches, 3);
                 const newColor = Common.Color.parse('#0000ff');
                 assert.exists(newColor);
                 colorSwatches[2].setColor(newColor);
-                assert.strictEqual(colorMixSwatch.getText(), 'color-mix(in srgb, red, red, #0000ff)');
+                assert.strictEqual(colorMixSwatchEl.getAttribute('aria-label'), 'color-mix(in srgb, red, red, #0000ff)');
             });
             it('should show color mix swatch when color-mix is used with a known variable as color', async () => {
                 const stylePropertyTreeElement = getTreeElement('color', 'color-mix(in srgb, var(--a), var(--b))');
                 await updateTitle(stylePropertyTreeElement);
-                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-color-mix-swatch');
-                const cssVarSwatches = Array.from(stylePropertyTreeElement.valueElement?.querySelectorAll('devtools-link-swatch') || []);
+                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('.color-mix-swatch');
+                const cssVarSwatches = Array.from(stylePropertyTreeElement.valueElement?.querySelectorAll('.link-swatch') || []);
                 assert.exists(colorMixSwatch);
                 assert.exists(cssVarSwatches.find(cssVarSwatch => cssVarSwatch.innerText === '--a'));
                 assert.exists(cssVarSwatches.find(cssVarSwatch => cssVarSwatch.innerText === '--b'));
@@ -253,32 +253,32 @@ describe('StylePropertyTreeElement', () => {
             it('should not show color mix swatch when color-mix is used with an unknown variable as color', async () => {
                 const stylePropertyTreeElement = getTreeElement('color', 'color-mix(in srgb, var(--unknown-a), var(--b))');
                 await updateTitle(stylePropertyTreeElement);
-                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-color-mix-swatch');
+                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('.color-mix-swatch');
                 assert.isNull(colorMixSwatch);
             });
             it('should show color mix swatch when color-mix is used with a known variable in interpolation method', async () => {
                 const stylePropertyTreeElement = getTreeElement('color', 'color-mix(in lch var(--space), var(--a), var(--b))');
                 await updateTitle(stylePropertyTreeElement);
-                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-color-mix-swatch');
+                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('.color-mix-swatch');
                 assert.exists(colorMixSwatch);
             });
             it('should show color mix swatch when color-mix is used with an known variable in interpolation method even if it is not a valid method', async () => {
                 const stylePropertyTreeElement = getTreeElement('color', 'color-mix(in lch var(--garbage-space), var(--a), var(--b))');
                 await updateTitle(stylePropertyTreeElement);
-                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-color-mix-swatch');
+                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('.color-mix-swatch');
                 assert.exists(colorMixSwatch);
             });
             it('should not show color mix swatch when color-mix is used with an unknown variable in interpolation method', async () => {
                 const stylePropertyTreeElement = getTreeElement('color', 'color-mix(in lch var(--not-existing-space), var(--a), var(--b))');
                 await updateTitle(stylePropertyTreeElement);
-                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-color-mix-swatch');
+                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('.color-mix-swatch');
                 assert.isNull(colorMixSwatch);
             });
             it('shows a popover with its computed color as RGB if possible', async () => {
                 const stylePropertyTreeElement = getTreeElement('color', 'color-mix(in srgb, red 50%, yellow)');
                 stylePropertyTreeElement.treeOutline = new LegacyUI.TreeOutline.TreeOutline();
                 await updateTitle(stylePropertyTreeElement);
-                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-color-mix-swatch');
+                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('.color-mix-swatch');
                 assert.exists(colorMixSwatch);
                 const tooltip = stylePropertyTreeElement.valueElement?.querySelector(':scope > devtools-widget > devtools-tooltip');
                 assert.exists(tooltip);
@@ -288,7 +288,7 @@ describe('StylePropertyTreeElement', () => {
             it('shows a popover with its computed color as wide gamut if necessary', async () => {
                 const stylePropertyTreeElement = getTreeElement('color', 'color-mix(in srgb, oklch(.5 .5 .5) 50%, yellow)');
                 await updateTitle(stylePropertyTreeElement);
-                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-color-mix-swatch');
+                const colorMixSwatch = stylePropertyTreeElement.valueElement?.querySelector('.color-mix-swatch');
                 assert.exists(colorMixSwatch);
                 const tooltip = stylePropertyTreeElement.valueElement?.querySelector(':scope > devtools-widget > devtools-tooltip');
                 tooltip?.showPopover();
@@ -298,25 +298,18 @@ describe('StylePropertyTreeElement', () => {
                 const stylePropertyTreeElement = getTreeElement('color', 'color-mix(in srgb, color-mix(in oklch, red, green), blue)');
                 await updateTitle(stylePropertyTreeElement);
                 assert.exists(stylePropertyTreeElement.valueElement);
-                const [outerColorMix, innerColorMix] = Array.from(stylePropertyTreeElement.valueElement.querySelectorAll('devtools-color-mix-swatch'));
-                assert.exists(outerColorMix);
-                assert.exists(innerColorMix);
-                const handler = sinon.fake();
-                outerColorMix.addEventListener(InlineEditor.ColorMixSwatch.ColorMixChangedEvent.eventName, handler);
-                assert.strictEqual(outerColorMix.getText(), 'color-mix(in srgb, color-mix(in oklch, red, green), blue)');
-                assert.strictEqual(innerColorMix.getText(), 'color-mix(in oklch, red, green)');
-                innerColorMix.setColor(0, 'blue');
-                assert.deepEqual(handler.args[0][0].data, { text: 'color-mix(in srgb, color-mix(in oklch, blue, green), blue)' });
-                assert.strictEqual(outerColorMix.getText(), 'color-mix(in srgb, color-mix(in oklch, blue, green), blue)');
-                // setColor does not actually update the rendered color swatches or the textContent, which is why the first
-                // color is still red here.
+                const [outerColorMixEl, innerColorMixEl] = Array.from(stylePropertyTreeElement.valueElement.querySelectorAll('.color-mix-swatch'));
+                assert.exists(outerColorMixEl);
+                assert.exists(innerColorMixEl);
+                assert.strictEqual(outerColorMixEl.getAttribute('aria-label'), 'color-mix(in srgb, color-mix(in oklch, red, green), blue)');
+                assert.strictEqual(innerColorMixEl.getAttribute('aria-label'), 'color-mix(in oklch, red, green)');
                 const colorSwatch = stylePropertyTreeElement.valueElement.querySelector('devtools-color-swatch');
                 assert.isOk(colorSwatch);
                 const newColor = colorSwatch.color?.as("hex" /* Common.Color.Format.HEX */);
                 assert.isOk(newColor);
                 colorSwatch.setColor(newColor);
-                assert.strictEqual(outerColorMix.getText(), 'color-mix(in srgb, color-mix(in oklch, #ff0000, green), blue)');
-                assert.deepEqual(handler.args[1][0].data, { text: 'color-mix(in srgb, color-mix(in oklch, #ff0000, green), blue)' });
+                assert.strictEqual(innerColorMixEl.getAttribute('aria-label'), 'color-mix(in oklch, #ff0000, green)');
+                assert.strictEqual(outerColorMixEl.getAttribute('aria-label'), 'color-mix(in srgb, color-mix(in oklch, #ff0000, green), blue)');
             });
             for (const value of ['color-mix(in srgb, black, white)', 'color-mix(in srgb, black, white, grey)']) {
                 it(`supports evaluation during tracing of ${value}`, async () => {
@@ -342,7 +335,7 @@ describe('StylePropertyTreeElement', () => {
                     const stylePropertyTreeElement = getTreeElement('color', value);
                     await updateTitle(stylePropertyTreeElement);
                     assert.exists(stylePropertyTreeElement.valueElement);
-                    assert.isNull(stylePropertyTreeElement.valueElement.querySelector('devtools-color-mix-swatch'));
+                    assert.isNull(stylePropertyTreeElement.valueElement.querySelector('.color-mix-swatch'));
                     assert.lengthOf(stylePropertyTreeElement.valueElement.querySelectorAll('devtools-color-swatch'), 3);
                 }
             });
@@ -415,7 +408,7 @@ describe('StylePropertyTreeElement', () => {
                 const substituted = Elements.PropertyRenderer.Renderer.renderValueElement(property, matchedResult, renderers, context);
                 renderElementIntoDOM(substituted, { allowMultipleChildren: true });
                 await LegacyUI.Widget.Widget.allUpdatesComplete;
-                assert.exists(substituted.querySelector('devtools-color-mix-swatch'));
+                assert.exists(substituted.querySelector('.color-mix-swatch'));
                 assert.isFalse(context.nextSubstitution());
                 assert.isTrue(context.nextEvaluation());
                 const evaluated = Elements.PropertyRenderer.Renderer.renderValueElement(property, matchedResult, renderers, context);
@@ -446,7 +439,7 @@ describe('StylePropertyTreeElement', () => {
                 const substituted = Elements.PropertyRenderer.Renderer.renderValueElement(property, matchedResult, renderers, context);
                 renderElementIntoDOM(substituted, { allowMultipleChildren: true });
                 await LegacyUI.Widget.Widget.allUpdatesComplete;
-                assert.exists(substituted.querySelector('devtools-color-mix-swatch'));
+                assert.exists(substituted.querySelector('.color-mix-swatch'));
                 assert.isFalse(context.nextSubstitution());
                 assert.isTrue(context.nextEvaluation());
                 const evaluated = Elements.PropertyRenderer.Renderer.renderValueElement(property, matchedResult, renderers, context);
@@ -473,13 +466,13 @@ describe('StylePropertyTreeElement', () => {
             it('should link-swatch be rendered for animation-name declaration', async () => {
                 const stylePropertyTreeElement = getTreeElement('animation-name', 'first-keyframe');
                 await updateTitle(stylePropertyTreeElement);
-                const animationNameSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch');
+                const animationNameSwatch = stylePropertyTreeElement.valueElement?.querySelector('.link-swatch');
                 assert.exists(animationNameSwatch);
             });
             it('should two link-swatches be rendered for animation-name declaration that contains two keyframe references', async () => {
                 const stylePropertyTreeElement = getTreeElement('animation-name', 'first-keyframe, second-keyframe');
                 await updateTitle(stylePropertyTreeElement);
-                const animationNameSwatches = stylePropertyTreeElement.valueElement?.querySelectorAll('devtools-link-swatch');
+                const animationNameSwatches = stylePropertyTreeElement.valueElement?.querySelectorAll('.link-swatch');
                 assert.strictEqual(animationNameSwatches?.length, 2);
             });
             describe('jumping to animations panel', () => {
@@ -687,7 +680,7 @@ describe('StylePropertyTreeElement', () => {
         });
         function openShadowEditor(swatch) {
             showPopover.resetHistory();
-            swatch.iconElement().click();
+            swatch.click();
             sinon.assert.calledOnce(showPopover);
             const [editor] = showPopover.firstCall.args;
             assert.instanceOf(editor, InlineEditor.CSSShadowEditor.CSSShadowEditor);
@@ -707,7 +700,7 @@ describe('StylePropertyTreeElement', () => {
             const text = () => `box-shadow: ${parts.join(', ')}`;
             // The shadow renderer puts the text of the value together from the shadow editor and the renderers of the parts.
             const { valueElement, edit, commit } = await renderEditable('box-shadow', parts.join(', '));
-            const [first, second] = valueElement.querySelectorAll('css-shadow-swatch');
+            const [first, second] = valueElement.querySelectorAll('.css-shadow-swatch');
             assert.exists(first);
             assert.exists(second);
             const firstEditor = openShadowEditor(first);
@@ -725,10 +718,12 @@ describe('StylePropertyTreeElement', () => {
             // The shadow editor renders the colors of its shadow anew with every change, which discards edits made to them
             // before. In the app, opening the color picker closes the shadow editor, so the colors are only edited once the
             // shadow editor is done with the shadow here as well. For that reason, the swatches are looked up late.
-            const angle = first.parentElement?.querySelector('devtools-css-angle');
-            assert.exists(angle);
+            const angleElement = first.parentElement?.querySelector('.css-angle-widget');
+            assert.exists(angleElement);
+            const angle = LegacyUI.Widget.Widget.get(angleElement);
+            assert.instanceOf(angle, Elements.CSSAngle.CSSAngle);
             parts[0] = 'inset 12px 13px 14px 15px hsl(200deg, 50%, 25%)';
-            edit('changing the hue', text(), () => angle.updateAngle({ value: 200, unit: "deg" /* InlineEditor.CSSAngleUtils.AngleUnit.DEG */ }));
+            edit('changing the hue', text(), () => angle.updateAngle({ value: 200, unit: "deg" /* Elements.CSSAngleUtils.AngleUnit.DEG */ }));
             const secondEditor = openShadowEditor(second);
             // Inserting the blur radius between the y offset and the color of --y-color expands the var().
             parts[1] = '1px 2px 3px red';
@@ -747,15 +742,17 @@ describe('StylePropertyTreeElement', () => {
             const text = () => `transform: ${transform()}`;
             // The angles are the only renderers that edit this value.
             const { valueElement, check, edit, commit } = await renderEditable('transform', transform());
-            const [first, second] = valueElement.querySelectorAll('devtools-css-angle');
-            assert.exists(first);
-            assert.exists(second);
-            const secondSwatch = second.querySelector('devtools-css-angle-swatch');
+            const [firstEl, secondEl] = valueElement.querySelectorAll('.css-angle-widget');
+            const first = firstEl ? LegacyUI.Widget.Widget.get(firstEl) : undefined;
+            const second = secondEl ? LegacyUI.Widget.Widget.get(secondEl) : undefined;
+            assert.instanceOf(first, Elements.CSSAngle.CSSAngle);
+            assert.instanceOf(second, Elements.CSSAngle.CSSAngle);
+            const secondSwatch = secondEl.querySelector('.css-angle-swatch');
             assert.exists(secondSwatch);
             parts[0] = '180deg';
-            edit('changing the first angle', text(), () => first.updateAngle({ value: 180, unit: "deg" /* InlineEditor.CSSAngleUtils.AngleUnit.DEG */ }));
+            edit('changing the first angle', text(), () => first.updateAngle({ value: 180, unit: "deg" /* Elements.CSSAngleUtils.AngleUnit.DEG */ }));
             parts[1] = '90deg';
-            edit('changing the second angle', text(), () => second.updateAngle({ value: 90, unit: "deg" /* InlineEditor.CSSAngleUtils.AngleUnit.DEG */ }));
+            edit('changing the second angle', text(), () => second.updateAngle({ value: 90, unit: "deg" /* Elements.CSSAngleUtils.AngleUnit.DEG */ }));
             // Shift-clicking the swatch switches the angle to the next unit. Nothing is applied for that, the new unit becomes
             // part of the property with the next edit.
             parts[1] = '100grad';
@@ -763,10 +760,10 @@ describe('StylePropertyTreeElement', () => {
             check('changing the unit of the second angle', text());
             // The second angle is edited in the new unit from now on, whereas the first angle keeps its unit.
             parts[1] = '200grad';
-            edit('changing the second angle in the new unit', text(), () => second.updateAngle({ value: 180, unit: "deg" /* InlineEditor.CSSAngleUtils.AngleUnit.DEG */ }));
+            edit('changing the second angle in the new unit', text(), () => second.updateAngle({ value: 180, unit: "deg" /* Elements.CSSAngleUtils.AngleUnit.DEG */ }));
             parts[0] = '270deg';
-            edit('changing the first angle again', text(), () => first.updateAngle({ value: 270, unit: "deg" /* InlineEditor.CSSAngleUtils.AngleUnit.DEG */ }));
-            commit(text(), () => second.dispatchEvent(new InlineEditor.CSSAngle.PopoverToggledEvent(false)));
+            edit('changing the first angle again', text(), () => first.updateAngle({ value: 270, unit: "deg" /* Elements.CSSAngleUtils.AngleUnit.DEG */ }));
+            commit(text(), () => second.onPopoverToggled?.(false, second));
         });
         it('applies the edits of the angle and the colors of a gradient', async () => {
             // The parts of the value that the edits below replace, in order.
@@ -775,15 +772,17 @@ describe('StylePropertyTreeElement', () => {
             const text = () => `background: ${gradient()}`;
             // The angle and the colors are the only renderers that edit this value.
             const { valueElement, check, edit, commit } = await renderEditable('background', gradient());
-            const angle = valueElement.querySelector('devtools-css-angle');
-            assert.exists(angle);
-            const angleSwatch = angle.querySelector('devtools-css-angle-swatch');
+            const angleEl = valueElement.querySelector('.css-angle-widget');
+            assert.exists(angleEl);
+            const angle = LegacyUI.Widget.Widget.get(angleEl);
+            assert.instanceOf(angle, Elements.CSSAngle.CSSAngle);
+            const angleSwatch = angleEl.querySelector('.css-angle-swatch');
             assert.exists(angleSwatch);
             const [first, second] = valueElement.querySelectorAll('devtools-color-swatch');
             assert.exists(first);
             assert.exists(second);
             parts[0] = '90deg';
-            edit('changing the angle', text(), () => angle.updateAngle({ value: 90, unit: "deg" /* InlineEditor.CSSAngleUtils.AngleUnit.DEG */ }));
+            edit('changing the angle', text(), () => angle.updateAngle({ value: 90, unit: "deg" /* Elements.CSSAngleUtils.AngleUnit.DEG */ }));
             // Shift-clicking the swatch switches the angle to the next unit. Nothing is applied for that, the new unit becomes
             // part of the property with the next edit.
             parts[0] = '100grad';
@@ -791,8 +790,8 @@ describe('StylePropertyTreeElement', () => {
             check('changing the unit of the angle', text());
             // The angle is edited in the new unit from now on.
             parts[0] = '200grad';
-            edit('changing the angle in the new unit', text(), () => angle.updateAngle({ value: 180, unit: "deg" /* InlineEditor.CSSAngleUtils.AngleUnit.DEG */ }));
-            commit(text(), () => angle.dispatchEvent(new InlineEditor.CSSAngle.PopoverToggledEvent(false)));
+            edit('changing the angle in the new unit', text(), () => angle.updateAngle({ value: 180, unit: "deg" /* Elements.CSSAngleUtils.AngleUnit.DEG */ }));
+            commit(text(), () => angle.onPopoverToggled?.(false, angle));
             parts[1] = '#ff8000';
             edit('picking the first color', text(), () => pickColor(first, '#ff8000'));
             parts[2] = '#8000ff';
@@ -959,11 +958,11 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement('prop', 'var(--prop)');
             await updateTitle(stylePropertyTreeElement);
             const varSwatch = renderValueSpy.returnValues
-                .map(valueElement => Array.from(valueElement.querySelectorAll('devtools-link-swatch')))
+                .map(valueElement => Array.from(valueElement.querySelectorAll('.link-swatch')))
                 .flat()[0];
             assert.exists(varSwatch);
             const revealPropertySpy = sinon.spy(stylesSidebarPane, 'revealProperty');
-            varSwatch.linkElement?.click();
+            varSwatch.querySelector('button')?.click();
             sinon.assert.calledWith(revealPropertySpy, cssCustomPropertyDef);
         });
         it('linkifies property definition to registrations', async () => {
@@ -999,11 +998,11 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement('prop', 'var(--prop)');
             await updateTitle(stylePropertyTreeElement);
             const varSwatch = renderValueSpy.returnValues
-                .map(valueElement => Array.from(valueElement.querySelectorAll('devtools-link-swatch')))
+                .map(valueElement => Array.from(valueElement.querySelectorAll('.link-swatch')))
                 .flat()[0];
             assert.exists(varSwatch);
             const jumpToPropertySpy = sinon.spy(stylesSidebarPane, 'jumpToProperty');
-            varSwatch.linkElement?.click();
+            varSwatch.querySelector('button')?.click();
             sinon.assert.calledWith(jumpToPropertySpy, 'initial-value', '--prop', Elements.StylesSidebarPane.REGISTERED_PROPERTY_SECTION_NAME);
         });
     });
@@ -1012,7 +1011,7 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement('color', 'var(--a)');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch');
+            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('.link-swatch');
             assert.exists(linkSwatch);
             const cssVarSwatch = linkSwatch.parentElement;
             assert.exists(cssVarSwatch);
@@ -1024,7 +1023,7 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement('color', 'var(--not-existing, red)');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch');
+            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('.link-swatch');
             assert.exists(linkSwatch);
             const cssVarSwatch = linkSwatch.parentElement;
             assert.exists(cssVarSwatch);
@@ -1036,7 +1035,7 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement('font-family', 'var(--font, Arial, sans-serif)');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch');
+            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('.link-swatch');
             assert.exists(linkSwatch);
             const cssVarSwatch = linkSwatch.parentElement;
             assert.exists(cssVarSwatch);
@@ -1048,7 +1047,7 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement('color', 'var(--not-existing, var(--a))');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const [firstLinkSwatch, secondLinkSwatch] = stylePropertyTreeElement.valueElement?.querySelectorAll('devtools-link-swatch');
+            const [firstLinkSwatch, secondLinkSwatch] = stylePropertyTreeElement.valueElement?.querySelectorAll('.link-swatch');
             assert.exists(firstLinkSwatch);
             assert.exists(secondLinkSwatch);
             const cssVarSwatch = firstLinkSwatch.parentElement;
@@ -1065,7 +1064,7 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement('color', 'var(--not-existing, calc(15px + 20px))');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch');
+            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('.link-swatch');
             assert.exists(linkSwatch);
             const cssVarSwatch = linkSwatch.parentElement;
             assert.exists(cssVarSwatch);
@@ -1082,7 +1081,7 @@ describe('StylePropertyTreeElement', () => {
                 const colorSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-color-swatch');
                 assert.exists(colorSwatch);
                 assert.isTrue(InlineEditor.ColorSwatch.ColorSwatch.isColorSwatch(colorSwatch));
-                const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch');
+                const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('.link-swatch');
                 assert.exists(linkSwatch);
                 const cssVarSwatch = linkSwatch.parentElement;
                 assert.exists(cssVarSwatch);
@@ -1096,14 +1095,14 @@ describe('StylePropertyTreeElement', () => {
         it('should render CSSVarSwatches for multiple var() usages in the same property declaration', async () => {
             const stylePropertyTreeElement = getTreeElement('--shadow', 'var(--a) var(--b)');
             await updateTitle(stylePropertyTreeElement);
-            const cssVarSwatches = stylePropertyTreeElement.valueElement?.querySelectorAll('devtools-link-swatch');
+            const cssVarSwatches = stylePropertyTreeElement.valueElement?.querySelectorAll('.link-swatch');
             assert.strictEqual(cssVarSwatches?.length, 2);
         });
         it('connects nested color swatches', async () => {
             const stylePropertyTreeElement = getTreeElement('color', 'var(--void, red)');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch');
+            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('.link-swatch');
             assert.exists(linkSwatch);
             const cssVarSwatch = linkSwatch.parentElement;
             assert.exists(cssVarSwatch);
@@ -1120,7 +1119,7 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement('color', 'var(--blue, red)');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch');
+            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('.link-swatch');
             assert.exists(linkSwatch);
             const cssVarSwatch = linkSwatch.parentElement;
             assert.exists(cssVarSwatch);
@@ -1157,7 +1156,7 @@ describe('StylePropertyTreeElement', () => {
         it('layers correctly with the font renderer', async () => {
             const stylePropertyTreeElement = getTreeElement('font-size', 'calc(1 + var(--no))');
             await updateTitle(stylePropertyTreeElement);
-            assert.exists(stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch'));
+            assert.exists(stylePropertyTreeElement.valueElement?.querySelector('.link-swatch'));
         });
         it('shows a value tracing tooltip on the var function', async () => {
             const stylePropertyTreeElement = getTreeElement('color', 'var(--blue)');
@@ -1171,7 +1170,7 @@ describe('StylePropertyTreeElement', () => {
         it('does not render inside function rules', async () => {
             const stylePropertyTreeElement = await getTreeElementForFunctionRule('--func', 'var(--b)');
             await updateTitle(stylePropertyTreeElement);
-            assert.notExists(stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch'));
+            assert.notExists(stylePropertyTreeElement.valueElement?.querySelector('.link-swatch'));
         });
         it('retains empty fallbacks', async () => {
             const stylePropertyTreeElement = getTreeElement('color', 'var(--blue,)');
@@ -1188,12 +1187,12 @@ describe('StylePropertyTreeElement', () => {
             addProperty('--b', '3');
             const stylePropertyTreeElement = getTreeElement('color', 'if(style(--b: 3): red)');
             await updateTitle(stylePropertyTreeElement);
-            assert.exists(stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch'));
+            assert.exists(stylePropertyTreeElement.valueElement?.querySelector('.link-swatch'));
         });
         it('does not render inside function rules', async () => {
             const stylePropertyTreeElement = await getTreeElementForFunctionRule('--func', 'if(style(--b: 3): red)');
             await updateTitle(stylePropertyTreeElement);
-            assert.notExists(stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch'));
+            assert.notExists(stylePropertyTreeElement.valueElement?.querySelector('.link-swatch'));
         });
     });
     describe('AttributeRenderer', () => {
@@ -1221,7 +1220,7 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = await getAttrTreeElement('attr(data-missing type(<color>), red)');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const linkSwatch = stylePropertyTreeElement.valueElement.querySelector('devtools-link-swatch');
+            const linkSwatch = stylePropertyTreeElement.valueElement.querySelector('.link-swatch');
             assert.exists(linkSwatch);
             const attrSwatch = linkSwatch.parentElement;
             assert.exists(attrSwatch);
@@ -1238,7 +1237,7 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = await getAttrTreeElement('attr(data-color type(<color>), red)', { 'data-color': 'blue' });
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const linkSwatch = stylePropertyTreeElement.valueElement.querySelector('devtools-link-swatch');
+            const linkSwatch = stylePropertyTreeElement.valueElement.querySelector('.link-swatch');
             assert.exists(linkSwatch);
             const attrSwatch = linkSwatch.parentElement;
             assert.exists(attrSwatch);
@@ -1262,7 +1261,7 @@ describe('StylePropertyTreeElement', () => {
             const colorSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-color-swatch');
             assert.exists(colorSwatch);
             assert.strictEqual(colorSwatch.color?.asString("hex" /* Common.Color.Format.HEX */), '#ff0000');
-            const varSwatches = stylePropertyTreeElement.valueElement?.querySelectorAll('devtools-link-swatch');
+            const varSwatches = stylePropertyTreeElement.valueElement?.querySelectorAll('.link-swatch');
             assert.exists(varSwatches);
             assert.lengthOf(varSwatches, 2);
         });
@@ -1275,9 +1274,11 @@ describe('StylePropertyTreeElement', () => {
             assert.strictEqual(colorSwatch.color?.asString("hsl" /* Common.Color.Format.HSL */), 'hsl(120deg 50% 25%)');
             const eventHandler = sinon.stub();
             colorSwatch.addEventListener(InlineEditor.ColorSwatch.ColorChangedEvent.eventName, eventHandler);
-            const angleSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-css-angle');
-            assert.exists(angleSwatch);
-            angleSwatch.updateAngle({ value: 130, unit: "deg" /* InlineEditor.CSSAngleUtils.AngleUnit.DEG */ });
+            const angleEl = stylePropertyTreeElement.valueElement?.querySelector('.css-angle-widget');
+            assert.exists(angleEl);
+            const angleSwatch = LegacyUI.Widget.Widget.get(angleEl);
+            assert.instanceOf(angleSwatch, Elements.CSSAngle.CSSAngle);
+            angleSwatch.updateAngle({ value: 130, unit: "deg" /* Elements.CSSAngleUtils.AngleUnit.DEG */ });
             assert.strictEqual(colorSwatch.color?.asString("hsl" /* Common.Color.Format.HSL */), 'hsl(130deg 50% 25%)');
             sinon.assert.calledOnce(eventHandler);
             assert.strictEqual(eventHandler.args[0][0].data.color, colorSwatch.color);
@@ -1318,7 +1319,7 @@ describe('StylePropertyTreeElement', () => {
         it('renders fallbacks correctly when the color fails to parse', async () => {
             const stylePropertyTreeElement = getTreeElement('color', 'lch(50 min(1, 8) 8deg)');
             await updateTitle(stylePropertyTreeElement);
-            const angle = stylePropertyTreeElement.valueElement?.querySelector('devtools-css-angle');
+            const angle = stylePropertyTreeElement.valueElement?.querySelector('.css-angle-widget');
             assert.exists(angle);
         });
         it('shows a value tracing tooltip on color functions', async () => {
@@ -1391,8 +1392,8 @@ describe('StylePropertyTreeElement', () => {
                 const stylePropertyTreeElement = getTreeElement(property, value);
                 const valueElement = await updateTitle(stylePropertyTreeElement);
                 // The value widget is the first child of the value element, and the shadow widget is its first child.
-                assert.strictEqual(valueElement.firstElementChild?.firstElementChild?.firstElementChild instanceof
-                    InlineEditor.Swatches.CSSShadowSwatch, success);
+                const swatchEl = valueElement.firstElementChild?.firstElementChild?.firstElementChild;
+                assert.strictEqual(Boolean(swatchEl?.classList.contains('css-shadow-swatch')), success);
                 assert.strictEqual(valueElement.innerText, value);
             };
             const parseTextShadowSuccess = (value) => parseShadow('text-shadow', value, true);
@@ -1453,7 +1454,8 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement('box-shadow', 'inset 10px 10px blue');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            assert.instanceOf(stylePropertyTreeElement.valueElement.firstElementChild?.firstElementChild?.firstElementChild, InlineEditor.Swatches.CSSShadowSwatch);
+            const swatchEl = stylePropertyTreeElement.valueElement.firstElementChild?.firstElementChild?.firstElementChild;
+            assert.isTrue(swatchEl?.classList.contains('css-shadow-swatch'));
             const colorSwatch = stylePropertyTreeElement.valueElement.querySelector('devtools-color-swatch');
             assert.exists(colorSwatch);
             assert.strictEqual(colorSwatch.color?.asString(), 'blue');
@@ -1462,17 +1464,17 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement('box-shadow', 'inset 10px 11px blue, notashadow, 6px 5px red');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const swatches = stylePropertyTreeElement.valueElement.querySelectorAll('css-shadow-swatch');
-            assert.exists(swatches);
-            assert.lengthOf(swatches, 2);
-            assert.strictEqual(swatches[0].parentElement?.innerText, 'inset 10px 11px blue');
-            assert.strictEqual(swatches[1].parentElement?.innerText, '6px 5px red');
+            const swatchElements = stylePropertyTreeElement.valueElement.querySelectorAll('.css-shadow-swatch');
+            assert.exists(swatchElements);
+            assert.lengthOf(swatchElements, 2);
+            assert.strictEqual(swatchElements[0].parentElement?.innerText, 'inset 10px 11px blue');
+            assert.strictEqual(swatchElements[1].parentElement?.innerText, '6px 5px red');
         });
         it('correctly parses text-shadow', async () => {
             const stylePropertyTreeElement = getTreeElement('text-shadow', 'inset 10px 11px blue, 6px 5px red, 5px 5px 0 0 yellow');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const swatches = stylePropertyTreeElement.valueElement.querySelectorAll('css-shadow-swatch');
+            const swatches = stylePropertyTreeElement.valueElement.querySelectorAll('.css-shadow-swatch');
             assert.exists(swatches);
             assert.lengthOf(swatches, 1);
             assert.strictEqual(swatches[0].parentElement?.innerText, '6px 5px red');
@@ -1482,8 +1484,9 @@ describe('StylePropertyTreeElement', () => {
                 const stylePropertyTreeElement = getTreeElement('box-shadow', `10px 11px ${colorMix}`);
                 await updateTitle(stylePropertyTreeElement);
                 assert.exists(stylePropertyTreeElement.valueElement);
-                assert.instanceOf(stylePropertyTreeElement.valueElement.firstElementChild?.firstElementChild?.firstElementChild, InlineEditor.Swatches.CSSShadowSwatch);
-                const swatches = stylePropertyTreeElement.valueElement.querySelectorAll('devtools-color-mix-swatch');
+                const swatchEl = stylePropertyTreeElement.valueElement.firstElementChild?.firstElementChild?.firstElementChild;
+                assert.isTrue(swatchEl?.classList.contains('css-shadow-swatch'));
+                const swatches = stylePropertyTreeElement.valueElement.querySelectorAll('.color-mix-swatch');
                 assert.lengthOf(swatches, 1);
             });
         }
@@ -1493,7 +1496,7 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement('box-shadow', 'var(--offset) red, var(--shadow)');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const swatches = stylePropertyTreeElement.valueElement?.querySelectorAll('css-shadow-swatch');
+            const swatches = stylePropertyTreeElement.valueElement?.querySelectorAll('.css-shadow-swatch');
             assert.exists(swatches);
             assert.lengthOf(swatches, 2);
             assert.strictEqual(swatches[0].parentElement?.innerText, 'var(--offset) red');
@@ -1504,9 +1507,9 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement('box-shadow', 'var(--offset) red, inset 8px 9px 10px 11px yellow');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const swatches = stylePropertyTreeElement.valueElement.querySelectorAll('css-shadow-swatch');
-            assert.exists(swatches);
-            assert.lengthOf(swatches, 2);
+            const swatchElements = stylePropertyTreeElement.valueElement.querySelectorAll('.css-shadow-swatch');
+            assert.exists(swatchElements);
+            assert.lengthOf(swatchElements, 2);
             const showPopoverStub = sinon.stub(stylePropertyTreeElement.stylesContainer().swatchPopoverHelper(), 'show');
             const editorProperties = (editor) => Array.from(editor.contentElement.querySelectorAll('.shadow-editor-field'))
                 .map(field => field.querySelector('input')?.value ??
@@ -1515,7 +1518,7 @@ describe('StylePropertyTreeElement', () => {
                     .filter((b) => Boolean(b)))
                 .flat();
             {
-                swatches[0].iconElement().click();
+                swatchElements[0].click();
                 sinon.assert.calledOnce(showPopoverStub);
                 assert.instanceOf(showPopoverStub.args[0][0], InlineEditor.CSSShadowEditor.CSSShadowEditor);
                 const editor = showPopoverStub.args[0][0];
@@ -1523,7 +1526,7 @@ describe('StylePropertyTreeElement', () => {
                 assert.deepEqual(text, ['Outset', '10px', '10px', '0', '0']);
             }
             {
-                swatches[1].iconElement().click();
+                swatchElements[1].click();
                 sinon.assert.calledTwice(showPopoverStub);
                 assert.instanceOf(showPopoverStub.args[1][0], InlineEditor.CSSShadowEditor.CSSShadowEditor);
                 const editor = showPopoverStub.args[1][0];
@@ -1536,11 +1539,11 @@ describe('StylePropertyTreeElement', () => {
             renderElementIntoDOM(stylePropertyTreeElement.listItemElement, { allowMultipleChildren: true });
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const swatches = stylePropertyTreeElement.valueElement?.querySelectorAll('css-shadow-swatch');
+            const swatches = stylePropertyTreeElement.valueElement?.querySelectorAll('.css-shadow-swatch');
             assert.exists(swatches);
             assert.lengthOf(swatches, 1);
             const showPopoverStub = sinon.stub(stylePropertyTreeElement.stylesContainer().swatchPopoverHelper(), 'show');
-            swatches[0].iconElement().click();
+            swatches[0].click();
             sinon.assert.calledOnce(showPopoverStub);
             const applyStyleTextStub = sinon.stub(stylePropertyTreeElement, 'applyStyleText');
             const button = showPopoverStub.args[0][0].contentElement.querySelector('.shadow-editor-button-right');
@@ -1553,11 +1556,11 @@ describe('StylePropertyTreeElement', () => {
             renderElementIntoDOM(stylePropertyTreeElement.listItemElement, { allowMultipleChildren: true });
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const swatches = stylePropertyTreeElement.valueElement?.querySelectorAll('css-shadow-swatch');
+            const swatches = stylePropertyTreeElement.valueElement?.querySelectorAll('.css-shadow-swatch');
             assert.exists(swatches);
             assert.lengthOf(swatches, 1);
             const showPopoverStub = sinon.stub(stylePropertyTreeElement.stylesContainer().swatchPopoverHelper(), 'show');
-            swatches[0].iconElement().click();
+            swatches[0].click();
             sinon.assert.calledOnce(showPopoverStub);
             const applyStyleTextStub = sinon.stub(stylePropertyTreeElement, 'applyStyleText');
             const inputs = Array.from(showPopoverStub.args[0][0].contentElement.querySelectorAll('.shadow-editor-field'))
@@ -1572,29 +1575,37 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement('box-shadow', '10px 11px red, var(--props)');
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const swatches = stylePropertyTreeElement.valueElement.querySelectorAll('css-shadow-swatch');
-            assert.exists(swatches);
-            assert.lengthOf(swatches, 2);
-            assert.isTrue(swatches[0].model().isBoxShadow());
-            assert.isFalse(swatches[0].model().inset());
-            assert.strictEqual(swatches[0].model().offsetX().asCSSText(), '10px');
-            assert.strictEqual(swatches[0].model().offsetY().asCSSText(), '11px');
-            assert.strictEqual(swatches[0].model().blurRadius().asCSSText(), '0');
-            assert.strictEqual(swatches[0].model().spreadRadius().asCSSText(), '0');
-            swatches[0].model().setSpreadRadius(new InlineEditor.CSSShadowEditor.CSSLength(8, 'px'));
-            swatches[0].model().setBlurRadius(new InlineEditor.CSSShadowEditor.CSSLength(5, 'px'));
-            assert.strictEqual(swatches[0].model().blurRadius().asCSSText(), '5px');
-            assert.strictEqual(swatches[0].model().spreadRadius().asCSSText(), '8px');
-            assert.isTrue(swatches[1].model().isBoxShadow());
-            assert.isFalse(swatches[1].model().inset());
-            assert.strictEqual(swatches[1].model().offsetX().asCSSText(), '12px');
-            assert.strictEqual(swatches[1].model().offsetY().asCSSText(), '13px');
-            assert.strictEqual(swatches[1].model().blurRadius().asCSSText(), '0');
-            assert.strictEqual(swatches[1].model().spreadRadius().asCSSText(), '0');
-            swatches[1].model().setBlurRadius(new InlineEditor.CSSShadowEditor.CSSLength(5, 'px'));
-            swatches[1].model().setSpreadRadius(new InlineEditor.CSSShadowEditor.CSSLength(8, 'px'));
-            assert.strictEqual(swatches[1].model().blurRadius().asCSSText(), '5px');
-            assert.strictEqual(swatches[1].model().spreadRadius().asCSSText(), '8px');
+            const swatchElements = stylePropertyTreeElement.valueElement.querySelectorAll('.css-shadow-swatch');
+            assert.exists(swatchElements);
+            assert.lengthOf(swatchElements, 2);
+            const showPopoverStub = sinon.stub(stylePropertyTreeElement.stylesContainer().swatchPopoverHelper(), 'show');
+            const applyStyleTextStub = sinon.stub(stylePropertyTreeElement, 'applyStyleText');
+            swatchElements[0].click();
+            sinon.assert.calledOnce(showPopoverStub);
+            const firstInputs = Array.from(showPopoverStub.args[0][0].contentElement.querySelectorAll('.shadow-editor-field'))
+                .map(field => field.querySelector('input'));
+            assert.strictEqual(firstInputs[1]?.value, '10px');
+            assert.strictEqual(firstInputs[2]?.value, '11px');
+            assert.strictEqual(firstInputs[3]?.value, '0');
+            assert.strictEqual(firstInputs[4]?.value, '0');
+            firstInputs[3].value = '5px';
+            firstInputs[3].dispatchEvent(new InputEvent('input', { data: '5px' }));
+            firstInputs[4].value = '8px';
+            firstInputs[4].dispatchEvent(new InputEvent('input', { data: '8px' }));
+            sinon.assert.calledWithExactly(applyStyleTextStub, 'box-shadow: 10px 11px 5px 8px red, var(--props)', false);
+            swatchElements[1].click();
+            sinon.assert.calledTwice(showPopoverStub);
+            const secondInputs = Array.from(showPopoverStub.args[1][0].contentElement.querySelectorAll('.shadow-editor-field'))
+                .map(field => field.querySelector('input'));
+            assert.strictEqual(secondInputs[1]?.value, '12px');
+            assert.strictEqual(secondInputs[2]?.value, '13px');
+            assert.strictEqual(secondInputs[3]?.value, '0');
+            assert.strictEqual(secondInputs[4]?.value, '0');
+            secondInputs[3].value = '5px';
+            secondInputs[3].dispatchEvent(new InputEvent('input', { data: '5px' }));
+            secondInputs[4].value = '8px';
+            secondInputs[4].dispatchEvent(new InputEvent('input', { data: '8px' }));
+            sinon.assert.calledWithExactly(applyStyleTextStub, 'box-shadow: 10px 11px 5px 8px red, 12px 13px 5px 8px red', false);
         });
         class StubSyntaxNode {
             parent = null;
@@ -1754,9 +1765,9 @@ describe('StylePropertyTreeElement', () => {
             await updateTitle(stylePropertyTreeElement);
             await (await waitForDecorationPromise).result;
             assert.exists(stylePropertyTreeElement.valueElement);
-            const anchorFunctionLinkSwatch = stylePropertyTreeElement.valueElement.querySelector('devtools-link-swatch');
+            const anchorFunctionLinkSwatch = stylePropertyTreeElement.valueElement.querySelector('.link-swatch');
             assert.exists(anchorFunctionLinkSwatch);
-            assert.strictEqual(anchorFunctionLinkSwatch.linkElement?.textContent, '--identifier');
+            assert.strictEqual(anchorFunctionLinkSwatch.querySelector('button')?.textContent, '--identifier');
         });
         it('should highlight node when `onMouseEnter` triggered from `AnchorFunctionLinkSwatch`', async () => {
             const waitForDecorationPromise = spyCall(Elements.StylePropertyTreeElement.AnchorFunctionRenderer, 'decorateAnchorForAnchorLink');
@@ -1765,7 +1776,7 @@ describe('StylePropertyTreeElement', () => {
             await updateTitle(stylePropertyTreeElement);
             await (await waitForDecorationPromise).result;
             assert.exists(stylePropertyTreeElement.valueElement);
-            const anchorFunctionLinkSwatch = stylePropertyTreeElement.valueElement.querySelector('devtools-link-swatch');
+            const anchorFunctionLinkSwatch = stylePropertyTreeElement.valueElement.querySelector('.link-swatch');
             assert.exists(anchorFunctionLinkSwatch);
             anchorFunctionLinkSwatch.dispatchEvent(new Event('mouseenter'));
             sinon.assert.calledOnce(highlightMock);
@@ -1777,7 +1788,7 @@ describe('StylePropertyTreeElement', () => {
             await updateTitle(stylePropertyTreeElement);
             await (await waitForDecorationPromise).result;
             assert.exists(stylePropertyTreeElement.valueElement);
-            const anchorFunctionLinkSwatch = stylePropertyTreeElement.valueElement.querySelector('devtools-link-swatch');
+            const anchorFunctionLinkSwatch = stylePropertyTreeElement.valueElement.querySelector('.link-swatch');
             assert.exists(anchorFunctionLinkSwatch);
             anchorFunctionLinkSwatch.dispatchEvent(new Event('mouseleave'));
             sinon.assert.calledOnce(hideDOMNodeHighlightStub);
@@ -1789,9 +1800,9 @@ describe('StylePropertyTreeElement', () => {
             await updateTitle(stylePropertyTreeElement);
             await (await waitForDecorationPromise).result;
             assert.exists(stylePropertyTreeElement.valueElement);
-            const anchorFunctionLinkSwatch = stylePropertyTreeElement.valueElement.querySelector('devtools-link-swatch');
+            const anchorFunctionLinkSwatch = stylePropertyTreeElement.valueElement.querySelector('.link-swatch');
             assert.exists(anchorFunctionLinkSwatch);
-            anchorFunctionLinkSwatch.linkElement?.click();
+            anchorFunctionLinkSwatch.querySelector('button')?.click();
             sinon.assert.calledOnce(revealStub);
             sinon.assert.calledWith(revealStub, fakeDOMNode);
         });
@@ -1802,37 +1813,35 @@ describe('StylePropertyTreeElement', () => {
             return content;
         }
         describe('when identifier exists', () => {
-            let linkSwatchDataStub;
-            beforeEach(() => {
-                linkSwatchDataStub = sinon.spy(InlineEditor.LinkSwatch.LinkSwatch.prototype, 'data', ['set']);
-            });
             it('should render a defined link when `anchorNode` is resolved correctly', async () => {
                 const data = {
                     identifier: '--identifier',
                     anchorNode: sinon.createStubInstance(SDK.DOMModel.DOMNode),
                 };
-                await createAnchorFunctionLinkSwatch(data);
-                sinon.assert.calledWith(linkSwatchDataStub.set, {
-                    text: data.identifier,
-                    isDefined: true,
-                    tooltip: undefined,
-                    jslogContext: 'anchor-link',
-                    onLinkActivate: sinon.match.func,
-                });
+                const content = await createAnchorFunctionLinkSwatch(data);
+                const swatchElement = content.querySelector('.link-swatch');
+                assert.exists(swatchElement);
+                const button = swatchElement.querySelector('button');
+                assert.exists(button);
+                assert.strictEqual(button.textContent.trim(), data.identifier);
+                assert.isFalse(button.classList.contains('undefined'));
+                assert.isNull(button.getAttribute('title'));
+                assert.include(button.getAttribute('jslog') ?? '', 'anchor-link');
             });
             it('should render an undefined link when `anchorNode` is not resolved correctly', async () => {
                 const data = {
                     identifier: '--identifier',
                     anchorNode: undefined,
                 };
-                await createAnchorFunctionLinkSwatch(data);
-                sinon.assert.calledWith(linkSwatchDataStub.set, {
-                    text: data.identifier,
-                    isDefined: false,
-                    tooltip: { title: '--identifier isn’t defined' },
-                    jslogContext: 'anchor-link',
-                    onLinkActivate: sinon.match.func,
-                });
+                const content = await createAnchorFunctionLinkSwatch(data);
+                const swatchElement = content.querySelector('.link-swatch');
+                assert.exists(swatchElement);
+                const button = swatchElement.querySelector('button');
+                assert.exists(button);
+                assert.strictEqual(button.textContent.trim(), data.identifier);
+                assert.isTrue(button.classList.contains('undefined'));
+                assert.strictEqual(button.getAttribute('title'), '--identifier isn’t defined');
+                assert.include(button.getAttribute('jslog') ?? '', 'anchor-link');
             });
             it('should call `onMouseEnter` when mouse enters linkSwatch', async () => {
                 const data = {
@@ -1840,7 +1849,7 @@ describe('StylePropertyTreeElement', () => {
                     anchorNode: sinon.createStubInstance(SDK.DOMModel.DOMNode),
                 };
                 const linkSwatch = await createAnchorFunctionLinkSwatch(data);
-                linkSwatch.querySelector('devtools-link-swatch')?.dispatchEvent(new Event('mouseenter'));
+                linkSwatch.querySelector('.link-swatch')?.dispatchEvent(new Event('mouseenter'));
                 sinon.assert.calledOnce(data.anchorNode.highlight);
             });
             it('should call `onMouseLeave` when mouse leaves linkSwatch', async () => {
@@ -1849,7 +1858,7 @@ describe('StylePropertyTreeElement', () => {
                     anchorNode: sinon.createStubInstance(SDK.DOMModel.DOMNode),
                 };
                 const linkSwatch = await createAnchorFunctionLinkSwatch(data);
-                linkSwatch.querySelector('devtools-link-swatch')?.dispatchEvent(new Event('mouseleave'));
+                linkSwatch.querySelector('.link-swatch')?.dispatchEvent(new Event('mouseleave'));
                 sinon.assert.calledOnce(hideDOMNodeHighlightStub);
             });
         });
@@ -1934,7 +1943,7 @@ describe('StylePropertyTreeElement', () => {
             await updateTitle(stylePropertyTreeElement);
             await (await waitForDecorationPromise).result;
             assert.exists(stylePropertyTreeElement.valueElement);
-            const anchorFunctionLinkSwatch = stylePropertyTreeElement.valueElement.querySelector('devtools-link-swatch');
+            const anchorFunctionLinkSwatch = stylePropertyTreeElement.valueElement.querySelector('.link-swatch');
             assert.exists(anchorFunctionLinkSwatch);
         });
     });
@@ -2060,49 +2069,46 @@ describe('StylePropertyTreeElement', () => {
         });
     });
     describe('AngleRenderer', () => {
-        // Renders `value` and returns its angle swatch along with a spy on `CSSAngle.updateProperty`.
         async function renderAngle(name, value) {
-            const updatePropertySpy = sinon.spy(InlineEditor.CSSAngle.CSSAngle.prototype, 'updateProperty');
             const stylePropertyTreeElement = getTreeElement(name, value);
             const valueElement = await updateTitle(stylePropertyTreeElement);
-            const angle = valueElement.querySelector('devtools-css-angle');
-            assert.exists(angle);
-            return { angle, updatePropertySpy, valueElement };
+            const angleEl = valueElement.querySelector('.css-angle-widget');
+            assert.exists(angleEl);
+            const angle = LegacyUI.Widget.Widget.get(angleEl);
+            assert.instanceOf(angle, Elements.CSSAngle.CSSAngle);
+            return { angle, valueElement };
         }
         it('shows the color of an hsl() in the editor of its hue', async () => {
-            const { updatePropertySpy } = await renderAngle('color', 'hsl(120deg, 100%, 50%)');
-            sinon.assert.calledOnceWithExactly(updatePropertySpy, 'hsl(120deg, 100%, 50%)');
+            const { angle } = await renderAngle('color', 'hsl(120deg, 100%, 50%)');
+            assert.strictEqual(angle.propertyValue, 'hsl(120deg, 100%, 50%)');
         });
         it('shows the color of an hsl() with the edited hue in the editor', async () => {
-            const { angle, updatePropertySpy } = await renderAngle('color', 'hsl(120deg, 100%, 50%)');
-            updatePropertySpy.resetHistory();
-            angle.updateAngle({ value: 240, unit: "deg" /* InlineEditor.CSSAngleUtils.AngleUnit.DEG */ });
-            sinon.assert.calledOnceWithExactly(updatePropertySpy, 'hsl(240deg, 100%, 50%)');
+            const { angle } = await renderAngle('color', 'hsl(120deg, 100%, 50%)');
+            angle.updateAngle({ value: 240, unit: "deg" /* Elements.CSSAngleUtils.AngleUnit.DEG */ });
+            assert.strictEqual(angle.propertyValue, 'hsl(240deg, 100%, 50%)');
         });
         it('shows the color of an hsl() with a hue that was edited to 0 in the editor', async () => {
-            const { angle, updatePropertySpy } = await renderAngle('color', 'hsl(120deg, 100%, 50%)');
-            updatePropertySpy.resetHistory();
-            angle.updateAngle({ value: 0, unit: "deg" /* InlineEditor.CSSAngleUtils.AngleUnit.DEG */ });
-            sinon.assert.calledOnceWithExactly(updatePropertySpy, 'hsl(0deg, 100%, 50%)');
+            const { angle } = await renderAngle('color', 'hsl(120deg, 100%, 50%)');
+            angle.updateAngle({ value: 0, unit: "deg" /* Elements.CSSAngleUtils.AngleUnit.DEG */ });
+            assert.strictEqual(angle.propertyValue, 'hsl(0deg, 100%, 50%)');
         });
         it('updates the hsl() color swatch when the hue angle is edited', async () => {
             const { angle, valueElement } = await renderAngle('color', 'hsl(120deg, 100%, 50%)');
             const colorSwatch = valueElement.querySelector('devtools-color-swatch');
             assert.exists(colorSwatch);
-            angle.updateAngle({ value: 240, unit: "deg" /* InlineEditor.CSSAngleUtils.AngleUnit.DEG */ });
+            angle.updateAngle({ value: 240, unit: "deg" /* Elements.CSSAngleUtils.AngleUnit.DEG */ });
             assert.strictEqual(colorSwatch.color?.asString("hsl" /* Common.Color.Format.HSL */), 'hsl(240deg 100% 50%)');
-            angle.updateAngle({ value: 0, unit: "deg" /* InlineEditor.CSSAngleUtils.AngleUnit.DEG */ });
+            angle.updateAngle({ value: 0, unit: "deg" /* Elements.CSSAngleUtils.AngleUnit.DEG */ });
             assert.strictEqual(colorSwatch.color?.asString("hsl" /* Common.Color.Format.HSL */), 'hsl(0deg 100% 50%)');
         });
         it('shows the gradient in the editor of its angle', async () => {
-            const { updatePropertySpy } = await renderAngle('background', 'linear-gradient(45deg, red, var(--blue))');
-            sinon.assert.calledOnceWithExactly(updatePropertySpy, 'linear-gradient(45deg, red, blue)');
+            const { angle } = await renderAngle('background', 'linear-gradient(45deg, red, var(--blue))');
+            assert.strictEqual(angle.propertyValue, 'linear-gradient(45deg, red, blue)');
         });
         it('shows the gradient with the edited angle in the editor', async () => {
-            const { angle, updatePropertySpy } = await renderAngle('background', 'linear-gradient(45deg, red, var(--blue))');
-            updatePropertySpy.resetHistory();
-            angle.updateAngle({ value: 50, unit: "deg" /* InlineEditor.CSSAngleUtils.AngleUnit.DEG */ });
-            sinon.assert.calledOnceWithExactly(updatePropertySpy, 'linear-gradient(50deg, red, blue)');
+            const { angle } = await renderAngle('background', 'linear-gradient(45deg, red, var(--blue))');
+            angle.updateAngle({ value: 50, unit: "deg" /* Elements.CSSAngleUtils.AngleUnit.DEG */ });
+            assert.strictEqual(angle.propertyValue, 'linear-gradient(50deg, red, blue)');
         });
     });
     describe('CSSWideKeywordRenderer', () => {
@@ -2120,7 +2126,7 @@ describe('StylePropertyTreeElement', () => {
             const stylePropertyTreeElement = getTreeElement(originalDeclaration.name, keyword);
             await updateTitle(stylePropertyTreeElement);
             assert.exists(stylePropertyTreeElement.valueElement);
-            const linkSwatch = stylePropertyTreeElement.valueElement.querySelector('devtools-link-swatch');
+            const linkSwatch = stylePropertyTreeElement.valueElement.querySelector('.link-swatch');
             assert.isOk(linkSwatch);
             assert.strictEqual(linkSwatch.innerText, keyword);
             const spy = sinon.spy(stylePropertyTreeElement.stylesContainer(), 'revealProperty');
@@ -2130,7 +2136,7 @@ describe('StylePropertyTreeElement', () => {
         it('shows non-existant referenced declarations as unlinked', async () => {
             const stylePropertyTreeElement = getTreeElement('width', SDK.CSSMetadata.CSSWideKeywords[0]);
             await updateTitle(stylePropertyTreeElement);
-            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch');
+            const linkSwatch = stylePropertyTreeElement.valueElement?.querySelector('.link-swatch');
             assert.isNotOk(linkSwatch);
         });
         it('renders colors', async () => {
@@ -2145,7 +2151,7 @@ describe('StylePropertyTreeElement', () => {
         it('does not render inside function rules', async () => {
             const stylePropertyTreeElement = await getTreeElementForFunctionRule('--func', 'initial');
             await updateTitle(stylePropertyTreeElement);
-            assert.notExists(stylePropertyTreeElement.valueElement?.querySelector('devtools-link-swatch'));
+            assert.notExists(stylePropertyTreeElement.valueElement?.querySelector('.link-swatch'));
         });
     });
     describe('!important', () => {
@@ -2277,7 +2283,7 @@ describe('StylePropertyTreeElement', () => {
             sinon.stub(matchedStyles, 'positionTryRules').returns([]);
             const stylePropertyTreeElement = getTreeElement('position-try', '/* comment */ most-height --top, --left, --bottom');
             await updateTitle(stylePropertyTreeElement);
-            const values = stylePropertyTreeElement.valueElement?.querySelectorAll(':scope > devtools-widget > span:has(> devtools-link-swatch)');
+            const values = stylePropertyTreeElement.valueElement?.querySelectorAll(':scope > devtools-widget > span:has(> .link-swatch)');
             assert.exists(values);
             assert.strictEqual(values?.length, 3);
             assert.isTrue(values[0].classList.contains('inactive-value'));

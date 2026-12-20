@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { afterEach, beforeEach, describe, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import * as Platform from '../../../../core/platform/platform.js';
 import * as StackTrace from '../../../../models/stack_trace/stack_trace.js';
 import { renderElementIntoDOM } from '../../../../testing/DOMHelpers.js';
@@ -10,7 +10,6 @@ import { setupLocaleHooks } from '../../../../testing/LocaleHelpers.js';
 import { setupRuntimeHooks } from '../../../../testing/RuntimeHelpers.js';
 import { setupSettingsHooks } from '../../../../testing/SettingsHelpers.js';
 import { TestUniverse } from '../../../../testing/TestUniverse.js';
-import * as RenderCoordinator from '../../../../ui/components/render_coordinator/render_coordinator.js';
 import * as Components from './utils.js';
 const { urlString } = Platform.DevToolsPath;
 describe('JSPresentationUtils', () => {
@@ -20,9 +19,6 @@ describe('JSPresentationUtils', () => {
     let universe;
     beforeEach(() => {
         universe = new TestUniverse();
-    });
-    afterEach(async () => {
-        await RenderCoordinator.done();
     });
     function setUpEnvironment() {
         const target = universe.createTarget({});

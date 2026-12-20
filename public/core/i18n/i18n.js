@@ -184,6 +184,7 @@ __export(i18nImpl_exports, {
   lockedLazyString: () => lockedLazyString,
   lockedString: () => lockedString,
   lookupClosestSupportedDevToolsLocale: () => lookupClosestSupportedDevToolsLocale,
+  registerDefaultLocaleData: () => registerDefaultLocaleData,
   registerLocaleDataForTest: () => registerLocaleDataForTest,
   registerUIStrings: () => registerUIStrings,
   resetLocaleDataForTest: () => resetLocaleDataForTest,
@@ -310,6 +311,9 @@ async function fetchAndRegisterLocaleData(locale, location = globalThis.location
   const localeData = await Promise.race([timeoutPromise, localeDataTextPromise]);
   i18nInstance.registerLocaleData(locale, localeData);
 }
+function registerDefaultLocaleData() {
+  i18nInstance.registerLocaleData(DEFAULT_LOCALE, {});
+}
 function hasLocaleDataForTest(locale) {
   return i18nInstance.hasLocaleDataForTest(locale);
 }
@@ -319,10 +323,10 @@ function resetLocaleDataForTest() {
 function registerLocaleDataForTest(locale, messages) {
   i18nInstance.registerLocaleData(locale, messages);
 }
-function getLazilyComputedLocalizedString(registeredStrings, id, values = {}) {
+function getLazilyComputedLocalizedString(registeredStrings, id, values) {
   return () => getLocalizedString(registeredStrings, id, values);
 }
-function getLocalizedString(registeredStrings, id, values = {}) {
+function getLocalizedString(registeredStrings, id, values) {
   return registeredStrings.getLocalizedStringSetFor(DevToolsLocale.instance().locale).getLocalizedString(id, values);
 }
 function registerUIStrings(path, stringStructure) {

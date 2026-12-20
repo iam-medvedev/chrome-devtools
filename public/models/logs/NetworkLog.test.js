@@ -1,6 +1,58 @@
 // Copyright 2022 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
+var __addDisposableResource = (this && this.__addDisposableResource) || function (env, value, async) {
+    if (value !== null && value !== void 0) {
+        if (typeof value !== "object" && typeof value !== "function") throw new TypeError("Object expected.");
+        var dispose, inner;
+        if (async) {
+            if (!Symbol.asyncDispose) throw new TypeError("Symbol.asyncDispose is not defined.");
+            dispose = value[Symbol.asyncDispose];
+        }
+        if (dispose === void 0) {
+            if (!Symbol.dispose) throw new TypeError("Symbol.dispose is not defined.");
+            dispose = value[Symbol.dispose];
+            if (async) inner = dispose;
+        }
+        if (typeof dispose !== "function") throw new TypeError("Object not disposable.");
+        if (inner) dispose = function() { try { inner.call(this); } catch (e) { return Promise.reject(e); } };
+        env.stack.push({ value: value, dispose: dispose, async: async });
+    }
+    else if (async) {
+        env.stack.push({ async: true });
+    }
+    return value;
+};
+var __disposeResources = (this && this.__disposeResources) || (function (SuppressedError) {
+    return function (env) {
+        function fail(e) {
+            env.error = env.hasError ? new SuppressedError(e, env.error, "An error was suppressed during disposal.") : e;
+            env.hasError = true;
+        }
+        var r, s = 0;
+        function next() {
+            while (r = env.stack.pop()) {
+                try {
+                    if (!r.async && s === 1) return s = 0, env.stack.push(r), Promise.resolve().then(next);
+                    if (r.dispose) {
+                        var result = r.dispose.call(r.value);
+                        if (r.async) return s |= 2, Promise.resolve(result).then(next, function(e) { fail(e); return next(); });
+                    }
+                    else s |= 1;
+                }
+                catch (e) {
+                    fail(e);
+                }
+            }
+            if (s === 1) return env.hasError ? Promise.reject(env.error) : Promise.resolve();
+            if (env.hasError) throw env.error;
+        }
+        return next();
+    };
+})(typeof SuppressedError === "function" ? SuppressedError : function (error, suppressed, message) {
+    var e = new Error(message);
+    return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
+});
 import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import * as Platform from '../../core/platform/platform.js';
@@ -323,6 +375,55 @@ describe('NetworkLog', () => {
             activate(target);
             assert.deepEqual(networkLog.requests().map(request => request.requestId()), ['mockId1', 'mockId2']);
         });
+    });
+    it('logs MessageGenerated warnings to ConsoleModel and associates them with the request', () => {
+        const env_1 = { stack: [], error: void 0, hasError: false };
+        try {
+            const universe = __addDisposableResource(env_1, new TestUniverse(), false);
+            const target = universe.createTarget();
+            const networkManager = target.model(SDK.NetworkManager.NetworkManager);
+            const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+            assert.exists(networkManager);
+            assert.exists(consoleModel);
+            assert.exists(universe.networkLog);
+            const requestUrl = 'http://127.0.0.1:8000/inspector-protocol/network/resources/set-long-cookie.php?length=4097';
+            const requestId = 'request-single';
+            networkManager.dispatcher.requestWillBeSent({
+                requestId,
+                request: { url: requestUrl },
+            });
+            networkManager.dispatcher.responseReceivedExtraInfo({
+                requestId,
+                blockedCookies: [{
+                        blockedReasons: ["NameValuePairExceedsMaxSize" /* Protocol.Network.SetCookieBlockedReason.NameValuePairExceedsMaxSize */],
+                        cookieLine: 'a'.repeat(4097),
+                    }],
+                headers: {},
+                resourceIPAddressSpace: "Loopback" /* Protocol.Network.IPAddressSpace.Loopback */,
+                statusCode: 200,
+            });
+            networkManager.dispatcher.responseReceived({
+                requestId,
+                type: "Document" /* Protocol.Network.ResourceType.Document */,
+                response: { url: requestUrl, headers: {} },
+                hasExtraInfo: true,
+            });
+            const request = networkManager.dispatcher.requestForId(requestId);
+            assert.exists(request);
+            const messages = consoleModel.messages();
+            assert.lengthOf(messages, 1);
+            assert.strictEqual(messages[0].source, "network" /* Protocol.Log.LogEntrySource.Network */);
+            assert.strictEqual(messages[0].level, "warning" /* Protocol.Log.LogEntryLevel.Warning */);
+            assert.strictEqual(messages[0].messageText, '"Set-Cookie" header is ignored in response from URL: http://127.0.0.1:8000/inspector-protocol/network/resources/set-long-cookie.php?length=4097. The combined size of the name and value must be less than or equal to 4096 characters.');
+            assert.strictEqual(Logs.NetworkLog.NetworkLog.requestForConsoleMessage(messages[0]), request);
+        }
+        catch (e_1) {
+            env_1.error = e_1;
+            env_1.hasError = true;
+        }
+        finally {
+            __disposeResources(env_1);
+        }
     });
 });
 //# sourceMappingURL=NetworkLog.test.js.map

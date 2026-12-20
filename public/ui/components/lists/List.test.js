@@ -3,13 +3,12 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { describe, it } from 'mocha';
-import { dispatchClickEvent, getEventPromise, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
+import { dispatchClickEvent, getEventPromise, raf, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
 import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import * as Lit from '../../lit/lit.js';
-import * as RenderCoordinator from '../render_coordinator/render_coordinator.js';
 import * as Lists from './lists.js';
 const { html, render } = Lit;
-async function renderListComponent(items, editable, deletable) {
+function renderListComponent(items, editable, deletable) {
     const component = new Lists.List.List();
     if (editable) {
         component.editable = true;
@@ -19,13 +18,12 @@ async function renderListComponent(items, editable, deletable) {
     }
     render(items, component);
     renderElementIntoDOM(component);
-    await RenderCoordinator.done();
     return component;
 }
 describe('List', () => {
     setupLocaleHooks();
-    it('renders items from light DOM and assigns slot attributes', async () => {
-        const component = await renderListComponent(html `
+    it('renders items from light DOM and assigns slot attributes', () => {
+        const component = renderListComponent(html `
       <p>Item 1</p>
       <div>Item 2</div>
     `);
@@ -39,23 +37,23 @@ describe('List', () => {
         assert.strictEqual(listItems[0].querySelector('slot')?.assignedNodes()[0].textContent, 'Item 1');
         assert.strictEqual(listItems[1].querySelector('slot')?.assignedNodes()[0].textContent, 'Item 2');
     });
-    it('shows no control buttons per default', async () => {
-        const component = await renderListComponent(html `
+    it('shows no control buttons per default', () => {
+        const component = renderListComponent(html `
       <p>Item 1</p>
     `);
         assert.isNotNull(component.shadowRoot);
         const buttons = component.shadowRoot.querySelectorAll('devtools-button');
         assert.lengthOf(buttons, 0, 'No buttons should be rendered by default');
     });
-    it('renders li items with tabindex=0 per default for keyboard navigation', async () => {
-        const component = await renderListComponent(html `<p>Item 1</p>`);
+    it('renders li items with tabindex=0 per default for keyboard navigation', () => {
+        const component = renderListComponent(html `<p>Item 1</p>`);
         assert.isNotNull(component.shadowRoot);
         const listItem = component.shadowRoot.querySelector('li[role="listitem"]');
         assert.isNotNull(listItem, 'List item wrapper should exist');
         assert.strictEqual(listItem.getAttribute('tabindex'), '0', 'List item should be focusable by default');
     });
-    it('shows only the edit button when editable is set', async () => {
-        const component = await renderListComponent(html `
+    it('shows only the edit button when editable is set', () => {
+        const component = renderListComponent(html `
       <p>Item 1</p>
     `, true);
         assert.isNotNull(component.shadowRoot);
@@ -64,8 +62,8 @@ describe('List', () => {
         const editButton = component.shadowRoot.querySelector('devtools-button[title="Edit"]');
         assert.isNotNull(editButton, 'Edit button should be present');
     });
-    it('shows only the remove button when deletable is set', async () => {
-        const component = await renderListComponent(html `
+    it('shows only the remove button when deletable is set', () => {
+        const component = renderListComponent(html `
       <p>Item 1</p>
     `, undefined, true);
         assert.isNotNull(component.shadowRoot);
@@ -74,22 +72,20 @@ describe('List', () => {
         const removeButton = component.shadowRoot.querySelector('devtools-button[title="Remove"]');
         assert.isNotNull(removeButton, 'Remove button should be present');
     });
-    it('omits tabindex when list item focus is disabled via attribute', async () => {
-        const component = await renderListComponent(html `<p>Item 1</p>`);
+    it('omits tabindex when list item focus is disabled via attribute', () => {
+        const component = renderListComponent(html `<p>Item 1</p>`);
         assert.isNotNull(component.shadowRoot);
         let listItem = component.shadowRoot.querySelector('li[role="listitem"]');
         assert.strictEqual(listItem?.getAttribute('tabindex'), '0', 'Initial state must be focusable');
         component.setAttribute('disable-li-focus', 'true');
-        await RenderCoordinator.done();
         listItem = component.shadowRoot.querySelector('li[role="listitem"]');
         assert.strictEqual(listItem?.getAttribute('tabindex'), '-1', 'Tabindex must be -1 when attribute is set');
         component.removeAttribute('disable-li-focus');
-        await RenderCoordinator.done();
         listItem = component.shadowRoot.querySelector('li[role="listitem"]');
         assert.strictEqual(listItem?.getAttribute('tabindex'), '0', 'Tabindex must return when attribute is removed');
     });
-    it('shows both edit and remove buttons when both flags are set', async () => {
-        const component = await renderListComponent(html `<p>Item 1</p>`, true, true);
+    it('shows both edit and remove buttons when both flags are set', () => {
+        const component = renderListComponent(html `<p>Item 1</p>`, true, true);
         assert.isNotNull(component.shadowRoot);
         const buttons = component.shadowRoot.querySelectorAll('devtools-button');
         assert.lengthOf(buttons, 2, 'Exactly two buttons should be rendered');
@@ -97,7 +93,7 @@ describe('List', () => {
         assert.isNotNull(component.shadowRoot.querySelector('devtools-button[title="Remove"]'));
     });
     it('supports per-item editable and deletable attributes on child elements', async () => {
-        const component = await renderListComponent(html `
+        const component = renderListComponent(html `
       <p>Read-only item</p>
       <p editable deletable>Custom item</p>
     `);
@@ -118,11 +114,11 @@ describe('List', () => {
         const customChild = component.querySelectorAll('p')[1];
         customChild.removeAttribute('editable');
         customChild.removeAttribute('deletable');
-        await RenderCoordinator.done();
+        await raf();
         assert.isNull(component.shadowRoot.querySelectorAll('li[role="listitem"]')[1].querySelector('.controls-container'));
     });
     it('dispatches an "edit" event when the edit button is clicked', async () => {
-        const component = await renderListComponent(html `
+        const component = renderListComponent(html `
       <p>Item 1</p>
       <p>Item 2</p>
     `, true, false);
@@ -137,7 +133,7 @@ describe('List', () => {
         assert.deepEqual(event.detail, { index: 1 });
     });
     it('dispatches a "delete" event when the remove button is clicked', async () => {
-        const component = await renderListComponent(html `
+        const component = renderListComponent(html `
       <p>Item 1</p>
       <p>Item 2</p>
     `, false, true);
@@ -152,7 +148,7 @@ describe('List', () => {
         assert.deepEqual(event.detail, { index: 0 });
     });
     it('dispatches a "delete" event when Delete is pressed on a list item', async () => {
-        const component = await renderListComponent(html `
+        const component = renderListComponent(html `
       <p>Item 1</p>
       <p>Item 2</p>
     `, false, true);
@@ -172,7 +168,7 @@ describe('List', () => {
         assert.isTrue(backspaceEvent.defaultPrevented);
     });
     it('adds an item when a new child is appended', async () => {
-        const component = await renderListComponent(html `
+        const component = renderListComponent(html `
       <p>Item 1</p>
     `);
         assert.isNotNull(component.shadowRoot);
@@ -181,13 +177,13 @@ describe('List', () => {
         const newItem = document.createElement('p');
         newItem.textContent = 'Item 2';
         component.appendChild(newItem);
-        await RenderCoordinator.done();
+        await raf();
         listItems = component.shadowRoot.querySelectorAll('li');
         assert.lengthOf(listItems, 2, 'Should have two items after adding one');
         assert.strictEqual(listItems[1].querySelector('slot')?.assignedNodes()[0].textContent, 'Item 2');
     });
     it('removes an item when a child is removed', async () => {
-        const component = await renderListComponent(html `
+        const component = renderListComponent(html `
       <p>Item 1</p>
       <p>Item 2</p>
     `);
@@ -197,7 +193,7 @@ describe('List', () => {
         const itemToRemove = component.querySelector('p:last-child');
         assert.instanceOf(itemToRemove, HTMLParagraphElement);
         itemToRemove.remove();
-        await RenderCoordinator.done();
+        await raf();
         listItems = component.shadowRoot.querySelectorAll('li');
         assert.lengthOf(listItems, 1, 'Should have one item after removing one');
         assert.strictEqual(listItems[0].querySelector('slot')?.assignedNodes()[0].textContent, 'Item 1');

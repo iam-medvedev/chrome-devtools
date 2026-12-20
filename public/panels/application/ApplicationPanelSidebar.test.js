@@ -9,9 +9,11 @@ import * as Platform from '../../core/platform/platform.js';
 import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as AiAssistance from '../../models/ai_assistance/ai_assistance.js';
+import * as WebMCP from '../../models/web_mcp/web_mcp.js';
 import { findMenuItemWithLabel, getContextMenuForElement } from '../../testing/ContextMenuHelpers.js';
+import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { createTarget, expectConsoleLogs, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
-import { expectCall } from '../../testing/ExpectStubCall.js';
+import { expectCall, spyCall } from '../../testing/ExpectStubCall.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
@@ -19,6 +21,7 @@ import { createResource, getMainFrame, mockResourceTree } from '../../testing/Re
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { TestUniverse } from '../../testing/TestUniverse.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
+import * as SourceFrame from '../../ui/legacy/components/source_frame/source_frame.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Lit from '../../ui/lit/lit.js';
 import * as Application from './application.js';
@@ -28,23 +31,58 @@ describe('ApplicationPanelSidebar', () => {
     setupLocaleHooks();
     setupGlobalTestUniverseHooks();
     setupRuntimeHooks();
+    let connection;
     let target;
     let tabTarget;
+    let showViewStub;
     const TEST_EXTENSION_NAME = 'Test Extension';
     beforeEach(() => {
         SDK.ChildTargetManager.ChildTargetManager.install();
-        const connection = new MockCDPConnection();
+        connection = new MockCDPConnection();
         mockResourceTree(connection);
         tabTarget = createTarget({ type: SDK.Target.Type.TAB, connection });
         createTarget({ parentTarget: tabTarget, subtype: 'prerender' });
         target = createTarget({ parentTarget: tabTarget });
         SDK.TargetManager.TargetManager.instance().setScopeTarget(target);
-        sinon.stub(UI.ViewManager.ViewManager.instance(), 'showView').resolves(); // Silence console error
+        showViewStub = sinon.stub(UI.ViewManager.ViewManager.instance(), 'showView').resolves(); // Silence console error
     });
     it('shows WebMCP tree element', async () => {
         Application.ResourcesPanel.ResourcesPanel.instance({ forceNew: true });
         const sidebar = await Application.ResourcesPanel.ResourcesPanel.showAndGetSidebar();
         assert.exists(sidebar.webMcpTreeElement);
+    });
+    it('reveals a WebMCP tool through WebMCPToolRevealer', async () => {
+        const panel = Application.ResourcesPanel.ResourcesPanel.instance({ forceNew: true });
+        renderElementIntoDOM(panel);
+        const webMCPModel = target.model(WebMCP.WebMCPModel.WebMCPModel);
+        assert.exists(webMCPModel);
+        webMCPModel.toolsAdded({
+            tools: [
+                {
+                    toolId: 'tool-1',
+                    name: 'bookFlight',
+                    description: 'Book a flight',
+                    inputSchema: { type: 'object' },
+                    frameId: 'frame-1',
+                },
+            ],
+        });
+        const tool = webMCPModel.toolForId('tool-1');
+        assert.exists(tool);
+        const revealer = new Application.ResourcesPanel.WebMCPToolRevealer();
+        await revealer.reveal(tool);
+        await UI.Widget.Widget.allUpdatesComplete;
+        sinon.assert.calledOnceWithExactly(showViewStub, 'resources');
+        const sidebar = await Application.ResourcesPanel.ResourcesPanel.showAndGetSidebar();
+        assert.exists(sidebar.webMcpTreeElement);
+        assert.isTrue(sidebar.webMcpTreeElement.selected);
+        assert.instanceOf(panel.visibleView, Application.WebMCPView.WebMCPView);
+        const detailsSplitView = panel.visibleView.contentElement.querySelector('devtools-split-view[name="webmcp-details-split-view"]');
+        assert.exists(detailsSplitView);
+        assert.strictEqual(detailsSplitView.getAttribute('show'), 'both');
+        const detailsGrid = panel.visibleView.contentElement.querySelector('.tool-details-grid');
+        assert.exists(detailsGrid);
+        assert.include(detailsGrid.textContent, 'bookFlight');
     });
     it('shows Ads panel only if the Ads panel config is enabled', async () => {
         updateHostConfig({ devToolsAdsPanel: { enabled: true } });
@@ -281,6 +319,57 @@ describe('ApplicationPanelSidebar', () => {
         assert.instanceOf(selected, Application.ApplicationPanelSidebar.FrameTreeElement);
         assert.strictEqual(selected.title, frame.displayName());
     });
+    it('reveals a Resource via ResourceRevealer, expands its frame, selects it, and shows its preview', async () => {
+        const panel = Application.ResourcesPanel.ResourcesPanel.instance({ forceNew: true });
+        renderElementIntoDOM(panel, { includeCommonStyles: true, width: 800, height: 400 });
+        try {
+            const resourceContent = 'var bar = 1;\n';
+            const mainFrame = getMainFrame(target);
+            const getResourceContentSpy = sinon.spy((_params) => ({ content: resourceContent, base64Encoded: false }));
+            connection.setSuccessHandler('Page.getResourceContent', getResourceContentSpy);
+            const resource = createResource(mainFrame, urlString `http://example.com/bar.js`, 'text/javascript', resourceContent);
+            const showViewStub = UI.ViewManager.ViewManager.instance().showView;
+            const contentSet = spyCall(SourceFrame.ResourceSourceFrame.ResourceSourceFrame.prototype, 'setContent');
+            await new Application.ResourcesPanel.ResourceRevealer().reveal(resource);
+            assert.instanceOf(panel.visibleView, SourceFrame.ResourceSourceFrame.SearchableContainer);
+            const { result: setContentPromise } = await contentSet;
+            await setContentPromise;
+            await UI.Widget.Widget.allUpdatesComplete;
+            const resourceTreeElement = Application.ApplicationPanelSidebar.FrameResourceTreeElement.forResource(resource);
+            assert.exists(resourceTreeElement);
+            const categoryTreeElement = resourceTreeElement.parent;
+            const frameTreeElement = categoryTreeElement?.parent;
+            assert.instanceOf(frameTreeElement, Application.ApplicationPanelSidebar.FrameTreeElement);
+            const searchableView = panel.visibleView.children()[0];
+            assert.instanceOf(searchableView, UI.SearchableView.SearchableView);
+            assert.instanceOf(searchableView.searchProvider, SourceFrame.ResourceSourceFrame.ResourceSourceFrame);
+            const resourceSourceFrame = searchableView.searchProvider;
+            assert.deepEqual({
+                showViewCalls: showViewStub.args,
+                resourceContentParams: getResourceContentSpy.args.map(([params]) => params),
+                title: resourceTreeElement.title,
+                selected: resourceTreeElement.selected,
+                categoryTitle: categoryTreeElement?.title,
+                categoryExpanded: categoryTreeElement?.expanded,
+                frameExpanded: frameTreeElement.expanded,
+                frameResource: resourceSourceFrame.resource,
+                content: resourceSourceFrame.textEditor.state.doc.toString(),
+            }, {
+                showViewCalls: [['resources']],
+                resourceContentParams: [{ frameId: mainFrame.id, url: resource.url }],
+                title: 'bar.js',
+                selected: true,
+                categoryTitle: 'JavaScript',
+                categoryExpanded: true,
+                frameExpanded: true,
+                frameResource: resource,
+                content: resourceContent,
+            });
+        }
+        finally {
+            panel.detach();
+        }
+    });
     describe('view', () => {
         it('renders the navigation tree with sections', () => {
             const container = document.createElement('div');
@@ -369,6 +458,54 @@ describe('ApplicationPanelSidebar', () => {
         view.input.onMouseLeave();
         assert.isFalse(frameTreeElement.listItemElement.classList.contains('hovered'));
         sinon.assert.calledOnce(hideHighlightSpy);
+    });
+    it('re-selects DOMStorageTreeElement when storage is synchronously removed and re-added', async () => {
+        const panel = Application.ResourcesPanel.ResourcesPanel.instance({ forceNew: true });
+        const sidebar = await Application.ResourcesPanel.ResourcesPanel.showAndGetSidebar();
+        const domStorageModel = target.model(SDK.DOMStorageModel.DOMStorageModel);
+        assert.exists(domStorageModel);
+        const storageKey = 'https://example.com/';
+        const initialStorage = new SDK.DOMStorageModel.DOMStorage(domStorageModel, storageKey, true);
+        domStorageModel.dispatchEventToListeners("DOMStorageAdded" /* SDK.DOMStorageModel.Events.DOM_STORAGE_ADDED */, initialStorage);
+        const initialElement = sidebar.localStorageListTreeElement.childAt(0);
+        assert.exists(initialElement);
+        // Select programmatically so lastSelectedItemPath is not updated.
+        initialElement.select(/* omitFocus= */ true, /* selectedByUser= */ false);
+        assert.isTrue(initialElement.selected);
+        const showDOMStorageSpy = sinon.spy(panel, 'showDOMStorage');
+        const recreatedStorage = new SDK.DOMStorageModel.DOMStorage(domStorageModel, storageKey, true);
+        domStorageModel.dispatchEventToListeners("DOMStorageRemoved" /* SDK.DOMStorageModel.Events.DOM_STORAGE_REMOVED */, initialStorage);
+        domStorageModel.dispatchEventToListeners("DOMStorageAdded" /* SDK.DOMStorageModel.Events.DOM_STORAGE_ADDED */, recreatedStorage);
+        const recreatedElement = sidebar.localStorageListTreeElement.childAt(0);
+        assert.exists(recreatedElement);
+        assert.notStrictEqual(recreatedElement, initialElement);
+        assert.isTrue(recreatedElement.selected);
+        sinon.assert.calledOnceWithExactly(showDOMStorageSpy, recreatedStorage);
+    });
+    it('restores selection to a frame resource added before top-level frame update completes', async () => {
+        const panel = Application.ResourcesPanel.ResourcesPanel.instance({ forceNew: true });
+        panel.setLastSelectedItemPath([
+            urlString `https://example.com/app.js`,
+            urlString `category://JavaScript`,
+            urlString `frame://`,
+        ]);
+        const sidebar = await Application.ResourcesPanel.ResourcesPanel.showAndGetSidebar();
+        await sidebar.updateComplete;
+        const frame = getMainFrame(target);
+        createResource(frame, urlString `https://example.com/app.js`, 'text/javascript', '');
+        sidebar.requestUpdate();
+        await sidebar.updateComplete;
+        const tree = sidebar.contentElement.querySelector('devtools-tree');
+        assert.exists(tree);
+        const selected = tree.getInternalTreeOutlineForTest().selectedTreeElement;
+        assert.instanceOf(selected, Application.ApplicationPanelSidebar.FrameResourceTreeElement);
+        assert.strictEqual(selected.itemURL, urlString `https://example.com/app.js`);
+        createResource(frame, urlString `https://example.com/other.js`, 'text/javascript', '');
+        sidebar.requestUpdate();
+        await sidebar.updateComplete;
+        const selectedAfterSibling = tree.getInternalTreeOutlineForTest().selectedTreeElement;
+        assert.instanceOf(selectedAfterSibling, Application.ApplicationPanelSidebar.FrameResourceTreeElement);
+        assert.strictEqual(selectedAfterSibling.itemURL, urlString `https://example.com/app.js`);
     });
 });
 describe('IDBDatabaseTreeElement', () => {

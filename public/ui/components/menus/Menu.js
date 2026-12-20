@@ -75,6 +75,9 @@ export class Menu extends HTMLElement {
     }
     set showSelectedItem(showSelectedItem) {
         this.#props.showSelectedItem = showSelectedItem;
+        for (const item of this.querySelectorAll('devtools-menu-item')) {
+            item.updateAriaState();
+        }
         this.#updateStyleProperties();
         this.#render();
     }
@@ -337,8 +340,23 @@ export class MenuItem extends HTMLElement {
     #shadow = this.attachShadow({ mode: 'open' });
     connectedCallback() {
         this.tabIndex = 0;
-        this.setAttribute('role', 'menuitem');
-        this.setAttribute('aria-selected', String(this.#props.selected));
+        this.updateAriaState();
+    }
+    /**
+     * Items in a menu that marks the selected item are `menuitemradio`s whose `aria-checked`
+     * matches the checkmark. Items in other menus are plain `menuitem`s, which do not support
+     * a selected or checked state.
+     */
+    updateAriaState() {
+        const menu = this.closest('devtools-menu');
+        if (menu?.showSelectedItem ?? true) {
+            this.setAttribute('role', 'menuitemradio');
+            this.setAttribute('aria-checked', String(this.#props.selected));
+        }
+        else {
+            this.setAttribute('role', 'menuitem');
+            this.removeAttribute('aria-checked');
+        }
     }
     #props = {
         value: '',
@@ -365,7 +383,7 @@ export class MenuItem extends HTMLElement {
     }
     set selected(selected) {
         this.#props.selected = selected;
-        this.setAttribute('aria-selected', String(selected));
+        this.updateAriaState();
         this.#render();
     }
     get disabled() {

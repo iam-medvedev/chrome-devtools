@@ -7,7 +7,9 @@ import sinon from 'sinon';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
+import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockDebuggerBackend } from '../../testing/MockScopeChain.js';
+import { addChildFrame, FRAME_URL, getInitializedResourceTreeModel, mockResourceTree, SECURITY_ORIGIN, } from '../../testing/ResourceTreeHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
 import { encodeSourceMap, waitForAllSourceMapsProcessed } from '../../testing/SourceMapEncoder.js';
@@ -19,6 +21,7 @@ import * as Workspace from '../workspace/workspace.js';
 import * as Bindings from './bindings.js';
 const { urlString } = Platform.DevToolsPath;
 describe('CompilerScriptMapping', () => {
+    setupLocaleHooks();
     setupRuntimeHooks();
     setupSettingsHooks();
     let backend;
@@ -30,6 +33,8 @@ describe('CompilerScriptMapping', () => {
     });
     afterEach(async () => {
         await waitForAllSourceMapsProcessed();
+        backend.universe.dispose();
+        Bindings.NetworkProject.NetworkProjectManager.removeInstance();
         Formatter.FormatterWorkerPool.FormatterWorkerPool.removeInstance();
     });
     const waitForUISourceCodeAdded = (url, target) => debuggerWorkspaceBinding.waitForUISourceCodeAdded(urlString `${url}`, target);
@@ -356,6 +361,194 @@ describe('CompilerScriptMapping', () => {
         assert.isNull(workspace.uiSourceCodeForURL(urlString `${`${sourceRoot}/a.ts`}`), '`a.ts` should not be around anymore');
         assert.isNull(workspace.uiSourceCodeForURL(urlString `${`${sourceRoot}/b.ts`}`), '`b.ts` should not be around anymore');
     });
+    it('keeps shared UISourceCodes until all frames referencing overlapping source maps detach', async () => {
+        mockResourceTree(backend.cdpConnection);
+        const target = backend.createTarget();
+        await getInitializedResourceTreeModel(target);
+        const resourceRoot = `${FRAME_URL}devtools/bindings/resources/jssourcemaps-with-overlapping-sources`;
+        const frame1Url = urlString `${`${resourceRoot}/frame1.html`}`;
+        const frame2Url = urlString `${`${resourceRoot}/frame2.html`}`;
+        const script1Url = urlString `${`${resourceRoot}/script1.js`}`;
+        const script2Url = urlString `${`${resourceRoot}/script2.js`}`;
+        const commonUrl = urlString `${`${resourceRoot}/common.ts`}`;
+        const unique1Url = urlString `${`${resourceRoot}/unique1.ts`}`;
+        const unique2Url = urlString `${`${resourceRoot}/unique2.ts`}`;
+        const scriptBody = [
+            'function doFoo() {',
+            '    console.log(\'foo\');',
+            '}',
+            'window.foo = console.log.bind(console, \'foo\');',
+        ].join('\n');
+        const createSourceMap = (file, sources) => ({
+            url: `${resourceRoot}/${file}.map`,
+            content: { version: 3, file, sourceRoot: '', sources, names: [], mappings: 'AAAA' },
+        });
+        const script1SourceMap = createSourceMap('script1.js', ['common.ts', 'unique1.ts']);
+        const script2SourceMap = createSourceMap('script2.js', ['common.ts', 'unique2.ts']);
+        const snapshotURLs = () => workspace.uiSourceCodes().map(code => code.url()).sort(Platform.StringUtilities.caseInsensetiveComparator);
+        const diffRemovedURLs = (previous, current) => {
+            const remaining = [...current];
+            return previous.filter(url => {
+                const index = remaining.indexOf(url);
+                if (index === -1) {
+                    return true;
+                }
+                remaining.splice(index, 1);
+                return false;
+            });
+        };
+        const attachFrameWithScript = async (frameUrl, loaderId, contextId, uniqueContextId, scriptUrl, sourceMap) => {
+            const frame = await addChildFrame(target, { url: frameUrl, loaderId: loaderId });
+            backend.cdpConnection.dispatchEvent('Runtime.executionContextCreated', {
+                context: {
+                    id: contextId,
+                    origin: SECURITY_ORIGIN,
+                    name: '',
+                    uniqueId: uniqueContextId,
+                    auxData: { isDefault: true, frameId: frame.id },
+                },
+            }, target.sessionId);
+            const sourcePromises = sourceMap.content.sources.map(source => waitForUISourceCodeAdded(`${resourceRoot}/${source}`, target));
+            const script = await backend.addScript(target, {
+                url: scriptUrl,
+                content: `${scriptBody}\n//# sourceMappingURL=${sourceMap.url}`,
+                executionContextId: contextId,
+            }, sourceMap);
+            const sourceCodes = await Promise.all(sourcePromises);
+            await debuggerWorkspaceBinding.pendingLiveLocationChangesPromise();
+            return { frame, script, sourceCodes };
+        };
+        const detachFrame = async (frame, contextId, uniqueId) => {
+            backend.cdpConnection.dispatchEvent('Runtime.executionContextDestroyed', { executionContextId: contextId, executionContextUniqueId: uniqueId }, target.sessionId);
+            backend.cdpConnection.dispatchEvent('Page.frameDetached', { frameId: frame.id, reason: "remove" /* Protocol.Page.FrameDetachedEventReason.Remove */ }, target.sessionId);
+            await debuggerWorkspaceBinding.pendingLiveLocationChangesPromise();
+        };
+        // Initial workspace only contains the inspected page.
+        let snapshot = snapshotURLs();
+        assert.deepEqual(snapshot, [FRAME_URL]);
+        // Attach frame1 with script1.js -> [common.ts, unique1.ts].
+        const { frame: frame1, script: script1Frame1, sourceCodes: [commonAfterFrame1, unique1AfterFrame1], } = await attachFrameWithScript(frame1Url, 'loader-frame1', 1, 'ctx-frame1', script1Url, script1SourceMap);
+        const frame1VmUrl = `debugger:///VM${script1Frame1.scriptId} script1.js`;
+        let nextSnapshot = snapshotURLs();
+        assert.deepEqual(diffRemovedURLs(snapshot, nextSnapshot), []);
+        assert.deepEqual(nextSnapshot, [
+            frame1VmUrl,
+            FRAME_URL,
+            commonUrl,
+            frame1Url,
+            script1Url,
+            unique1Url,
+        ]);
+        assert.sameMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(commonAfterFrame1), [frame1]);
+        assert.sameMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(unique1AfterFrame1), [frame1]);
+        snapshot = nextSnapshot;
+        // Attach anotherFrame1 with identical script1.js -> [common.ts, unique1.ts].
+        const { frame: anotherFrame1, script: script1AnotherFrame1, sourceCodes: [commonAfterAnotherFrame1, unique1AfterAnotherFrame1], } = await attachFrameWithScript(frame1Url, 'loader-anotherFrame1', 2, 'ctx-anotherFrame1', script1Url, script1SourceMap);
+        const anotherFrame1VmUrl = `debugger:///VM${script1AnotherFrame1.scriptId} script1.js`;
+        nextSnapshot = snapshotURLs();
+        assert.deepEqual(diffRemovedURLs(snapshot, nextSnapshot), []);
+        assert.deepEqual(nextSnapshot, [
+            frame1VmUrl,
+            anotherFrame1VmUrl,
+            FRAME_URL,
+            commonUrl,
+            frame1Url,
+            script1Url,
+            script1Url,
+            unique1Url,
+        ]);
+        assert.notStrictEqual(commonAfterAnotherFrame1, commonAfterFrame1);
+        assert.sameMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(commonAfterAnotherFrame1), [frame1, anotherFrame1]);
+        assert.sameMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(unique1AfterAnotherFrame1), [frame1, anotherFrame1]);
+        assert.sameMembers((await debuggerWorkspaceBinding.uiLocationToRawLocations(commonAfterAnotherFrame1, 0, 0))
+            .map(location => location.script()), [script1Frame1, script1AnotherFrame1]);
+        snapshot = nextSnapshot;
+        // Attach frame2 with script2.js -> [common.ts, unique2.ts].
+        const { frame: frame2, script: script2Frame2, sourceCodes: [commonAfterFrame2, unique2AfterFrame2], } = await attachFrameWithScript(frame2Url, 'loader-frame2', 3, 'ctx-frame2', script2Url, script2SourceMap);
+        const frame2VmUrl = `debugger:///VM${script2Frame2.scriptId} script2.js`;
+        nextSnapshot = snapshotURLs();
+        assert.deepEqual(diffRemovedURLs(snapshot, nextSnapshot), []);
+        assert.deepEqual(nextSnapshot, [
+            frame1VmUrl,
+            anotherFrame1VmUrl,
+            frame2VmUrl,
+            FRAME_URL,
+            commonUrl,
+            frame1Url,
+            frame2Url,
+            script1Url,
+            script1Url,
+            script2Url,
+            unique1Url,
+            unique2Url,
+        ]);
+        assert.sameMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(commonAfterFrame2), [frame1, anotherFrame1, frame2]);
+        assert.sameMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(unique1AfterAnotherFrame1), [frame1, anotherFrame1]);
+        assert.sameMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(unique2AfterFrame2), [frame2]);
+        assert.sameMembers((await debuggerWorkspaceBinding.uiLocationToRawLocations(commonAfterFrame2, 0, 0))
+            .map(location => location.script()), [script1Frame1, script1AnotherFrame1, script2Frame2]);
+        snapshot = nextSnapshot;
+        // Detach anotherFrame1: only one script1.js instance is removed; common.ts and unique1.ts stay.
+        await detachFrame(anotherFrame1, 2, 'ctx-anotherFrame1');
+        nextSnapshot = snapshotURLs();
+        assert.deepEqual(diffRemovedURLs(snapshot, nextSnapshot), [script1Url]);
+        assert.deepEqual(nextSnapshot, [
+            frame1VmUrl,
+            anotherFrame1VmUrl,
+            frame2VmUrl,
+            FRAME_URL,
+            commonUrl,
+            frame1Url,
+            frame2Url,
+            script1Url,
+            script2Url,
+            unique1Url,
+            unique2Url,
+        ]);
+        assert.sameMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(commonAfterFrame2), [frame1, frame2]);
+        assert.sameMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(unique1AfterAnotherFrame1), [frame1]);
+        assert.sameMembers((await debuggerWorkspaceBinding.uiLocationToRawLocations(commonAfterFrame2, 0, 0))
+            .map(location => location.script()), [script1Frame1, script2Frame2]);
+        snapshot = nextSnapshot;
+        // Detach frame2: frame2.html, script2.js, and unique2.ts are removed; common.ts stays for frame1.
+        await detachFrame(frame2, 3, 'ctx-frame2');
+        nextSnapshot = snapshotURLs();
+        assert.deepEqual(diffRemovedURLs(snapshot, nextSnapshot), [frame2Url, script2Url, unique2Url]);
+        assert.deepEqual(nextSnapshot, [
+            frame1VmUrl,
+            anotherFrame1VmUrl,
+            frame2VmUrl,
+            FRAME_URL,
+            commonUrl,
+            frame1Url,
+            script1Url,
+            unique1Url,
+        ]);
+        assert.isNull(workspace.uiSourceCodeForURL(frame2Url));
+        assert.isNull(workspace.uiSourceCodeForURL(script2Url));
+        assert.isNull(workspace.uiSourceCodeForURL(unique2Url));
+        assert.strictEqual(workspace.uiSourceCodeForURL(commonUrl), commonAfterFrame2);
+        assert.sameMembers(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(commonAfterFrame2), [frame1]);
+        assert.sameMembers((await debuggerWorkspaceBinding.uiLocationToRawLocations(commonAfterFrame2, 0, 0))
+            .map(location => location.script()), [script1Frame1]);
+        snapshot = nextSnapshot;
+        // Detach frame1: common.ts, frame1.html, script1.js, and unique1.ts are all removed.
+        await detachFrame(frame1, 1, 'ctx-frame1');
+        nextSnapshot = snapshotURLs();
+        assert.deepEqual(diffRemovedURLs(snapshot, nextSnapshot), [commonUrl, frame1Url, script1Url, unique1Url]);
+        assert.deepEqual(nextSnapshot, [
+            frame1VmUrl,
+            anotherFrame1VmUrl,
+            frame2VmUrl,
+            FRAME_URL,
+        ]);
+        assert.isNull(workspace.uiSourceCodeForURL(commonUrl));
+        assert.isNull(workspace.uiSourceCodeForURL(frame1Url));
+        assert.isNull(workspace.uiSourceCodeForURL(script1Url));
+        assert.isNull(workspace.uiSourceCodeForURL(unique1Url));
+        assert.deepEqual(Bindings.NetworkProject.NetworkProject.framesForUISourceCode(commonAfterFrame2), []);
+        assert.deepEqual(await debuggerWorkspaceBinding.uiLocationToRawLocations(commonAfterFrame2, 0, 0), []);
+    });
     it('correctly reports source-mapped lines', async () => {
         const target = backend.createTarget();
         const sourceRoot = 'http://example.com';
@@ -410,6 +603,76 @@ describe('CompilerScriptMapping', () => {
             const target = backend.createTarget();
             const { uiSourceCode, script } = await addScriptWithRangeMapping(target);
             assert.deepEqual(await debuggerWorkspaceBinding.uiLocationToRawLocations(uiSourceCode, 9, 0), [script.debuggerModel.createRawLocation(script, 3, 0)]);
+        });
+        it('reports every covered line as source-mapped', async () => {
+            const target = backend.createTarget();
+            const { uiSourceCode } = await addScriptWithRangeMapping(target);
+            assert.deepEqual(await debuggerWorkspaceBinding.getMappedLines(uiSourceCode), new Set([0, 1, 2, 9]));
+        });
+        it('reports the end line of a range mapping that ends past its first column', async () => {
+            const target = backend.createTarget();
+            const scriptInfo = { url: `${sourceRoot}/column.out.js`, content: 'a;\nb; c;\n' };
+            const sourceMapInfo = {
+                url: `${scriptInfo.url}.map`,
+                // The range mapping covers 0:0 up to 1:4, so line 1 is mapped too.
+                content: encodeSourceMap(['0:0 => column.ts:0:0 (range)', '1:4 => column.ts:9:0'], sourceRoot),
+            };
+            const [uiSourceCode] = await Promise.all([
+                waitForUISourceCodeAdded(`${sourceRoot}/column.ts`, target),
+                backend.addScript(target, scriptInfo, sourceMapInfo),
+            ]);
+            assert.deepEqual(await debuggerWorkspaceBinding.getMappedLines(uiSourceCode), new Set([0, 1, 9]));
+        });
+        /**
+         * Adds a script whose only mapping is a range mapping, which reaches until the end of the
+         * generated code and therefore has no end in the source map itself.
+         */
+        async function addScriptWithTrailingRangeMapping(target, script, sourcesContent) {
+            const scriptInfo = { url: `${sourceRoot}/trailing.out.js`, ...script };
+            const sourceMapInfo = {
+                url: `${scriptInfo.url}.map`,
+                content: {
+                    ...encodeSourceMap(['0:0 => trailing.ts:1:0 (range)'], sourceRoot),
+                    ...(sourcesContent !== undefined ? { sourcesContent: [sourcesContent] } : {}),
+                },
+            };
+            const [uiSourceCode] = await Promise.all([
+                waitForUISourceCodeAdded(`${sourceRoot}/trailing.ts`, target),
+                backend.addScript(target, scriptInfo, sourceMapInfo),
+            ]);
+            return uiSourceCode;
+        }
+        it('ends a trailing range mapping where the generated script ends', async () => {
+            const target = backend.createTarget();
+            // The script ends at 3:0, which maps to 4:0, so line 4 is not covered.
+            const uiSourceCode = await addScriptWithTrailingRangeMapping(target, { content: 'a;\nb;\nc;\n' }, 'line0\nline1\nline2\nline3\n');
+            assert.deepEqual(await debuggerWorkspaceBinding.getMappedLines(uiSourceCode), new Set([1, 2, 3]));
+        });
+        it('ends a trailing range mapping where the generated script ends without sourcesContent', async () => {
+            const target = backend.createTarget();
+            // The script ends at 2:2, which maps to 3:2.
+            const uiSourceCode = await addScriptWithTrailingRangeMapping(target, { content: 'a;\nb;\nc;' });
+            assert.deepEqual(await debuggerWorkspaceBinding.getMappedLines(uiSourceCode), new Set([1, 2, 3]));
+        });
+        it('does not report original lines past the end of a shorter generated script', async () => {
+            const target = backend.createTarget();
+            const uiSourceCode = await addScriptWithTrailingRangeMapping(target, { content: 'a;\nb;' }, 'line0\nline1\nline2\nline3\nline4\nline5\n');
+            assert.deepEqual(await debuggerWorkspaceBinding.getMappedLines(uiSourceCode), new Set([1, 2]));
+        });
+        it('ends a trailing range mapping where an inline script ends', async () => {
+            const target = backend.createTarget();
+            // The script starts at line 5 of its document, which its source map does not know about.
+            const uiSourceCode = await addScriptWithTrailingRangeMapping(target, { content: 'a;\nb;', startLine: 5 });
+            assert.deepEqual(await debuggerWorkspaceBinding.getMappedLines(uiSourceCode), new Set([1, 2]));
+        });
+        it('maps a covered ui location range to the matching raw location range', async () => {
+            const target = backend.createTarget();
+            const { uiSourceCode, script } = await addScriptWithRangeMapping(target);
+            const ranges = await debuggerWorkspaceBinding.uiLocationRangeToRawLocationRanges(uiSourceCode, new TextUtils.TextRange.TextRange(1, 0, 1, 2));
+            assert.deepEqual(ranges, [{
+                    start: script.debuggerModel.createRawLocation(script, 1, 0),
+                    end: script.debuggerModel.createRawLocation(script, 1, 2),
+                }]);
         });
     });
     it('correctly maps to multiple raw locations if the source map has multiple entries for a single source line/column', async () => {

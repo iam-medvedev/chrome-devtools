@@ -102,6 +102,7 @@ describe('ToolRegistry', () => {
                 "getTraceMainThreadSummary" /* AiAssistance.Tool.ToolName.GET_TRACE_MAIN_THREAD_SUMMARY */,
                 "getTraceNetworkSummary" /* AiAssistance.Tool.ToolName.GET_TRACE_NETWORK_SUMMARY */,
                 "getTraceResourceContent" /* AiAssistance.Tool.ToolName.GET_TRACE_RESOURCE_CONTENT */,
+                "getWebMcpToolCalls" /* AiAssistance.Tool.ToolName.GET_WEBMCP_TOOL_CALLS */,
                 "getWebMcpToolDetails" /* AiAssistance.Tool.ToolName.GET_WEBMCP_TOOL_DETAILS */,
                 "listCookies" /* AiAssistance.Tool.ToolName.LIST_COOKIES */,
                 "listNetworkRequests" /* AiAssistance.Tool.ToolName.LIST_NETWORK_REQUESTS */,

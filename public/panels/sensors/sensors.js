@@ -699,8 +699,8 @@ var sensors_css_default = `/*
 
 .sensors-view input {
   width: 100%;
-  max-width: 120px;
-  margin: -5px 10px 0 0;
+  max-width: var(--sys-size-21);
+  margin: 0 var(--sys-size-5) 0 0;
   text-align: end;
 }
 
@@ -710,7 +710,7 @@ var sensors_css_default = `/*
 
 .sensors-view fieldset {
   border: none;
-  padding: 10px 0;
+  padding: var(--sys-size-5) 0;
   flex: 0 0 auto;
   margin: 0;
 }
@@ -719,16 +719,12 @@ var sensors_css_default = `/*
   opacity: 50%;
 }
 
-.orientation-axis-input-container input {
-  max-width: 120px;
-}
-
 .sensors-view input:focus::-webkit-input-placeholder {
   color: transparent !important; /* stylelint-disable-line declaration-no-important */
 }
 
 .sensors-view select {
-  width: 200px;
+  width: var(--sys-size-26);
 }
 
 .sensors-group-title {
@@ -739,7 +735,7 @@ var sensors_css_default = `/*
 .sensors-group {
   display: flex;
   flex-wrap: wrap;
-  margin-bottom: 10px;
+  margin-bottom: var(--sys-size-5);
 }
 
 .manage-locations {
@@ -747,21 +743,29 @@ var sensors_css_default = `/*
 }
 
 .geo-fields {
-  flex: 2 0 200px;
+  flex: 2 0 var(--sys-size-26);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.geo-fields fieldset {
+  flex-basis: 100%;
 }
 
 .latlong-group {
   display: flex;
-  margin-bottom: 10px;
+  align-items: center;
+  margin-bottom: var(--sys-size-4);
 }
 
 .latlong-title {
-  width: 70px;
+  width: var(--sys-size-19);
 }
 
 .timezone-error,
 .locale-error {
-  margin-left: 10px;
+  margin-left: var(--sys-size-5);
   color: var(--legacy-input-validation-error);
 }
 
@@ -773,21 +777,21 @@ var sensors_css_default = `/*
 }
 
 .orientation-fields {
-  margin-right: 10px;
+  margin-right: var(--sys-size-5);
 }
 
 .orientation-stage {
   --override-gradient-color-1: var(--ref-palette-cyan95);
   --override-gradient-color-2: var(--ref-palette-cyan90);
 
-  perspective: 700px;
+  perspective: var(--sys-size-36);
   perspective-origin: 50% 50%;
   width: var(--sys-size-23);
-  height: 150px;
+  height: var(--sys-size-23);
   background: linear-gradient(var(--override-gradient-color-1) 0%, var(--override-gradient-color-1) 64%, var(--override-gradient-color-2) 64%, var(--override-gradient-color-1) 100%);
   transition: 0.2s ease opacity, 0.2s ease filter;
   overflow: hidden;
-  margin-bottom: 10px;
+  margin-bottom: var(--sys-size-5);
   cursor: grab;
 }
 
@@ -814,8 +818,13 @@ var sensors_css_default = `/*
 }
 
 .orientation-box {
-  width: 62px;
-  height: 122px;
+  --orientation-box-width: var(--sys-size-18);
+  --orientation-box-height: var(--sys-size-21);
+  --orientation-box-depth: var(--sys-size-5);
+  --orientation-box-corner-radius: var(--sys-shape-corner-small);
+
+  width: var(--orientation-box-width);
+  height: var(--orientation-box-height);
   inset: 0;
   margin: auto;
   transform: rotate3d(1, 0, 0, 90deg);
@@ -834,9 +843,9 @@ var sensors_css_default = `/*
 
 .orientation-front,
 .orientation-back {
-  width: 62px;
-  height: 122px;
-  border-radius: var(--sys-shape-corner-small);
+  width: var(--orientation-box-width);
+  height: var(--orientation-box-height);
+  border-radius: var(--orientation-box-corner-radius);
 }
 
 .orientation-front {
@@ -844,27 +853,28 @@ var sensors_css_default = `/*
 }
 
 .orientation-back {
-  transform: rotateY(180deg) translateZ(8px);
+  transform: rotateY(180deg) translateZ(var(--orientation-box-depth));
   background-image: var(--image-file-accelerometer-back);
 }
 
 .orientation-left,
 .orientation-right {
-  width: var(--sys-size-5);
-  height: 106px;
-  top: var(--sys-size-5);
+  width: var(--orientation-box-depth);
+  /* Phone height minus top and bottom corner radii */
+  height: calc(var(--orientation-box-height) - 2 * var(--orientation-box-corner-radius));
+  top: var(--orientation-box-corner-radius);
   background-position: center center;
 }
 
 .orientation-left {
-  left: calc(-1 * var(--sys-size-5));
+  left: calc(-1 * var(--orientation-box-depth));
   transform-origin: right center;
   transform: rotateY(-90deg);
   background-image: var(--image-file-accelerometer-left);
 }
 
 .orientation-right {
-  right: calc(-1 * var(--sys-size-5));
+  right: calc(-1 * var(--orientation-box-depth));
   transform-origin: left center;
   transform: rotateY(90deg);
   background-image: var(--image-file-accelerometer-right);
@@ -875,7 +885,7 @@ var sensors_css_default = `/*
 .orientation-right::before,
 .orientation-right::after {
   content: "";
-  width: var(--sys-size-5);
+  width: var(--orientation-box-depth);
   height: var(--sys-size-4);
 }
 
@@ -907,21 +917,22 @@ var sensors_css_default = `/*
 
 .orientation-top,
 .orientation-bottom {
-  width: 50px;
-  height: var(--sys-size-5);
-  left: var(--sys-size-5);
+  /* Phone width minus left and right corner radii */
+  width: calc(var(--orientation-box-width) - 2 * var(--orientation-box-corner-radius));
+  height: var(--orientation-box-depth);
+  left: var(--orientation-box-corner-radius);
   background-position: center center;
 }
 
 .orientation-top {
-  top: calc(-1 * var(--sys-size-5));
+  top: calc(-1 * var(--orientation-box-depth));
   transform-origin: center bottom;
   transform: rotateX(90deg);
   background-image: var(--image-file-accelerometer-top);
 }
 
 .orientation-bottom {
-  bottom: calc(-1 * var(--sys-size-5));
+  bottom: calc(-1 * var(--orientation-box-depth));
   transform-origin: center top;
   transform: rotateX(-90deg);
   background-image: var(--image-file-accelerometer-bottom);
@@ -932,8 +943,8 @@ var sensors_css_default = `/*
 .orientation-bottom::before,
 .orientation-bottom::after {
   content: "";
-  width: var(--sys-size-5);
-  height: var(--sys-size-5);
+  width: var(--orientation-box-depth);
+  height: var(--orientation-box-depth);
 }
 
 .orientation-top::before,
@@ -963,7 +974,9 @@ var sensors_css_default = `/*
 }
 
 .orientation-axis-input-container {
-  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--sys-size-4);
 }
 
 .orientation-reset-button {
@@ -981,10 +994,6 @@ fieldset.device-orientation-override-section {
   margin-left: calc(-1 * var(--sys-size-6));
   margin-right: calc(-1 * var(--sys-size-6));
   background: var(--sys-color-divider);
-}
-
-button.text-button {
-  margin: var(--sys-size-3) 0 0 10px;
 }
 
 @media (forced-colors: active) {

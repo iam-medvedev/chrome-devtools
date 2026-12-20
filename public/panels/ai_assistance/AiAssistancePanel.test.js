@@ -1,11 +1,14 @@
 // Copyright 2024 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
+import '../../ui/components/buttons/buttons.js';
+import '../../ui/kit/kit.js';
 import { assert } from 'chai';
 import { after, afterEach, before, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
+import * as i18n from '../../core/i18n/i18n.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
@@ -17,7 +20,7 @@ import * as NetworkTimeCalculator from '../../models/network_time_calculator/net
 import * as Workspace from '../../models/workspace/workspace.js';
 import { mockAidaClient, stripId, } from '../../testing/AiAssistanceHelpers.js';
 import { findMenuItemWithLabel } from '../../testing/ContextMenuHelpers.js';
-import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import { assertScreenshot, doubleRaf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { createTarget, deinitializeGlobalVars, initializeGlobalVars, updateHostConfig, } from '../../testing/EnvironmentHelpers.js';
 import { expectCall, expectCalled } from '../../testing/ExpectStubCall.js';
 import { registerNoopActions, setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
@@ -1350,7 +1353,7 @@ describe('AI Assistance Panel', () => {
             runStub.onFirstCall().returns((async function* () {
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'learnSkills(\'styling\')',
+                    action: { kind: 'call', code: 'learnSkills(\'styling\')' },
                     output: 'Loaded styling skill.',
                     canceled: false,
                     toolName: 'learnSkills',
@@ -1358,7 +1361,7 @@ describe('AI Assistance Panel', () => {
                 };
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'getStyles()',
+                    action: { kind: 'call', code: 'getStyles()' },
                     output: 'color: red;',
                     canceled: false,
                     toolName: 'getStyles',
@@ -1396,6 +1399,20 @@ describe('AI Assistance Panel', () => {
                 context: expectedInspectDomTool,
             });
             sinon.assert.neverCalledWith(recordFunctionCallStub, sinon.match({ name: expectedToolCall, context: expectedLearnSkillsTool }));
+        });
+        it('does not log ai-v2-tool-call for undeclared function calls', async () => {
+            const { panel, view } = await createAiAssistancePanel({
+                aidaClient: mockAidaClient([
+                    [{ explanation: '', functionCalls: [{ name: 'getPrivateOrder123', args: {} }] }],
+                    [{ explanation: 'Done' }],
+                ]),
+            });
+            void panel.handleAction('freestyler.elements-floating-button');
+            const nextInput = await view.nextInput;
+            assert(nextInput.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            void nextInput.props.onTextSubmit('call unknown tool');
+            await waitForLoadingToFinish(view);
+            sinon.assert.neverCalledWith(recordFunctionCallStub, sinon.match({ name: expectedToolCall }));
         });
         it('logs ai-v2-error for non-abort errors and skips abort errors', async () => {
             const runStub = sinon.stub(AiAssistanceModel.AiAgent2.AiAgent2.prototype, 'run');
@@ -1532,7 +1549,7 @@ describe('AI Assistance Panel', () => {
             runStub.onFirstCall().returns((async function* () {
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'getStyles()',
+                    action: { kind: 'call', code: 'getStyles()' },
                     output: 'color: red;',
                     canceled: false,
                     toolName: 'getStyles',
@@ -1540,7 +1557,7 @@ describe('AI Assistance Panel', () => {
                 };
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'getCookieValues(["session"])',
+                    action: { kind: 'call', code: 'getCookieValues(["session"])' },
                     output: '{}',
                     canceled: false,
                     toolName: 'getCookieValues',
@@ -1588,7 +1605,7 @@ describe('AI Assistance Panel', () => {
             runStub.onFirstCall().returns((async function* () {
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'getCookieValues(["session"])',
+                    action: { kind: 'call', code: 'getCookieValues(["session"])' },
                     output: '{}',
                     canceled: false,
                     toolName: 'getCookieValues',
@@ -1667,7 +1684,7 @@ describe('AI Assistance Panel', () => {
                     },
                     {
                         type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                        action: 'getStyles()',
+                        action: { kind: 'call', code: 'getStyles()' },
                         output: 'color: blue;',
                         canceled: false,
                         toolName: 'getStyles',
@@ -1706,7 +1723,7 @@ describe('AI Assistance Panel', () => {
                 .returns((async function* () {
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'listSourceFiles()',
+                    action: { kind: 'call', code: 'listSourceFiles()' },
                     output: 'files',
                     canceled: false,
                     toolName: 'listSourceFiles',
@@ -2291,6 +2308,49 @@ describe('AI Assistance Panel', () => {
             const submitted = await view.input.props.onTextSubmit('Explain this screenshot', imageInput, "screenshot" /* AiAssistanceModel.AiAgent.MultimodalInputType.SCREENSHOT */);
             assert.isFalse(submitted);
             assertNotOptedIn(aidaClient);
+        });
+        it('attaches validationUrl on live error responses', async () => {
+            setupEligibleUnoptedInPanel();
+            aiAssistanceEnabledSetting().set(true);
+            v2OptInSeenSetting().set(true);
+            const validationUrl = urlString `https://accounts.google.com/v`;
+            const { panel, view } = await createAiAssistancePanel({ aidaClient: mockAidaClient([[{ validationRequiredError: true, validationUrl }]]) });
+            assert(view.input.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            void view.input.props.onTextSubmit('Explain this element');
+            const liveInput = await waitForSubmittedPrompt(panel, view);
+            assert(liveInput.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            const liveMessage = liveInput.props.messages[1];
+            assert.exists(liveMessage);
+            assert(liveMessage.entity === "model" /* AiAssistancePanel.ChatMessage.ChatMessageEntity.MODEL */);
+            assert.strictEqual(liveMessage.validationUrl, validationUrl);
+        });
+        it('omits validationUrl in read-only history', async () => {
+            setupEligibleUnoptedInPanel();
+            aiAssistanceEnabledSetting().set(true);
+            v2OptInSeenSetting().set(true);
+            await AiAssistanceModel.AiHistoryStorage.AiHistoryStorage.instance().upsertHistoryEntry({
+                id: 'archived-validation-1',
+                type: "freestyler" /* AiAssistanceModel.AiHistoryStorage.ConversationType.STYLING */,
+                history: [
+                    { type: "user-query" /* AiAssistanceModel.AiAgent.ResponseType.USER_QUERY */, query: 'Past validation question?' },
+                    {
+                        type: "error" /* AiAssistanceModel.AiAgent.ResponseType.ERROR */,
+                        error: "validation-required" /* AiAssistanceModel.AiAgent.ErrorType.VALIDATION_REQUIRED */,
+                        validationUrl: urlString `https://accounts.google.com/v`,
+                    },
+                ],
+            });
+            const { view } = await createAiAssistancePanel();
+            assert(view.input.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            const { contextMenu, id } = openHistoryContextMenu(view.input, 'Past validation question?');
+            assert.isDefined(id);
+            contextMenu.invokeHandler(id);
+            const historicView = await view.nextInput;
+            assert(historicView.state === "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */);
+            const historicMessage = historicView.props.messages[1];
+            assert.exists(historicMessage);
+            assert(historicMessage.entity === "model" /* AiAssistancePanel.ChatMessage.ChatMessageEntity.MODEL */);
+            assert.isUndefined(historicMessage.validationUrl);
         });
     });
     describe('toolbar actions', () => {
@@ -3832,7 +3892,7 @@ describe('AI Assistance Panel', () => {
                             state: { type: 'completed' },
                             title: 'Step Title',
                             thought: 'Step Thought',
-                            action: 'console.log("hello");',
+                            action: { kind: 'javascript', code: 'console.log("hello");' },
                             output: 'hello',
                         },
                     },
@@ -3844,6 +3904,41 @@ describe('AI Assistance Panel', () => {
             };
             const result = AiAssistancePanel.getResponseMarkdown(message);
             snapshotTester.assert(this, result);
+        });
+        it('normalizes over-indented closing code fences in copied answer and thought markdown', () => {
+            const overIndentedMarkdown = [
+                '1. **Fix**:',
+                '  ```ts',
+                '  const a = 1;',
+                '    ```',
+                '2. **Next**: ok',
+            ].join('\n');
+            const normalizedMarkdown = [
+                '1. **Fix**:',
+                '  ```ts',
+                '  const a = 1;',
+                '  ```',
+                '2. **Next**: ok',
+            ].join('\n');
+            const message = {
+                entity: "model" /* AiAssistancePanel.ChatMessage.ChatMessageEntity.MODEL */,
+                id: '1',
+                parts: [
+                    {
+                        type: 'step',
+                        step: {
+                            state: { type: 'completed' },
+                            thought: overIndentedMarkdown,
+                        },
+                    },
+                    {
+                        type: 'answer',
+                        text: overIndentedMarkdown,
+                    },
+                ],
+            };
+            const result = AiAssistancePanel.getResponseMarkdown(message);
+            assert.strictEqual(result, `## AI\n\n${normalizedMarkdown}\n\n### Answer\n\n${normalizedMarkdown}`);
         });
     });
     describe('a11y announcements', () => {
@@ -3943,7 +4038,7 @@ describe('AI Assistance Panel', () => {
                 };
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'console.log("test")',
+                    action: { kind: 'javascript', code: 'console.log("test")' },
                     output: 'test',
                     canceled: false,
                 };
@@ -4046,7 +4141,7 @@ describe('AI Assistance Panel', () => {
                 yield { type: "title" /* AiAssistanceModel.AiAgent.ResponseType.TITLE */, title: 'Call A', callId: 'a' };
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'a()',
+                    action: { kind: 'call', code: 'a()' },
                     output: 'a-output',
                     canceled: false,
                     callId: 'a',
@@ -4054,7 +4149,7 @@ describe('AI Assistance Panel', () => {
                 yield { type: "title" /* AiAssistanceModel.AiAgent.ResponseType.TITLE */, title: 'Call B', callId: 'b' };
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'b()',
+                    action: { kind: 'call', code: 'b()' },
                     output: 'b-output',
                     canceled: false,
                     callId: 'b',
@@ -4063,8 +4158,8 @@ describe('AI Assistance Panel', () => {
                 yield { type: "answer" /* AiAssistanceModel.AiAgent.ResponseType.ANSWER */, text: 'Done', complete: true };
             })());
             assert.deepEqual(summarizeParts(parts), [
-                { type: 'step', title: 'Call A', action: 'a()', output: 'a-output' },
-                { type: 'step', title: 'Call B', action: 'b()', output: 'b-output' },
+                { type: 'step', title: 'Call A', action: { kind: 'call', code: 'a()' }, output: 'a-output' },
+                { type: 'step', title: 'Call B', action: { kind: 'call', code: 'b()' }, output: 'b-output' },
                 { type: 'answer', text: 'Done' },
             ]);
         });
@@ -4073,16 +4168,26 @@ describe('AI Assistance Panel', () => {
                 yield { type: "user-query" /* AiAssistanceModel.AiAgent.ResponseType.USER_QUERY */, query: 'test' };
                 yield { type: "querying" /* AiAssistanceModel.AiAgent.ResponseType.QUERYING */ };
                 yield { type: "title" /* AiAssistanceModel.AiAgent.ResponseType.TITLE */, title: 'Call A' };
-                yield { type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */, action: 'a()', output: 'a-output', canceled: false };
+                yield {
+                    type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
+                    action: { kind: 'call', code: 'a()' },
+                    output: 'a-output',
+                    canceled: false,
+                };
                 yield { type: "querying" /* AiAssistanceModel.AiAgent.ResponseType.QUERYING */ };
                 yield { type: "title" /* AiAssistanceModel.AiAgent.ResponseType.TITLE */, title: 'Call B' };
-                yield { type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */, action: 'b()', output: 'b-output', canceled: false };
+                yield {
+                    type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
+                    action: { kind: 'call', code: 'b()' },
+                    output: 'b-output',
+                    canceled: false,
+                };
                 yield { type: "querying" /* AiAssistanceModel.AiAgent.ResponseType.QUERYING */ };
                 yield { type: "answer" /* AiAssistanceModel.AiAgent.ResponseType.ANSWER */, text: 'Done', complete: true };
             })());
             assert.deepEqual(summarizeParts(parts), [
-                { type: 'step', title: 'Call A', action: 'a()', output: 'a-output' },
-                { type: 'step', title: 'Call B', action: 'b()', output: 'b-output' },
+                { type: 'step', title: 'Call A', action: { kind: 'call', code: 'a()' }, output: 'a-output' },
+                { type: 'step', title: 'Call B', action: { kind: 'call', code: 'b()' }, output: 'b-output' },
                 { type: 'answer', text: 'Done' },
             ]);
         });
@@ -4095,18 +4200,23 @@ describe('AI Assistance Panel', () => {
                 yield { type: "title" /* AiAssistanceModel.AiAgent.ResponseType.TITLE */, title: 'Call A', callId: 'a' };
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'a()',
+                    action: { kind: 'call', code: 'a()' },
                     output: 'a-output',
                     canceled: false,
                     callId: 'a',
                 };
                 yield { type: "title" /* AiAssistanceModel.AiAgent.ResponseType.TITLE */, title: 'Call B', callId: 'b' };
-                yield { type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */, action: 'b()', canceled: false, callId: 'b' };
+                yield {
+                    type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
+                    action: { kind: 'call', code: 'b()' },
+                    canceled: false,
+                    callId: 'b',
+                };
                 yield { type: "side-effect" /* AiAssistanceModel.AiAgent.ResponseType.SIDE_EFFECT */, description: null, confirm, callId: 'b' };
                 await decision;
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'b()',
+                    action: { kind: 'call', code: 'b()' },
                     output: 'b-output',
                     canceled: false,
                     callId: 'b',
@@ -4131,7 +4241,7 @@ describe('AI Assistance Panel', () => {
                 { title: 'Call B', output: 'b-output', state: 'completed' },
             ]);
         });
-        it('stores the JavaScript code from a side effect on the step awaiting approval', async () => {
+        it('stores the JavaScript action on the step awaiting approval', async () => {
             stubPerformanceNow();
             const { promise: decision, resolve: confirm } = Promise.withResolvers();
             sinon.stub(AiAssistanceModel.StylingAgent.StylingAgent.prototype, 'run').returns((async function* () {
@@ -4140,14 +4250,13 @@ describe('AI Assistance Panel', () => {
                 yield { type: "title" /* AiAssistanceModel.AiAgent.ResponseType.TITLE */, title: 'Call A', callId: 'a' };
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'executeJavaScript()',
+                    action: { kind: 'javascript', code: 'document.title = "Hello";' },
                     canceled: false,
                     callId: 'a',
                 };
                 yield {
                     type: "side-effect" /* AiAssistanceModel.AiAgent.ResponseType.SIDE_EFFECT */,
                     description: null,
-                    javascriptCode: 'document.title = "Hello";',
                     confirm,
                     callId: 'a',
                 };
@@ -4168,8 +4277,7 @@ describe('AI Assistance Panel', () => {
             const stepPart = lastMessage.parts.find(part => part.type === 'step');
             assert.strictEqual(stepPart?.type, 'step');
             assert.strictEqual(stepPart?.step.state.type, 'needs_approval');
-            assert.strictEqual(stepPart?.step.action, 'executeJavaScript()');
-            assert.strictEqual(stepPart?.step.javascriptCode, 'document.title = "Hello";');
+            assert.deepEqual(stepPart?.step.action, { kind: 'javascript', code: 'document.title = "Hello";' });
         });
         function createLighthouseReportWidget(fetchTime) {
             const emptyCategory = (id, title) => ({
@@ -4233,7 +4341,7 @@ describe('AI Assistance Panel', () => {
                 };
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'runLighthouse(\'accessibility\', \'snapshot\')',
+                    action: { kind: 'call', code: 'runLighthouse(\'accessibility\', \'snapshot\')' },
                     canceled: false,
                     callId: 'lh-1',
                 };
@@ -4256,7 +4364,7 @@ describe('AI Assistance Panel', () => {
                 };
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'runLighthouse(\'accessibility\', \'navigation\')',
+                    action: { kind: 'call', code: 'runLighthouse(\'accessibility\', \'navigation\')' },
                     canceled: false,
                     callId: 'lh-2',
                 };
@@ -4393,7 +4501,7 @@ describe('AI Assistance Panel', () => {
                 await decisionA;
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'a()',
+                    action: { kind: 'call', code: 'a()' },
                     output: 'a-output',
                     canceled: false,
                     callId: 'a',
@@ -4409,7 +4517,7 @@ describe('AI Assistance Panel', () => {
                 await decisionB;
                 yield {
                     type: "action" /* AiAssistanceModel.AiAgent.ResponseType.ACTION */,
-                    action: 'b()',
+                    action: { kind: 'call', code: 'b()' },
                     output: 'b-output',
                     canceled: false,
                     callId: 'b',
@@ -4899,6 +5007,117 @@ describe('AiAssistancePanel.ActionDelegate', () => {
         actionDelegate.handleAction(UI.Context.Context.instance(), 'freestyler.elements-floating-button');
         const [size] = await setDrawerSizeCall;
         assert.strictEqual(size, totalSizeStub / 4);
+    });
+});
+describe('view', () => {
+    setupLocaleHooks();
+    setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
+    const baseToolbarInput = {
+        onNewChatClick: () => { },
+        populateHistoryMenu: () => { },
+        onDeleteClick: () => { },
+        onExportConversationClick: () => { },
+        onHelpClick: () => { },
+        onSettingsClick: () => { },
+        showChatActions: false,
+        showActiveConversationActions: false,
+        isLoading: false,
+    };
+    function createPanelContainer() {
+        const panel = new UI.Widget.VBox();
+        panel.element.classList.add('panel', 'freestyler');
+        renderElementIntoDOM(panel, { includeCommonStyles: true, width: 600, height: 400 });
+        if (panel.element.parentElement) {
+            panel.element.parentElement.style.position = 'relative';
+        }
+        return panel;
+    }
+    it('renders toolbar and fill-panel disabled view', async () => {
+        const panel = createPanelContainer();
+        AiAssistancePanel.defaultView({
+            ...baseToolbarInput,
+            state: "disabled-view" /* AiAssistancePanel.ViewState.DISABLED_VIEW */,
+            props: {
+                aidaAvailability: "no-account-email" /* Host.AidaClient.AidaAccessPreconditions.NO_ACCOUNT_EMAIL */,
+            },
+        }, {}, panel.contentElement);
+        await UI.Widget.Widget.flushPendingUpdatesForTesting();
+        await doubleRaf();
+        await assertScreenshot('ai_assistance/ai_assistance_panel_disabled.png');
+    });
+    it('renders toolbar, chat view, and walkthrough sidebar in split view', async () => {
+        const panel = createPanelContainer();
+        const userMessage = {
+            entity: "user" /* AiAssistancePanel.ChatMessage.ChatMessageEntity.USER */,
+            id: 'user-1',
+            text: 'Why is this element centered?',
+        };
+        const modelMessage = {
+            entity: "model" /* AiAssistancePanel.ChatMessage.ChatMessageEntity.MODEL */,
+            id: 'model-1',
+            parts: [
+                {
+                    type: 'step',
+                    step: {
+                        state: { type: 'completed' },
+                        title: 'Inspecting computed styles',
+                        thought: 'Checking flex alignment properties.',
+                    },
+                },
+                {
+                    type: 'answer',
+                    text: 'The container uses flex centering.',
+                },
+            ],
+        };
+        AiAssistancePanel.defaultView({
+            ...baseToolbarInput,
+            showChatActions: true,
+            showActiveConversationActions: true,
+            state: "chat-view" /* AiAssistancePanel.ViewState.CHAT_VIEW */,
+            props: {
+                onTextSubmit: () => true,
+                onInspectElementClick: () => { },
+                onFeedbackSubmit: () => { },
+                onCancelClick: () => { },
+                onContextClick: () => { },
+                onNewConversation: () => { },
+                onCopyResponseClick: () => { },
+                onContextRemoved: null,
+                onContextAdd: null,
+                conversationMarkdown: '',
+                onExportConversation: null,
+                inspectElementToggled: false,
+                messages: [userMessage, modelMessage],
+                context: null,
+                isContextSelected: false,
+                canShowFreeFormFeedback: false,
+                isLoading: false,
+                conversationType: "none" /* AiAssistanceModel.AiHistoryStorage.ConversationType.NONE */,
+                isReadOnly: false,
+                blockedByCrossOrigin: false,
+                isTextInputDisabled: false,
+                emptyStateSuggestions: [],
+                inputPlaceholder: i18n.i18n.lockedString('Ask AI Assistance'),
+                disclaimerText: i18n.i18n.lockedString('Experimental AI feature'),
+                textInputValue: '',
+                onTextChange: () => { },
+                markdownRenderer: new AiAssistancePanel.MarkdownRendererWithCodeBlock(),
+                generateConversationSummary: async () => '',
+                walkthrough: {
+                    onOpen: () => { },
+                    onToggle: () => { },
+                    isExpanded: true,
+                    isInlined: false,
+                    activeSidebarMessage: modelMessage,
+                    inlineExpandedMessages: [],
+                },
+            },
+        }, {}, panel.contentElement);
+        await UI.Widget.Widget.flushPendingUpdatesForTesting();
+        await doubleRaf();
+        await assertScreenshot('ai_assistance/ai_assistance_panel_chat_walkthrough.png');
     });
 });
 //# sourceMappingURL=AiAssistancePanel.test.js.map

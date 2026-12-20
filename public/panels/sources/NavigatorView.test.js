@@ -16,7 +16,7 @@ import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelper
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { dispatchEvent } from '../../testing/MockConnection.js';
-import { addChildFrame, createResource, getMainFrame } from '../../testing/ResourceTreeHelpers.js';
+import { addChildFrame, createResource, FRAME, getInitializedResourceTreeModel, getMainFrame, MAIN_FRAME_ID, } from '../../testing/ResourceTreeHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { createTarget } from '../../testing/TargetHelpers.js';
 import { createFileSystemUISourceCode } from '../../testing/UISourceCodeHelpers.js';
@@ -2661,6 +2661,490 @@ describe('NavigatorView', () => {
             assert.strictEqual(dumpTree(contentScriptsNavView)[0].title, 'top');
             networkProject.removeProject();
             contentScriptsProject.removeProject();
+        });
+    });
+    it('adds and removes dynamic script, stylesheet, and frame UISourceCodes on child frame attach and detach', async () => {
+        const inspectedPageUrl = urlString `http://127.0.0.1:8000/devtools/resources/inspected-page.html`;
+        const dynamicFrameUrl = urlString `http://127.0.0.1:8000/devtools/bindings/resources/dynamic-frame.html`;
+        const dynamicScriptUrl = urlString `http://127.0.0.1:8000/devtools/resources/dynamic-script.js`;
+        const dynamicStyleUrl = urlString `dynamic-style.css`;
+        const childFrameId = 'CHILD_FRAME_DYNAMIC';
+        const childContextId = 2;
+        const childStyleSheetId = 'DYNAMIC_STYLE_SHEET_ID';
+        target.dispose('replaced by test target');
+        const pageConnection = new MockCDPConnection();
+        pageConnection.setSuccessHandler('Page.getResourceTree', () => ({
+            frameTree: {
+                frame: {
+                    ...FRAME,
+                    id: MAIN_FRAME_ID,
+                    url: inspectedPageUrl,
+                    domainAndRegistry: '127.0.0.1',
+                    securityOrigin: 'http://127.0.0.1:8000',
+                },
+                resources: [],
+            },
+        }));
+        pageConnection.setSuccessHandler('Debugger.enable', () => ({
+            debuggerId: 'DEBUGGER_ID',
+        }));
+        const pageTarget = createTarget({ connection: pageConnection, url: inspectedPageUrl });
+        pageTarget.targetManager().setScopeTarget(pageTarget);
+        await getInitializedResourceTreeModel(pageTarget);
+        function snapshotWorkspaceURLs() {
+            return workspace.uiSourceCodes()
+                .map(code => {
+                const url = code.url();
+                return url.startsWith('debugger://') ? url.replace(/VM\d+/g, 'VM[XXX]') : url;
+            })
+                .sort(Platform.StringUtilities.caseInsensetiveComparator);
+        }
+        const navigatorView = createNavigatorView();
+        await navigatorView.updateComplete;
+        // Step 1: dumpInitialWorkspace.
+        assert.deepEqual(snapshotWorkspaceURLs(), ['http://127.0.0.1:8000/devtools/resources/inspected-page.html']);
+        const inspectedPageSc = workspace.uiSourceCodeForURL(inspectedPageUrl);
+        if (!inspectedPageSc) {
+            throw new Error('Expected inspected-page.html UISourceCode');
+        }
+        navigatorView.revealUISourceCode(inspectedPageSc);
+        await navigatorView.updateComplete;
+        assert.deepEqual(dumpTree(navigatorView), [
+            {
+                title: 'top',
+                children: [
+                    {
+                        title: '127.0.0.1:8000',
+                        children: [
+                            {
+                                title: 'devtools/resources',
+                                children: [{ title: 'inspected-page.html' }],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ]);
+        // Step 2: attachFrame (child iframe with dynamic-frame.html, //# sourceURL=dynamic-script.js,
+        // and /*# sourceURL=dynamic-style.css */).
+        pageConnection.dispatchEvent('Page.frameNavigated', {
+            frame: {
+                ...FRAME,
+                id: childFrameId,
+                parentId: MAIN_FRAME_ID,
+                name: 'frame',
+                url: dynamicFrameUrl,
+                loaderId: 'CHILD_LOADER_ID',
+                domainAndRegistry: '127.0.0.1',
+                securityOrigin: 'http://127.0.0.1:8000',
+            },
+            type: "Navigation" /* Protocol.Page.NavigationType.Navigation */,
+        }, pageTarget.sessionId);
+        pageConnection.dispatchEvent('Runtime.executionContextCreated', {
+            context: {
+                id: childContextId,
+                origin: 'http://127.0.0.1:8000',
+                name: '',
+                uniqueId: 'child-execution-context',
+                auxData: { isDefault: true, type: 'default', frameId: childFrameId },
+            },
+        }, pageTarget.sessionId);
+        pageConnection.dispatchEvent('Debugger.scriptParsed', {
+            scriptId: '101',
+            url: dynamicFrameUrl,
+            startLine: 1,
+            startColumn: 8,
+            endLine: 6,
+            endColumn: 9,
+            executionContextId: childContextId,
+            hash: 'inline-hash',
+            executionContextAuxData: { isDefault: true, type: 'default', frameId: childFrameId },
+            hasSourceURL: false,
+            length: 162,
+            scriptLanguage: "JavaScript" /* Protocol.Debugger.ScriptLanguage.JavaScript */,
+            embedderName: dynamicFrameUrl,
+            buildId: '',
+        }, pageTarget.sessionId);
+        pageConnection.dispatchEvent('Debugger.scriptParsed', {
+            scriptId: '102',
+            url: 'dynamic-script.js',
+            startLine: 0,
+            startColumn: 0,
+            endLine: 1,
+            endColumn: 31,
+            executionContextId: childContextId,
+            hash: 'dynamic-script-hash',
+            executionContextAuxData: { isDefault: true, type: 'default', frameId: childFrameId },
+            hasSourceURL: true,
+            length: 67,
+            scriptLanguage: "JavaScript" /* Protocol.Debugger.ScriptLanguage.JavaScript */,
+            embedderName: '',
+            buildId: '',
+        }, pageTarget.sessionId);
+        pageConnection.dispatchEvent('CSS.styleSheetAdded', {
+            header: {
+                styleSheetId: childStyleSheetId,
+                frameId: childFrameId,
+                sourceURL: dynamicStyleUrl,
+                origin: "regular" /* Protocol.CSS.StyleSheetOrigin.Regular */,
+                title: '',
+                disabled: false,
+                isInline: true,
+                isMutable: false,
+                isConstructed: false,
+                loadingFailed: false,
+                startLine: 0,
+                startColumn: 0,
+                length: 57,
+                endLine: 1,
+                endColumn: 31,
+                hasSourceURL: true,
+            },
+        }, pageTarget.sessionId);
+        assert.deepEqual(snapshotWorkspaceURLs(), [
+            'debugger:///VM[XXX] dynamic-frame.html',
+            'debugger:///VM[XXX] dynamic-script.js',
+            'dynamic-style.css',
+            'http://127.0.0.1:8000/devtools/bindings/resources/dynamic-frame.html',
+            'http://127.0.0.1:8000/devtools/resources/dynamic-script.js',
+            'http://127.0.0.1:8000/devtools/resources/inspected-page.html',
+        ]);
+        assert.deepEqual([dynamicFrameUrl, dynamicScriptUrl, dynamicStyleUrl].map(url => {
+            const uiSourceCode = workspace.uiSourceCodeForURL(url);
+            return uiSourceCode ? {
+                synthesized: Bindings.NetworkProject.NetworkProject.isSourceURLSynthesized(uiSourceCode),
+                opaqueOrigin: uiSourceCode.securityOrigin().isOpaque(),
+            } :
+                null;
+        }), [
+            { synthesized: false, opaqueOrigin: false },
+            { synthesized: true, opaqueOrigin: true },
+            { synthesized: true, opaqueOrigin: true },
+        ]);
+        for (const url of [dynamicFrameUrl, dynamicScriptUrl, dynamicStyleUrl]) {
+            const uiSourceCode = workspace.uiSourceCodeForURL(url);
+            if (uiSourceCode) {
+                navigatorView.revealUISourceCode(uiSourceCode);
+            }
+        }
+        await navigatorView.updateComplete;
+        assert.deepEqual(dumpTree(navigatorView), [
+            {
+                title: 'top',
+                children: [
+                    {
+                        title: '127.0.0.1:8000',
+                        children: [
+                            {
+                                title: 'devtools/resources',
+                                children: [{ title: 'inspected-page.html' }],
+                            },
+                        ],
+                    },
+                    {
+                        title: 'frame (dynamic-frame.html)',
+                        children: [
+                            {
+                                title: '127.0.0.1:8000',
+                                children: [
+                                    {
+                                        title: 'devtools',
+                                        children: [
+                                            {
+                                                title: 'bindings/resources',
+                                                children: [{ title: 'dynamic-frame.html' }],
+                                            },
+                                            {
+                                                title: 'resources',
+                                                children: [{ title: 'dynamic-script.js' }],
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                            {
+                                title: '(no domain)',
+                                children: [{ title: 'dynamic-style.css' }],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ]);
+        // Step 3: detachFrame removes dynamic-style.css, dynamic-frame.html, and dynamic-script.js while
+        // DefaultScriptMapping keeps debugger:///VM[XXX] entries for dynamic-frame.html and dynamic-script.js.
+        pageConnection.dispatchEvent('Runtime.executionContextDestroyed', {
+            executionContextId: childContextId,
+            executionContextUniqueId: 'child-execution-context',
+        }, pageTarget.sessionId);
+        pageConnection.dispatchEvent('CSS.styleSheetRemoved', {
+            styleSheetId: childStyleSheetId,
+        }, pageTarget.sessionId);
+        pageConnection.dispatchEvent('Page.frameDetached', {
+            frameId: childFrameId,
+            reason: "remove" /* Protocol.Page.FrameDetachedEventReason.Remove */,
+        }, pageTarget.sessionId);
+        await navigatorView.updateComplete;
+        assert.deepEqual({
+            urls: snapshotWorkspaceURLs(),
+            removedByUrl: [dynamicFrameUrl, dynamicScriptUrl, dynamicStyleUrl].map(url => workspace.uiSourceCodeForURL(url)),
+        }, {
+            urls: [
+                'debugger:///VM[XXX] dynamic-frame.html',
+                'debugger:///VM[XXX] dynamic-script.js',
+                'http://127.0.0.1:8000/devtools/resources/inspected-page.html',
+            ],
+            removedByUrl: [null, null, null],
+        });
+        assert.deepEqual(dumpTree(navigatorView), [
+            {
+                title: 'top',
+                children: [
+                    {
+                        title: '127.0.0.1:8000',
+                        children: [
+                            {
+                                title: 'devtools/resources',
+                                children: [{ title: 'inspected-page.html' }],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ]);
+    });
+    describe('primary origin auto-expand', () => {
+        it('auto-expands the main frame primary origin domain and its sole merged folder chain', async () => {
+            const mainFrame = await getMainFrame(target);
+            const { project } = addResourceAndUISourceCode(urlString `https://example.com/static/js/app.js`, mainFrame, '', 'text/javascript');
+            const navigatorView = createNavigatorView();
+            await navigatorView.updateComplete;
+            const dumped = dumpTree(navigatorView, { includeStatus: true });
+            assert.deepEqual(dumped, [
+                {
+                    title: 'top',
+                    expanded: true,
+                    selected: true,
+                    children: [
+                        {
+                            title: 'example.com',
+                            expanded: true,
+                            children: [
+                                {
+                                    title: 'static/js',
+                                    expanded: true,
+                                    children: [{ title: 'app.js' }],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ]);
+            project.removeProject();
+        });
+        it('does not auto-expand third-party origins or child frame domains', async () => {
+            const mainFrame = await getMainFrame(target);
+            const { project } = addResourceAndUISourceCode(urlString `https://cdn.other.test/lib/pkg.js`, mainFrame, '', 'text/javascript');
+            const childFrame = await addChildFrame(target, { url: urlString `https://child.test/frame.html` });
+            addResourceAndUISourceCode(urlString `https://child.test/js/child.js`, childFrame, '', 'text/javascript', project);
+            const navigatorView = createNavigatorView();
+            await navigatorView.updateComplete;
+            const dumped = dumpTree(navigatorView, { includeStatus: true });
+            const cdnNode = findDumpedNode(dumped, 'cdn.other.test');
+            const childDomainNode = findDumpedNode(dumped, 'child.test');
+            assert.exists(cdnNode);
+            assert.isUndefined(cdnNode.expanded);
+            assert.exists(childDomainNode);
+            assert.isUndefined(childDomainNode.expanded);
+            project.removeProject();
+        });
+        it('respects user collapse state when new files arrive in the same origin', async () => {
+            const mainFrame = await getMainFrame(target);
+            const { project } = addResourceAndUISourceCode(urlString `https://example.com/static/js/app.js`, mainFrame, '', 'text/javascript');
+            const navigatorView = createNavigatorView();
+            await navigatorView.updateComplete;
+            const domainNode = findTreeNode(navigatorView.rootNode, node => node.title === 'example.com');
+            assert.exists(domainNode);
+            assert.isTrue(navigatorView.isNodeExpanded(domainNode));
+            navigatorView.collapseNode(domainNode);
+            await navigatorView.updateComplete;
+            assert.isFalse(navigatorView.isNodeExpanded(domainNode));
+            addResourceAndUISourceCode(urlString `https://example.com/static/js/extra.js`, mainFrame, '', 'text/javascript', project);
+            await navigatorView.updateComplete;
+            assert.isFalse(navigatorView.isNodeExpanded(domainNode));
+            project.removeProject();
+        });
+        it('respects user collapse state across grouping rebuilds', async () => {
+            const mainFrame = await getMainFrame(target);
+            const { project } = addResourceAndUISourceCode(urlString `https://example.com/static/js/app.js`, mainFrame, '', 'text/javascript');
+            const navigatorView = createNavigatorView();
+            await navigatorView.updateComplete;
+            const domainNode = findTreeNode(navigatorView.rootNode, node => node.title === 'example.com');
+            assert.exists(domainNode);
+            navigatorView.collapseNode(domainNode);
+            await navigatorView.updateComplete;
+            assert.isFalse(navigatorView.isNodeExpanded(domainNode));
+            const justMyCodeSetting = Common.Settings.Settings.instance().resolve(SettingsUI.SourcesSettings.navigatorJustMyCodeSettingDescriptor);
+            justMyCodeSetting.set(!justMyCodeSetting.get());
+            await navigatorView.updateComplete;
+            const regroupedDomain = findTreeNode(navigatorView.rootNode, node => node.title === 'example.com');
+            assert.exists(regroupedDomain);
+            assert.isFalse(navigatorView.isNodeExpanded(regroupedDomain));
+            project.removeProject();
+        });
+        it('clears user collapse state when re-expanded via expandNode across grouping rebuilds', async () => {
+            const mainFrame = await getMainFrame(target);
+            const { project } = addResourceAndUISourceCode(urlString `https://example.com/static/js/app.js`, mainFrame, '', 'text/javascript');
+            const navigatorView = createNavigatorView();
+            await navigatorView.updateComplete;
+            const domainNode = findTreeNode(navigatorView.rootNode, node => node.title === 'example.com');
+            assert.exists(domainNode);
+            navigatorView.collapseNode(domainNode);
+            await navigatorView.updateComplete;
+            assert.isFalse(navigatorView.isNodeExpanded(domainNode));
+            navigatorView.expandNode(domainNode);
+            await navigatorView.updateComplete;
+            assert.isTrue(navigatorView.isNodeExpanded(domainNode));
+            const justMyCodeSetting = Common.Settings.Settings.instance().resolve(SettingsUI.SourcesSettings.navigatorJustMyCodeSettingDescriptor);
+            justMyCodeSetting.set(!justMyCodeSetting.get());
+            await navigatorView.updateComplete;
+            const regroupedDomain = findTreeNode(navigatorView.rootNode, node => node.title === 'example.com');
+            assert.exists(regroupedDomain);
+            assert.isTrue(navigatorView.isNodeExpanded(regroupedDomain));
+            project.removeProject();
+        });
+        it('collapses an auto-expanded sole folder when a second top-level folder arrives', async () => {
+            const mainFrame = await getMainFrame(target);
+            const { project } = addResourceAndUISourceCode(urlString `https://example.com/static/js/app.js`, mainFrame, '', 'text/javascript');
+            const navigatorView = createNavigatorView();
+            await navigatorView.updateComplete;
+            const staticFolder = findTreeNode(navigatorView.rootNode, node => node.title === 'static');
+            assert.exists(staticFolder);
+            assert.isTrue(navigatorView.isNodeExpanded(staticFolder));
+            addResourceAndUISourceCode(urlString `https://example.com/vendor/lib.js`, mainFrame, '', 'text/javascript', project);
+            await navigatorView.updateComplete;
+            const domainNode = findTreeNode(navigatorView.rootNode, node => node.title === 'example.com');
+            const vendorFolder = findTreeNode(navigatorView.rootNode, node => node.title === 'vendor');
+            assert.exists(domainNode);
+            assert.isTrue(navigatorView.isNodeExpanded(domainNode));
+            assert.isFalse(navigatorView.isNodeExpanded(staticFolder));
+            assert.exists(vendorFolder);
+            assert.isFalse(navigatorView.isNodeExpanded(vendorFolder));
+            const dumped = dumpTree(navigatorView, { includeStatus: true });
+            const staticJsNode = findDumpedNode(dumped, 'static/js');
+            const vendorNode = findDumpedNode(dumped, 'vendor');
+            assert.exists(staticJsNode);
+            assert.isUndefined(staticJsNode.expanded);
+            assert.exists(vendorNode);
+            assert.isUndefined(vendorNode.expanded);
+            project.removeProject();
+        });
+        it('clears intermediate merged folder expansion so later unmerging stays collapsed', async () => {
+            const mainFrame = await getMainFrame(target);
+            const { project } = addResourceAndUISourceCode(urlString `https://example.com/a/b/c/app.js`, mainFrame, '', 'text/javascript');
+            const navigatorView = createNavigatorView();
+            await navigatorView.updateComplete;
+            addResourceAndUISourceCode(urlString `https://example.com/vendor/lib.js`, mainFrame, '', 'text/javascript', project);
+            await navigatorView.updateComplete;
+            // Adding a file directly under `a/` unmerges `a` and `b/c`; neither should re-expand.
+            addResourceAndUISourceCode(urlString `https://example.com/a/other.js`, mainFrame, '', 'text/javascript', project);
+            await navigatorView.updateComplete;
+            const dumped = dumpTree(navigatorView, { includeStatus: true });
+            const rootFolderNode = findDumpedNode(dumped, 'a');
+            const nestedFolderNode = findDumpedNode(dumped, 'b/c');
+            assert.exists(rootFolderNode);
+            assert.isUndefined(rootFolderNode.expanded);
+            assert.exists(nestedFolderNode);
+            assert.isUndefined(nestedFolderNode.expanded);
+            project.removeProject();
+        });
+        it('keeps a manually expanded folder open when a second top-level folder arrives', async () => {
+            const mainFrame = await getMainFrame(target);
+            const { project } = addResourceAndUISourceCode(urlString `https://example.com/static/js/app.js`, mainFrame, '', 'text/javascript');
+            const navigatorView = createNavigatorView();
+            await navigatorView.updateComplete;
+            const staticFolder = findTreeNode(navigatorView.rootNode, node => node.title === 'static');
+            assert.exists(staticFolder);
+            // Explicit expandNode (for example via reveal) marks the folder as intentionally expanded.
+            navigatorView.expandNode(staticFolder);
+            await navigatorView.updateComplete;
+            addResourceAndUISourceCode(urlString `https://example.com/vendor/lib.js`, mainFrame, '', 'text/javascript', project);
+            await navigatorView.updateComplete;
+            assert.isTrue(navigatorView.isNodeExpanded(staticFolder));
+            const dumped = dumpTree(navigatorView, { includeStatus: true });
+            const staticJsNode = findDumpedNode(dumped, 'static/js');
+            assert.exists(staticJsNode);
+            assert.isTrue(staticJsNode.expanded);
+            project.removeProject();
+        });
+        it('scopes domain collapse state by parent so Authored and Deployed domains are independent', async () => {
+            const groupByAuthoredSetting = Common.Settings.Settings.instance().resolve(SettingsUI.SourcesSettings.navigatorGroupByAuthoredSettingDescriptor);
+            groupByAuthoredSetting.set(true);
+            const mainFrame = await getMainFrame(target);
+            const { project } = addResourceAndUISourceCode(urlString `https://example.com/bundle.js`, mainFrame, '', 'text/javascript');
+            try {
+                const authoredUrl = urlString `https://example.com/src/app.ts`;
+                const authoredContentProvider = TextUtils.StaticContentProvider.StaticContentProvider.fromString(authoredUrl, Common.ResourceType.resourceTypes.SourceMapScript, '');
+                const authoredUiSourceCode = project.createUISourceCode(authoredUrl, Common.ResourceType.resourceTypes.SourceMapScript);
+                project.addUISourceCodeWithProvider(authoredUiSourceCode, authoredContentProvider, new Workspace.UISourceCode.UISourceCodeMetadata(null, null), 'text/typescript');
+                const navigatorView = createNavigatorView();
+                navigatorView.enableAuthoredGrouping = true;
+                await navigatorView.updateComplete;
+                const deployedNode = findTreeNode(navigatorView.rootNode, node => node.title === 'Deployed');
+                assert.exists(deployedNode);
+                const deployedDomain = findTreeNode(deployedNode, node => node.title === 'example.com');
+                assert.exists(deployedDomain);
+                navigatorView.collapseNode(deployedDomain);
+                await navigatorView.updateComplete;
+                const justMyCodeSetting = Common.Settings.Settings.instance().resolve(SettingsUI.SourcesSettings.navigatorJustMyCodeSettingDescriptor);
+                justMyCodeSetting.set(!justMyCodeSetting.get());
+                await navigatorView.updateComplete;
+                const regroupedAuthored = findTreeNode(navigatorView.rootNode, node => node.title === 'Authored');
+                const regroupedDeployed = findTreeNode(navigatorView.rootNode, node => node.title === 'Deployed');
+                assert.exists(regroupedAuthored);
+                assert.exists(regroupedDeployed);
+                const authoredDomain = findTreeNode(regroupedAuthored, node => node.title === 'example.com');
+                const regroupedDeployedDomain = findTreeNode(regroupedDeployed, node => node.title === 'example.com');
+                assert.exists(authoredDomain);
+                assert.exists(regroupedDeployedDomain);
+                assert.isTrue(navigatorView.isNodeExpanded(authoredDomain));
+                assert.isFalse(navigatorView.isNodeExpanded(regroupedDeployedDomain));
+            }
+            finally {
+                groupByAuthoredSetting.set(false);
+                project.removeProject();
+            }
+        });
+        it('respects user collapse state on the Authored group across grouping rebuilds', async () => {
+            const groupByAuthoredSetting = Common.Settings.Settings.instance().resolve(SettingsUI.SourcesSettings.navigatorGroupByAuthoredSettingDescriptor);
+            groupByAuthoredSetting.set(true);
+            const mainFrame = await getMainFrame(target);
+            const { project } = addResourceAndUISourceCode(urlString `https://example.com/bundle.js`, mainFrame, '', 'text/javascript');
+            try {
+                const authoredUrl = urlString `https://example.com/src/app.ts`;
+                const authoredContentProvider = TextUtils.StaticContentProvider.StaticContentProvider.fromString(authoredUrl, Common.ResourceType.resourceTypes.SourceMapScript, '');
+                const authoredUiSourceCode = project.createUISourceCode(authoredUrl, Common.ResourceType.resourceTypes.SourceMapScript);
+                project.addUISourceCodeWithProvider(authoredUiSourceCode, authoredContentProvider, new Workspace.UISourceCode.UISourceCodeMetadata(null, null), 'text/typescript');
+                const navigatorView = createNavigatorView();
+                navigatorView.enableAuthoredGrouping = true;
+                await navigatorView.updateComplete;
+                const authoredNode = findTreeNode(navigatorView.rootNode, node => node.title === 'Authored');
+                assert.exists(authoredNode);
+                assert.isTrue(navigatorView.isNodeExpanded(authoredNode));
+                navigatorView.collapseNode(authoredNode);
+                await navigatorView.updateComplete;
+                assert.isFalse(navigatorView.isNodeExpanded(authoredNode));
+                const justMyCodeSetting = Common.Settings.Settings.instance().resolve(SettingsUI.SourcesSettings.navigatorJustMyCodeSettingDescriptor);
+                justMyCodeSetting.set(!justMyCodeSetting.get());
+                await navigatorView.updateComplete;
+                const regroupedAuthored = findTreeNode(navigatorView.rootNode, node => node.title === 'Authored');
+                assert.exists(regroupedAuthored);
+                assert.isFalse(navigatorView.isNodeExpanded(regroupedAuthored));
+            }
+            finally {
+                groupByAuthoredSetting.set(false);
+                project.removeProject();
+            }
         });
     });
 });

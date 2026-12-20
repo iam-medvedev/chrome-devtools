@@ -172,22 +172,25 @@ describe('DOMHelpers', () => {
         });
     });
     describe('sanitizeStyleChanges', () => {
-        it('converts camelCase keys to kebab-case and retains valid CSS declarations', async () => {
+        it('normalizes camelCase names and keeps vendor prefixes', async () => {
             const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
                 backgroundColor: 'red',
                 fontSize: '14px',
+                '-webkit-background-clip': 'text',
             });
-            assert.deepEqual(sanitized, {
+            assert.deepEqual(sanitized.styles, {
                 'background-color': 'red',
                 'font-size': '14px',
+                '-webkit-background-clip': 'text',
             });
         });
         it('drops invalid CSS property names and values', async () => {
             const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
                 color: 'not-a-valid-color-value',
                 unknownProperty: '123',
+                constructor: 'x',
             });
-            assert.deepEqual(sanitized, {});
+            assert.deepEqual(sanitized, { styles: {}, invalid: ['color', 'unknown-property', 'constructor'], disallowed: [] });
         });
         it('rejects CSS values containing url(), image-set(), src(), or CSS-escaped url() functions', async () => {
             const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
@@ -199,14 +202,16 @@ describe('DOMHelpers', () => {
                 listStyleImage: '\\75\\72\\6c("https://attacker.example/escaped")',
             });
             assert.deepEqual(sanitized, {
-                color: 'red',
+                styles: { color: 'red' },
+                invalid: [],
+                disallowed: ['background-image', 'border-image-source', 'mask-image', 'cursor', 'list-style-image'],
             });
         });
         it('retains valid var() custom property references', async () => {
             const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
                 color: 'var(--theme-text, blue)',
             });
-            assert.deepEqual(sanitized, {
+            assert.deepEqual(sanitized.styles, {
                 color: 'var(--theme-text, blue)',
             });
         });
@@ -214,7 +219,7 @@ describe('DOMHelpers', () => {
             const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
                 content: '\'"AI"\'',
             });
-            assert.deepEqual(sanitized, {
+            assert.deepEqual(sanitized.styles, {
                 content: '"\\"AI\\""',
             });
         });
@@ -224,7 +229,7 @@ describe('DOMHelpers', () => {
                 backgroundImage: 'var(--unset, \\75\\72\\6c("https://attacker.example/leak"))',
                 maskImage: 'var(--unset, ur\\l("https://attacker.example/leak"))',
             });
-            assert.deepEqual(sanitized, {
+            assert.deepEqual(sanitized.styles, {
                 color: 'red',
             });
         });
@@ -235,7 +240,7 @@ describe('DOMHelpers', () => {
                 borderImage: 'var(--unset, stretch/**/url("https://attacker.example/leak"))',
                 backgroundColor: 'blue /* comment */',
             });
-            assert.deepEqual(sanitized, {
+            assert.deepEqual(sanitized.styles, {
                 color: 'red',
             });
         });
@@ -246,7 +251,7 @@ describe('DOMHelpers', () => {
                 color: 'var(--theme-text, blue) !important',
                 fontSize: '14px',
             });
-            assert.deepEqual(sanitized, {
+            assert.deepEqual(sanitized.styles, {
                 height: 'auto !important',
                 padding: '10px 20px !important',
                 color: 'var(--theme-text, blue) !important',
@@ -260,7 +265,7 @@ describe('DOMHelpers', () => {
                 backgroundColor: 'not-a-valid-color-value !important',
                 backgroundImage: 'url("https://attacker.example/leak") !important',
             });
-            assert.deepEqual(sanitized, {
+            assert.deepEqual(sanitized.styles, {
                 color: 'red !important',
             });
         });
@@ -271,7 +276,7 @@ describe('DOMHelpers', () => {
                 margin: '8px !important',
                 marginBottom: '0px',
             });
-            assert.deepEqual(sanitized, {
+            assert.deepEqual(sanitized.styles, {
                 padding: '10px',
                 'padding-top': '20px !important',
                 margin: '8px !important',
@@ -286,7 +291,7 @@ describe('DOMHelpers', () => {
                 borderBlock: 'none',
                 borderInline: 'none',
             });
-            assert.deepEqual(sanitized, {
+            assert.deepEqual(sanitized.styles, {
                 border: 'none',
                 'border-top': 'none',
                 'border-bottom': 'none',
@@ -298,7 +303,7 @@ describe('DOMHelpers', () => {
             const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
                 border: 'medium none currentcolor',
             });
-            assert.deepEqual(sanitized, {
+            assert.deepEqual(sanitized.styles, {
                 border: 'medium none currentcolor',
             });
         });
@@ -308,7 +313,7 @@ describe('DOMHelpers', () => {
                 borderBottom: 'none ! important',
                 all: 'unset !important',
             });
-            assert.deepEqual(sanitized, {
+            assert.deepEqual(sanitized.styles, {
                 border: 'none !important',
                 'border-bottom': 'none !important',
                 all: 'unset !important',
@@ -320,7 +325,7 @@ describe('DOMHelpers', () => {
                 border: 'none;',
                 color: 'red !important;',
             });
-            assert.deepEqual(sanitized, {
+            assert.deepEqual(sanitized.styles, {
                 display: 'flex',
                 border: 'none',
                 color: 'red !important',
@@ -332,7 +337,7 @@ describe('DOMHelpers', () => {
                 color: 'not-a-color',
                 unknownProperty: '123',
             });
-            assert.deepEqual(sanitized, {
+            assert.deepEqual(sanitized.styles, {
                 border: 'none',
             });
         });
@@ -342,14 +347,14 @@ describe('DOMHelpers', () => {
                 borderTop: 'none; color: red;',
                 borderBottom: 'none } body { color: red',
             });
-            assert.deepEqual(sanitized, {});
+            assert.deepEqual(sanitized.styles, {});
         });
         it('rejects duplicate !important priority tokens', async () => {
             const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
                 border: 'none !important !important',
                 color: 'red !important !important',
             });
-            assert.deepEqual(sanitized, {});
+            assert.deepEqual(sanitized.styles, {});
         });
         it('rejects malformed property names containing CSS syntax delimiters', async () => {
             const sanitized = await AiAssistance.DOMHelpers.sanitizeStyleChanges('div', {
@@ -361,9 +366,13 @@ describe('DOMHelpers', () => {
                 'border: top': 'none',
                 color: 'red',
                 'color: }': 'blue',
+                '--brand-color': 'red',
+                '-_': 'red',
             });
             assert.deepEqual(sanitized, {
-                color: 'red',
+                styles: { color: 'red' },
+                invalid: ['', '-', '1color', '--} }', '--foo: bar', 'border: top', 'color: }', '--brand-color', '-_'],
+                disallowed: [],
             });
         });
         it('rejects double trailing semicolons and lone semicolons', async () => {
@@ -372,12 +381,12 @@ describe('DOMHelpers', () => {
                 display: 'flex;;',
                 color: ';',
             });
-            assert.deepEqual(sanitized, {});
+            assert.deepEqual(sanitized.styles, {});
         });
     });
     describe('removeInlineStyleProperties', () => {
-        it('removes matching kebab-case and camelCase properties while preserving others', () => {
-            const updated = AiAssistance.DOMHelpers.removeInlineStyleProperties('color: blue; background-color: yellow; font-size: 16px;', { color: 'red', backgroundColor: 'green' });
+        it('removes matching kebab-case properties while preserving others', () => {
+            const updated = AiAssistance.DOMHelpers.removeInlineStyleProperties('color: blue; background-color: yellow; font-size: 16px;', { color: 'red', 'background-color': 'green' });
             assert.strictEqual(updated, 'font-size: 16px;');
         });
         it('returns empty string when all inline properties are removed', () => {

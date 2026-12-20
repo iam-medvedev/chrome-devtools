@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { beforeEach, describe, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
@@ -24,6 +24,7 @@ import { getInitializedResourceTreeModel, MAIN_FRAME_ID, mockResourceTree, } fro
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as DataGrid from '../../ui/legacy/components/data_grid/data_grid.js';
+import * as ObjectUI from '../../ui/legacy/components/object_ui/object_ui.js';
 import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Lit from '../../ui/lit/lit.js';
@@ -522,6 +523,106 @@ describe('ConsoleViewMessage', () => {
             assert.include(textContent, 'navigationStart');
             assert.include(textContent, 'MemoryInfo');
             assert.include(textContent, 'totalJSHeapSize');
+        });
+        it('formats iterator parameters and arrays containing iterators as object sections', async () => {
+            const connection = new MockCDPConnection();
+            const target = env.universe.createTarget({ connection });
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(runtimeModel);
+            const linkifier = new Components.Linkifier.Linkifier(100, false);
+            try {
+                linkifier.targetAdded(target);
+                const requestResolver = sinon.createStubInstance(Logs.RequestResolver.RequestResolver);
+                const issuesResolver = sinon.createStubInstance(IssuesManager.IssueResolver.IssueResolver);
+                const iteratorPreview = {
+                    type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                    subtype: "iterator" /* Protocol.Runtime.ObjectPreviewSubtype.Iterator */,
+                    description: 'MapIterator',
+                    overflow: false,
+                    properties: [],
+                    entries: [
+                        {
+                            value: {
+                                type: "number" /* Protocol.Runtime.ObjectPreviewType.Number */,
+                                description: '41',
+                                overflow: false,
+                                properties: [],
+                            },
+                        },
+                        {
+                            value: {
+                                type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                                description: 'Object',
+                                overflow: false,
+                                properties: [],
+                            },
+                        },
+                    ],
+                };
+                const iteratorObject = runtimeModel.createRemoteObject({
+                    type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                    subtype: "iterator" /* Protocol.Runtime.RemoteObjectSubtype.Iterator */,
+                    description: 'MapIterator',
+                    objectId: 'iter-1',
+                    preview: iteratorPreview,
+                });
+                const arrayWithIterator = runtimeModel.createRemoteObject({
+                    type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                    subtype: "array" /* Protocol.Runtime.RemoteObjectSubtype.Array */,
+                    className: 'Array',
+                    description: 'Array(1)',
+                    objectId: 'array-1',
+                    preview: {
+                        type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                        subtype: "array" /* Protocol.Runtime.ObjectPreviewSubtype.Array */,
+                        description: 'Array(1)',
+                        overflow: false,
+                        properties: [{
+                                name: '0',
+                                type: "object" /* Protocol.Runtime.PropertyPreviewType.Object */,
+                                subtype: "iterator" /* Protocol.Runtime.PropertyPreviewSubtype.Iterator */,
+                                value: 'MapIterator',
+                            }],
+                    },
+                });
+                const rawIteratorMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, '', {
+                    type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
+                    parameters: [iteratorObject],
+                });
+                const iteratorMessage = new Console.ConsoleViewMessage.ConsoleViewMessage(rawIteratorMessage, linkifier, requestResolver, issuesResolver, /* onResize */ () => { });
+                const iteratorMessageElement = iteratorMessage.toMessageElement();
+                const rawArrayMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, '', {
+                    type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
+                    parameters: [arrayWithIterator],
+                });
+                const arrayMessage = new Console.ConsoleViewMessage.ConsoleViewMessage(rawArrayMessage, linkifier, requestResolver, issuesResolver, /* onResize */ () => { });
+                const arrayMessageElement = arrayMessage.toMessageElement();
+                const container = document.createElement('div');
+                container.append(iteratorMessageElement, arrayMessageElement);
+                renderElementIntoDOM(container);
+                await UI.Widget.Widget.allUpdatesComplete;
+                await raf();
+                const iteratorWrapper = iteratorMessageElement.querySelector('.object-value-iterator');
+                assert.exists(iteratorWrapper);
+                const iteratorSectionElement = iteratorWrapper.querySelector('.console-view-object-properties-section');
+                assert.exists(iteratorSectionElement);
+                const iteratorSection = UI.Widget.Widget.get(iteratorSectionElement);
+                assert.exists(iteratorSection?.objectTree);
+                assert.isFalse(iteratorSection.objectTree.readOnly);
+                const iteratorTree = iteratorSectionElement.querySelector('devtools-tree');
+                assert.exists(iteratorTree?.shadowRoot);
+                assert.strictEqual(iteratorTree.shadowRoot.querySelector('.console-object-preview')?.textContent?.replace(/\xa0/g, ' '), 'MapIterator {41, {…}}');
+                const arrayWrapper = arrayMessageElement.querySelector('.object-value-array');
+                assert.exists(arrayWrapper);
+                const arraySectionElement = arrayWrapper.querySelector('.console-view-object-properties-section');
+                assert.exists(arraySectionElement);
+                const arrayTree = arraySectionElement.querySelector('devtools-tree');
+                assert.exists(arrayTree?.shadowRoot);
+                assert.strictEqual(arrayTree.shadowRoot.querySelector('.console-object-preview')?.textContent?.replace(/\xa0/g, ' '), '[MapIterator]');
+            }
+            finally {
+                linkifier.dispose();
+            }
         });
     });
     describe('console insights', () => {
@@ -2237,6 +2338,378 @@ describe('ConsoleViewMessage', () => {
             ]);
         });
     });
+    describe('stack trace toggle', () => {
+        function createTraceableErrorMessage() {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "error" /* Protocol.Log.LogEntryLevel.Error */, 'traceable error', {
+                type: "error" /* Protocol.Runtime.ConsoleAPICalledEventType.Error */,
+                stackTrace: createStackTrace([
+                    'USER_ID::userFunction::http://example.com/script.js::10::2',
+                ]),
+            });
+            const { message } = createConsoleViewMessageWithStubDeps(rawMessage);
+            const element = message.toMessageElement();
+            const toggleButton = element.querySelector('.console-message-stack-trace-wrapper > div[aria-expanded]');
+            assert.exists(toggleButton);
+            return { message, element, toggleButton };
+        }
+        it('toggles stack trace expansion on click', () => {
+            const { message, element, toggleButton } = createTraceableErrorMessage();
+            assert.strictEqual(toggleButton.getAttribute('aria-expanded'), 'false');
+            assert.isNotNull(element.querySelector('.hidden-stack-trace'));
+            toggleButton.click();
+            assert.isTrue(message.isTraceExpanded());
+            assert.strictEqual(toggleButton.getAttribute('aria-expanded'), 'true');
+            assert.isNull(element.querySelector('.hidden-stack-trace'));
+            toggleButton.click();
+            assert.isFalse(message.isTraceExpanded());
+            assert.strictEqual(toggleButton.getAttribute('aria-expanded'), 'false');
+            assert.isNotNull(element.querySelector('.hidden-stack-trace'));
+        });
+        it('auto-expands console.trace stack trace when consoleTraceExpand setting is enabled', () => {
+            Common.Settings.Settings.instance()
+                .resolve(Settings.ConsoleSettings.consoleTraceExpandSettingDescriptor)
+                .set(true);
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, 'console.trace', {
+                type: "trace" /* Protocol.Runtime.ConsoleAPICalledEventType.Trace */,
+                stackTrace: createStackTrace([
+                    'USER_ID::traceFn::http://example.com/script.js::5::1',
+                ]),
+            });
+            const { message } = createConsoleViewMessageWithStubDeps(rawMessage);
+            const element = message.toMessageElement();
+            assert.isTrue(message.isTraceExpanded());
+            assert.isNull(element.querySelector('.hidden-stack-trace'));
+        });
+    });
+    describe('declarative view', () => {
+        function createMessageWithViewSpy(level, messageText) {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, level, messageText);
+            const view = sinon.spy((..._args) => { });
+            const message = new Console.ConsoleViewMessage.ConsoleViewMessage(rawMessage, sinon.createStubInstance(Components.Linkifier.Linkifier), sinon.createStubInstance(Logs.RequestResolver.RequestResolver), sinon.createStubInstance(IssuesManager.IssueResolver.IssueResolver), 
+            /* onResize */ () => { }, view);
+            return { message, runtimeModel, view };
+        }
+        it('projects repeat count updates into ViewInput', () => {
+            const { message, view } = createMessageWithViewSpy("error" /* Protocol.Log.LogEntryLevel.Error */, 'repeated boom');
+            message.toMessageElement();
+            sinon.assert.calledOnce(view);
+            let [input] = view.lastCall.args;
+            assert.strictEqual(input.repeatCount, 1);
+            assert.strictEqual(input.repeatCountBubbleType, 'error');
+            assert.isUndefined(input.repeatCountAriaLabel);
+            assert.strictEqual(input.role, 'log');
+            assert.strictEqual(input.ariaLabel, 'repeated boom');
+            assert.deepEqual(input.wrapperClasses, [
+                'console-message-wrapper',
+                'console-from-api',
+                'console-error-level',
+            ]);
+            message.incrementRepeatCount();
+            [input] = view.lastCall.args;
+            assert.strictEqual(input.repeatCount, 2);
+            assert.strictEqual(input.repeatCountAriaLabel, 'Error, Repeated 2 times');
+            message.resetIncrementRepeatCount();
+            [input] = view.lastCall.args;
+            assert.strictEqual(input.repeatCount, 1);
+            assert.isUndefined(input.repeatCountAriaLabel);
+            sinon.assert.callCount(view, 3);
+            message.resetIncrementRepeatCount();
+            message.setRepeatCount(1);
+            sinon.assert.callCount(view, 3);
+        });
+        it('projects group collapse state into ViewInput', () => {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const groupRawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, 'group header', { type: "startGroupCollapsed" /* Protocol.Runtime.ConsoleAPICalledEventType.StartGroupCollapsed */ });
+            const groupView = sinon.spy((..._args) => { });
+            const onToggle = sinon.spy();
+            const groupMessage = new Console.ConsoleViewMessage.ConsoleGroupViewMessage(groupRawMessage, sinon.createStubInstance(Components.Linkifier.Linkifier), sinon.createStubInstance(Logs.RequestResolver.RequestResolver), sinon.createStubInstance(IssuesManager.IssueResolver.IssueResolver), onToggle, 
+            /* onResize */ () => { }, groupView);
+            groupMessage.toMessageElement();
+            assert.strictEqual(groupView.lastCall.args[0].expandGroupIconName, 'triangle-right');
+            assert.include(groupView.lastCall.args[0].wrapperClasses, 'console-group-title');
+            groupMessage.setCollapsed(false);
+            sinon.assert.calledOnce(onToggle);
+            assert.strictEqual(groupView.lastCall.args[0].expandGroupIconName, 'triangle-down');
+            sinon.assert.callCount(groupView, 2);
+            groupMessage.setCollapsedSilent(false);
+            sinon.assert.callCount(groupView, 2);
+        });
+        it('projects nesting level markers into ViewInput', () => {
+            const { message, runtimeModel, view } = createMessageWithViewSpy("info" /* Protocol.Log.LogEntryLevel.Info */, 'nested item');
+            const groupRawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, 'group header', { type: "startGroup" /* Protocol.Runtime.ConsoleAPICalledEventType.StartGroup */ });
+            const groupMessage = new Console.ConsoleViewMessage.ConsoleGroupViewMessage(groupRawMessage, sinon.createStubInstance(Components.Linkifier.Linkifier), sinon.createStubInstance(Logs.RequestResolver.RequestResolver), sinon.createStubInstance(IssuesManager.IssueResolver.IssueResolver), 
+            /* onToggle */ () => { }, 
+            /* onResize */ () => { });
+            message.setConsoleGroup(groupMessage);
+            message.toMessageElement();
+            assert.deepEqual(view.lastCall.args[0].nestingLevels, [false]);
+            message.incrementCloseGroupDecorationCount();
+            assert.deepEqual(view.lastCall.args[0].nestingLevels, [true]);
+            message.resetCloseGroupDecorationCount();
+            assert.deepEqual(view.lastCall.args[0].nestingLevels, [false]);
+        });
+        it('projects similar-group state into ViewInput', () => {
+            const { message, view } = createMessageWithViewSpy("info" /* Protocol.Log.LogEntryLevel.Info */, 'similar item');
+            message.toMessageElement();
+            sinon.assert.callCount(view, 1);
+            message.setInSimilarGroup(false);
+            sinon.assert.callCount(view, 1);
+            message.setInSimilarGroup(true, true);
+            assert.isTrue(view.lastCall.args[0].inSimilarGroup);
+            assert.isTrue(view.lastCall.args[0].lastInSimilarGroup);
+            sinon.assert.callCount(view, 2);
+            message.setInSimilarGroup(true, true);
+            sinon.assert.callCount(view, 2);
+        });
+        it('projects adjacent user command result state into ViewInput', () => {
+            const { message, view } = createMessageWithViewSpy("info" /* Protocol.Log.LogEntryLevel.Info */, 'command result neighbor');
+            message.toMessageElement();
+            assert.notInclude(view.lastCall.args[0].wrapperClasses, 'console-adjacent-user-command-result');
+            message.setAdjacentUserCommandResult(true);
+            assert.include(view.lastCall.args[0].wrapperClasses, 'console-adjacent-user-command-result');
+            sinon.assert.callCount(view, 2);
+            message.setAdjacentUserCommandResult(true);
+            sinon.assert.callCount(view, 2);
+        });
+        it('manages insight lifecycle through ViewInput', () => {
+            const { message, view } = createMessageWithViewSpy("error" /* Protocol.Log.LogEntryLevel.Error */, 'insight target');
+            message.toMessageElement();
+            assert.isNull(view.lastCall.args[0].insight);
+            assert.notInclude(view.lastCall.args[0].wrapperClasses, 'has-insight');
+            const insightTemplate = html `<div class="test-insight">Explanation</div>`;
+            message.setInsight(insightTemplate);
+            assert.strictEqual(view.lastCall.args[0].insight, insightTemplate);
+            assert.include(view.lastCall.args[0].wrapperClasses, 'has-insight');
+            view.lastCall.args[0].onCloseInsight();
+            assert.isNull(view.lastCall.args[0].insight);
+            assert.notInclude(view.lastCall.args[0].wrapperClasses, 'has-insight');
+        });
+        function createDefaultViewInput(overrides = {}) {
+            return {
+                wrapperClasses: ['console-message-wrapper', 'console-warning-level'],
+                ariaLabel: 'view warning',
+                role: 'log',
+                onKeyDown: () => false,
+                onMouseEnter: () => { },
+                onFocusIn: () => { },
+                onMouseLeave: () => { },
+                onFocusOut: () => { },
+                onCloseInsight: () => { },
+                inSimilarGroup: true,
+                lastInSimilarGroup: true,
+                nestingLevels: [false, true],
+                repeatCount: 1,
+                repeatCountBubbleType: 'warning',
+                content: {
+                    kind: 'message',
+                    isCommandResult: false,
+                    showCommandResultIcon: false,
+                    toggle: {
+                        messageBody: html `<span class="console-message-text">view warning</span>`,
+                        hasStackTrace: true,
+                        stackTrace: null,
+                        expanded: false,
+                        stackTableState: 'Stack table collapsed',
+                        onToggle: () => true,
+                        onPreviewCreated: () => { },
+                    },
+                    expandStackTraceForTest: () => { },
+                },
+                insight: null,
+                ...overrides,
+            };
+        }
+        it('renders message row structure in DEFAULT_VIEW', () => {
+            const target = document.createElement('div');
+            Console.ConsoleViewMessage.DEFAULT_VIEW(createDefaultViewInput(), {}, target);
+            assert.strictEqual(target.className, 'console-message-wrapper console-warning-level');
+            assert.strictEqual(target.getAttribute('aria-label'), 'view warning');
+            assert.strictEqual(target.getAttribute('role'), 'log');
+            assert.strictEqual(target.getAttribute('tabindex'), '-1');
+            const messageEl = target.querySelector('.console-message');
+            assert.isNotNull(messageEl);
+            assert.deepEqual([...messageEl.classList], ['console-message']);
+            assert.isNotNull(target.querySelector('.hidden-stack-trace > devtools-widget'));
+        });
+        it('renders repeat bubble in DEFAULT_VIEW', () => {
+            const target = document.createElement('div');
+            Console.ConsoleViewMessage.DEFAULT_VIEW(createDefaultViewInput({
+                repeatCount: 3,
+                repeatCountAriaLabel: 'Warning, Repeated 3 times',
+            }), {}, target);
+            const messageEl = target.querySelector('.console-message');
+            assert.isNotNull(messageEl);
+            assert.deepEqual([...messageEl.classList], ['console-message', 'repeated-message']);
+            const bubble = target.querySelector('dt-small-bubble');
+            assert.isNotNull(bubble);
+            assert.strictEqual(bubble.textContent, '3');
+            assert.strictEqual(bubble.getAttribute('aria-label'), 'Warning, Repeated 3 times');
+        });
+        it('renders nesting markers in DEFAULT_VIEW', () => {
+            const target = document.createElement('div');
+            Console.ConsoleViewMessage.DEFAULT_VIEW(createDefaultViewInput({
+                inSimilarGroup: true,
+                lastInSimilarGroup: true,
+                nestingLevels: [false, true],
+            }), {}, target);
+            const markers = target.querySelectorAll('.nesting-level-marker');
+            assert.lengthOf(markers, 3);
+            assert.strictEqual(markers[0].className, 'nesting-level-marker group-closed');
+            assert.strictEqual(markers[1].className, 'nesting-level-marker');
+            assert.strictEqual(markers[2].className, 'nesting-level-marker group-closed');
+        });
+        it('invokes onCloseInsight when closeinsight event is dispatched on DEFAULT_VIEW target', () => {
+            const onCloseInsight = sinon.spy();
+            const target = document.createElement('div');
+            Console.ConsoleViewMessage.DEFAULT_VIEW({
+                wrapperClasses: ['console-message-wrapper'],
+                onKeyDown: () => false,
+                onMouseEnter: () => { },
+                onFocusIn: () => { },
+                onMouseLeave: () => { },
+                onFocusOut: () => { },
+                onCloseInsight,
+                inSimilarGroup: false,
+                lastInSimilarGroup: false,
+                nestingLevels: [],
+                repeatCount: 1,
+                repeatCountBubbleType: 'error',
+                content: {
+                    kind: 'command',
+                    commandText: '1 + 1',
+                    commandTokens: null,
+                },
+                insight: null,
+            }, {}, target);
+            target.dispatchEvent(new CustomEvent('closeinsight'));
+            sinon.assert.calledOnce(onCloseInsight);
+        });
+        it('preserves ObjectPropertiesSectionWidget ObjectTree across message state updates', () => {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const rawObjectParam = {
+                type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                className: 'Object',
+                description: 'Object',
+                objectId: 'obj-1',
+            };
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, '', {
+                type: "log" /* Protocol.Runtime.ConsoleAPICalledEventType.Log */,
+                parameters: [rawObjectParam],
+            });
+            const { message } = createConsoleViewMessageWithStubDeps(rawMessage);
+            const messageElement = message.toMessageElement();
+            const sectionHost = messageElement.querySelector('.console-view-object-properties-section');
+            assert.isNotNull(sectionHost);
+            const sectionWidget = UI.Widget.Widget.get(sectionHost);
+            assert.instanceOf(sectionWidget, ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget);
+            const initialTree = sectionWidget.objectTree;
+            assert.exists(initialTree);
+            message.resetIncrementRepeatCount();
+            message.setInSimilarGroup(false);
+            message.setInSimilarGroup(true, true);
+            message.incrementRepeatCount();
+            const updatedSectionHost = messageElement.querySelector('.console-view-object-properties-section');
+            assert.isNotNull(updatedSectionHost);
+            assert.strictEqual(updatedSectionHost, sectionHost);
+            const updatedSectionWidget = UI.Widget.Widget.get(updatedSectionHost);
+            assert.instanceOf(updatedSectionWidget, ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget);
+            assert.strictEqual(updatedSectionWidget, sectionWidget);
+            assert.strictEqual(updatedSectionWidget.objectTree, initialTree);
+        });
+        it('does not propagate shouldHideOnDetach to parent widget across reconnects', async () => {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const rawObjectParam = {
+                type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                className: 'Object',
+                description: 'Object',
+                objectId: 'obj-detach',
+            };
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "error" /* Protocol.Log.LogEntryLevel.Error */, 'boom', {
+                type: "error" /* Protocol.Runtime.ConsoleAPICalledEventType.Error */,
+                parameters: [rawObjectParam],
+                stackTrace: createStackTrace([
+                    'USER_ID::userFunction::http://example.com/script.js::10::2',
+                ]),
+            });
+            const { message } = createConsoleViewMessageWithStubDeps(rawMessage);
+            const parentWidget = new UI.Widget.VBox();
+            renderElementIntoDOM(parentWidget);
+            parentWidget.contentElement.appendChild(message.toMessageElement());
+            message.wasShown();
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.isNotEmpty(parentWidget.children());
+            assert.isFalse(parentWidget.shouldHideOnDetach());
+            parentWidget.detach();
+            assert.isFalse(parentWidget.element.isConnected);
+            await raf();
+            renderElementIntoDOM(parentWidget);
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.isNotEmpty(parentWidget.children());
+            assert.isFalse(parentWidget.shouldHideOnDetach());
+            parentWidget.detach();
+            assert.isFalse(parentWidget.element.isConnected);
+        });
+        it('mounts console.table data grid without default focus', async () => {
+            const target = createTarget();
+            const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+            const tableParam = {
+                type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                subtype: "array" /* Protocol.Runtime.RemoteObjectSubtype.Array */,
+                className: 'Array',
+                description: 'Array(2)',
+                objectId: 'table-1',
+                preview: {
+                    type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                    subtype: "array" /* Protocol.Runtime.ObjectPreviewSubtype.Array */,
+                    description: 'Array(2)',
+                    overflow: false,
+                    properties: [
+                        {
+                            name: '0',
+                            type: "object" /* Protocol.Runtime.PropertyPreviewType.Object */,
+                            value: 'Object',
+                            valuePreview: {
+                                type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                                overflow: false,
+                                properties: [
+                                    { name: 'a', type: "number" /* Protocol.Runtime.PropertyPreviewType.Number */, value: '1' },
+                                    { name: 'b', type: "number" /* Protocol.Runtime.PropertyPreviewType.Number */, value: '2' },
+                                ],
+                            },
+                        },
+                    ],
+                },
+            };
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, '', {
+                type: "table" /* Protocol.Runtime.ConsoleAPICalledEventType.Table */,
+                parameters: [tableParam],
+            });
+            const tableMessage = new Console.ConsoleViewMessage.ConsoleTableMessageView(rawMessage, sinon.createStubInstance(Components.Linkifier.Linkifier), sinon.createStubInstance(Logs.RequestResolver.RequestResolver), sinon.createStubInstance(IssuesManager.IssueResolver.IssueResolver), 
+            /* onResize */ () => { });
+            const messageElement = tableMessage.toMessageElement();
+            renderElementIntoDOM(messageElement);
+            await UI.Widget.Widget.allUpdatesComplete;
+            const formattedTable = messageElement.querySelector('.console-message-formatted-table');
+            assert.exists(formattedTable);
+            const dataGrid = tableMessage.getDataGridForTest();
+            assert.exists(dataGrid);
+            assert.isNull(dataGrid.asWidget().getDefaultFocusedElement());
+            assert.deepEqual(Object.values(dataGrid.columns).filter(col => col.title).map(col => String(col.title)), ['(index)', 'a', 'b']);
+            const tableText = formattedTable.deepTextContent();
+            assert.include(tableText, '(index)');
+            assert.include(tableText, '1');
+            assert.include(tableText, '2');
+        });
+    });
     describe('ConsoleAccessorParam', () => {
         it('renders the getter result once the getter is invoked', async () => {
             const view = createViewFunctionStub(Console.ConsoleViewMessage.ConsoleAccessorParam);
@@ -2298,6 +2771,11 @@ describe('ConsoleViewMessage', () => {
         });
     });
     describe('migrated Lit message paths', () => {
+        let linkifier;
+        afterEach(() => {
+            linkifier?.dispose();
+            linkifier = undefined;
+        });
         it('formats network error messages with method, revealable request link, failure, and status', () => {
             const target = createTarget();
             const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
@@ -2318,6 +2796,231 @@ describe('ConsoleViewMessage', () => {
             const link = textElement.querySelector('.devtools-link');
             assert.exists(link);
             assert.strictEqual(Components.Linkifier.Linkifier.linkInfo(link)?.revealable, request);
+        });
+        async function renderNetworkScriptMessage(fixture) {
+            const scriptUrl = Platform.DevToolsPath.urlString `${fixture.scriptUrl}`;
+            const requestUrl = Platform.DevToolsPath.urlString `${fixture.requestUrl}`;
+            const scriptId = '1';
+            const loaderId = `loader-${fixture.requestId}`;
+            const executionContextId = 1;
+            const stackTrace = createStackTrace([
+                `${scriptId}::loadScript::${scriptUrl}::${fixture.lineNumber}::19`,
+                `${scriptId}::::${scriptUrl}::${fixture.callerLineNumber}::3`,
+            ]);
+            void env.universe.logManager;
+            void env.universe.debuggerWorkspaceBinding;
+            const connection = new MockCDPConnection([]);
+            const target = env.universe.createTarget({ connection });
+            const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+            assert.exists(consoleModel);
+            linkifier = new Components.Linkifier.Linkifier();
+            linkifier.targetAdded(target);
+            connection.dispatchEvent('Debugger.scriptParsed', {
+                scriptId,
+                url: scriptUrl,
+                startLine: 0,
+                startColumn: 0,
+                endLine: 25,
+                endColumn: 0,
+                executionContextId,
+                hash: '',
+                buildId: '',
+            }, target.sessionId);
+            connection.dispatchEvent('Network.requestWillBeSent', {
+                requestId: fixture.requestId,
+                loaderId,
+                documentURL: fixture.documentUrl,
+                request: {
+                    url: requestUrl,
+                    method: 'GET',
+                    headers: {},
+                    initialPriority: "High" /* Protocol.Network.ResourcePriority.High */,
+                    referrerPolicy: "no-referrer" /* Protocol.Network.RequestReferrerPolicy.NoReferrer */,
+                },
+                timestamp: 1,
+                wallTime: 1,
+                initiator: { type: "script" /* Protocol.Network.InitiatorType.Script */, stack: stackTrace },
+                redirectHasExtraInfo: false,
+                type: "Script" /* Protocol.Network.ResourceType.Script */,
+            }, target.sessionId);
+            const isWarning = fixture.level === "warning" /* Protocol.Log.LogEntryLevel.Warning */;
+            connection.dispatchEvent('Network.responseReceived', {
+                requestId: fixture.requestId,
+                loaderId,
+                timestamp: 1.01,
+                type: "Script" /* Protocol.Network.ResourceType.Script */,
+                response: {
+                    url: requestUrl,
+                    status: isWarning ? 200 : 404,
+                    statusText: isWarning ? 'OK' : 'Not Found',
+                    headers: {},
+                    mimeType: 'text/html',
+                    charset: 'utf-8',
+                    connectionReused: false,
+                    connectionId: 1,
+                    encodedDataLength: 0,
+                    securityState: "neutral" /* Protocol.Security.SecurityState.Neutral */,
+                },
+                hasExtraInfo: false,
+            }, target.sessionId);
+            if (!isWarning) {
+                connection.dispatchEvent('Network.loadingFailed', {
+                    requestId: fixture.requestId,
+                    timestamp: 1.02,
+                    type: "Script" /* Protocol.Network.ResourceType.Script */,
+                    errorText: 'net::ERR_ABORTED',
+                    canceled: false,
+                }, target.sessionId);
+            }
+            connection.dispatchEvent('Log.entryAdded', {
+                entry: {
+                    source: "network" /* Protocol.Log.LogEntrySource.Network */,
+                    level: fixture.level ?? "error" /* Protocol.Log.LogEntryLevel.Error */,
+                    text: fixture.text ?? 'Failed to load resource: the server responded with a status of 404 (Not Found)',
+                    timestamp: 1.03,
+                    url: scriptUrl,
+                    lineNumber: fixture.lineNumber,
+                    stackTrace,
+                    networkRequestId: fixture.requestId,
+                },
+            }, target.sessionId);
+            const rawMessages = consoleModel.messages();
+            assert.lengthOf(rawMessages, 1);
+            const [request] = env.universe.networkLog.requestsForId(fixture.requestId);
+            assert.exists(request);
+            const requestResolver = new Logs.RequestResolver.RequestResolver(env.universe.networkLog);
+            const issuesResolver = sinon.createStubInstance(IssuesManager.IssueResolver.IssueResolver);
+            const message = new Console.ConsoleViewMessage.ConsoleViewMessage(rawMessages[0], linkifier, requestResolver, issuesResolver, /* onResize */ () => { });
+            const element = message.toMessageElement();
+            renderElementIntoDOM(element);
+            await message.formatErrorStackPromiseForTest();
+            await env.universe.debuggerWorkspaceBinding.pendingLiveLocationChangesPromise();
+            await UI.Widget.Widget.allUpdatesComplete;
+            await raf();
+            assert.isTrue(element.classList.contains(isWarning ? 'console-warning-level' : 'console-error-level'));
+            const textElement = element.querySelector('.console-message-text');
+            assert.exists(textElement);
+            const link = textElement.querySelector('.devtools-link');
+            assert.exists(link);
+            const anchorLink = element.querySelector('.console-message-anchor .devtools-link');
+            assert.exists(anchorLink);
+            assert.exists(element.querySelector('.console-message-anchor devtools-request-link-icon.resource-links'));
+            const stackWidgetEl = element.querySelector('.hidden-stack-trace devtools-widget[data-console-selectable]');
+            const stackWidget = stackWidgetEl?.getWidget();
+            assert.exists(stackWidget);
+            assert.isTrue(stackWidget.hasContent());
+            const stackRows = stackWidget.contentElement.deepInnerText()
+                .split('\n')
+                .map(row => row.replace(/\s+/g, ' ').trim())
+                .filter(Boolean);
+            return { message, request, textElement, link, anchorLink, stackRows };
+        }
+        it('trims long URLs in network error anchor links while preserving full revealable URL', async () => {
+            const longRequestUrl = 'http://127.0.0.1:8000/inspector/network/resources/script-as-text-with-a-very-very-very-very-very-very-very-very-very-very-very-very-very-very-long-url.php';
+            const trimmedUrl = 'http://127.0.0.1:8000/inspector/network/resources/script-as-text-with-a-ver…y-very-very-very-very-very-very-very-very-very-very-very-very-long-url.php';
+            const { message, request, textElement, link, anchorLink, stackRows } = await renderNetworkScriptMessage({
+                scriptUrl: 'http://127.0.0.1:8000/inspector/network/script-as-text-loading-long-url.js',
+                documentUrl: 'http://127.0.0.1:8000/inspector/network/script-as-text-loading-long-url.html',
+                requestUrl: longRequestUrl,
+                requestId: 'req-long-url',
+                lineNumber: 15,
+                callerLineNumber: 19,
+            });
+            assert.strictEqual(textElement.textContent, `GET ${trimmedUrl} net::ERR_ABORTED 404 (Not Found)`);
+            assert.strictEqual(link.querySelector('.devtools-link-ellipsis')?.textContent, '…');
+            assert.strictEqual(link.textContent, trimmedUrl);
+            assert.lengthOf(link.textContent, 150);
+            assert.strictEqual('href' in link ? link.href : undefined, longRequestUrl);
+            assert.strictEqual(Components.Linkifier.Linkifier.linkInfo(link)?.revealable, request);
+            assert.strictEqual(Components.Linkifier.Linkifier.untruncatedTextContent(link), longRequestUrl);
+            assert.strictEqual(anchorLink.textContent, 'script-as-text-loading-long-url.js:16');
+            assert.deepEqual(stackRows, [
+                'loadScript @ script-as-text-loading-long-url.js:16',
+                '(anonymous) @ script-as-text-loading-long-url.js:20',
+            ]);
+            assert.strictEqual(message.toExportString(), `script-as-text-loading-long-url.js:16  GET ${longRequestUrl} net::ERR_ABORTED 404 (Not Found)\n` +
+                'loadScript @ script-as-text-loading-long-url.js:16\n' +
+                '(anonymous) @ script-as-text-loading-long-url.js:20');
+        });
+        const CARET_REQUEST_URL = 'http://127.0.0.1:8000/devtools/network/resources/this-is-a-weird?querystring=with^carats^like^these^because^who^doesnt^love^strange^characters^in^urls';
+        function assertUnescapedCaretScriptMessage(expectedText, rendered) {
+            const { message, request, textElement, link, anchorLink, stackRows } = rendered;
+            assert.strictEqual(textElement.textContent, expectedText);
+            const links = textElement.querySelectorAll('.devtools-link');
+            assert.lengthOf(links, 1);
+            assert.strictEqual(links[0], link);
+            assert.isNull(link.querySelector('.devtools-link-ellipsis'));
+            assert.strictEqual(link.textContent, CARET_REQUEST_URL);
+            assert.notInclude(link.textContent, '%5E');
+            assert.lengthOf(link.textContent, 150);
+            assert.strictEqual('href' in link ? link.href : undefined, CARET_REQUEST_URL);
+            assert.strictEqual(Components.Linkifier.Linkifier.linkInfo(link)?.url, CARET_REQUEST_URL);
+            assert.strictEqual(Components.Linkifier.Linkifier.linkInfo(link)?.revealable, request);
+            assert.strictEqual(Components.Linkifier.Linkifier.untruncatedTextContent(link), CARET_REQUEST_URL);
+            assert.strictEqual(anchorLink.textContent, 'script-as-text-loading-with-caret.js:17');
+            assert.deepEqual(stackRows, [
+                'loadScript @ script-as-text-loading-with-caret.js:17',
+                '(anonymous) @ script-as-text-loading-with-caret.js:21',
+            ]);
+            assert.strictEqual(message.toExportString(), `script-as-text-loading-with-caret.js:17  ${expectedText}\n` +
+                'loadScript @ script-as-text-loading-with-caret.js:17\n' +
+                '(anonymous) @ script-as-text-loading-with-caret.js:21');
+        }
+        it('preserves unescaped carets in network error anchor links and export text', async () => {
+            const rendered = await renderNetworkScriptMessage({
+                scriptUrl: 'http://127.0.0.1:8000/devtools/network/script-as-text-loading-with-caret.js',
+                documentUrl: 'http://127.0.0.1:8000/devtools/network/script-as-text-loading-with-caret.html',
+                requestUrl: CARET_REQUEST_URL,
+                requestId: 'req-caret-url',
+                lineNumber: 16,
+                callerLineNumber: 20,
+            });
+            assertUnescapedCaretScriptMessage(`GET ${CARET_REQUEST_URL} net::ERR_ABORTED 404 (Not Found)`, rendered);
+        });
+        it('preserves unescaped carets when tokenizing non-error network messages', async () => {
+            const warningText = `Resource interpreted as Script but transferred with MIME type text/html: "${CARET_REQUEST_URL}".`;
+            const rendered = await renderNetworkScriptMessage({
+                scriptUrl: 'http://127.0.0.1:8000/devtools/network/script-as-text-loading-with-caret.js',
+                documentUrl: 'http://127.0.0.1:8000/devtools/network/script-as-text-loading-with-caret.html',
+                requestUrl: CARET_REQUEST_URL,
+                requestId: 'req-caret-warning',
+                lineNumber: 16,
+                callerLineNumber: 20,
+                level: "warning" /* Protocol.Log.LogEntryLevel.Warning */,
+                text: warningText,
+            });
+            assertUnescapedCaretScriptMessage(warningText, rendered);
+        });
+        it('falls back to message text when a network log entry has no associated request', async () => {
+            void env.universe.logManager;
+            const connection = new MockCDPConnection([]);
+            const target = env.universe.createTarget({ connection });
+            const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+            assert.exists(consoleModel);
+            linkifier = new Components.Linkifier.Linkifier();
+            connection.dispatchEvent('Log.entryAdded', {
+                entry: {
+                    source: "network" /* Protocol.Log.LogEntrySource.Network */,
+                    level: "error" /* Protocol.Log.LogEntryLevel.Error */,
+                    text: 'Failed to load resource: the server responded with a status of 404 (Not Found)',
+                    timestamp: 1.03,
+                    networkRequestId: 'missing-request',
+                },
+            }, target.sessionId);
+            const [rawMessage] = consoleModel.messages();
+            assert.exists(rawMessage);
+            assert.isNull(Logs.NetworkLog.NetworkLog.requestForConsoleMessage(rawMessage));
+            const requestResolver = new Logs.RequestResolver.RequestResolver(env.universe.networkLog);
+            const issuesResolver = sinon.createStubInstance(IssuesManager.IssueResolver.IssueResolver);
+            const message = new Console.ConsoleViewMessage.ConsoleViewMessage(rawMessage, linkifier, requestResolver, issuesResolver, /* onResize */ () => { });
+            const element = message.toMessageElement();
+            renderElementIntoDOM(element);
+            await UI.Widget.Widget.allUpdatesComplete;
+            await raf();
+            const textElement = element.querySelector('.console-message-text');
+            assert.exists(textElement);
+            assert.strictEqual(textElement.textContent, 'Failed to load resource: the server responded with a status of 404 (Not Found)');
+            assert.isNull(textElement.querySelector('.devtools-link'));
         });
         it('formats non-error network messages by linking the request revealable and other URLs', () => {
             const target = createTarget();

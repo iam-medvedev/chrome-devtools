@@ -12,7 +12,6 @@ import { createTarget } from '../../../testing/EnvironmentHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
 import { dispatchEvent } from '../../../testing/MockConnection.js';
-import * as RenderCoordinator from '../../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../../ui/legacy/legacy.js';
 import * as Resources from '../application.js';
 import * as PreloadingComponents from './components/components.js';
@@ -326,7 +325,6 @@ describe('PreloadingRuleSetView', () => {
                 },
             ],
         });
-        await RenderCoordinator.done();
         await doubleRaf();
         const ruleSetGrid = getRuleSetGrid(view);
         assert.isNotNull(ruleSetGrid.element.shadowRoot);
@@ -348,7 +346,6 @@ describe('PreloadingRuleSetView', () => {
     {
       "source": "list",
 `);
-        await RenderCoordinator.done();
         await doubleRaf();
         const ruleSetGrid = getRuleSetGrid(view);
         assert.isNotNull(ruleSetGrid.element.shadowRoot);
@@ -378,7 +375,6 @@ describe('PreloadingRuleSetView', () => {
 }
 `);
         await emulator.navigateAndDispatchEvents('notprerendered.html');
-        await RenderCoordinator.done();
         await doubleRaf();
         const ruleSetGrid = getRuleSetGrid(view);
         assert.isNotNull(ruleSetGrid.element.shadowRoot);
@@ -400,7 +396,6 @@ describe('PreloadingRuleSetView', () => {
 }
 `);
         await emulator.activateAndDispatchEvents('prerendered.html');
-        await RenderCoordinator.done();
         await doubleRaf();
         const ruleSetGrid = getRuleSetGrid(view);
         assert.isNotNull(ruleSetGrid.element.shadowRoot);
@@ -438,7 +433,6 @@ describe('PreloadingRuleSetView', () => {
             targetInfo,
             waitingForDebugger: false,
         });
-        await RenderCoordinator.done();
         await doubleRaf();
         const ruleSetGrid = getRuleSetGrid(view);
         assert.isNotNull(ruleSetGrid.element.shadowRoot);

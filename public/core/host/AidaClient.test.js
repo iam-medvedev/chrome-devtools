@@ -717,6 +717,22 @@ describe('AidaClient', () => {
             assert.strictEqual(err.message, 'Cannot send request: Cannot get OAuth credentials {\'@type\': \'type.googleapis.com/google.rpc.DebugInfo\', \'detail\': \'DETAILS\'}');
         }
     });
+    it('reports HTTP error rather than StreamChunkParseError when a non-2xx request fails after a partial chunk', async () => {
+        sinon.stub(Host.InspectorFrontendHost.InspectorFrontendHostInstance, 'dispatchHttpRequest')
+            .callsFake(async (request, callback) => {
+            assert.isDefined(request.streamId);
+            await writeChunks(request.streamId, ['{"error":{"code":500']);
+            callback({ statusCode: 500, error: 'Request failed' });
+        });
+        const provider = new Host.AidaClient.AidaClient();
+        try {
+            await getAllResults(provider);
+            assert.fail('doConversation did not throw');
+        }
+        catch (err) {
+            assert.instanceOf(err, Host.AidaClient.AidaUnknownError);
+        }
+    });
     it('removes the abort event listener when the stream finishes', async () => {
         const controller = new AbortController();
         const signal = controller.signal;
@@ -1102,6 +1118,58 @@ describe('AidaClient', () => {
                     metadata: {
                         rpcGlobalId: 'chunk-final',
                         inferenceOptionMetadata: { modelId: 'test-model-final' },
+                    },
+                    functionCalls: undefined,
+                    completed: true,
+                },
+            ]);
+        });
+        it('reassembles a GCA chunk split across 4 streamWrite calls', async () => {
+            const payload = JSON.stringify([{
+                    responseId: 'chunk-split',
+                    modelVersion: 'test-model',
+                    candidates: [{
+                            index: 0,
+                            content: {
+                                role: 'model',
+                                parts: [
+                                    {
+                                        thoughtSignature: 'sig-' +
+                                            'a'.repeat(200),
+                                    },
+                                    { text: 'Split GCA answer' },
+                                ],
+                            },
+                        }],
+                }]);
+            const quarter = Math.floor(payload.length / 4);
+            const slices = [
+                payload.slice(0, quarter),
+                payload.slice(quarter, quarter * 2),
+                payload.slice(quarter * 2, quarter * 3),
+                payload.slice(quarter * 3),
+            ];
+            sinon.stub(Host.InspectorFrontendHost.InspectorFrontendHostInstance, 'dispatchHttpRequest')
+                .callsFake(async (request, callback) => {
+                assert.isDefined(request.streamId);
+                await writeChunks(request.streamId, slices);
+                callback({ statusCode: 200, response: '' });
+            });
+            const results = await getAllResults(provider);
+            assert.deepEqual(results, [
+                {
+                    explanation: 'Split GCA answer',
+                    metadata: {
+                        rpcGlobalId: 'chunk-split',
+                        inferenceOptionMetadata: { modelId: 'test-model' },
+                    },
+                    completed: false,
+                },
+                {
+                    explanation: 'Split GCA answer',
+                    metadata: {
+                        rpcGlobalId: 'chunk-split',
+                        inferenceOptionMetadata: { modelId: 'test-model' },
                     },
                     functionCalls: undefined,
                     completed: true,
@@ -1636,6 +1704,36 @@ describe('AidaClient', () => {
                 ],
             ]);
         });
+    });
+});
+describe('JsonObjectStreamParser', () => {
+    it('reassembles split objects and rebases indices after complete objects', () => {
+        const parser = new Host.AidaClient.JsonObjectStreamParser();
+        assert.deepEqual(parser.push('[{"a":1},{"b":"hel'), [{ a: 1 }]);
+        assert.deepEqual(parser.push('lo"}]'), [{ b: 'hello' }]);
+        assert.doesNotThrow(() => parser.finish());
+    });
+    it('tracks nested objects, braces in strings, and split escapes across chunks', () => {
+        const parser = new Host.AidaClient.JsonObjectStreamParser();
+        assert.deepEqual(parser.push('{"a":"}{","b":{"c":"x\\'), []);
+        assert.deepEqual(parser.push('"}"}}'), [{ a: '}{', b: { c: 'x"}' } }]);
+        assert.deepEqual(parser.push('{"d":"y\\'), []);
+        assert.deepEqual(parser.push('\\"}'), [{ d: 'y\\' }]);
+        assert.doesNotThrow(() => parser.finish());
+    });
+    for (const [label, invalidInput] of [['malformed JSON inside balanced braces', '[{bad: 1}]'],
+        ['unexpected text outside braces', '<html>502</html>'],
+        ['an unmatched closing brace', '}'],
+    ]) {
+        it(`throws StreamChunkParseError on ${label}`, () => {
+            const parser = new Host.AidaClient.JsonObjectStreamParser();
+            assert.throws(() => parser.push(invalidInput), Host.AidaErrors.StreamChunkParseError, /^Cannot parse chunk:/);
+        });
+    }
+    it('throws StreamChunkParseError on a truncated object at EOF', () => {
+        const parser = new Host.AidaClient.JsonObjectStreamParser();
+        assert.deepEqual(parser.push('{"a":1'), []);
+        assert.throws(() => parser.finish(), Host.AidaErrors.StreamChunkParseError, /^Cannot parse chunk:/);
     });
 });
 //# sourceMappingURL=AidaClient.test.js.map

@@ -148,6 +148,31 @@ describe('CommentThreadWidget DEFAULT_VIEW', () => {
         assert.exists(threadBody);
         assert.strictEqual(threadBody.scrollHeight, threadBody.clientHeight);
     });
+    it('normalizes over-indented closing code fences in agent responses', () => {
+        const overIndentedMarkdown = [
+            '1. **Fix**:',
+            '  ```ts',
+            '  const a = 1;',
+            '    ```',
+            '2. **Standardize**: ok',
+            '',
+            'Closing.',
+        ].join('\n');
+        const comments = [
+            { author: 'DEVELOPER', text: 'Align this to the grid', timestamp: 0 },
+            { author: 'AGENT', text: overIndentedMarkdown, timestamp: 1 },
+        ];
+        const target = renderView({ comments, status: 'RESOLVED' });
+        renderElementIntoDOM(target);
+        const markdownView = target.querySelector('.agent-response devtools-markdown-view');
+        assert.exists(markdownView?.shadowRoot);
+        const codeBlock = markdownView.shadowRoot.querySelector('devtools-code-block');
+        assert.exists(codeBlock);
+        assert.strictEqual(codeBlock.code, 'const a = 1;');
+        const outsideText = markdownView.shadowRoot.textContent ?? '';
+        assert.include(outsideText, 'Standardize');
+        assert.include(outsideText, 'Closing.');
+    });
     it('renders an agent response with the element removed banner', async () => {
         const comments = [
             { author: 'DEVELOPER', text: 'Align this to the grid', timestamp: 0 },

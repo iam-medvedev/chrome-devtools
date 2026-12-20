@@ -480,7 +480,7 @@ code
             assert.strictEqual(titleResponse.title, 'Investigating network activity');
             assert.exists(action);
             assert.strictEqual(action.type, 'action');
-            assert.strictEqual(action.action, 'getNetworkTrackSummary({min: 658799706428, max: 658804825864})');
+            assert.deepEqual(action.action, { kind: 'call', code: 'getNetworkTrackSummary({min: 658799706428, max: 658804825864})' });
             assert.strictEqual(action.output, expectedOutput);
             assert.isFalse(action.canceled);
             assert.exists(action.widgets);
@@ -693,7 +693,7 @@ code
             assert.lengthOf(action.widgets, 2);
             assert.strictEqual(action.widgets[0].name, 'TIMELINE_RANGE_SUMMARY');
             assert.strictEqual(action.widgets[1].name, 'BOTTOM_UP_TREE');
-            assert.strictEqual(action.action, 'getMainThreadTrackSummaryByLabel(\'LCPBreakdown\')');
+            assert.deepEqual(action.action, { kind: 'call', code: 'getMainThreadTrackSummaryByLabel(\'LCPBreakdown\')' });
             assert.strictEqual(action.output, expectedOutput);
             assert.isFalse(action.canceled);
             assert.strictEqual(action.type, 'action');

@@ -856,7 +856,7 @@ var outermostTargetSelector_css_default = `/*
     flex-grow: 0;
   }
 
-  devtools-menu-item[aria-selected="true"] .outermost-target-selector-item .subtitle {
+  devtools-menu-item[aria-checked="true"] .outermost-target-selector-item .subtitle {
     color: inherit;
   }
 }

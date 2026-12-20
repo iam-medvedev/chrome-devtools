@@ -18,6 +18,7 @@ import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Lit from '../../ui/lit/lit.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
+import heapProfilerStyles from './heapProfiler.css.js';
 import { AllocationDataGrid, HeapSnapshotConstructorsDataGrid, HeapSnapshotContainmentDataGrid, HeapSnapshotDiffDataGrid, HeapSnapshotRetainmentDataGrid, HeapSnapshotSortableDataGridEvents, } from './HeapSnapshotDataGrids.js';
 import { HeapSnapshotGenericObjectNode, } from './HeapSnapshotGridNodes.js';
 import { HeapTimelineOverview, Samples } from './HeapTimelineOverview.js';
@@ -440,9 +441,6 @@ export const DEFAULT_VIEW = (input, output, target) => {
             currentState.retainmentDataGrid.dataGridNodeFromNode(row);
         return node ?? null;
     };
-    output.disposeGrids = () => {
-        currentState.allocationDataGrid?.dispose();
-    };
     const mainWidget = input.perspectiveType === "Statistics" /* PerspectiveType.STATISTICS */ ?
         null :
         (input.perspectiveType === "Comparison" /* PerspectiveType.COMPARISON */ ?
@@ -457,33 +455,41 @@ export const DEFAULT_VIEW = (input, output, target) => {
       <devtools-widget id="retainers" label=${i18nString(UIStrings.retainers)}
           class="vbox flex-auto retaining-paths-view"
           jslog=${VisualLogging.pane('heap-snapshot.retaining-paths-view').track({ resize: true })}
-          ${widget(UI.Widget.VBox)}>${widget(UI.Widget.WrapperWidget, { widget: currentState.retainmentWidget })}</devtools-widget>
+          ${widget(UI.Widget.VBox)}>
+        <style>${heapProfilerStyles}</style>
+        <div ${widget(UI.Widget.WrapperWidget, { widget: currentState.retainmentWidget })}></div>
+      </devtools-widget>
       <devtools-widget id="allocation-stack" label=${i18nString(UIStrings.allocationStack)}
           ${widget(HeapAllocationStackView, {
         heapProfilerModel: input.heapProfilerModel,
         frames: input.allocationStackFrames,
     })}></devtools-widget>
     </devtools-tabbed-pane>` : html `
-    <devtools-widget slot="sidebar" ${widget(UI.Widget.VBox)}>
+    <div slot="sidebar" class="vbox flex-auto" ${widget(UI.Widget.VBox)}>
       <div id="heap-snapshot-details-resizer" class="heap-snapshot-view-resizer">
         <div class="title"><span>${i18nString(UIStrings.retainers)}</span></div>
       </div>
-      <devtools-widget class="vbox flex-auto retaining-paths-view"
+      <div class="vbox flex-auto retaining-paths-view"
           jslog=${VisualLogging.pane('heap-snapshot.retaining-paths-view').track({ resize: true })}
-          ${widget(UI.Widget.VBox)}>${widget(UI.Widget.WrapperWidget, { widget: currentState.retainmentWidget })}</devtools-widget>
-    </devtools-widget>`;
+          ${widget(UI.Widget.VBox)}>
+        <div ${widget(UI.Widget.WrapperWidget, { widget: currentState.retainmentWidget })}></div>
+      </div>
+    </div>`;
     const mainSplitView = html `
     <devtools-split-view direction="row" sidebar-position="second" name="heap-snapshot-split-view-state"
         sidebar-initial-size="200" resizer="heap-snapshot-details-resizer"
         ?hidden=${input.perspectiveType === "Statistics" /* PerspectiveType.STATISTICS */}>
-      <devtools-widget slot="main" class="vbox flex-auto"
+      <div slot="main" class="vbox flex-auto"
           jslog=${constructorsLog}
-          ${widget(UI.Widget.VBox)}>${widget(UI.Widget.WrapperWidget, { widget: mainWidget })}</devtools-widget>
+          ${widget(UI.Widget.VBox)}>
+        <div ${widget(UI.Widget.WrapperWidget, { widget: mainWidget })}></div>
+      </div>
       ${sidebarContent}
     </devtools-split-view>`;
     render(html `
+    <style>${heapProfilerStyles}</style>
     <div class="vbox flex-auto" @scroll=${{ handleEvent: () => input.onScroll(), capture: true }}>
-      <devtools-widget class="vbox flex-auto"
+      <div class="vbox flex-auto"
           ${widget(UI.SearchableView.SearchableView, {
         searchProvider: input.searchProvider,
         searchTarget: input.searchTarget,
@@ -505,17 +511,17 @@ export const DEFAULT_VIEW = (input, output, target) => {
           <devtools-split-view direction="row" sidebar-position="second"
               name="heap-snapshot-allocation-split-view-state" sidebar-initial-size="200"
               resizer="heap-snapshot-allocation-resizer">
-            <devtools-widget slot="main" class="vbox flex-auto" ${widget(UI.Widget.VBox)}>
-              ${widget(UI.Widget.WrapperWidget, { widget: currentState.allocationWidget })}
-            </devtools-widget>
-            <devtools-widget slot="sidebar" ${widget(UI.Widget.VBox)}>
+            <div slot="main" class="vbox flex-auto" ${widget(UI.Widget.VBox)}>
+              <div ${widget(UI.Widget.WrapperWidget, { widget: currentState.allocationWidget })}></div>
+            </div>
+            <div slot="sidebar" class="vbox flex-auto" ${widget(UI.Widget.VBox)}>
               <div id="heap-snapshot-allocation-resizer" class="heap-snapshot-view-resizer">
                 <div class="title"><span>${i18nString(UIStrings.liveObjects)}</span></div>
               </div>
               ${mainSplitView}
-            </devtools-widget>
+            </div>
           </devtools-split-view>` : mainSplitView}
-      </devtools-widget>
+      </div>
     </div>`, target, { container: { classes: ['heap-snapshot-view'] } });
     // clang-format on
 };
@@ -1232,7 +1238,6 @@ export class HeapSnapshotView extends UI.View.SimpleView {
         this.popoverHelper.dispose();
         ++this.#allocationStackRequestId;
         this.#allocationStackFrames = undefined;
-        this.#viewOutput.disposeGrids?.();
         this.onStopTracking();
         for (const profile of this.#profilesWithTitleListener) {
             profile.removeEventListener("ProfileTitleChanged" /* ProfileHeaderEvents.PROFILE_TITLE_CHANGED */, this.updateControls, this);
@@ -1781,6 +1786,7 @@ export class HeapProfileHeader extends ProfileHeader {
 export const STATISTICS_DEFAULT_VIEW = (input, _output, target) => {
     // clang-format off
     render(html `
+    <style>${heapProfilerStyles}</style>
     <devtools-perf-piechart
       class="heap-snapshot-stats-pie-chart"
       .data=${input.pieChartData}
@@ -1858,6 +1864,7 @@ export const ALLOCATION_STACK_DEFAULT_VIEW = (input, _output, target) => {
     if (input.frames === null) {
         // clang-format off
         render(html `
+      <style>${heapProfilerStyles}</style>
       <div class="no-heap-allocation-stack">
         ${i18nString(UIStrings.stackWasNotRecordedForThisObject)}
       </div>
@@ -1874,6 +1881,7 @@ export const ALLOCATION_STACK_DEFAULT_VIEW = (input, _output, target) => {
     };
     // clang-format off
     render(html `
+    <style>${heapProfilerStyles}</style>
     <div class="heap-allocation-stack" @keydown=${HeapAllocationStackView.onStackViewKeydown}>
       ${input.frames.map((frame, index) => html `
         <div

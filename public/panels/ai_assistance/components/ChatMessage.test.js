@@ -57,6 +57,14 @@ describe('ChatMessage', () => {
         component.wasShown();
         return [view, component];
     }
+    const PAGE_TOOL_ACTION = {
+        kind: 'page-tool',
+        name: 'search_books',
+        origin: 'https://example.com',
+        argumentsJson: '{"query": "dune"}',
+    };
+    const HOSTILE_NAME = 'a` **b**\u202E [c](https://evil.example)\u0000\n `d';
+    const LARGE_JSON = JSON.stringify({ items: Array.from({ length: 500 }, (_, i) => i) }, null, 2);
     const DEFAULT_WALKTHROUGH = {
         onOpen: () => { },
         onToggle: () => { },
@@ -544,7 +552,7 @@ describe('ChatMessage', () => {
                     step: {
                         state: { type: 'completed' },
                         title: 'Step 1',
-                        action: 'console.log("test")',
+                        action: { kind: 'call', code: 'console.log("test")' },
                     },
                 },
             ],
@@ -629,7 +637,7 @@ describe('ChatMessage', () => {
                         step: {
                             state: { type: 'in_progress' },
                             title: 'Investigating XYZ',
-                            action: 'console.log("test")',
+                            action: { kind: 'call', code: 'console.log("test")' },
                         },
                     },
                 ],
@@ -656,7 +664,7 @@ describe('ChatMessage', () => {
                         step: {
                             state: { type: 'in_progress' },
                             title: 'Investigating XYZ',
-                            action: 'console.log("test")',
+                            action: { kind: 'call', code: 'console.log("test")' },
                         },
                     },
                 ],
@@ -709,7 +717,7 @@ describe('ChatMessage', () => {
                         step: {
                             state: { type: 'in_progress' },
                             title: 'Investigating XYZ',
-                            action: 'console.log("test")',
+                            action: { kind: 'call', code: 'console.log("test")' },
                         },
                     },
                 ],
@@ -748,7 +756,7 @@ describe('ChatMessage', () => {
                         step: {
                             state: { type: 'completed' },
                             title: 'Investigating XYZ',
-                            action: 'console.log("test")',
+                            action: { kind: 'call', code: 'console.log("test")' },
                         },
                     },
                 ],
@@ -775,7 +783,7 @@ describe('ChatMessage', () => {
                         step: {
                             state: { type: 'completed' },
                             title: 'Investigating XYZ',
-                            action: 'console.log("test")',
+                            action: { kind: 'call', code: 'console.log("test")' },
                             // Don't need a proper widget for this test
                             widgets: [{}],
                         },
@@ -835,7 +843,7 @@ describe('ChatMessage', () => {
                                 },
                             },
                             title: 'Side Effect Step',
-                            action: 'doSomethingDangerous()',
+                            action: { kind: 'call', code: 'doSomethingDangerous()' },
                         },
                     },
                 ],
@@ -882,7 +890,7 @@ describe('ChatMessage', () => {
                                 },
                             },
                             title: 'Side Effect Step',
-                            action: 'doSomethingDangerous()',
+                            action: { kind: 'call', code: 'doSomethingDangerous()' },
                         },
                     },
                 ],
@@ -934,7 +942,7 @@ describe('ChatMessage', () => {
                                 },
                             },
                             title: 'Side Effect Step',
-                            action: 'doSomethingDangerous()',
+                            action: { kind: 'call', code: 'doSomethingDangerous()' },
                         },
                     },
                 ],
@@ -961,12 +969,12 @@ describe('ChatMessage', () => {
             const stepA = {
                 state: { type: 'needs_approval', sideEffectDialog: { description: null, onAnswer: () => { } } },
                 title: 'Setting the color',
-                action: 'a()',
+                action: { kind: 'call', code: 'a()' },
             };
             const stepB = {
                 state: { type: 'needs_approval', sideEffectDialog: { description: null, onAnswer: () => { } } },
                 title: 'Setting the background color',
-                action: 'b()',
+                action: { kind: 'call', code: 'b()' },
             };
             const walkthrough = { ...DEFAULT_WALKTHROUGH, isInlined: true, isExpanded: false };
             const target = renderView({
@@ -1009,7 +1017,7 @@ describe('ChatMessage', () => {
                                 },
                             },
                             title: 'Side Effect Step',
-                            action: 'doSomethingDangerous()',
+                            action: { kind: 'call', code: 'doSomethingDangerous()' },
                         },
                     },
                 ],
@@ -1038,7 +1046,7 @@ describe('ChatMessage', () => {
                         step: {
                             state: { type: 'canceled' },
                             title: 'Side Effect Step',
-                            action: 'doSomethingDangerous()',
+                            action: { kind: 'call', code: 'doSomethingDangerous()' },
                         },
                     },
                 ],
@@ -1057,7 +1065,7 @@ describe('ChatMessage', () => {
             assert.isNull(target.querySelector('.side-effect-confirmation'));
         });
         describe('permission prompt', () => {
-            function createPermissionPromptMessage(dialog = {}) {
+            function createPermissionPromptMessage(dialog = {}, step = {}) {
                 return {
                     entity: "model" /* AiAssistance.ChatMessage.ChatMessageEntity.MODEL */,
                     parts: [
@@ -1075,7 +1083,8 @@ describe('ChatMessage', () => {
                                     },
                                 },
                                 title: 'Reading cookie values and metadata',
-                                action: 'getCookieValues({cookieNames: ["session"]})',
+                                action: { kind: 'call', code: 'getCookieValues({cookieNames: ["session"]})' },
+                                ...step,
                             },
                         },
                     ],
@@ -1107,6 +1116,44 @@ describe('ChatMessage', () => {
                 const target = renderView({ message: createPermissionPromptMessage() });
                 assert.isNull(target.querySelector('.permission-prompt'));
                 assert.isNull(target.querySelector('.side-effect-confirmation'));
+            });
+            describe('legacy confirmation', () => {
+                beforeEach(() => {
+                    updateHostConfig({ devToolsAiNaturalLanguageInterface: { enabled: false } });
+                });
+                it('renders a sanitized page tool name without Markdown parsing', () => {
+                    const target = renderView({
+                        message: createPermissionPromptMessage({}, { action: { ...PAGE_TOOL_ACTION, name: HOSTILE_NAME } }),
+                    });
+                    const call = querySelectorErrorOnMissing(target, '.side-effect-container .page-tool-call');
+                    const codeElements = Array.from(call.querySelectorAll('code'));
+                    const cleanedName = 'a` **b** [c](https://evil.example) `d';
+                    assert.lengthOf(codeElements, 1);
+                    assert.strictEqual(codeElements[0].textContent, cleanedName);
+                    assert.isNull(call.querySelector('strong, a, devtools-link'));
+                    assert.strictEqual(call.textContent, `${cleanedName} on https://example.com`);
+                });
+                it('limits the height of the tool arguments block', () => {
+                    const target = document.createElement('div');
+                    renderElementIntoDOM(target);
+                    renderView({
+                        message: createPermissionPromptMessage({}, { action: { ...PAGE_TOOL_ACTION, argumentsJson: LARGE_JSON } }),
+                    }, target);
+                    const codeBlock = querySelectorErrorOnMissing(target, '.side-effect-container devtools-code-block.page-tool-arguments');
+                    assert.strictEqual(codeBlock.code, LARGE_JSON);
+                    assert.strictEqual(codeBlock.header, 'Tool arguments');
+                    assert.strictEqual(getComputedStyle(codeBlock).getPropertyValue('--code-block-max-code-height').trim(), '112px');
+                    assert.isNull(target.querySelector('.side-effect-container .action-result'));
+                });
+                it('focuses the Cancel button when the confirmation appears', async () => {
+                    const target = document.createElement('div');
+                    renderElementIntoDOM(target);
+                    renderView({ message: createPermissionPromptMessage() }, target);
+                    await Promise.resolve();
+                    const cancelButton = querySelectorErrorOnMissing(target, '.side-effect-buttons-container devtools-button');
+                    assert.strictEqual(cancelButton.textContent?.trim(), 'Cancel');
+                    assert.strictEqual(document.activeElement, cancelButton);
+                });
             });
         });
         it('renders widget title and reveal button label from widget data', async () => {
@@ -1534,6 +1581,71 @@ describe('ChatMessage', () => {
             const expandButton = querySelectorErrorOnMissing(widgetContainer, 'button.show-all-widget-requests-button');
             assert.strictEqual(expandButton.textContent?.trim(), 'Show all 17 network requests');
         });
+        it('renders the slice range in the NETWORK_REQUESTS_LIST widget header when paginated', async () => {
+            const requests = [
+                createNetworkRequest({ requestId: 'req101', url: 'https://example.com/101' }),
+                createNetworkRequest({ requestId: 'req102', url: 'https://example.com/102' }),
+            ];
+            const widget = {
+                name: 'NETWORK_REQUESTS_LIST',
+                data: {
+                    requests,
+                    pagination: { startIndex: 100, totalCount: 136 },
+                },
+            };
+            const message = {
+                entity: "model" /* AiAssistance.ChatMessage.ChatMessageEntity.MODEL */,
+                parts: [{ type: 'widget', widgets: [widget] }],
+                rpcId: 99,
+                id: '1',
+            };
+            const targetElement = renderView({ message });
+            const widgetHeader = await waitFor('.widget-header', targetElement);
+            assert.isNotNull(widgetHeader);
+            assert.strictEqual(widgetHeader.querySelector('.widget-name')?.textContent, 'Network requests (101\u2013102 of 136)');
+        });
+        it('labels the expand button with the remaining count when NETWORK_REQUESTS_LIST is paginated', async () => {
+            const requests = Array.from({ length: 17 }, (_, i) => createNetworkRequest({ requestId: `req${i + 1}`, url: `https://example.com/${i + 1}` }));
+            const widget = {
+                name: 'NETWORK_REQUESTS_LIST',
+                data: {
+                    requests,
+                    pagination: { startIndex: 100, totalCount: 117 },
+                },
+            };
+            const message = {
+                entity: "model" /* AiAssistance.ChatMessage.ChatMessageEntity.MODEL */,
+                parts: [{ type: 'widget', widgets: [widget] }],
+                rpcId: 99,
+                id: '1',
+            };
+            const targetElement = renderView({ message });
+            const widgetContainer = await waitFor('.network-requests-widget', targetElement);
+            assert.instanceOf(widgetContainer, HTMLElement);
+            const expandButton = querySelectorErrorOnMissing(widgetContainer, 'button.show-all-widget-requests-button');
+            assert.strictEqual(expandButton.textContent?.trim(), 'Show 2 more requests');
+        });
+        it('uses singular wording when 1 paginated request remains hidden', async () => {
+            const requests = Array.from({ length: 16 }, (_, i) => createNetworkRequest({ requestId: `req${i + 1}`, url: `https://example.com/${i + 1}` }));
+            const widget = {
+                name: 'NETWORK_REQUESTS_LIST',
+                data: {
+                    requests,
+                    pagination: { startIndex: 100, totalCount: 116 },
+                },
+            };
+            const message = {
+                entity: "model" /* AiAssistance.ChatMessage.ChatMessageEntity.MODEL */,
+                parts: [{ type: 'widget', widgets: [widget] }],
+                rpcId: 99,
+                id: '1',
+            };
+            const targetElement = renderView({ message });
+            const widgetContainer = await waitFor('.network-requests-widget', targetElement);
+            assert.instanceOf(widgetContainer, HTMLElement);
+            const expandButton = querySelectorErrorOnMissing(widgetContainer, 'button.show-all-widget-requests-button');
+            assert.strictEqual(expandButton.textContent?.trim(), 'Show 1 more request');
+        });
         it('renders pending and unknown durations in the NETWORK_REQUESTS_LIST widget time column', async () => {
             const inflight = createNetworkRequest({
                 requestId: 'req1',
@@ -1684,6 +1796,31 @@ describe('ChatMessage', () => {
             assert.isNotNull(errorP);
             assert.strictEqual(errorP?.textContent, 'The request payload is too large. Please try a smaller image or a screenshot.');
         });
+        it('renders verification link when validationUrl is present', () => {
+            const target = renderView({
+                message: {
+                    entity: "model" /* AiAssistance.ChatMessage.ChatMessageEntity.MODEL */,
+                    parts: [],
+                    error: "validation-required" /* AIAssistanceModel.AiAgent.ErrorType.VALIDATION_REQUIRED */,
+                    validationUrl: urlString `https://accounts.google.com/v`,
+                    id: '1',
+                },
+            });
+            const link = target.querySelector('.error devtools-link');
+            assert.strictEqual(link?.getAttribute('href'), 'https://accounts.google.com/v');
+        });
+        it('renders generic error without link when validationUrl is absent', () => {
+            const target = renderView({
+                message: {
+                    entity: "model" /* AiAssistance.ChatMessage.ChatMessageEntity.MODEL */,
+                    parts: [],
+                    error: "validation-required" /* AIAssistanceModel.AiAgent.ErrorType.VALIDATION_REQUIRED */,
+                    id: '2',
+                },
+            });
+            assert.isNull(target.querySelector('.error devtools-link'));
+            assert.include(target.querySelector('.error')?.textContent ?? '', 'Something unforeseen happened');
+        });
         it('renders LIGHTHOUSE_REPORT widget as revealer-only when score gauges cannot be rendered', async () => {
             const mockReport = {
                 lighthouseVersion: '12.0.0',
@@ -1741,6 +1878,26 @@ describe('ChatMessage', () => {
             }), container);
             assert.isNotNull(container.querySelector('details'));
             assert.isNull(container.querySelector('.step-widgets-wrapper'));
+        });
+        it('keeps the page tool call in a completed step', () => {
+            const step = {
+                state: { type: 'completed' },
+                title: 'Calling a page tool',
+                output: '{}',
+                action: PAGE_TOOL_ACTION,
+            };
+            const container = document.createElement('div');
+            Lit.render(AiAssistance.ChatMessage.renderStep({
+                step,
+                markdownRenderer: new AiAssistance.MarkdownRendererWithCodeBlock(),
+                isLast: true,
+            }), container);
+            const code = querySelectorErrorOnMissing(container, '.page-tool-call code');
+            assert.strictEqual(code.textContent, 'search_books');
+            const codeBlock = querySelectorErrorOnMissing(container, 'devtools-code-block.page-tool-arguments');
+            assert.strictEqual(codeBlock.code, PAGE_TOOL_ACTION.argumentsJson);
+            const details = querySelectorErrorOnMissing(container, 'details.step');
+            assert.isFalse(details.classList.contains('empty'));
         });
         it('renders SOURCE_FILE widget using displayName for root document URLs and reveals the file on click', async () => {
             const universe = new TestUniverse();
@@ -1817,6 +1974,75 @@ describe('ChatMessage', () => {
             fileBtn.click();
             await snackbarShown;
             sinon.assert.calledOnceWithExactly(snackbarShowStub, { message: 'File unavailable' });
+        });
+    });
+    describe('closing fence normalization', () => {
+        const overIndentedMarkdown = [
+            '1. **Fix**:',
+            '  ```ts',
+            '  const a = 1;',
+            '    ```',
+            '2. **Standardize**: ok',
+        ].join('\n');
+        function getRenderedCodeAndListRaw(renderTokenSpy) {
+            const tokens = renderTokenSpy.args.map(([token]) => token);
+            const codeToken = tokens.find(token => token.type === 'code');
+            assert.exists(codeToken);
+            return {
+                codeText: 'text' in codeToken && typeof codeToken.text === 'string' ? codeToken.text : '',
+                hasStandardizeList: tokens.some(token => token.type === 'list' && typeof token.raw === 'string' && token.raw.includes('Standardize')),
+            };
+        }
+        it('normalizes over-indented closing code fences in model answer messages', () => {
+            const markdownRenderer = new AiAssistance.MarkdownRendererWithCodeBlock();
+            const renderTokenSpy = sinon.spy(markdownRenderer, 'renderToken');
+            renderView({
+                markdownRenderer,
+                message: {
+                    entity: "model" /* AiAssistance.ChatMessage.ChatMessageEntity.MODEL */,
+                    parts: [
+                        {
+                            type: 'answer',
+                            text: overIndentedMarkdown,
+                        },
+                    ],
+                    rpcId: 99,
+                    id: '1',
+                },
+            });
+            const { codeText, hasStandardizeList } = getRenderedCodeAndListRaw(renderTokenSpy);
+            assert.strictEqual(codeText, 'const a = 1;');
+            assert.isTrue(hasStandardizeList);
+        });
+        it('normalizes over-indented closing code fences in step thoughts', () => {
+            const markdownRenderer = new AiAssistance.MarkdownRendererWithCodeBlock();
+            const renderTokenSpy = sinon.spy(markdownRenderer, 'renderToken');
+            Lit.render(AiAssistance.ChatMessage.renderStep({
+                step: {
+                    state: { type: 'completed' },
+                    thought: overIndentedMarkdown,
+                },
+                markdownRenderer,
+                isLast: true,
+            }), document.createElement('div'));
+            const { codeText, hasStandardizeList } = getRenderedCodeAndListRaw(renderTokenSpy);
+            assert.strictEqual(codeText, 'const a = 1;');
+            assert.isTrue(hasStandardizeList);
+        });
+        it('leaves user messages unnormalized', () => {
+            const markdownRenderer = new AiAssistance.MarkdownRendererWithCodeBlock();
+            const renderTokenSpy = sinon.spy(markdownRenderer, 'renderToken');
+            renderView({
+                markdownRenderer,
+                message: {
+                    entity: "user" /* AiAssistance.ChatMessage.ChatMessageEntity.USER */,
+                    text: overIndentedMarkdown,
+                    id: '1',
+                },
+            });
+            const { codeText, hasStandardizeList } = getRenderedCodeAndListRaw(renderTokenSpy);
+            assert.include(codeText, 'Standardize');
+            assert.isFalse(hasStandardizeList);
         });
     });
 });

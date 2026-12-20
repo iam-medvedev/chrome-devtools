@@ -72,7 +72,7 @@ export default `/*
   flex: none;
   display: flex;
   flex-direction: row;
-  margin: var(--sys-size-4) 5px;
+  margin: var(--sys-size-4);
   align-items: center;
 }
 
@@ -88,7 +88,7 @@ export default `/*
   align-items: stretch;
   flex: none;
   background: var(--sys-color-surface1);
-  border-radius: 10px;
+  border-radius: var(--sys-shape-corner-small);
   overflow: hidden;
 }
 
@@ -100,7 +100,7 @@ export default `/*
 }
 
 .editor-content input {
-  margin-right: 10px;
+  margin-right: var(--sys-size-5);
 }
 
 .editor-content input.error-input {
@@ -113,13 +113,13 @@ export default `/*
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  padding: 5px;
+  padding: var(--sys-size-4);
   gap: var(--sys-size-6);
 }
 
 .list-widget-input-validation-error {
   color: var(--sys-color-error);
-  margin: 0 5px;
+  margin: 0 var(--sys-size-4);
 }
 
 .editor-container ~ .add-button {

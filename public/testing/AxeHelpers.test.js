@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { describe, it } from 'mocha';
-import { A11Y_AUDIT_RULE_OVERRIDES, assertNoAxeViolations, DISABLED_RULES, formatAxeViolations, getAxeViolations, requestA11yAudit, takeRequestedA11yAudit, } from './AxeHelpers.js';
+import { afterEach, describe, it } from 'mocha';
+import { A11Y_AUDIT_RULE_OVERRIDES, assertNoAxeViolations, DISABLED_RULES, filterKnownAxeFalsePositives, formatAxeViolations, getAxeViolations, isA11yAuditEnabled, requestA11yAudit, takeRequestedA11yAudit, } from './AxeHelpers.js';
 import { assertTestDOMIsAccessible, renderElementIntoDOM } from './DOMHelpers.js';
 function fragment(html) {
     const root = document.createElement('div');
@@ -21,6 +21,26 @@ async function assertThrowsAsync(fn) {
     assert.fail('Expected the promise to reject');
 }
 describe('AxeHelpers', () => {
+    // Negative tests mount inaccessible DOM on purpose. Remove it before the root afterEach hook audits
+    // the test DOM, so this suite also passes under `./dt test --audit-a11y`.
+    const inaccessibleFixtures = [];
+    function inaccessible(element) {
+        inaccessibleFixtures.push(element);
+        return element;
+    }
+    afterEach(() => {
+        for (const fixture of inaccessibleFixtures.splice(0)) {
+            fixture.remove();
+        }
+    });
+    describe('DISABLED_RULES', () => {
+        it('only lists rules that the bundled axe-core knows', () => {
+            // axe-core 4 rejects unknown rule ids, so a stale entry would break every audit after an upgrade.
+            const axe = globalThis.axe;
+            const known = new Set(axe.getRules().map(rule => rule.ruleId));
+            assert.deepEqual(Object.keys(DISABLED_RULES).filter(id => !known.has(id)), []);
+        });
+    });
     describe('A11Y_AUDIT_RULE_OVERRIDES', () => {
         it('only re-enables aria-toggle-field-name, which DISABLED_RULES turns off', () => {
             assert.deepEqual(Object.entries(A11Y_AUDIT_RULE_OVERRIDES), [['aria-toggle-field-name', { enabled: true }]]);
@@ -30,13 +50,13 @@ describe('AxeHelpers', () => {
             assert.doesNotHaveAnyKeys(A11Y_AUDIT_RULE_OVERRIDES, ['aria-required-children', 'aria-input-field-name', 'color-contrast']);
         });
         it('lets aria-toggle-field-name catch an unnamed switch that the default rule set misses', async () => {
-            const root = renderElementIntoDOM(fragment('<div role="switch" aria-checked="false" tabindex="0"></div>'));
+            const root = inaccessible(renderElementIntoDOM(fragment('<div role="switch" aria-checked="false" tabindex="0"></div>')));
             assert.isEmpty(await getAxeViolations(root));
             const violations = await getAxeViolations(root, A11Y_AUDIT_RULE_OVERRIDES);
             assert.deepEqual(violations.map(violation => violation.ruleId), ['aria-toggle-field-name']);
         });
         it('keeps aria-input-field-name opt-in per test', async () => {
-            const root = renderElementIntoDOM(fragment('<div role="combobox" aria-expanded="false" tabindex="0"></div>'));
+            const root = inaccessible(renderElementIntoDOM(fragment('<div role="combobox" aria-expanded="false" tabindex="0"></div>')));
             assert.isEmpty(await getAxeViolations(root, A11Y_AUDIT_RULE_OVERRIDES));
             const error = await assertThrowsAsync(() => assertNoAxeViolations(root, { rules: { 'aria-input-field-name': { enabled: true } } }));
             assert.include(error.message, 'aria-input-field-name');
@@ -51,7 +71,7 @@ describe('AxeHelpers', () => {
     });
     describe('assertNoAxeViolations', () => {
         it('throws with every violation formatted by rule, node and summary', async () => {
-            const root = renderElementIntoDOM(fragment('<img class="unlabeled" src="">'));
+            const root = inaccessible(renderElementIntoDOM(fragment('<img class="unlabeled" src="">')));
             const error = await assertThrowsAsync(() => assertNoAxeViolations(root));
             assert.include(error.message, 'axe found');
             assert.include(error.message, 'image-alt');
@@ -62,7 +82,7 @@ describe('AxeHelpers', () => {
             const host = document.createElement('div');
             const shadow = host.attachShadow({ mode: 'open' });
             shadow.innerHTML = '<button></button>';
-            renderElementIntoDOM(host);
+            inaccessible(renderElementIntoDOM(host));
             const error = await assertThrowsAsync(() => assertNoAxeViolations(shadow));
             assert.include(error.message, 'button-name');
         });
@@ -70,16 +90,72 @@ describe('AxeHelpers', () => {
             await assertNoAxeViolations([document.createElement('img'), fragment('<button></button>')]);
         });
         it('audits every connected element in an array that also has disconnected ones', async () => {
-            const unnamedButton = renderElementIntoDOM(fragment('<button></button>'));
-            const unlabeledImage = renderElementIntoDOM(fragment('<img src="">'), { allowMultipleChildren: true });
+            const unnamedButton = inaccessible(renderElementIntoDOM(fragment('<button></button>')));
+            const unlabeledImage = inaccessible(renderElementIntoDOM(fragment('<img src="">'), { allowMultipleChildren: true }));
             const error = await assertThrowsAsync(() => assertNoAxeViolations([document.createElement('img'), unnamedButton, fragment('<a></a>'), unlabeledImage]));
             assert.include(error.message, 'button-name');
             assert.include(error.message, 'image-alt');
         });
         it('audits connected leaf elements passed directly', async () => {
-            const button = renderElementIntoDOM(document.createElement('button'));
+            const button = inaccessible(renderElementIntoDOM(document.createElement('button')));
             const error = await assertThrowsAsync(() => assertNoAxeViolations(button));
             assert.include(error.message, 'button-name');
+        });
+    });
+    describe('filterKnownAxeFalsePositives', () => {
+        it('ignores aria-required-parent for items rendered on their own', async () => {
+            const root = renderElementIntoDOM(fragment('<div><div role="treeitem" aria-selected="false">Item</div></div>'));
+            const raw = await getAxeViolations(root);
+            assert.deepEqual(raw.map(violation => violation.ruleId), ['aria-required-parent']);
+            assert.deepEqual(filterKnownAxeFalsePositives(raw, root), []);
+            await assertNoAxeViolations(root);
+            await assertNoAxeViolations(root.querySelector('[role="treeitem"]'));
+        });
+        it('still reports items inside the wrong parent role', async () => {
+            const root = inaccessible(renderElementIntoDOM(fragment('<div role="menu" aria-label="Menu"><div role="option" tabindex="0">Item</div></div>')));
+            const error = await assertThrowsAsync(() => assertNoAxeViolations(root));
+            assert.include(error.message, 'aria-required-parent');
+        });
+        it('still reports items whose wrong parent role is the audited root', async () => {
+            const root = inaccessible(renderElementIntoDOM(fragment('')));
+            root.innerHTML = '<div role="menu" aria-label="Menu"><div role="option" tabindex="0">Item</div></div>';
+            const menu = root.querySelector('[role="menu"]');
+            const error = await assertThrowsAsync(() => assertNoAxeViolations(menu));
+            assert.include(error.message, 'aria-required-parent');
+        });
+        function requiredParentViolation(element) {
+            return { ruleId: 'aria-required-parent', ruleDescription: '', failedNodes: [{ target: [], html: '', element }] };
+        }
+        it('keeps items whose wrong parent role is reached through a slot', () => {
+            const root = inaccessible(renderElementIntoDOM(fragment('')));
+            const host = document.createElement('div');
+            host.attachShadow({ mode: 'open' }).innerHTML = '<div role="menu" aria-label="Menu"><slot></slot></div>';
+            host.innerHTML = '<div role="option" tabindex="0">Item</div>';
+            root.appendChild(host);
+            const option = host.querySelector('[role="option"]');
+            assert.lengthOf(filterKnownAxeFalsePositives([requiredParentViolation(option)], root), 1);
+        });
+        it('keeps items in a shadow root whose host has a role', () => {
+            const root = inaccessible(renderElementIntoDOM(fragment('<div role="menu" aria-label="Menu"></div>')));
+            const shadow = root.firstElementChild.attachShadow({ mode: 'open' });
+            shadow.innerHTML = '<div role="option" tabindex="0">Item</div>';
+            const option = shadow.querySelector('[role="option"]');
+            assert.lengthOf(filterKnownAxeFalsePositives([requiredParentViolation(option)], root), 1);
+        });
+        it('keeps items inside a native list container', () => {
+            const root = inaccessible(renderElementIntoDOM(fragment('<ul><div role="option" tabindex="0">Item</div></ul>')));
+            const option = root.querySelector('[role="option"]');
+            assert.lengthOf(filterKnownAxeFalsePositives([requiredParentViolation(option)], root), 1);
+        });
+        it('drops items without any role-bearing ancestor', () => {
+            const root = renderElementIntoDOM(fragment('<div><div role="option" tabindex="0">Item</div></div>'));
+            const option = root.querySelector('[role="option"]');
+            assert.isEmpty(filterKnownAxeFalsePositives([requiredParentViolation(option)], root));
+        });
+        it('keeps a reference to each failing element', async () => {
+            const root = inaccessible(renderElementIntoDOM(fragment('<img class="unlabeled" src="">')));
+            const [violation] = await getAxeViolations(root);
+            assert.strictEqual(violation.failedNodes[0].element, root.querySelector('img'));
         });
     });
     describe('formatAxeViolations', () => {
@@ -98,6 +174,21 @@ describe('AxeHelpers', () => {
         });
     });
     describe('opt-in audit requests', () => {
+        it('reads --audit-a11y from the Karma client config', () => {
+            // eslint-disable-next-line @typescript-eslint/naming-convention
+            const config = globalThis.__karma__?.config;
+            assert.exists(config);
+            const original = config.auditA11y;
+            try {
+                config.auditA11y = true;
+                assert.isTrue(isA11yAuditEnabled());
+                config.auditA11y = false;
+                assert.isFalse(isA11yAuditEnabled());
+            }
+            finally {
+                config.auditA11y = original;
+            }
+        });
         it('records and clears requests, merging rule overrides', () => {
             assert.isNull(takeRequestedA11yAudit());
             requestA11yAudit({ rules: { 'aria-required-children': { enabled: true } } });
@@ -119,7 +210,7 @@ describe('AxeHelpers', () => {
         });
         it('audits open glass panes together with the test container', async () => {
             renderElementIntoDOM(fragment('<button>OK</button>'));
-            const pane = fragment('<button></button>');
+            const pane = inaccessible(fragment('<button></button>'));
             pane.setAttribute('data-devtools-glass-pane', '');
             // eslint-disable-next-line @devtools/no-document-body-mutation
             document.body.appendChild(pane);

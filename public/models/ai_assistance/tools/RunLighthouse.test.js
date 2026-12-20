@@ -38,7 +38,7 @@ describe('RunLighthouseTool', () => {
             assert.deepEqual(displayInfo, {
                 title: 'Running Lighthouse audits: accessibility (navigation)',
                 thought: 'Testing color contrast after CSS change',
-                action: 'runLighthouse(\'accessibility\', \'navigation\')',
+                action: { kind: 'call', code: 'runLighthouse(\'accessibility\', \'navigation\')' },
             });
         });
         it('formats title, thought, and action defaulting to snapshot mode when mode is omitted', () => {
@@ -49,7 +49,7 @@ describe('RunLighthouseTool', () => {
             assert.deepEqual(displayInfo, {
                 title: 'Running Lighthouse audits: accessibility (snapshot)',
                 thought: 'Testing in-page fix',
-                action: 'runLighthouse(\'accessibility\', \'snapshot\')',
+                action: { kind: 'call', code: 'runLighthouse(\'accessibility\', \'snapshot\')' },
             });
         });
         it('formats title, thought, and action defaulting to navigation mode for agentic-browsing when mode is omitted', () => {
@@ -60,7 +60,7 @@ describe('RunLighthouseTool', () => {
             assert.deepEqual(displayInfo, {
                 title: 'Running Lighthouse audits: agentic-browsing (navigation)',
                 thought: 'Checking agent readiness',
-                action: 'runLighthouse(\'agentic-browsing\', \'navigation\')',
+                action: { kind: 'call', code: 'runLighthouse(\'agentic-browsing\', \'navigation\')' },
             });
         });
     });

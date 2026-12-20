@@ -10,6 +10,7 @@ import * as ProtocolClient from '../../core/protocol_client/protocol_client.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
 import { findMenuItemWithLabel } from '../../testing/ContextMenuHelpers.js';
+import { getCellByIndexes } from '../../testing/DataGridHelpers.js';
 import { assertScreenshot, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { createFakeSetting, deinitializeGlobalVars, initializeGlobalVars } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
@@ -297,6 +298,7 @@ describe('ProtocolMonitor', () => {
     describe('view', () => {
         let target;
         const view = ProtocolMonitor.ProtocolMonitor.DEFAULT_VIEW;
+        const defaultViewOutput = { set editorWidget(_value) { } };
         beforeEach(async () => {
             const container = document.createElement('div');
             renderElementIntoDOM(container);
@@ -308,6 +310,34 @@ describe('ProtocolMonitor', () => {
             target.style.width = '780px';
             target.style.height = '400px';
         });
+        function makeViewInput(overrides = {}) {
+            return {
+                messages: [],
+                selectedMessage: undefined,
+                sidebarVisible: false,
+                command: '',
+                commandSuggestions: [],
+                filterKeys: [],
+                filter: '',
+                parseFilter: (_) => [],
+                onSplitChange: (_) => { },
+                onRecord: (_) => { },
+                onClear: () => { },
+                onSave: () => { },
+                onSelect: (_) => { },
+                onContextMenu: (_1, _2) => { },
+                onCommandChange: (_) => { },
+                onCommandSubmitted: (_) => { },
+                onFilterChanged: (_) => { },
+                onTargetChange: (_) => { },
+                onToggleSidebar: () => { },
+                onEditorSubmit: () => { },
+                columnsVisibilitySetting: createFakeSetting('protocol-monitor-columns', {}),
+                targets: [],
+                selectedTargetId: 'main',
+                ...overrides,
+            };
+        }
         it('basic', async () => {
             const viewInput = {
                 messages: [
@@ -356,8 +386,7 @@ describe('ProtocolMonitor', () => {
                 targets: [],
                 selectedTargetId: 'main',
             };
-            const viewOutput = { set editorWidget(_value) { } };
-            view(viewInput, viewOutput, target);
+            view(viewInput, defaultViewOutput, target);
             await assertScreenshot('protocol_monitor/basic.png');
         });
         it('advanced', async () => {
@@ -412,37 +441,12 @@ describe('ProtocolMonitor', () => {
                 ],
                 selectedTargetId: 'prerender',
             };
-            const viewOutput = { set editorWidget(_value) { } };
-            view(viewInput, viewOutput, target);
+            view(viewInput, defaultViewOutput, target);
             await assertScreenshot('protocol_monitor/advanced.png');
         });
         it('passes generated command metadata and types to JSONEditor', () => {
             let editorWidget;
-            const viewInput = {
-                messages: [],
-                selectedMessage: undefined,
-                sidebarVisible: false,
-                command: '',
-                commandSuggestions: [],
-                filterKeys: [],
-                filter: '',
-                parseFilter: (_) => [],
-                onSplitChange: (_) => { },
-                onRecord: (_) => { },
-                onClear: () => { },
-                onSave: () => { },
-                onSelect: (_) => { },
-                onContextMenu: (_1, _2) => { },
-                onCommandChange: (_) => { },
-                onCommandSubmitted: (_) => { },
-                onFilterChanged: (_) => { },
-                onTargetChange: (_) => { },
-                onToggleSidebar: () => { },
-                onEditorSubmit: () => { },
-                columnsVisibilitySetting: createFakeSetting('protocol-monitor-columns', {}),
-                targets: [],
-                selectedTargetId: 'main',
-            };
+            const viewInput = makeViewInput();
             const viewOutput = {
                 set editorWidget(value) {
                     editorWidget = value;
@@ -455,6 +459,24 @@ describe('ProtocolMonitor', () => {
             assert.isAbove(getDocument.parameters.length, 0);
             assert.isDefined(editorWidget.typesByName.get('DOM.Node'));
         });
+        const elapsedTimeCases = [
+            {
+                description: 'an immediate response',
+                message: { id: 1, method: 'Test.test', requestTime: 0, elapsedTime: 0, result: {} },
+                expected: '0 ms',
+            },
+            {
+                description: 'a request awaiting a response',
+                message: { id: 1, method: 'Test.test', requestTime: 0 },
+                expected: '(pending)',
+            },
+        ];
+        for (const { description, message, expected } of elapsedTimeCases) {
+            it(`shows ${expected} for ${description}`, () => {
+                view(makeViewInput({ messages: [message] }), defaultViewOutput, target);
+                assert.strictEqual(getCellByIndexes(target, { row: 1, column: 4 }).textContent, expected);
+            });
+        }
     });
 });
 //# sourceMappingURL=ProtocolMonitor.test.js.map

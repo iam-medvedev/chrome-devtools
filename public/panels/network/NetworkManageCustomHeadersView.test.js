@@ -8,7 +8,6 @@ import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as Lists from '../../ui/components/lists/lists.js';
-import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
 import * as Network from './network.js';
 describe('NetworkManageCustomHeadersView', () => {
     setupLocaleHooks();
@@ -161,7 +160,6 @@ describe('NetworkManageCustomHeadersView', () => {
             onCancelEdit: () => { },
             validateHeader: () => null,
         }, undefined, target);
-        await RenderCoordinator.done();
         assert.isNull(target.querySelector('devtools-list'));
         const emptyPlaceholder = target.querySelector('.custom-headers-list-list-empty');
         assert.isNotNull(emptyPlaceholder);
@@ -183,7 +181,6 @@ describe('NetworkManageCustomHeadersView', () => {
             onCancelEdit: () => { },
             validateHeader: () => null,
         }, undefined, target);
-        await RenderCoordinator.done();
         const list = target.querySelector('devtools-list');
         assert.isNotNull(list);
         const items = list.querySelectorAll('.custom-headers-list-item');
@@ -219,7 +216,6 @@ describe('NetworkManageCustomHeadersView', () => {
             onCancelEdit: () => { },
             validateHeader: () => null,
         }, undefined, target);
-        await RenderCoordinator.done();
         const list = target.querySelector('devtools-list');
         assert.isNotNull(list);
         list.dispatchEvent(new Lists.List.ItemEditEvent({ index: 1 }));

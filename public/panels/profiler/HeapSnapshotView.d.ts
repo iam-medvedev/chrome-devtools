@@ -68,7 +68,6 @@ export interface ViewOutput {
     getNodeFilter?: (perspectiveType: PerspectiveType) => HeapSnapshotModel.HeapSnapshotModel.NodeFilter | undefined;
     revealObjectById?: (perspectiveType: PerspectiveType, snapshotObjectId: string) => Promise<HeapSnapshotGridNode | null>;
     gridNodeFromRow?: (row: Node) => HeapSnapshotGridNode | null;
-    disposeGrids?: () => void;
 }
 export type View = (input: ViewInput, output: ViewOutput, target: HTMLElement) => void;
 export declare const DEFAULT_VIEW: View;

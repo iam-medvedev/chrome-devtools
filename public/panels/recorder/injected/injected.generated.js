@@ -483,6 +483,10 @@
   var isSuitableNodeForTextMatching = (node) => {
     return !UNSUITABLE_NODE_NAMES.has(node.nodeName) && !document.head?.contains(node);
   };
+  var ASCII_WHITESPACE = /[ \t\r\n\f]+/g;
+  var normalizeWhitespace = (text) => {
+    return text.replace(ASCII_WHITESPACE, " ");
+  };
   var textContentCache = /* @__PURE__ */ new WeakMap();
   var eraseFromCache = (node) => {
     while (node) {
@@ -559,20 +563,27 @@
     textContentCache.set(root, value);
     return value;
   };
+  var createNormalizedTextContent = (root) => {
+    const textContent = createTextContent(root);
+    if (textContent.normalized === void 0) {
+      textContent.normalized = normalizeWhitespace(textContent.full);
+    }
+    return textContent.normalized;
+  };
 
   // ../../front_end/third_party/puppeteer/package/lib/puppeteer/injected/TextQuerySelector.js
-  var textQuerySelectorAll = function* (root, selector) {
+  var queryAll = function* (root, selector, normalized) {
     let yielded = false;
     for (const node of root.childNodes) {
       if (node instanceof Element && isSuitableNodeForTextMatching(node)) {
-        for (const match of textQuerySelectorAll(node, selector)) {
+        for (const match of queryAll(node, selector, normalized)) {
           yield match;
           yielded = true;
         }
       }
     }
     if (root instanceof Element && root.shadowRoot) {
-      for (const match of textQuerySelectorAll(root.shadowRoot, selector)) {
+      for (const match of queryAll(root.shadowRoot, selector, normalized)) {
         yield match;
         yielded = true;
       }
@@ -581,11 +592,14 @@
       return;
     }
     if (root instanceof Element && isSuitableNodeForTextMatching(root)) {
-      const textContent = createTextContent(root);
-      if (textContent.full.includes(selector)) {
+      const text = normalized ? createNormalizedTextContent(root) : createTextContent(root).full;
+      if (text.includes(selector)) {
         yield root;
       }
     }
+  };
+  var textQuerySelectorAll = function* (root, selector) {
+    yield* queryAll(root, selector, false);
   };
 
   // ../../front_end/panels/recorder/injected/selectors/TextSelector.ts

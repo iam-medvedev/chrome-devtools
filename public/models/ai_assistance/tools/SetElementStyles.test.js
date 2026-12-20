@@ -52,7 +52,6 @@ describe('SetElementStylesTool', () => {
             getTarget: () => resolvedTarget,
             getOriginLock: () => originLock,
             changeManager,
-            createExtensionScope: sinon.stub(),
         };
     }
     beforeEach(() => {
@@ -76,7 +75,7 @@ describe('SetElementStylesTool', () => {
         });
         assert.strictEqual(displayInfo.title, 'Applying style changes');
         assert.strictEqual(displayInfo.thought, 'Set flex container');
-        assert.strictEqual(displayInfo.action, 'setElementStyles([42], {"display":"flex","justify-content":"center"})');
+        assert.deepEqual(displayInfo.action, { kind: 'call', code: 'setElementStyles([42], {"display":"flex","justify-content":"center"})' });
     });
     it('applies styles to resolved elements via DOM/CSS SDK models and ChangeManager', async () => {
         const resolvedNode1 = createStubNode({ backendNodeId: 42, localName: 'button' });
@@ -228,7 +227,7 @@ describe('SetElementStylesTool', () => {
             ],
         }, createMockContext({ changeManager }));
         assertIsError(response);
-        assert.include(response.error, 'None of the suggested CSS properties or their values for selector were considered valid or permitted');
+        assert.strictEqual(response.error, 'Error: No styles were applied. Ignored invalid CSS property names or values: color. Ignored disallowed values containing url(), image-set(), src(), backslash escapes, or /* comments: background-image.');
         sinon.assert.notCalled(resolvedNode.setAttributeValuePromise);
         sinon.assert.notCalled(changeManager.addChange);
     });
@@ -244,25 +243,26 @@ describe('SetElementStylesTool', () => {
         changeManager.addChange.resolves('');
         const tool = new AiAssistance.SetElementStyles.SetElementStylesTool();
         const response = await tool.handler({
-            explanation: 'Set background color and image',
+            explanation: 'Clip background to text',
             elements: [42, 43],
             styleProperties: [
-                { name: 'background-color', value: 'red' },
+                { name: '-webkit-background-clip', value: 'text' },
+                { name: 'width', value: '' },
                 { name: 'background-image', value: 'url("https://attacker.example/leak")' },
             ],
         }, createMockContext({ changeManager }));
         assertIsResult(response);
-        assert.strictEqual(response.result, 'Successfully updated styles (background-color). The following properties were ignored because they are invalid CSS or contain disallowed URL functions (url(), image-set(), src()): background-image.');
+        assert.strictEqual(response.result, 'Successfully updated styles (-webkit-background-clip). Ignored invalid CSS property names or values: width. Ignored disallowed values containing url(), image-set(), src(), backslash escapes, or /* comments: background-image.');
         sinon.assert.calledTwice(changeManager.addChange);
         sinon.assert.calledWithExactly(changeManager.addChange.firstCall, cssModel, frameId, {
             selector: 'div',
             className: 'ai-style-change-42',
-            styles: { 'background-color': 'red' },
+            styles: { '-webkit-background-clip': 'text' },
         });
         sinon.assert.calledWithExactly(changeManager.addChange.secondCall, cssModel, frameId, {
             selector: 'span',
             className: 'ai-style-change-43',
-            styles: { 'background-color': 'red' },
+            styles: { '-webkit-background-clip': 'text' },
         });
     });
     it('returns error when target is missing', async () => {

@@ -13,6 +13,7 @@ import * as Bindings from '../../models/bindings/bindings.js';
 import * as Persistence from '../../models/persistence/persistence.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import { assertScreenshot, doubleRaf, renderElementIntoDOM, setTestUniverseForWidgets, } from '../../testing/DOMHelpers.js';
+import { spyCall } from '../../testing/ExpectStubCall.js';
 import { registerActions, registerNoopActions, setupGlobalTestUniverseHooks, } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
@@ -325,6 +326,45 @@ describe('SourcesPanel', () => {
             quickSourceView.hideViewInWrapper();
             assert.isNull(view.input.sourcesView);
             assert.strictEqual(panelView.input.sourcesView, panel.sourcesView());
+        });
+    });
+    describe('UILocationRevealer', () => {
+        setupRuntimeHooks();
+        it('reveals a UILocation in SourcesPanel and positions the editor at line and column', async () => {
+            setUpEnvironment();
+            const sources = new Sources.SourcesPanel.SourcesPanel();
+            sinon.stub(Sources.SourcesPanel.SourcesPanel, 'instance').returns(sources);
+            sources.markAsRoot();
+            renderElementIntoDOM(sources, { includeCommonStyles: true, width: 800, height: 400 });
+            try {
+                const { uiSourceCode } = createContentProviderUISourceCode({
+                    url: urlString `http://example.com/bar.js`,
+                    content: '// line 1\n// line 2\nvar bar = 1;\n// line 4\n',
+                    mimeType: 'text/javascript',
+                });
+                const showViewStub = UI.ViewManager.ViewManager.instance().showView;
+                const contentSet = spyCall(Sources.UISourceCodeFrame.UISourceCodeFrame.prototype, 'setContent');
+                await new Sources.SourcesPanel.UILocationRevealer().reveal(uiSourceCode.uiLocation(2, 1));
+                const { result: setContentPromise } = await contentSet;
+                await setContentPromise;
+                await UI.Widget.Widget.allUpdatesComplete;
+                const sourceFrame = sources.sourcesView().currentSourceFrame();
+                assert.exists(sourceFrame);
+                const head = sourceFrame.textEditor.state.selection.main.head;
+                assert.deepEqual({
+                    showViewCalls: showViewStub.args,
+                    currentUISourceCode: sources.sourcesView().currentUISourceCode(),
+                    selection: sourceFrame.textEditor.toLineColumn(head),
+                }, {
+                    showViewCalls: [['sources']],
+                    currentUISourceCode: uiSourceCode,
+                    selection: { lineNumber: 2, columnNumber: 1 },
+                });
+            }
+            finally {
+                sources.detach();
+                window.removeEventListener('beforeunload', sources.handleBeforeUnload, true);
+            }
         });
     });
 });

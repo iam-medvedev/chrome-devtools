@@ -9,7 +9,6 @@ import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
-import * as RenderCoordinator from '../../ui/components/render_coordinator/render_coordinator.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Resources from './application.js';
 var View = Resources.ExtensionStorageItemsView;
@@ -105,7 +104,6 @@ describe('ExtensionStorageItemsView', function () {
             setStorageItems.calledOnceWithExactly({ id: TEST_EXTENSION_ID, storageArea: "local" /* Protocol.Extensions.StorageArea.Local */, values: { [key]: parsedValue } });
             setStorageItems.reset();
         }
-        await RenderCoordinator.done();
         view.detach();
     });
     it('screenshot test', async () => {
