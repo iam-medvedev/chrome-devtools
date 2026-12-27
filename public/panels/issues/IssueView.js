@@ -16,6 +16,7 @@ import * as UI from '../../ui/legacy/legacy.js';
 import { Directives, html, render } from '../../ui/lit/lit.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
 import { AffectedBlockedByResponseView } from './AffectedBlockedByResponseView.js';
+import { AffectedBuiltInAIView } from './AffectedBuiltInAIView.js';
 import { AffectedCookiesView, AffectedRawCookieLinesView } from './AffectedCookiesView.js';
 import { AffectedDescendantsWithinSelectElementView } from './AffectedDescendantsWithinSelectElementView.js';
 import { AffectedDirectivesView } from './AffectedDirectivesView.js';
@@ -31,6 +32,7 @@ import { AffectedSelectivePermissionsInterventionView } from './AffectedSelectiv
 import { AffectedSharedArrayBufferIssueDetailsView } from './AffectedSharedArrayBufferIssueDetailsView.js';
 import { AffectedSourcesView } from './AffectedSourcesView.js';
 import { AffectedTrackingSitesView } from './AffectedTrackingSitesView.js';
+import { AffectedWebMCPToolsView } from './AffectedWebMCPToolsView.js';
 import * as Components from './components/components.js';
 import { CorsIssueDetailsView } from './CorsIssueDetailsView.js';
 import { GenericIssueDetailsView } from './GenericIssueDetailsView.js';
@@ -336,6 +338,8 @@ export class IssueView extends UI.TreeOutline.TreeElement {
             new AffectedPermissionElementsView(this, this.#issue, 'permission-element-elements'),
             new AffectedLazyLoadImagesView(this, this.#issue, 'lazy-load-image-details'),
             new AffectedSelectivePermissionsInterventionView(this, this.#issue, 'selective-permissions-intervention-details'),
+            new AffectedBuiltInAIView(this, this.#issue, 'built-in-ai-details'),
+            new AffectedWebMCPToolsView(this, this.#issue, 'webmcp-tool-rejection-details'),
         ];
     }
     /**

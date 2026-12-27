@@ -45,7 +45,7 @@ var str_ = i18n.i18n.registerUIStrings("panels/console_counters/WarningErrorCoun
 var i18nString = i18n.i18n.getLocalizedString.bind(void 0, str_);
 var DEFAULT_VIEW = (input, _output, target) => {
   const countToText = (c) => c === 0 ? void 0 : `${c}`;
-  const { errors, warnings, issues, compact } = input;
+  const { errors, warnings, issues } = input;
   let consoleTitle = "";
   let iconData;
   if (errors + warnings > 0) {
@@ -61,7 +61,6 @@ var DEFAULT_VIEW = (input, _output, target) => {
     iconData = {
       clickHandler: Common.Console.Console.instance().show.bind(Common.Console.Console.instance()),
       accessibleName: consoleTitle,
-      compact,
       groups: [
         { iconName: "cross-circle-filled", text: countToText(errors) },
         { iconName: "warning-filled", text: countToText(warnings) }
@@ -78,7 +77,6 @@ var DEFAULT_VIEW = (input, _output, target) => {
     issueCounterData = {
       clickHandler: input.showIssuesHandler,
       issuesManager,
-      compact,
       accessibleName: issuesTitle,
       displayMode: IssueCounter.IssueCounter.DisplayMode.ONLY_MOST_IMPORTANT
     };
@@ -108,7 +106,6 @@ var WarningErrorCounterWidget = class _WarningErrorCounterWidget extends UI.Widg
   #setVisibility;
   #view;
   updatingForTest;
-  #compact;
   static instanceForTest = null;
   constructor(element, setVisibility, view = DEFAULT_VIEW) {
     super(element);
@@ -138,13 +135,6 @@ var WarningErrorCounterWidget = class _WarningErrorCounterWidget extends UI.Widg
     this.#update();
     _WarningErrorCounterWidget.instanceForTest = this;
   }
-  onSetCompactLayout(event) {
-    this.setCompactLayout(event.data);
-  }
-  setCompactLayout(enable) {
-    this.#compact = enable;
-    void this.performUpdate();
-  }
   updatedForTest() {
   }
   #update() {
@@ -165,12 +155,11 @@ var WarningErrorCounterWidget = class _WarningErrorCounterWidget extends UI.Widg
     const issuesManager = IssuesManager.IssuesManager.IssuesManager.instance();
     const issues = issuesManager.numberOfIssues();
     this.#view(
-      { compact: this.#compact, errors, warnings, issues, showIssuesHandler: this.#showIssues.bind(this) },
+      { errors, warnings, issues, showIssuesHandler: this.#showIssues.bind(this) },
       void 0,
       this.contentElement
     );
     this.#setVisibility(Boolean(errors || warnings || issues));
-    UI.InspectorView.InspectorView.instance().toolbarItemResized();
     this.updatingForTest = false;
     this.updatedForTest();
     return;
@@ -181,14 +170,9 @@ var WarningErrorCounter = class _WarningErrorCounter {
   #toolbarItem;
   constructor() {
     const widgetElement = document.createElement("devtools-widget");
-    const toolbarItem = new UI.Toolbar.ToolbarItemWithCompactLayout(widgetElement);
+    const toolbarItem = new UI.Toolbar.ToolbarItem(widgetElement);
     toolbarItem.setVisible(false);
-    const widget = new WarningErrorCounterWidget(widgetElement, toolbarItem.setVisible.bind(toolbarItem));
-    toolbarItem.addEventListener(
-      UI.Toolbar.ToolbarItemWithCompactLayoutEvents.COMPACT_LAYOUT_UPDATED,
-      widget.onSetCompactLayout,
-      widget
-    );
+    new WarningErrorCounterWidget(widgetElement, toolbarItem.setVisible.bind(toolbarItem));
     this.#toolbarItem = toolbarItem;
   }
   item() {

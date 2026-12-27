@@ -113,7 +113,6 @@ div:has(.settings-select) + div:has(.settings-select) {
 }
 
 .settings-card-container-wrapper select {
-  margin-left: 10px;
   width: var(--sys-size-28);
 }
 

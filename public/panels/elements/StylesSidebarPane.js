@@ -42,6 +42,7 @@ import * as TextUtils from '../../core/text_utils/text_utils.js';
 import * as AiCodeCompletion from '../../models/ai_code_completion/ai_code_completion.js';
 import * as Bindings from '../../models/bindings/bindings.js';
 import * as ChangeTracker from '../../models/change_tracker/change_tracker.js';
+import * as ComputedStyle from '../../models/computed_style/computed_style.js';
 import * as CodeMirror from '../../third_party/codemirror.next/codemirror.next.js';
 import * as TextEditor from '../../ui/components/text_editor/text_editor.js';
 import * as InlineEditor from '../../ui/legacy/components/inline_editor/inline_editor.js';
@@ -387,9 +388,9 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
     #requestedCascadeGeneration = 0;
     #completedCascadeGeneration = 0;
     #pendingViewUpdate = false;
+    #toolbarItems = [];
     #hasRenderedOnce = false;
     #removedSectionElements = null;
-    #toolbarItems = [];
     #onSectionBlockExpandedChanged = () => this.#requestViewUpdate();
     sectionByElement = new WeakMap();
     #swatchPopoverHelper = new InlineEditor.SwatchPopoverHelper.SwatchPopoverHelper();
@@ -431,10 +432,18 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
     #elementsForSyncViewportCheck = [];
     #updateId = 0;
     #changeTracker;
-    constructor(computedStyleModel, changeTracker, view = DEFAULT_VIEW) {
-        super(computedStyleModel, { delegatesFocus: true, useShadowDom: 'pure' });
+    onInitialUpdateCompleted;
+    onStylesUpdateCompleted;
+    constructor(elementOrModel, changeTrackerOrView, view = DEFAULT_VIEW) {
+        const element = elementOrModel instanceof HTMLElement ? elementOrModel : undefined;
+        const computedStyleModel = elementOrModel instanceof ComputedStyle.ComputedStyleModel.ComputedStyleModel ?
+            elementOrModel :
+            new ComputedStyle.ComputedStyleModel.ComputedStyleModel();
+        const changeTracker = typeof changeTrackerOrView === 'function' ? undefined : changeTrackerOrView;
+        const resolvedView = typeof changeTrackerOrView === 'function' ? changeTrackerOrView : view;
+        super(computedStyleModel, { delegatesFocus: true, useShadowDom: 'pure' }, element);
         this.#changeTracker = changeTracker;
-        this.#view = view;
+        this.#view = resolvedView;
         this.setMinimumSize(96, 26);
         Common.Settings.Settings.instance()
             .resolve(SDK.SDKSettings.textEditorIndentSettingDescriptor)
@@ -885,6 +894,7 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
             postRebuildSections();
             if (isInitialUpdate) {
                 this.dispatchEventToListeners("InitialUpdateCompleted" /* Events.INITIAL_UPDATE_COMPLETED */);
+                this.onInitialUpdateCompleted?.();
             }
             this.#updateId += 1;
             const currentUpdateId = this.#updateId;
@@ -892,6 +902,7 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
                 if (this.#updateId === currentUpdateId) {
                     this.nodeStylesUpdatedForTest(this.node(), true);
                     this.dispatchEventToListeners("StylesUpdateCompleted" /* Events.STYLES_UPDATE_COMPLETED */, { hasMatchedStyles: this.hasMatchedStyles });
+                    this.onStylesUpdateCompleted?.(this.hasMatchedStyles);
                 }
             });
         };
@@ -1258,6 +1269,7 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
             // Record the elements tool load time after the sidepane has loaded.
             UI.UIUserMetrics.UIUserMetrics.instance().panelLoaded('elements', 'DevTools.Launch.Elements');
             this.dispatchEventToListeners("StylesUpdateCompleted" /* Events.STYLES_UPDATE_COMPLETED */, { hasMatchedStyles: false });
+            this.onStylesUpdateCompleted?.(false);
         };
     }
     nodeStylesUpdatedForTest(_node, _rebuild) {
@@ -1561,8 +1573,15 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
         this.#requestViewUpdate();
         if (inserted) {
             blankSection.startEditingSelector();
+            const insertedAtTop = insertAfterSection === this.sectionBlocks[0]?.sections[0];
             void this.updateComplete.then(() => {
                 if (blankSection.element.isConnected) {
+                    if (insertedAtTop) {
+                        const scroller = this.element.enclosingNodeOrSelfWithClass('style-panes-wrapper');
+                        if (scroller) {
+                            scroller.scrollTop = 0;
+                        }
+                    }
                     const editable = blankSection.element.querySelector('[contenteditable]');
                     if (editable) {
                         editable.scrollIntoViewIfNeeded(false);
@@ -1610,8 +1629,12 @@ export class StylesSidebarPane extends StylesSidebarPaneBase {
     }
     wasShown() {
         UI.Context.Context.instance().setFlavor(StylesSidebarPane, this);
+        const wasRendered = this.#hasRenderedOnce;
+        if (wasRendered) {
+            this.resetCache();
+        }
         super.wasShown();
-        if (!this.#hasRenderedOnce) {
+        if (!wasRendered) {
             this.#requestViewUpdate();
         }
         if (this.#aiCodeCompletionEnabled && !this.#aiCodeCompletionSummaryToolbar) {
@@ -1978,7 +2001,7 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
     cssCompletions;
     selectedNodeComputedStyles;
     parentNodeComputedStyles;
-    treeElement;
+    #propertyData;
     isEditingName;
     cssVariables;
     aiCodeCompletionProvider;
@@ -1986,14 +2009,14 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
     #debouncedTriggerAiCodeCompletion = Common.Debouncer.debounce(() => {
         void this.triggerAiCodeCompletion();
     }, TextEditor.AiCodeCompletionProvider.AIDA_REQUEST_DEBOUNCE_TIMEOUT_MS);
-    constructor(treeElement, isEditingName, completions = []) {
+    constructor(propertyData, isEditingName, completions = []) {
         // Use the same callback both for applyItemCallback and acceptItemCallback.
         super();
         this.initialize(this.buildPropertyCompletions.bind(this), UI.UIUtils.StyleValueDelimiters);
         const cssMetadata = SDK.CSSMetadata.cssMetadata();
-        this.isColorAware = SDK.CSSMetadata.cssMetadata().isColorAwareProperty(treeElement.property.name);
+        this.isColorAware = SDK.CSSMetadata.cssMetadata().isColorAwareProperty(propertyData.property.name);
         this.cssCompletions = [];
-        const node = treeElement.node();
+        const node = propertyData.stylesContainer().node();
         if (isEditingName) {
             this.cssCompletions = cssMetadata.allProperties();
             if (node && !node.isSVGNode()) {
@@ -2001,8 +2024,8 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
             }
         }
         else {
-            this.cssCompletions = [...completions, ...cssMetadata.getPropertyValues(treeElement.property.name)];
-            if (node && cssMetadata.isFontFamilyProperty(treeElement.property.name)) {
+            this.cssCompletions = [...completions, ...cssMetadata.getPropertyValues(propertyData.property.name)];
+            if (node && cssMetadata.isFontFamilyProperty(propertyData.property.name)) {
                 const fontFamilies = node.domModel().cssModel().fontFaces().map(font => quoteFamilyName(font.getFontFamily()));
                 this.cssCompletions.unshift(...fontFamilies);
             }
@@ -2015,9 +2038,9 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
          * Computed styles cache populated for flexbox features.
          */
         this.parentNodeComputedStyles = null;
-        this.treeElement = treeElement;
+        this.#propertyData = propertyData;
         this.isEditingName = isEditingName;
-        this.cssVariables = treeElement.matchedStyles().availableCSSVariables(treeElement.property.ownerStyle);
+        this.cssVariables = propertyData.matchedStyles().availableCSSVariables(propertyData.property.ownerStyle);
         if (this.cssVariables.length < 1000) {
             this.cssVariables.sort(Platform.StringUtilities.naturalOrderComparator);
         }
@@ -2027,21 +2050,19 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
         if (!isEditingName) {
             this.disableDefaultSuggestionForEmptyInput();
             // If a CSS value is being edited that has a numeric or hex substring, hint that precision modifier shortcuts are available.
-            if (treeElement?.valueElement) {
-                const cssValueText = treeElement.valueElement.textContent;
+            const cssValueText = propertyData.property.value;
+            if (cssValueText) {
                 const cmdOrCtrl = Host.Platform.isMac() ? 'Cmd' : 'Ctrl';
                 const optionOrAlt = Host.Platform.isMac() ? 'Option' : 'Alt';
-                if (cssValueText !== null) {
-                    if (cssValueText.match(/#[\da-f]{3,6}$/i)) {
-                        this.setTitle(i18nString(UIStrings.incrementdecrementWithMousewheelOne, { PH1: cmdOrCtrl, PH2: optionOrAlt }));
-                    }
-                    else if (cssValueText.match(/\d+/)) {
-                        this.setTitle(i18nString(UIStrings.incrementdecrementWithMousewheelHundred, { PH1: cmdOrCtrl, PH2: optionOrAlt }));
-                    }
+                if (cssValueText.match(/#[\da-f]{3,6}$/i)) {
+                    this.setTitle(i18nString(UIStrings.incrementdecrementWithMousewheelOne, { PH1: cmdOrCtrl, PH2: optionOrAlt }));
+                }
+                else if (cssValueText.match(/\d+/)) {
+                    this.setTitle(i18nString(UIStrings.incrementdecrementWithMousewheelHundred, { PH1: cmdOrCtrl, PH2: optionOrAlt }));
                 }
             }
         }
-        const stylesContainer = this.treeElement.stylesContainer();
+        const stylesContainer = this.#propertyData.stylesContainer();
         if (stylesContainer instanceof StylesSidebarPane) {
             this.aiCodeCompletionProvider = stylesContainer.aiCodeCompletionProvider;
             if (this.aiCodeCompletionProvider) {
@@ -2057,7 +2078,7 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
             case 'ArrowDown':
             case 'PageUp':
             case 'PageDown':
-                if (this.aiCodeCompletionProvider && this.treeElement.section().activeAiSuggestion) {
+                if (this.aiCodeCompletionProvider && this.#propertyData.section().activeAiSuggestion) {
                     this.setAiAutoCompletion(null);
                 }
                 if (!this.isSuggestBoxVisible() && this.handleNameOrValueUpDown(keyboardEvent)) {
@@ -2128,7 +2149,7 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
         super.detach();
     }
     #handleEscape(keyboardEvent) {
-        if (!this.aiCodeCompletionProvider || !this.treeElement.section().activeAiSuggestion) {
+        if (!this.aiCodeCompletionProvider || !this.#propertyData.section().activeAiSuggestion) {
             return false;
         }
         keyboardEvent.preventDefault();
@@ -2146,21 +2167,19 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
     handleNameOrValueUpDown(event) {
         function finishHandler(_originalValue, _replacementString) {
             // Synthesize property text disregarding any comments, custom whitespace etc.
-            if (this.treeElement.nameElement && this.treeElement.valueElement) {
-                void this.treeElement.applyStyleText(this.treeElement.nameElement.textContent + ': ' + this.treeElement.valueElement.textContent, false);
-            }
+            void this.#propertyData.applyStyleText(`${this.#propertyData.property.name}: ${this.text()}`, false);
         }
         function customNumberHandler(prefix, number, suffix) {
             if (number !== 0 && !suffix.length &&
-                SDK.CSSMetadata.cssMetadata().isLengthProperty(this.treeElement.property.name) &&
-                !this.treeElement.property.value.toLowerCase().startsWith('calc(')) {
+                SDK.CSSMetadata.cssMetadata().isLengthProperty(this.#propertyData.property.name) &&
+                !this.#propertyData.property.value.toLowerCase().startsWith('calc(')) {
                 suffix = 'px';
             }
             return prefix + number + suffix;
         }
         // Handle numeric value increment/decrement only at this point.
-        if (!this.isEditingName && this.treeElement.valueElement &&
-            UI.UIUtils.handleElementValueModifications(event, this.treeElement.valueElement, finishHandler.bind(this), this.isValueSuggestion.bind(this), customNumberHandler.bind(this))) {
+        if (!this.isEditingName &&
+            UI.UIUtils.handleElementValueModifications(event, this.element(), finishHandler.bind(this), this.isValueSuggestion.bind(this), customNumberHandler.bind(this))) {
             return true;
         }
         return false;
@@ -2212,7 +2231,7 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
                 });
             }
         }
-        const node = this.treeElement.node();
+        const node = this.#propertyData.stylesContainer().node();
         if (this.isEditingName && node) {
             const nameValuePresets = SDK.CSSMetadata.cssMetadata().nameValuePresets(node.isSVGNode());
             nameValuePresets.forEach(preset => filterCompletions.call(this, preset, false /* variable */, true /* nameValue */));
@@ -2240,7 +2259,7 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
                 result.text += ')';
                 continue;
             }
-            const valuePreset = SDK.CSSMetadata.cssMetadata().getValuePreset(this.treeElement.name, result.text);
+            const valuePreset = SDK.CSSMetadata.cssMetadata().getValuePreset(this.#propertyData.property.name, result.text);
             if (!this.isEditingName && valuePreset) {
                 result.title = result.text;
                 result.text = valuePreset.text;
@@ -2267,7 +2286,7 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
             //  </div>
             // </div>
             // TODO(crbug/1139945): Find a better way to get the flex container styles.
-            const iconInfo = ElementsComponents.CSSPropertyIconResolver.findIcon(this.isEditingName ? result.text : `${this.treeElement.property.name}: ${result.text}`, this.selectedNodeComputedStyles, this.parentNodeComputedStyles);
+            const iconInfo = ElementsComponents.CSSPropertyIconResolver.findIcon(this.isEditingName ? result.text : `${this.#propertyData.property.name}: ${result.text}`, this.selectedNodeComputedStyles, this.parentNodeComputedStyles);
             if (!iconInfo) {
                 continue;
             }
@@ -2293,7 +2312,7 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
                 isCSSVariableColor: false,
             };
             if (variable) {
-                const computedValue = this.treeElement.matchedStyles().computeCSSVariable(this.treeElement.property.ownerStyle, completion);
+                const computedValue = this.#propertyData.matchedStyles().computeCSSVariable(this.#propertyData.property.ownerStyle, completion);
                 if (computedValue) {
                     const color = Common.Color.parse(computedValue.value);
                     if (color) {
@@ -2320,7 +2339,7 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
         }
     }
     #updateAiCodeSuggestion() {
-        const activeAiSuggestion = this.treeElement.section().activeAiSuggestion;
+        const activeAiSuggestion = this.#propertyData.section().activeAiSuggestion;
         if (!activeAiSuggestion) {
             return;
         }
@@ -2357,15 +2376,15 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
         if (range.endOffset < userInput.length) {
             return;
         }
-        const cssModel = this.treeElement.stylesContainer().cssModel();
+        const cssModel = this.#propertyData.stylesContainer().cssModel();
         if (!cssModel) {
             return;
         }
-        await this.aiCodeCompletionProvider.triggerAiCodeCompletion(userInput, range.endOffset, this.isEditingName, this.treeElement.property, cssModel);
+        await this.aiCodeCompletionProvider.triggerAiCodeCompletion(userInput, range.endOffset, this.isEditingName, this.#propertyData.property, cssModel);
     }
     setAiAutoCompletion(args) {
         if (!args) {
-            this.treeElement.section().activeAiSuggestion = undefined;
+            this.#propertyData.section().activeAiSuggestion = undefined;
             this.activeAiSuggestionInfo = undefined;
             this.applySuggestion(null);
             return;
@@ -2375,17 +2394,17 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
         }
         const properties = this.#getAiSuggestedProperties(args.text);
         if (properties.length === 0) {
-            this.treeElement.section().activeAiSuggestion = undefined;
+            this.#propertyData.section().activeAiSuggestion = undefined;
             this.activeAiSuggestionInfo = undefined;
             return;
         }
         const styleText = properties.map(p => `${p.name}: ${p.value};`).join(' ');
-        this.treeElement.section().activeAiSuggestion = {
+        this.#propertyData.section().activeAiSuggestion = {
             text: styleText,
             properties,
             cursorPosition: args.from,
             clearCachedRequest: args.clearCachedRequest,
-            cssProperty: this.treeElement.property,
+            cssProperty: this.#propertyData.property,
         };
         this.activeAiSuggestionInfo = { citations: args.citations, rpcGlobalId: args.rpcGlobalId, sampleId: args.sampleId };
         const latency = performance.now() - args.startTime;
@@ -2450,7 +2469,7 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
             // accept the suggestion from the traditional autocomplete menu
             this.acceptAutoComplete();
             const textAfterAccept = this.text();
-            if (!this.treeElement.section().activeAiSuggestion?.properties.length) {
+            if (!this.#propertyData.section().activeAiSuggestion?.properties.length) {
                 this.setAiAutoCompletion(null);
                 // Tab to the next field as suggestion is no longer valid
                 return false;
@@ -2469,7 +2488,7 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
             }
             return true;
         }
-        if (!this.treeElement.section().activeAiSuggestion) {
+        if (!this.#propertyData.section().activeAiSuggestion) {
             // Tab to the next field.
             return false;
         }
@@ -2477,8 +2496,8 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
         return true;
     }
     async commitAiSuggestion() {
-        const suggestionText = this.treeElement.section().activeAiSuggestion?.text;
-        await this.treeElement.section().commitActiveAiSuggestion();
+        const suggestionText = this.#propertyData.section().activeAiSuggestion?.text;
+        await this.#propertyData.section().commitActiveAiSuggestion();
         if (this.activeAiSuggestionInfo) {
             this.aiCodeCompletionProvider?.onSuggestionAccepted(this.activeAiSuggestionInfo.citations, this.activeAiSuggestionInfo.rpcGlobalId, this.activeAiSuggestionInfo.sampleId);
         }
@@ -2489,7 +2508,7 @@ export class CSSPropertyPrompt extends UI.TextPrompt.TextPrompt {
         this.setAiAutoCompletion(null);
     }
     #getAiSuggestionForCurrentPrompt() {
-        const suggestionForCurrentElement = this.treeElement.section().activeAiSuggestion?.properties[0];
+        const suggestionForCurrentElement = this.#propertyData.section().activeAiSuggestion?.properties[0];
         if (!suggestionForCurrentElement) {
             return;
         }

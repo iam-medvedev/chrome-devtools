@@ -289,6 +289,16 @@ export declare namespace Accessibility {
          */
         backendNodeId?: DOM.BackendNodeId;
         /**
+         * Identifier of the AXNode to get the partial accessibility tree for. Requires
+         * `Accessibility.enable`.
+         */
+        axNodeId?: AXNodeId;
+        /**
+         * The frame in whose document the AXNode for `axNodeId` resides.
+         * If omitted, the root frame is used. Only used with `axNodeId`.
+         */
+        frameId?: Page.FrameId;
+        /**
          * JavaScript object id of the node wrapper to get the partial accessibility tree for.
          */
         objectId?: Runtime.RemoteObjectId;
@@ -299,8 +309,8 @@ export declare namespace Accessibility {
     }
     interface GetPartialAXTreeResponse extends ProtocolResponseWithError {
         /**
-         * The `Accessibility.AXNode` for this DOM node, if it exists, plus its ancestors, siblings and
-         * children, if requested.
+         * The `Accessibility.AXNode` for either the AXNode or DOM node, if it exists, plus its
+         * ancestors, siblings and children, if requested.
          */
         nodes: AXNode[];
     }
@@ -1191,7 +1201,7 @@ export declare namespace Audits {
         ResponseWasBlockedByORB = "ResponseWasBlockedByORB",
         NavigationEntryMarkedSkippable = "NavigationEntryMarkedSkippable",
         BackUINavigationWouldSkipAd = "BackUINavigationWouldSkipAd",
-        AdScriptMainFrameNavigation = "AdScriptMainFrameNavigation",
+        AdScriptMainFrameNavigationWithoutUserGesture = "AdScriptMainFrameNavigationWithoutUserGesture",
         AutofillAndManualTextPolicyControlledFeaturesInfo = "AutofillAndManualTextPolicyControlledFeaturesInfo",
         AutofillPolicyControlledFeatureInfo = "AutofillPolicyControlledFeatureInfo",
         ManualTextPolicyControlledFeatureInfo = "ManualTextPolicyControlledFeatureInfo",
@@ -1200,7 +1210,8 @@ export declare namespace Audits {
         FormModelContextMissingToolDescription = "FormModelContextMissingToolDescription",
         FormModelContextRequiredParameterMissingName = "FormModelContextRequiredParameterMissingName",
         FormModelContextParameterMissingName = "FormModelContextParameterMissingName",
-        GeolocationPromptWithoutUserGesture = "GeolocationPromptWithoutUserGesture"
+        GeolocationPromptWithoutUserGesture = "GeolocationPromptWithoutUserGesture",
+        InterestForOnPopoverInvoker = "InterestForOnPopoverInvoker"
     }
     /**
      * Depending on the concrete errorType, different properties are set.
@@ -1577,6 +1588,24 @@ export declare namespace Audits {
         reason: WebInstallIssueReason;
     }
     /**
+     * Why a Web Haptics request was rejected.
+     */
+    const enum HapticsIssueReason {
+        PermissionsPolicyBlocked = "PermissionsPolicyBlocked",
+        UserActivationRequired = "UserActivationRequired"
+    }
+    /**
+     * Reports why a web Haptics request was rejected.
+     */
+    interface HapticsIssueDetails {
+        reason: HapticsIssueReason;
+        frame: AffectedFrame;
+        /**
+         * Supplied for renderer-side rejections.
+         */
+        sourceCodeLocation?: SourceCodeLocation;
+    }
+    /**
      * The issue warns about blocked calls to privacy sensitive APIs via the
      * Selective Permissions Intervention.
      */
@@ -1678,7 +1707,9 @@ export declare namespace Audits {
         InsufficientDiskSpace = "InsufficientDiskSpace",
         LanguagePackLimitExceeded = "LanguagePackLimitExceeded",
         ServiceLimitExceeded = "ServiceLimitExceeded",
-        InitializationFailed = "InitializationFailed"
+        InitializationFailed = "InitializationFailed",
+        DisabledByUserSetting = "DisabledByUserSetting",
+        ModelNotAvailable = "ModelNotAvailable"
     }
     /**
      * This issue reports a failure from a Built-in AI API.
@@ -1747,7 +1778,8 @@ export declare namespace Audits {
         WebInstallIssue = "WebInstallIssue",
         ViewportFitCoverMissingSafeAreaInsetTopIssue = "ViewportFitCoverMissingSafeAreaInsetTopIssue",
         WebMCPToolRejectionIssue = "WebMCPToolRejectionIssue",
-        BuiltInAIIssue = "BuiltInAIIssue"
+        BuiltInAIIssue = "BuiltInAIIssue",
+        HapticsIssue = "HapticsIssue"
     }
     /**
      * This struct holds a list of optional fields with additional information
@@ -1791,6 +1823,7 @@ export declare namespace Audits {
         viewportFitCoverMissingSafeAreaInsetTopIssueDetails?: ViewportFitCoverMissingSafeAreaInsetTopIssueDetails;
         webMCPToolRejectionIssueDetails?: WebMCPToolRejectionIssueDetails;
         builtInAIIssueDetails?: BuiltInAIIssueDetails;
+        hapticsIssueDetails?: HapticsIssueDetails;
     }
     /**
      * A unique id for a DevTools inspector issue. Allows other entities (e.g.
@@ -2102,18 +2135,22 @@ export declare namespace Browser {
     interface Bounds {
         /**
          * The offset from the left edge of the screen to the window in pixels.
+         * Must be between -10000000 and 10000000.
          */
         left?: integer;
         /**
          * The offset from the top edge of the screen to the window in pixels.
+         * Must be between -10000000 and 10000000.
          */
         top?: integer;
         /**
-         * The window width in pixels.
+         * The window width in pixels. Must be between 0 and 131072, and
+         * width * height must not exceed 268435456.
          */
         width?: integer;
         /**
-         * The window height in pixels.
+         * The window height in pixels. Must be between 0 and 131072, and
+         * width * height must not exceed 268435456.
          */
         height?: integer;
         /**
@@ -2444,12 +2481,14 @@ export declare namespace Browser {
         windowId: WindowID;
         /**
          * The window contents width in DIP. Assumes current width if omitted.
-         * Must be specified if 'height' is omitted.
+         * Must be specified if 'height' is omitted. Must be between 1 and 131072,
+         * and width * height must not exceed 268435456.
          */
         width?: integer;
         /**
          * The window contents height in DIP. Assumes current height if omitted.
-         * Must be specified if 'width' is omitted.
+         * Must be specified if 'width' is omitted. Must be between 1 and 131072,
+         * and width * height must not exceed 268435456.
          */
         height?: integer;
     }
@@ -4809,6 +4848,38 @@ export declare namespace DOM {
          */
         quads: Quad[];
     }
+    interface GetVisibleContentQuadsRequest {
+        /**
+         * Identifier of the node.
+         */
+        nodeId?: NodeId;
+        /**
+         * Identifier of the backend node.
+         */
+        backendNodeId?: BackendNodeId;
+        /**
+         * JavaScript object id of the node wrapper.
+         */
+        objectId?: Runtime.RemoteObjectId;
+    }
+    interface GetVisibleContentQuadsResponse extends ProtocolResponseWithError {
+        /**
+         * Quads that describe the visible part of the element relative to
+         * viewport. Quads that are not visible or have no area are omitted. A
+         * partly visible quad that is not axis-aligned (for example, of a rotated
+         * element) is replaced with its bounding box clipped to the visible area.
+         * Empty for an element without a box of its own, such as one with
+         * `display: contents`.
+         */
+        quads: Quad[];
+        /**
+         * Visible fraction of the element's border box, from 0 to 1, as
+         * IntersectionObserverEntry.intersectionRatio reports it for the implicit
+         * root. For an element without area, it is 1 if the element is inside the
+         * visible area and 0 otherwise.
+         */
+        intersectionRatio: number;
+    }
     interface GetDocumentRequest {
         /**
          * The maximum depth at which children should be retrieved, defaults to 1. Use -1 for the
@@ -7072,26 +7143,30 @@ export declare namespace Emulation {
     interface AddScreenRequest {
         /**
          * Offset of the left edge of the screen in pixels.
+         * Must be between -10000000 and 10000000.
          */
         left: integer;
         /**
          * Offset of the top edge of the screen in pixels.
+         * Must be between -10000000 and 10000000.
          */
         top: integer;
         /**
-         * The width of the screen in pixels.
+         * The width of the screen in pixels. Must be between 1 and 16384.
          */
         width: integer;
         /**
-         * The height of the screen in pixels.
+         * The height of the screen in pixels. Must be between 1 and 16384.
          */
         height: integer;
         /**
          * Specifies the screen's work area. Default is entire screen.
+         * Inset values must be between 0 and 16384 and leave a non-empty work area.
          */
         workAreaInsets?: WorkAreaInsets;
         /**
          * Specifies the screen's device pixel ratio. Default is 1.
+         * Must be between 0.5 and 100 (integral on macOS).
          */
         devicePixelRatio?: number;
         /**
@@ -7121,26 +7196,30 @@ export declare namespace Emulation {
         screenId: ScreenId;
         /**
          * Offset of the left edge of the screen in pixels.
+         * Must be between -10000000 and 10000000.
          */
         left?: integer;
         /**
          * Offset of the top edge of the screen in pixels.
+         * Must be between -10000000 and 10000000.
          */
         top?: integer;
         /**
-         * The width of the screen in pixels.
+         * The width of the screen in pixels. Must be between 1 and 16384.
          */
         width?: integer;
         /**
-         * The height of the screen in pixels.
+         * The height of the screen in pixels. Must be between 1 and 16384.
          */
         height?: integer;
         /**
          * Specifies the screen's work area.
+         * Inset values must be between 0 and 16384 and leave a non-empty work area.
          */
         workAreaInsets?: WorkAreaInsets;
         /**
          * Specifies the screen's device pixel ratio.
+         * Must be between 0.5 and 100 (integral on macOS).
          */
         devicePixelRatio?: number;
         /**
@@ -10001,8 +10080,8 @@ export declare namespace Network {
         /**
          * Cookie expiration date as the number of seconds since the UNIX epoch.
          * The value is set to -1 if the expiry date is not set.
-         * The value can be null for values that cannot be represented in
-         * JSON (±Inf).
+         * The value is set to 0 for cookies with the earliest representable
+         * expiration time (e.g. Max-Age <= 0).
          */
         expires: number;
         /**
@@ -13250,6 +13329,7 @@ export declare namespace Page {
         MediaPlaybackWhileNotVisible = "media-playback-while-not-visible",
         Microphone = "microphone",
         Midi = "midi",
+        Monetization = "monetization",
         OnDeviceSpeechRecognition = "on-device-speech-recognition",
         OtpCredentials = "otp-credentials",
         Payment = "payment",
@@ -17103,18 +17183,22 @@ export declare namespace Target {
         url: string;
         /**
          * Frame left origin in DIP (requires newWindow to be true or headless shell).
+         * Must be between -10000000 and 10000000.
          */
         left?: integer;
         /**
          * Frame top origin in DIP (requires newWindow to be true or headless shell).
+         * Must be between -10000000 and 10000000.
          */
         top?: integer;
         /**
          * Frame width in DIP (requires newWindow to be true or headless shell).
+         * Must be between 0 and 131072, and width * height must not exceed 268435456.
          */
         width?: integer;
         /**
          * Frame height in DIP (requires newWindow to be true or headless shell).
+         * Must be between 0 and 131072, and width * height must not exceed 268435456.
          */
         height?: integer;
         /**
@@ -17959,6 +18043,12 @@ export declare namespace WebAuthn {
          * https://w3c.github.io/webauthn/#sctn-credential-backup
          */
         defaultBackupState?: boolean;
+        /**
+         * Maximum number of resident credentials stored per (RP ID, user ID) pair.
+         * Must be at least 1. Defaults to 1.
+         * https://github.com/w3c/webauthn/pull/2475
+         */
+        maximumCredentialCountPerRpAndUser?: integer;
     }
     interface Credential {
         credentialId: binary;

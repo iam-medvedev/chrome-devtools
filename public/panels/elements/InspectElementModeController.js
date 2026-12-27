@@ -10,21 +10,31 @@ import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
 import { ElementsPanel } from './ElementsPanel.js';
 // Matches CDP Input/Overlay modifier bitfield: Alt=1, Ctrl=2, Meta/Command=4, Shift=8.
 const ALT_MODIFIER = 1;
-let inspectElementModeController;
+const CTRL_MODIFIER = 2;
+const META_MODIFIER = 4;
+const SHIFT_MODIFIER = 8;
 export class InspectElementModeController {
     #toggleSearchAction;
     #mode;
     #showDetailedInspectTooltipSetting;
+    #overlayLoggable;
+    #disposables = new DisposableStack();
     constructor() {
         this.#toggleSearchAction = UI.ActionRegistry.ActionRegistry.instance().getAction('elements.toggle-element-search');
         this.#mode = "none" /* Protocol.Overlay.InspectMode.None */;
-        SDK.TargetManager.TargetManager.instance().addEventListener("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */, this.#suspendStateChanged, this);
-        SDK.TargetManager.TargetManager.instance().addModelListener(SDK.OverlayModel.OverlayModel, "InspectModeExited" /* SDK.OverlayModel.Events.EXITED_INSPECT_MODE */, this.#onExitedInspectMode, this, { scoped: true });
-        SDK.OverlayModel.OverlayModel.setInspectNodeHandler(this.#inspectNode.bind(this));
-        SDK.TargetManager.TargetManager.instance().observeModels(SDK.OverlayModel.OverlayModel, this, { scoped: true });
+        this.#disposables.use(SDK.TargetManager.TargetManager.instance().addEventListener("SuspendStateChanged" /* SDK.TargetManager.Events.SUSPEND_STATE_CHANGED */, this.#suspendStateChanged, this));
+        this.#disposables.use(SDK.TargetManager.TargetManager.instance().addModelListener(SDK.OverlayModel.OverlayModel, "InspectModeExited" /* SDK.OverlayModel.Events.EXITED_INSPECT_MODE */, this.#onExitedInspectMode, this, { scoped: true }));
+        const inspectNodeHandler = this.#inspectNode.bind(this);
+        SDK.OverlayModel.OverlayModel.setInspectNodeHandler(inspectNodeHandler);
+        this.#disposables.defer(() => {
+            if (SDK.OverlayModel.OverlayModel.inspectNodeHandler === inspectNodeHandler) {
+                SDK.OverlayModel.OverlayModel.setInspectNodeHandler(null);
+            }
+        });
+        this.#disposables.use(SDK.TargetManager.TargetManager.instance().observeModels(SDK.OverlayModel.OverlayModel, this, { scoped: true }));
         this.#showDetailedInspectTooltipSetting = Common.Settings.Settings.instance().resolve(SettingsUI.ElementsSettings.showDetailedInspectTooltipSettingDescriptor);
-        this.#showDetailedInspectTooltipSetting.addChangeListener(this.#showDetailedInspectTooltipChanged.bind(this));
-        document.addEventListener('keydown', event => {
+        this.#disposables.use(this.#showDetailedInspectTooltipSetting.addChangeListener(this.#showDetailedInspectTooltipChanged, this));
+        const onKeyDown = (event) => {
             if (event.keyCode !== UI.KeyboardShortcut.Keys.Esc.code) {
                 return;
             }
@@ -34,13 +44,22 @@ export class InspectElementModeController {
             this.#setMode("none" /* Protocol.Overlay.InspectMode.None */);
             event.consume(true);
             void VisualLogging.logKeyDown(null, event, 'cancel-inspect-mode');
-        }, true);
+        };
+        document.addEventListener('keydown', onKeyDown, true);
+        this.#disposables.defer(() => document.removeEventListener('keydown', onKeyDown, true));
+    }
+    [Symbol.dispose]() {
+        this.#disposables.dispose();
     }
     static instance({ forceNew } = { forceNew: false }) {
-        if (!inspectElementModeController || forceNew) {
-            inspectElementModeController = new InspectElementModeController();
+        const context = Root.DevToolsContext.globalInstance();
+        if (!context.has(InspectElementModeController) || forceNew) {
+            if (context.has(InspectElementModeController)) {
+                context.get(InspectElementModeController)[Symbol.dispose]();
+            }
+            context.set(InspectElementModeController, new InspectElementModeController());
         }
-        return inspectElementModeController;
+        return context.get(InspectElementModeController);
     }
     modelAdded(overlayModel) {
         // When DevTools are opening in the inspect element mode, the first target comes in
@@ -54,6 +73,10 @@ export class InspectElementModeController {
     }
     #isInInspectElementMode() {
         return this.#mode !== "none" /* Protocol.Overlay.InspectMode.None */;
+    }
+    #isInspectElementOverlayMode(mode) {
+        return mode === "searchForNode" /* Protocol.Overlay.InspectMode.SearchForNode */ ||
+            mode === "searchForUAShadowDOM" /* Protocol.Overlay.InspectMode.SearchForUAShadowDOM */;
     }
     toggleInspectMode() {
         let mode;
@@ -72,6 +95,14 @@ export class InspectElementModeController {
     }
     #onExitedInspectMode(event) {
         const { reason, modifiers = 0 } = event.data;
+        if (reason === "node-inspected" /* SDK.OverlayModel.InspectModeExitReason.NODE_INSPECTED */ && this.#overlayLoggable) {
+            VisualLogging.logClick(this.#overlayLoggable, new MouseEvent('click', {
+                altKey: (modifiers & ALT_MODIFIER) !== 0,
+                ctrlKey: (modifiers & CTRL_MODIFIER) !== 0,
+                metaKey: (modifiers & META_MODIFIER) !== 0,
+                shiftKey: (modifiers & SHIFT_MODIFIER) !== 0,
+            }));
+        }
         if (reason === "node-inspected" /* SDK.OverlayModel.InspectModeExitReason.NODE_INSPECTED */ && (modifiers & ALT_MODIFIER) !== 0 &&
             !UI.Context.Context.instance().flavor(Common.ReturnToPanel.ReturnToPanelFlavor)) {
             return;
@@ -83,6 +114,15 @@ export class InspectElementModeController {
             return;
         }
         this.#mode = mode;
+        const isInspectOverlay = this.#isInspectElementOverlayMode(mode);
+        if (isInspectOverlay && !this.#overlayLoggable) {
+            this.#overlayLoggable = {};
+            VisualLogging.registerLoggable(this.#overlayLoggable, `${VisualLogging.canvas('inspect-overlay')}`, null, new DOMRect(0, 0, 1, 1));
+        }
+        else if (!isInspectOverlay && this.#overlayLoggable) {
+            VisualLogging.logResize(this.#overlayLoggable, new DOMRect(0, 0, 0, 0));
+            this.#overlayLoggable = undefined;
+        }
         for (const overlayModel of SDK.TargetManager.TargetManager.instance().models(SDK.OverlayModel.OverlayModel, { scoped: true })) {
             void overlayModel.setInspectMode(mode, this.#showDetailedInspectTooltipSetting.get());
         }
@@ -93,6 +133,10 @@ export class InspectElementModeController {
             return;
         }
         this.#mode = "none" /* Protocol.Overlay.InspectMode.None */;
+        if (this.#overlayLoggable) {
+            VisualLogging.logResize(this.#overlayLoggable, new DOMRect(0, 0, 0, 0));
+            this.#overlayLoggable = undefined;
+        }
         this.#toggleSearchAction.setToggled(false);
     }
     #inspectNode(node) {
@@ -116,7 +160,7 @@ export class ToggleSearchActionDelegate {
         if (Root.Runtime.Runtime.queryParam('isSharedWorker')) {
             return false;
         }
-        inspectElementModeController = InspectElementModeController.instance();
+        const inspectElementModeController = InspectElementModeController.instance();
         if (!inspectElementModeController) {
             return false;
         }

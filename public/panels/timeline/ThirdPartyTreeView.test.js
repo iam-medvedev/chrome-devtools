@@ -34,14 +34,20 @@ describe('Third party tree', function () {
         const parsedTrace = await TraceLoader.traceEngine(this, 'web-dev-with-commit.json.gz');
         const mapper = new Trace.EntityMapper.EntityMapper(parsedTrace);
         const treeView = new Timeline.ThirdPartyTreeView.ThirdPartyTreeViewWidget();
-        renderElementIntoDOM(treeView);
+        renderElementIntoDOM(treeView, { includeCommonStyles: true });
         treeView.model = { selectedEvents: null, parsedTrace, entityMapper: mapper };
+        await UI.Widget.Widget.allUpdatesComplete;
         assert.isTrue(treeView.element.classList.contains('empty-table'));
+        assert.strictEqual(getComputedStyle(treeView.element).display, 'none');
         const events = [...mapper.mappings().eventsByEntity.values()].flat().sort((a, b) => a.ts - b.ts);
         treeView.model = { selectedEvents: events, parsedTrace, entityMapper: mapper };
+        await UI.Widget.Widget.allUpdatesComplete;
         assert.isFalse(treeView.element.classList.contains('empty-table'));
+        assert.strictEqual(getComputedStyle(treeView.element).display, 'flex');
         treeView.model = { selectedEvents: [], parsedTrace, entityMapper: mapper };
+        await UI.Widget.Widget.allUpdatesComplete;
         assert.isTrue(treeView.element.classList.contains('empty-table'));
+        assert.strictEqual(getComputedStyle(treeView.element).display, 'none');
     });
     it('includes 1p and extension badges', async function () {
         // This trace creates 3 nodes in the tree: first party (localhost), a chrome extension,
@@ -146,8 +152,8 @@ describe('Third party tree', function () {
         const parsedTrace = await TraceLoader.traceEngine(context, traceName);
         const mapper = new Trace.EntityMapper.EntityMapper(parsedTrace);
         const events = [...mapper.mappings().eventsByEntity.values()].flat().sort((a, b) => a.ts - b.ts);
-        // Mount inside a shadow-DOM host so :host-scoped rules in thirdPartyTreeView.css apply,
-        // matching how TimelineRangeSummaryView hosts ThirdPartyTreeViewWidget.
+        // Mount inside a shadow-DOM host to match how TimelineRangeSummaryView hosts
+        // ThirdPartyTreeViewWidget.
         const host = new UI.Widget.VBox({ useShadowDom: true });
         const treeView = new Timeline.ThirdPartyTreeView.ThirdPartyTreeViewWidget();
         if (options.maxRows !== undefined) {

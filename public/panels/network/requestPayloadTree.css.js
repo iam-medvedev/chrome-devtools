@@ -33,8 +33,15 @@ export default `/*
   line-height: var(--sys-size-9);
 }
 
+.tree-outline li.parent::before {
+  /* Dense trees center the arrow with a 4px right inset, so drop the extra
+   * margin from objectPropertiesSection.css. */
+  margin-right: 0;
+}
+
 .tree-outline li:not(.parent) {
-  margin-left: var(--sys-size-5);
+  /* Match the 4px left inset of the centered disclosure triangle. */
+  margin-left: var(--sys-size-3);
   display: block;
 
   &:has(.payload-name) {
@@ -56,7 +63,8 @@ export default `/*
   display: none;
 }
 
-.tree-outline li .payload-toggle {
+.tree-outline li .payload-toggle,
+.tree-outline li .payload-find-button {
   display: none;
 }
 
@@ -64,6 +72,13 @@ export default `/*
   display: inline;
   margin-left: var(--sys-size-12);
   font-weight: normal;
+}
+
+.tree-outline li.expanded .payload-find-button {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-left: var(--sys-size-4);
 }
 
 .tree-outline li.expanded .payload-toggle:focus-visible {

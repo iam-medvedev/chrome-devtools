@@ -49,13 +49,6 @@ export default `/*
     cursor: pointer;
   }
 
-  .toolbar-divider {
-    background-color: var(--sys-color-divider);
-    width: var(--sys-size-1);
-    margin: 5px var(--sys-size-3);
-    height: var(--sys-size-8);
-  }
-
   .announcements-blocked-banner {
     display: flex;
     flex-direction: column;
@@ -85,7 +78,7 @@ export default `/*
     display: flex;
     flex-direction: column;
     flex: auto;
-    min-height: 150px;
+    min-height: var(--sys-size-22);
     overflow: hidden;
   }
 

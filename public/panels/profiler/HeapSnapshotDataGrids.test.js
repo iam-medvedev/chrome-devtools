@@ -2,26 +2,35 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { describe, it } from 'mocha';
-import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import { afterEach, describe, it } from 'mocha';
+import sinon from 'sinon';
+import * as Common from '../../core/common/common.js';
+import * as HeapSnapshotModel from '../../models/heap_snapshot/heap_snapshot.js';
+import { raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { registerTestTeardown } from '../../testing/TestTeardown.js';
+import * as UI from '../../ui/legacy/legacy.js';
 import * as Profiler from './profiler.js';
+function createDataDisplayDelegate() {
+    return {
+        showProfile: () => null,
+        showObject: () => { },
+        linkifyObject: () => Promise.resolve(null),
+    };
+}
+function renderDataGrid(dataGrid, height = '150px') {
+    const widget = dataGrid.asWidget();
+    renderElementIntoDOM(widget);
+    dataGrid.element.style.width = '100%';
+    dataGrid.element.style.height = height;
+    widget.element.style.width = '100%';
+    widget.element.style.height = '100%';
+    return dataGrid;
+}
 describe('HeapSnapshotViewportDataGrid', () => {
     setupLocaleHooks();
     function createDataGrid() {
-        const dataDisplayDelegate = {
-            showProfile: () => null,
-            showObject: () => { },
-            linkifyObject: () => Promise.resolve(null),
-        };
-        const dataGrid = new Profiler.HeapSnapshotDataGrids.HeapSnapshotConstructorsDataGrid(null, dataDisplayDelegate);
-        const widget = dataGrid.asWidget();
-        renderElementIntoDOM(widget);
-        dataGrid.element.style.width = '100%';
-        dataGrid.element.style.height = '150px';
-        widget.element.style.width = '100%';
-        widget.element.style.height = '100%';
-        return dataGrid;
+        return renderDataGrid(new Profiler.HeapSnapshotDataGrids.HeapSnapshotConstructorsDataGrid(null, createDataDisplayDelegate()));
     }
     it('attaches node to grid in revealTreeNode when within viewport', async () => {
         const dataGrid = createDataGrid();
@@ -55,6 +64,632 @@ describe('HeapSnapshotViewportDataGrid', () => {
         const resultNode = await dataGrid.revealTreeNode([node1, targetNode]);
         assert.strictEqual(resultNode, targetNode);
         assert.strictEqual(resultNode.dataGrid, dataGrid);
+    });
+});
+describe('HeapSnapshotDiffDataGrid', () => {
+    setupLocaleHooks();
+    // Mirrors http/tests/devtools/profiler/heap-snapshot-comparison-dom-groups-change.js:
+    // native nodes @20, @30, @40 in the base snapshot vs @20, @30 retained, @40 deleted,
+    // and @5, @15, @25, @35 added (below the base max id 40).
+    const baseSnapshotData = {
+        snapshot: {
+            meta: {
+                node_fields: ['type', 'name', 'id', 'self_size', 'retained_size', 'dominator', 'edge_count'],
+                node_types: [['hidden', 'object', 'native'], '', '', '', '', '', ''],
+                edge_fields: ['type', 'name_or_index', 'to_node'],
+                edge_types: [['shortcut'], '', ''],
+            },
+            node_count: 4,
+            edge_count: 3,
+        },
+        nodes: [
+            0, 0, 1, 0, 21, 0, 3, 2, 1, 20, 7, 7, 0, 0, 2, 1, 30, 7, 7, 0, 0, 2, 1, 40, 7, 7, 0, 0,
+        ],
+        edges: [0, 0, 7, 0, 1, 14, 0, 2, 21],
+        strings: ['', 'A'],
+    };
+    const targetSnapshotData = {
+        snapshot: {
+            meta: {
+                node_fields: ['type', 'name', 'id', 'self_size', 'retained_size', 'dominator', 'edge_count'],
+                node_types: [['hidden', 'object', 'native'], '', '', '', '', '', ''],
+                edge_fields: ['type', 'name_or_index', 'to_node'],
+                edge_types: [['shortcut'], '', ''],
+            },
+            node_count: 7,
+            edge_count: 6,
+        },
+        nodes: [
+            0, 0, 1, 0, 42, 0, 6, 2, 1, 20, 7, 7, 0, 0, 2, 1, 30, 7, 7, 0, 0, 2, 1, 5, 7,
+            7, 0, 0, 2, 1, 15, 7, 7, 0, 0, 2, 1, 25, 7, 7, 0, 0, 2, 1, 35, 7, 7, 0, 0,
+        ],
+        edges: [0, 1, 7, 0, 2, 14, 0, 3, 21, 0, 4, 28, 0, 5, 35, 0, 6, 42],
+        strings: ['', 'A'],
+    };
+    async function loadSnapshot(uid, snapshotData) {
+        const worker = new HeapSnapshotModel.HeapSnapshotProxy.HeapSnapshotWorkerProxy(() => { }, new Common.Console.Console());
+        registerTestTeardown(() => {
+            worker.dispose();
+        });
+        const { promise, resolve } = Promise.withResolvers();
+        const loader = worker.createLoader(uid, resolve);
+        await loader.write(JSON.stringify(snapshotData));
+        await loader.close();
+        return await promise;
+    }
+    it('expands diff row to show deleted and added native nodes when added ids are below base max id', async () => {
+        const baseSnapshot = await loadSnapshot(1, baseSnapshotData);
+        const snapshot = await loadSnapshot(2, targetSnapshotData);
+        const dataGrid = renderDataGrid(new Profiler.HeapSnapshotDataGrids.HeapSnapshotDiffDataGrid(null, createDataDisplayDelegate()), '300px');
+        registerTestTeardown(() => {
+            dataGrid.disposeAllNodes();
+        });
+        const sortingComplete = dataGrid.once(Profiler.HeapSnapshotDataGrids.HeapSnapshotSortableDataGridEvents.SortingComplete);
+        await dataGrid.setDataSource(snapshot, 0);
+        dataGrid.setBaseDataSource(baseSnapshot);
+        await sortingComplete;
+        const topLevelNodes = dataGrid.topLevelNodes();
+        assert.lengthOf(topLevelNodes, 1);
+        const diffNode = topLevelNodes[0];
+        assert.instanceOf(diffNode, Profiler.HeapSnapshotGridNodes.HeapSnapshotDiffNode);
+        assert.strictEqual(diffNode.name, 'A');
+        assert.deepEqual({
+            addedCount: diffNode.addedCount,
+            removedCount: diffNode.removedCount,
+            countDelta: diffNode.countDelta,
+            addedSize: diffNode.addedSize,
+            removedSize: diffNode.removedSize,
+            sizeDelta: diffNode.sizeDelta,
+        }, {
+            addedCount: 4,
+            removedCount: 1,
+            countDelta: 3,
+            addedSize: 28,
+            removedSize: 7,
+            sizeDelta: 21,
+        });
+        const columnTexts = (node) => {
+            const row = node.element();
+            return [...row.cells].filter(cell => !cell.classList.contains('corner')).map(cell => cell.textContent ?? '');
+        };
+        assert.deepEqual(columnTexts(diffNode), ['A', '4', '1', '+3', '28\xA0B', '7\xA0B', '+21\xA0B']);
+        const populateComplete = diffNode.once(Profiler.HeapSnapshotGridNodes.HeapSnapshotGridNode.Events.PopulateComplete);
+        diffNode.expand();
+        await populateComplete;
+        const children = diffNode.allChildren();
+        assert.lengthOf(children, 5);
+        const instanceChildren = [];
+        for (const child of children) {
+            assert.instanceOf(child, Profiler.HeapSnapshotGridNodes.HeapSnapshotInstanceNode);
+            instanceChildren.push(child);
+        }
+        // Drain pending constructor updateHasChildren() worker RPCs before teardown.
+        await Promise.all(instanceChildren.map(child => child.updateHasChildren()));
+        await raf();
+        const addedIds = instanceChildren.filter(child => !child.isDeletedNode).map(child => child.snapshotNodeId);
+        const deletedIds = instanceChildren.filter(child => child.isDeletedNode).map(child => child.snapshotNodeId);
+        assert.deepEqual(addedIds, [5, 15, 25, 35]);
+        assert.deepEqual(deletedIds, [40]);
+        assert.lengthOf(diffNode.children, 5);
+        assert.deepEqual(diffNode.children.map(child => columnTexts(child)), [
+            ['A@5', '\u2022', '', '', '0.0\xA0kB', '', ''],
+            ['A@15', '\u2022', '', '', '0.0\xA0kB', '', ''],
+            ['A@25', '\u2022', '', '', '0.0\xA0kB', '', ''],
+            ['A@35', '\u2022', '', '', '0.0\xA0kB', '', ''],
+            ['A@40', '', '\u2022', '', '', '0.0\xA0kB', ''],
+        ]);
+    });
+});
+describe('HeapSnapshotConstructorsDataGrid', () => {
+    setupLocaleHooks();
+    const workerProxies = [];
+    afterEach(() => {
+        while (workerProxies.length) {
+            workerProxies.pop()?.dispose();
+        }
+    });
+    function buildSnapshotJson(populate) {
+        const nodeTypes = [
+            'hidden',
+            'array',
+            'string',
+            'object',
+            'code',
+            'closure',
+            'regexp',
+            'number',
+            'native',
+            'synthetic',
+            'bigint',
+        ];
+        const edgeTypes = ['context', 'element', 'property', 'internal', 'hidden', 'shortcut', 'weak'];
+        const nodeFieldCount = 7;
+        const strings = [''];
+        const stringIds = new Map([['', 0]]);
+        const stringIndex = (value) => {
+            const existing = stringIds.get(value);
+            if (existing !== undefined) {
+                return existing;
+            }
+            const index = strings.length;
+            strings.push(value);
+            stringIds.set(value, index);
+            return index;
+        };
+        const specNodes = [];
+        const addNode = (typeName, name, id, selfSize) => {
+            const ordinal = specNodes.length;
+            specNodes.push({
+                type: nodeTypes.indexOf(typeName),
+                name: stringIndex(name),
+                id,
+                selfSize,
+                edges: [],
+            });
+            return ordinal;
+        };
+        const addEdge = (fromOrdinal, typeName, nameOrIndex, toOrdinal) => {
+            specNodes[fromOrdinal].edges.push({
+                type: edgeTypes.indexOf(typeName),
+                nameOrIndex: typeof nameOrIndex === 'string' ? stringIndex(nameOrIndex) : nameOrIndex,
+                toOrdinal,
+            });
+        };
+        populate({ addNode, addEdge });
+        const nodes = [];
+        const edges = [];
+        for (const node of specNodes) {
+            nodes.push(node.type, node.name, node.id, node.selfSize, 0, 0, node.edges.length);
+            for (const edge of node.edges) {
+                edges.push(edge.type, edge.nameOrIndex, edge.toOrdinal * nodeFieldCount);
+            }
+        }
+        return JSON.stringify({
+            snapshot: {
+                meta: {
+                    node_fields: ['type', 'name', 'id', 'self_size', 'retained_size', 'dominator', 'edge_count'],
+                    node_types: [nodeTypes, 'string', 'number', 'number', 'number', 'number', 'number'],
+                    edge_fields: ['type', 'name_or_index', 'to_node'],
+                    edge_types: [edgeTypes, 'string_or_number', 'node'],
+                },
+                node_count: specNodes.length,
+                edge_count: edges.length / 3,
+                extra_native_bytes: 0,
+            },
+            nodes,
+            edges,
+            locations: [],
+            strings,
+        });
+    }
+    function createSummarySnapshotJson() {
+        return buildSnapshotJson(({ addNode, addEdge }) => {
+            // Build a connected object graph with distinct distance, shallow, and retained orderings.
+            const root = addNode('synthetic', 'root', 1, 0);
+            const gcRoots = addNode('synthetic', '(GC roots)', 2, 0);
+            const win = addNode('object', 'Window', 3, 2000);
+            const gamma = [4, 5, 6].map(id => addNode('object', 'Gamma', id, 1000));
+            const alpha = [7, 8].map(id => addNode('object', 'Alpha', id, 2500));
+            const beta = [9, 10, 11, 12, 13].map(id => addNode('object', 'Beta', id, 800));
+            const delta = [14, 15, 16, 17].map(id => addNode('object', 'Delta', id, 1500));
+            addEdge(root, 'element', 0, gcRoots);
+            addEdge(root, 'shortcut', 'window', win);
+            addEdge(gcRoots, 'element', 0, win);
+            gamma.forEach((g, i) => addEdge(win, 'property', `g${i}`, g));
+            // Two Gamma instances reference Alpha and two reference Delta, so Window dominates both.
+            alpha.forEach((a, i) => {
+                addEdge(gamma[0], 'property', `a${i}`, a);
+                addEdge(gamma[1], 'property', `a${i}`, a);
+            });
+            beta.forEach((b, i) => addEdge(alpha[0], 'property', `b${i}`, b));
+            delta.forEach((d, i) => {
+                addEdge(gamma[1], 'property', `d${i}`, d);
+                addEdge(gamma[2], 'property', `d${i}`, d);
+            });
+        });
+    }
+    function createInstanceSortingSnapshotJson() {
+        return buildSnapshotJson(({ addNode, addEdge }) => {
+            const root = addNode('synthetic', 'root', 1, 0);
+            const gcRoots = addNode('synthetic', '(GC roots)', 2, 0);
+            const win = addNode('object', 'Window', 3, 2000);
+            addEdge(root, 'element', 0, gcRoots);
+            addEdge(root, 'shortcut', 'window', win);
+            addEdge(gcRoots, 'element', 0, win);
+            // Ten B instances inserted out of ID order, including shallowSize (103, 107) and
+            // retainedSize (102, 110) ties so ascending ID tie-breakers are exercised against array order.
+            const instances = [
+                { id: 108, self: 500, aSelf: 600, distance: 2 },
+                { id: 110, self: 600, aSelf: 900, distance: 3 },
+                { id: 105, self: 100, aSelf: 1900, distance: 2 },
+                { id: 107, self: 300, aSelf: 1500, distance: 2 },
+                { id: 109, self: 400, aSelf: 200, distance: 3 },
+                { id: 101, self: 700, aSelf: 200, distance: 2 },
+                { id: 103, self: 300, aSelf: 400, distance: 2 },
+                { id: 104, self: 900, aSelf: 100, distance: 2 },
+                { id: 102, self: 200, aSelf: 1300, distance: 2 },
+                { id: 106, self: 800, aSelf: 800, distance: 2 },
+            ];
+            let nextAId = 201;
+            instances.forEach((spec, index) => {
+                const nodeB = addNode('object', 'B', spec.id, spec.self);
+                if (spec.distance === 2) {
+                    addEdge(win, 'element', index, nodeB);
+                }
+                else {
+                    const holder = addNode('object', 'A', nextAId++, 100);
+                    addEdge(win, 'element', index, holder);
+                    addEdge(holder, 'property', 'b', nodeB);
+                }
+                const nodeA = addNode('object', 'A', nextAId++, spec.aSelf);
+                addEdge(nodeB, 'property', 'a', nodeA);
+                addEdge(nodeA, 'property', 'a', nodeA);
+            });
+        });
+    }
+    function createExpandCollapseSnapshotJson() {
+        return buildSnapshotJson(({ addNode, addEdge }) => {
+            const root = addNode('synthetic', 'root', 1, 0);
+            const gcRoots = addNode('synthetic', '(GC roots)', 2, 0);
+            const win = addNode('object', 'Window', 3, 20);
+            addEdge(root, 'element', 0, gcRoots);
+            addEdge(root, 'shortcut', 'window', win);
+            addEdge(gcRoots, 'element', 0, win);
+            // Exceed defaultPopulateCount() (100) so expansion creates 100 instances plus ShowMoreDataGridNode.
+            const instanceCount = 105;
+            let nextId = 4;
+            for (let i = 0; i < instanceCount; i++) {
+                const nodeB = addNode('object', 'B', nextId++, 16);
+                addEdge(win, 'element', i, nodeB);
+                const nodeA = addNode('object', 'A', nextId++, 32);
+                addEdge(nodeB, 'property', 'a', nodeA);
+                addEdge(nodeA, 'property', 'a', nodeA);
+            }
+        });
+    }
+    async function createMountedSummaryGrid(snapshotJson = createSummarySnapshotJson(), height = 400) {
+        const dataDisplayDelegate = {
+            showProfile: () => null,
+            showObject: () => { },
+            linkifyObject: () => Promise.resolve(null),
+        };
+        const dataGrid = new Profiler.HeapSnapshotDataGrids.HeapSnapshotConstructorsDataGrid(null, dataDisplayDelegate);
+        dataGrid.setNameFilter(new UI.Toolbar.ToolbarFilter());
+        renderElementIntoDOM(dataGrid.asWidget(), { width: 600, height });
+        const { promise, resolve, reject } = Promise.withResolvers();
+        const workerProxy = new HeapSnapshotModel.HeapSnapshotProxy.HeapSnapshotWorkerProxy((eventName, data) => {
+            if (eventName === HeapSnapshotModel.HeapSnapshotModel.HeapSnapshotProgressEvent.BrokenSnapshot) {
+                reject(new Error(`Broken synthetic snapshot: ${data}`));
+            }
+        }, new Common.Console.Console());
+        workerProxies.push(workerProxy);
+        const loader = workerProxy.createLoader(1, resolve);
+        await loader.write(snapshotJson);
+        await loader.close();
+        const snapshot = await promise;
+        const populate = async () => {
+            const sortingComplete = dataGrid.once(Profiler.HeapSnapshotDataGrids.HeapSnapshotSortableDataGridEvents.SortingComplete);
+            await dataGrid.setDataSource(snapshot, -1);
+            await sortingComplete;
+        };
+        return { dataGrid, populate, snapshot };
+    }
+    function getRenderedRows(dataGrid) {
+        const rows = Array.from(dataGrid.dataTableBody.querySelectorAll('tr.data-grid-data-grid-node'));
+        return rows.map(row => {
+            const cells = row.querySelectorAll('td');
+            return {
+                object: cells[0]?.textContent?.trim() ?? '',
+                distance: cells[1]?.textContent?.trim() ?? '',
+                shallowSize: cells[2]?.querySelector('span')?.textContent?.trim() ?? '',
+                retainedSize: cells[3]?.querySelector('span')?.textContent?.trim() ?? '',
+            };
+        });
+    }
+    function clickColumnHeader(dataGrid, columnId) {
+        const header = dataGrid.headerTableHeader(columnId);
+        assert.instanceOf(header, HTMLElement);
+        header.click();
+    }
+    function assertSortState(dataGrid, columnId, ascending, expectedRows, rows = getRenderedRows(dataGrid)) {
+        assert.strictEqual(dataGrid.sortColumnId(), columnId);
+        assert.strictEqual(dataGrid.isSortOrderAscending(), ascending);
+        assert.isTrue(dataGrid.headerTableHeader(columnId)?.classList.contains(ascending ? 'sort-ascending' : 'sort-descending'));
+        assert.deepEqual(rows.map(row => columnId === 'object' ? row.object : [row.object, row[columnId]]), expectedRows);
+    }
+    it('sorts Summary columns in ascending and descending order via column header clicks', async () => {
+        const { dataGrid, populate } = await createMountedSummaryGrid();
+        await populate();
+        const columnIds = ['object', 'distance', 'shallowSize', 'retainedSize'];
+        for (const columnId of columnIds) {
+            assert.exists(dataGrid.headerTableHeader(columnId), `Expected header for ${columnId}`);
+        }
+        assertSortState(dataGrid, 'retainedSize', false, [
+            ['Window', '20.0\xA0kB'],
+            ['Alpha×2', '9.0\xA0kB'],
+            ['Delta×4', '6.0\xA0kB'],
+            ['Beta×5', '4.0\xA0kB'],
+            ['Gamma×3', '3.0\xA0kB'],
+        ]);
+        const sortCases = [
+            ['object', true, ['Alpha×2', 'Beta×5', 'Delta×4', 'Gamma×3', 'Window']],
+            ['object', false, ['Window', 'Gamma×3', 'Delta×4', 'Beta×5', 'Alpha×2']],
+            ['distance', true, [['Window', '1'], ['Gamma×3', '2'], ['Alpha×2', '3'], ['Delta×4', '3'], ['Beta×5', '4']]],
+            ['distance', false, [['Beta×5', '4'], ['Alpha×2', '3'], ['Delta×4', '3'], ['Gamma×3', '2'], ['Window', '1']]],
+            [
+                'shallowSize',
+                true,
+                [
+                    ['Window', '2.0\xA0kB'],
+                    ['Gamma×3', '3.0\xA0kB'],
+                    ['Beta×5', '4.0\xA0kB'],
+                    ['Alpha×2', '5.0\xA0kB'],
+                    ['Delta×4', '6.0\xA0kB'],
+                ],
+            ],
+            [
+                'shallowSize',
+                false,
+                [
+                    ['Delta×4', '6.0\xA0kB'],
+                    ['Alpha×2', '5.0\xA0kB'],
+                    ['Beta×5', '4.0\xA0kB'],
+                    ['Gamma×3', '3.0\xA0kB'],
+                    ['Window', '2.0\xA0kB'],
+                ],
+            ],
+            [
+                'retainedSize',
+                true,
+                [
+                    ['Gamma×3', '3.0\xA0kB'],
+                    ['Beta×5', '4.0\xA0kB'],
+                    ['Delta×4', '6.0\xA0kB'],
+                    ['Alpha×2', '9.0\xA0kB'],
+                    ['Window', '20.0\xA0kB'],
+                ],
+            ],
+            [
+                'retainedSize',
+                false,
+                [
+                    ['Window', '20.0\xA0kB'],
+                    ['Alpha×2', '9.0\xA0kB'],
+                    ['Delta×4', '6.0\xA0kB'],
+                    ['Beta×5', '4.0\xA0kB'],
+                    ['Gamma×3', '3.0\xA0kB'],
+                ],
+            ],
+        ];
+        for (const [columnId, ascending, expectedRows] of sortCases) {
+            clickColumnHeader(dataGrid, columnId);
+            assertSortState(dataGrid, columnId, ascending, expectedRows);
+        }
+    });
+    it('skips redundant re-sort on unchanged column', async () => {
+        const { dataGrid, populate } = await createMountedSummaryGrid();
+        await populate();
+        clickColumnHeader(dataGrid, 'object');
+        assert.deepEqual(getRenderedRows(dataGrid).map(row => row.object), ['Alpha×2', 'Beta×5', 'Delta×4', 'Gamma×3', 'Window']);
+        let sortingCompleteEvents = 0;
+        dataGrid.addEventListener(Profiler.HeapSnapshotDataGrids.HeapSnapshotSortableDataGridEvents.SortingComplete, () => {
+            sortingCompleteEvents++;
+        });
+        // Triggering sortingChanged without changing column/order preserves existing nodes without re-sorting.
+        dataGrid.sortingChanged();
+        assert.strictEqual(sortingCompleteEvents, 0);
+        assert.deepEqual(getRenderedRows(dataGrid).map(row => row.object), ['Alpha×2', 'Beta×5', 'Delta×4', 'Gamma×3', 'Window']);
+    });
+    it('skips reloading when populateChildren receives an equal filter', async () => {
+        const { dataGrid, populate, snapshot } = await createMountedSummaryGrid();
+        const aggregatesSpy = sinon.spy(snapshot, 'aggregatesWithFilter');
+        await populate();
+        sinon.assert.calledOnce(aggregatesSpy);
+        const currentFilter = dataGrid.nodeFilter();
+        assert.exists(currentFilter);
+        await dataGrid.populateChildren(currentFilter);
+        sinon.assert.calledOnce(aggregatesSpy);
+        assert.lengthOf(dataGrid.topLevelNodes(), 5);
+    });
+    it('disposes prior nodes and preserves sort order on selection range updates', async () => {
+        const { dataGrid, populate, snapshot } = await createMountedSummaryGrid();
+        const aggregatesSpy = sinon.spy(snapshot, 'aggregatesWithFilter');
+        await populate();
+        clickColumnHeader(dataGrid, 'object');
+        clickColumnHeader(dataGrid, 'object');
+        assert.deepEqual(getRenderedRows(dataGrid).map(row => row.object), ['Window', 'Gamma×3', 'Delta×4', 'Beta×5', 'Alpha×2']);
+        const disposeSpies = dataGrid.topLevelNodes().map(node => sinon.spy(node, 'dispose'));
+        assert.lengthOf(disposeSpies, 5);
+        // Selecting a new node-id range reloads real filtered aggregates, disposes previous nodes, and preserves sort.
+        const sortingComplete = dataGrid.once(Profiler.HeapSnapshotDataGrids.HeapSnapshotSortableDataGridEvents.SortingComplete);
+        dataGrid.setSelectionRange(6, 17);
+        await sortingComplete;
+        sinon.assert.calledTwice(aggregatesSpy);
+        for (const spy of disposeSpies) {
+            sinon.assert.calledOnce(spy);
+        }
+        assert.lengthOf(dataGrid.topLevelNodes(), 3);
+        assert.deepEqual(getRenderedRows(dataGrid).map(row => row.object), ['Delta×4', 'Beta×5', 'Alpha×2']);
+    });
+    it('sorts expanded constructor instances across all columns in ascending and descending order', async () => {
+        const { dataGrid, populate } = await createMountedSummaryGrid(createInstanceSortingSnapshotJson(), 600);
+        await populate();
+        const columnIds = ['object', 'distance', 'shallowSize', 'retainedSize'];
+        for (const columnId of columnIds) {
+            assert.exists(dataGrid.headerTableHeader(columnId), `Expected header for ${columnId}`);
+        }
+        const constructorB = dataGrid.topLevelNodes().find((node) => node instanceof Profiler.HeapSnapshotGridNodes.HeapSnapshotConstructorNode && node.name === 'B');
+        assert.isOk(constructorB, 'Expected "B" constructor row');
+        assert.strictEqual(constructorB.count, 10);
+        const populateComplete = constructorB.once(Profiler.HeapSnapshotGridNodes.HeapSnapshotGridNode.Events.PopulateComplete);
+        constructorB.expand();
+        await populateComplete;
+        const assertExpandedInstanceSort = (columnId, ascending, expectedInstances) => {
+            const renderedRows = getRenderedRows(dataGrid);
+            const bIndex = renderedRows.findIndex(row => row.object === 'B×10');
+            assert.isAbove(bIndex, -1, 'Expected rendered "B×10" constructor row');
+            assert.lengthOf(renderedRows, 13);
+            const instanceRows = renderedRows.slice(bIndex + 1, bIndex + 11);
+            assert.lengthOf(instanceRows, 10);
+            assertSortState(dataGrid, columnId, ascending, expectedInstances, instanceRows);
+        };
+        const initialRetainedDesc = [
+            ['B@105', '2.0\xA0kB'],
+            ['B@107', '1.8\xA0kB'],
+            ['B@106', '1.6\xA0kB'],
+            ['B@102', '1.5\xA0kB'],
+            ['B@110', '1.5\xA0kB'],
+            ['B@108', '1.1\xA0kB'],
+            ['B@104', '1.0\xA0kB'],
+            ['B@101', '0.9\xA0kB'],
+            ['B@103', '0.7\xA0kB'],
+            ['B@109', '0.6\xA0kB'],
+        ];
+        assertExpandedInstanceSort('retainedSize', false, initialRetainedDesc);
+        const instanceSortCases = [
+            [
+                'object',
+                true,
+                ['B@101', 'B@102', 'B@103', 'B@104', 'B@105', 'B@106', 'B@107', 'B@108', 'B@109', 'B@110'],
+            ],
+            [
+                'object',
+                false,
+                ['B@101', 'B@102', 'B@103', 'B@104', 'B@105', 'B@106', 'B@107', 'B@108', 'B@109', 'B@110'],
+            ],
+            [
+                'distance',
+                true,
+                [
+                    ['B@105', '2'],
+                    ['B@107', '2'],
+                    ['B@106', '2'],
+                    ['B@102', '2'],
+                    ['B@108', '2'],
+                    ['B@104', '2'],
+                    ['B@101', '2'],
+                    ['B@103', '2'],
+                    ['B@110', '3'],
+                    ['B@109', '3'],
+                ],
+            ],
+            [
+                'distance',
+                false,
+                [
+                    ['B@110', '3'],
+                    ['B@109', '3'],
+                    ['B@105', '2'],
+                    ['B@107', '2'],
+                    ['B@106', '2'],
+                    ['B@102', '2'],
+                    ['B@108', '2'],
+                    ['B@104', '2'],
+                    ['B@101', '2'],
+                    ['B@103', '2'],
+                ],
+            ],
+            [
+                'shallowSize',
+                true,
+                [
+                    ['B@105', '0.1\xA0kB'],
+                    ['B@102', '0.2\xA0kB'],
+                    ['B@103', '0.3\xA0kB'],
+                    ['B@107', '0.3\xA0kB'],
+                    ['B@109', '0.4\xA0kB'],
+                    ['B@108', '0.5\xA0kB'],
+                    ['B@110', '0.6\xA0kB'],
+                    ['B@101', '0.7\xA0kB'],
+                    ['B@106', '0.8\xA0kB'],
+                    ['B@104', '0.9\xA0kB'],
+                ],
+            ],
+            [
+                'shallowSize',
+                false,
+                [
+                    ['B@104', '0.9\xA0kB'],
+                    ['B@106', '0.8\xA0kB'],
+                    ['B@101', '0.7\xA0kB'],
+                    ['B@110', '0.6\xA0kB'],
+                    ['B@108', '0.5\xA0kB'],
+                    ['B@109', '0.4\xA0kB'],
+                    ['B@103', '0.3\xA0kB'],
+                    ['B@107', '0.3\xA0kB'],
+                    ['B@102', '0.2\xA0kB'],
+                    ['B@105', '0.1\xA0kB'],
+                ],
+            ],
+            [
+                'retainedSize',
+                true,
+                [
+                    ['B@109', '0.6\xA0kB'],
+                    ['B@103', '0.7\xA0kB'],
+                    ['B@101', '0.9\xA0kB'],
+                    ['B@104', '1.0\xA0kB'],
+                    ['B@108', '1.1\xA0kB'],
+                    ['B@102', '1.5\xA0kB'],
+                    ['B@110', '1.5\xA0kB'],
+                    ['B@106', '1.6\xA0kB'],
+                    ['B@107', '1.8\xA0kB'],
+                    ['B@105', '2.0\xA0kB'],
+                ],
+            ],
+            ['retainedSize', false, initialRetainedDesc],
+        ];
+        for (const [columnId, ascending, expectedInstances] of instanceSortCases) {
+            const sortingComplete = dataGrid.once(Profiler.HeapSnapshotDataGrids.HeapSnapshotSortableDataGridEvents.SortingComplete);
+            clickColumnHeader(dataGrid, columnId);
+            await sortingComplete;
+            assertExpandedInstanceSort(columnId, ascending, expectedInstances);
+        }
+        // Drain pending HeapSnapshotInstanceNode.updateHasChildren() worker RPCs before teardown.
+        await Promise.all(constructorB.allChildren().map(child => child.updateHasChildren()));
+        await raf();
+    });
+    it('preserves revealed children across collapse and re-expand', async () => {
+        const { dataGrid, populate } = await createMountedSummaryGrid(createExpandCollapseSnapshotJson(), 3000);
+        dataGrid.scrollContainer.style.height = '3000px';
+        await populate();
+        const constructorA = dataGrid.topLevelNodes().find((node) => node instanceof Profiler.HeapSnapshotGridNodes.HeapSnapshotConstructorNode && node.name === 'A');
+        assert.isOk(constructorA, 'Expected "A" constructor row');
+        assert.strictEqual(constructorA.count, 105);
+        const assertExpandedState = () => {
+            assert.isTrue(constructorA.expanded);
+            assert.lengthOf(constructorA.children, 101);
+            const revealedChildren = constructorA.children.filter(child => child.element().classList.contains('revealed'));
+            assert.lengthOf(revealedChildren, 101);
+            const showMoreNode = constructorA.children[100];
+            assert.instanceOf(showMoreNode, Profiler.ShowMoreDataGridNode.ShowMoreDataGridNode);
+            assert.strictEqual(showMoreNode.showAll.textContent, 'Show all 5');
+            const revealedDomRows = dataGrid.dataTableBody.querySelectorAll('tr.data-grid-data-grid-node.revealed');
+            assert.lengthOf(revealedDomRows, 104);
+        };
+        const assertCollapsedState = () => {
+            assert.isFalse(constructorA.expanded);
+            assert.lengthOf(constructorA.children, 0);
+            const revealedDomRows = dataGrid.dataTableBody.querySelectorAll('tr.data-grid-data-grid-node.revealed');
+            assert.lengthOf(revealedDomRows, 3);
+            assert.deepEqual(getRenderedRows(dataGrid).map(row => row.object), ['Window', 'B×105', 'A×105']);
+        };
+        const populateComplete = constructorA.once(Profiler.HeapSnapshotGridNodes.HeapSnapshotGridNode.Events.PopulateComplete);
+        constructorA.expand();
+        await populateComplete;
+        assertExpandedState();
+        constructorA.collapse();
+        assertCollapsedState();
+        constructorA.expand();
+        assertExpandedState();
+        constructorA.collapse();
+        assertCollapsedState();
+        constructorA.expand();
+        assertExpandedState();
+        // Drain pending HeapSnapshotInstanceNode.updateHasChildren() worker RPCs before teardown.
+        const instanceChildren = constructorA.allChildren().filter((child) => child instanceof Profiler.HeapSnapshotGridNodes.HeapSnapshotInstanceNode);
+        await Promise.all(instanceChildren.map(child => child.updateHasChildren()));
+        await raf();
     });
 });
 //# sourceMappingURL=HeapSnapshotDataGrids.test.js.map

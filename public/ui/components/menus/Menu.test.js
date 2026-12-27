@@ -4,7 +4,7 @@
 import { assert } from 'chai';
 import { afterEach, describe, it } from 'mocha';
 import * as Common from '../../../core/common/common.js';
-import { renderElementIntoDOM, setColorScheme } from '../../../testing/DOMHelpers.js';
+import { assertScreenshot, raf, renderElementIntoDOM, setColorScheme } from '../../../testing/DOMHelpers.js';
 import { setupLocaleHooks, } from '../../../testing/LocaleHelpers.js';
 import * as Dialogs from '../dialogs/dialogs.js';
 import * as Menus from './menus.js';
@@ -175,6 +175,26 @@ describe('Menu', () => {
         menu.showSelectedItem = true;
         assert.strictEqual(item.getAttribute('role'), 'menuitemradio');
         assert.strictEqual(item.getAttribute('aria-checked'), 'true');
+    });
+    describe('rendering', () => {
+        let menu = null;
+        afterEach(() => {
+            if (menu) {
+                menu.open = false;
+                menu = null;
+            }
+        });
+        it('renders an open menu with a selected item', async () => {
+            menu = createMenu();
+            menu.origin = () => new DOMPoint(16, 16);
+            const firstItem = menu.querySelector('devtools-menu-item');
+            assert.exists(firstItem);
+            firstItem.selected = true;
+            renderElementIntoDOM(menu, { includeCommonStyles: true, width: 220, height: 180 });
+            menu.open = true;
+            await raf();
+            await assertScreenshot('menus/open.png');
+        });
     });
 });
 //# sourceMappingURL=Menu.test.js.map

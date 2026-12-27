@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { describe, it } from 'mocha';
-import { getElementWithinComponent, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
+import { assertScreenshot, getElementWithinComponent, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
 import { html, render } from '../../lit/lit.js';
 import * as ReportView from './report_view.js';
 describe('ReportView', () => {
@@ -32,6 +32,27 @@ describe('ReportView', () => {
             const valueElement = report.querySelector('devtools-report-value');
             assert.strictEqual(slot.assignedElements()[0], keyElement);
             assert.strictEqual(slot.assignedElements()[1], valueElement);
+        });
+        it('renders report keys and values correctly', async () => {
+            const container = document.createElement('div');
+            container.style.width = '500px';
+            renderElementIntoDOM(container);
+            // clang-format off
+            render(html `
+        <devtools-report .data=${{ reportTitle: 'Report Title' }}>
+          <devtools-report-section-header>Details</devtools-report-section-header>
+          <devtools-report-key>Name</devtools-report-key>
+          <devtools-report-value>Example value</devtools-report-value>
+          <devtools-report-key>Origin</devtools-report-key>
+          <devtools-report-value>https://example.com</devtools-report-value>
+          <devtools-report-divider></devtools-report-divider>
+          <devtools-report-section-header>Status</devtools-report-section-header>
+          <devtools-report-key>Active</devtools-report-key>
+          <devtools-report-value>Yes</devtools-report-value>
+        </devtools-report>
+      `, container);
+            // clang-format on
+            await assertScreenshot('report_view/report_view.png');
         });
     });
 });

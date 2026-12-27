@@ -13,6 +13,7 @@ import * as UI from '../../ui/legacy/legacy.js';
 import { Directives, html, nothing, render } from '../../ui/lit/lit.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
 import { HeapSnapshotSortableDataGridEvents, } from './HeapSnapshotDataGrids.js';
+import { ShowMoreDataGridNode } from './ShowMoreDataGridNode.js';
 const UIStrings = {
     /**
      * @description Accessible name template combining a numeric value and its percentage (e.g. "1,613,680, 44%").
@@ -182,7 +183,8 @@ function renderAllocationNameCell(input) {
     // clang-format off
     return html `<td class="name-column disclosure"
                   style=${styleMap({ 'padding-left': input.indent ? `${input.indent}px` : undefined })}
-                  jslog=${VisualLogging.tableCell().track({ click: true }).context('name')}>${location ? UI.Widget.widget(Components.Linkifier.ScriptLocationLink, location) : nothing}${input.name}</td>`;
+                  jslog=${VisualLogging.tableCell().track({ click: true }).context('name')}>${location ? html `<devtools-widget class="profile-node-file" ${UI.Widget.widget(Components.Linkifier.ScriptLocationLink, location)}></devtools-widget>`
+        : nothing}${input.name}</td>`;
     // clang-format on
 }
 function renderCell(input) {
@@ -390,7 +392,7 @@ export class HeapSnapshotGridNode extends HeapSnapshotGridNodeBase {
                 this.dataGridInternal.insertChild(this, this.createChildNode(item), insertionIndex);
             }
             function insertShowMoreButton(from, to, insertionIndex) {
-                const button = (new DataGrid.ShowMoreDataGridNode.ShowMoreDataGridNode(this.populateChildren.bind(this), from, to, this.dataGridInternal.defaultPopulateCount()));
+                const button = (new ShowMoreDataGridNode(this.populateChildren.bind(this), from, to, this.dataGridInternal.defaultPopulateCount()));
                 this.dataGridInternal.insertChild(this, button, insertionIndex);
             }
             function childrenRetrieved(itemsRange, toPosition) {

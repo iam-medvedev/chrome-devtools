@@ -30,7 +30,7 @@ var accessibilityAnnouncementRecordingListView_css_default = `/*
   flex-direction: column;
   flex: auto;
   height: 100%;
-  min-height: 150px;
+  min-height: var(--sys-size-22);
   overflow: hidden;
 }
 
@@ -41,7 +41,7 @@ var accessibilityAnnouncementRecordingListView_css_default = `/*
     flex-direction: column;
     flex: auto;
     height: 100%;
-    min-height: 150px;
+    min-height: var(--sys-size-22);
     overflow: hidden;
   }
 
@@ -49,7 +49,7 @@ var accessibilityAnnouncementRecordingListView_css_default = `/*
     font-family: inherit;
     flex: auto;
     height: 100%;
-    min-height: 150px;
+    min-height: var(--sys-size-22);
     border: none;
   }
 }
@@ -131,13 +131,6 @@ var accessibilityAnnouncementRecordingView_css_default = `/*
     cursor: pointer;
   }
 
-  .toolbar-divider {
-    background-color: var(--sys-color-divider);
-    width: var(--sys-size-1);
-    margin: 5px var(--sys-size-3);
-    height: var(--sys-size-8);
-  }
-
   .announcements-blocked-banner {
     display: flex;
     flex-direction: column;
@@ -167,7 +160,7 @@ var accessibilityAnnouncementRecordingView_css_default = `/*
     display: flex;
     flex-direction: column;
     flex: auto;
-    min-height: 150px;
+    min-height: var(--sys-size-22);
     overflow: hidden;
   }
 
@@ -424,7 +417,7 @@ span.ax-internal-role {
 }
 
 .source-order-checkbox {
-  margin: var(--sys-size-2) var(--sys-size-2) var(--sys-size-2) 5px;
+  margin: var(--sys-size-2) var(--sys-size-2) var(--sys-size-2) var(--sys-size-3);
 }
 
 .info-message-overflow {
@@ -614,7 +607,7 @@ var UIStrings = {
 var str_ = i18n.i18n.registerUIStrings("panels/accessibility/AccessibilityAnnouncementRecordingView.ts", UIStrings);
 var i18nString = i18n.i18n.getLocalizedString.bind(void 0, str_);
 var BINDING_NAME = "__announcementsRecorderBinding";
-var MIN_MAIN_PANE_HEIGHT = 150;
+var MIN_MAIN_PANE_HEIGHT = 144;
 var KEYBOARD_RESIZE_STEP = 10;
 var isDragging = false;
 var resizeStartY = 0;
@@ -2179,7 +2172,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
-    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
+    GenericIssueErrorType2["AdScriptMainFrameNavigationWithoutUserGesture"] = "AdScriptMainFrameNavigationWithoutUserGesture";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -2189,6 +2182,7 @@ var Audits;
     GenericIssueErrorType2["FormModelContextRequiredParameterMissingName"] = "FormModelContextRequiredParameterMissingName";
     GenericIssueErrorType2["FormModelContextParameterMissingName"] = "FormModelContextParameterMissingName";
     GenericIssueErrorType2["GeolocationPromptWithoutUserGesture"] = "GeolocationPromptWithoutUserGesture";
+    GenericIssueErrorType2["InterestForOnPopoverInvoker"] = "InterestForOnPopoverInvoker";
   })(GenericIssueErrorType = Audits2.GenericIssueErrorType || (Audits2.GenericIssueErrorType = {}));
   let ClientHintIssueReason;
   ((ClientHintIssueReason2) => {
@@ -2385,6 +2379,11 @@ var Audits;
     WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
     WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let HapticsIssueReason;
+  ((HapticsIssueReason2) => {
+    HapticsIssueReason2["PermissionsPolicyBlocked"] = "PermissionsPolicyBlocked";
+    HapticsIssueReason2["UserActivationRequired"] = "UserActivationRequired";
+  })(HapticsIssueReason = Audits2.HapticsIssueReason || (Audits2.HapticsIssueReason = {}));
   let WebMCPToolRejectionReason;
   ((WebMCPToolRejectionReason2) => {
     WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
@@ -2417,6 +2416,8 @@ var Audits;
     BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
     BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
     BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+    BuiltInAIIssueReason2["DisabledByUserSetting"] = "DisabledByUserSetting";
+    BuiltInAIIssueReason2["ModelNotAvailable"] = "ModelNotAvailable";
   })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
@@ -2453,6 +2454,7 @@ var Audits;
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
     InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
+    InspectorIssueCode2["HapticsIssue"] = "HapticsIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -3598,6 +3600,7 @@ var Page;
     PermissionsPolicyFeature2["MediaPlaybackWhileNotVisible"] = "media-playback-while-not-visible";
     PermissionsPolicyFeature2["Microphone"] = "microphone";
     PermissionsPolicyFeature2["Midi"] = "midi";
+    PermissionsPolicyFeature2["Monetization"] = "monetization";
     PermissionsPolicyFeature2["OnDeviceSpeechRecognition"] = "on-device-speech-recognition";
     PermissionsPolicyFeature2["OtpCredentials"] = "otp-credentials";
     PermissionsPolicyFeature2["Payment"] = "payment";
@@ -6725,9 +6728,6 @@ var config = {
       "name": "alert",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -6738,29 +6738,19 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "alert",
-        "dialog"
-      ]
+      "nameRequired": true
     },
     {
       "name": "application",
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "structure"
-      ]
+      "nameRequired": true
     },
     {
       "name": "article",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "document"
       ]
     },
     {
@@ -6771,18 +6761,12 @@ var config = {
       "name": "banner",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
       "name": "blockquote",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -6797,18 +6781,12 @@ var config = {
         "contents",
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "command"
-      ]
+      "nameRequired": true
     },
     {
       "name": "caption",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -6817,10 +6795,7 @@ var config = {
         "contents",
         "author"
       ],
-      "scope": "row",
-      "superclasses": [
-        "section"
-      ]
+      "scope": "row"
     },
     {
       "implicitValues": {
@@ -6837,18 +6812,12 @@ var config = {
       "nameRequired": true,
       "requiredAttributes": [
         "aria-checked"
-      ],
-      "superclasses": [
-        "input"
       ]
     },
     {
       "name": "code",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -6863,11 +6832,6 @@ var config = {
       "nameRequired": true,
       "scope": [
         "row"
-      ],
-      "superclasses": [
-        "gridcell",
-        "sectionhead",
-        "widget"
       ]
     },
     {
@@ -6892,18 +6856,12 @@ var config = {
       "requiredAttributes": [
         "aria-controls",
         "aria-expanded"
-      ],
-      "superclasses": [
-        "input"
       ]
     },
     {
       "name": "comment",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -6911,18 +6869,12 @@ var config = {
       "name": "command",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "widget"
       ]
     },
     {
       "name": "complementary",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -6930,9 +6882,6 @@ var config = {
       "name": "composite",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "widget"
       ]
     },
     {
@@ -6943,18 +6892,12 @@ var config = {
       "name": "contentinfo",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
       "name": "definition",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -6964,9 +6907,6 @@ var config = {
       "name": "deletion",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -6974,10 +6914,7 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "window"
-      ]
+      "nameRequired": true
     },
     {
       "deprecated": true,
@@ -6987,9 +6924,6 @@ var config = {
       "name": "directory",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "list"
       ]
     },
     {
@@ -6997,18 +6931,12 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": false,
-      "superclasses": [
-        "structure"
-      ]
+      "nameRequired": false
     },
     {
       "name": "emphasis",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -7019,30 +6947,21 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": false,
-      "superclasses": [
-        "list"
-      ]
+      "nameRequired": false
     },
     {
       "name": "figure",
       "nameFrom": [
         "author"
       ],
-      "nameRequired": false,
-      "superclasses": [
-        "section"
-      ]
+      "nameRequired": false
     },
     {
       "name": "form",
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "landmark"
-      ]
+      "nameRequired": true
     },
     {
       "internalRoles": [
@@ -7052,9 +6971,6 @@ var config = {
       "name": "generic",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -7065,11 +6981,7 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "composite",
-        "table"
-      ]
+      "nameRequired": true
     },
     {
       "internalRoles": [
@@ -7083,10 +6995,6 @@ var config = {
       "nameRequired": true,
       "scope": [
         "row"
-      ],
-      "superclasses": [
-        "cell",
-        "widget"
       ]
     },
     {
@@ -7097,9 +7005,6 @@ var config = {
       "name": "group",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -7111,10 +7016,7 @@ var config = {
         "contents",
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "sectionhead"
-      ]
+      "nameRequired": true
     },
     {
       "internalRoles": [
@@ -7123,9 +7025,6 @@ var config = {
       "name": "image",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -7138,10 +7037,7 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "section"
-      ]
+      "nameRequired": true
     },
     {
       "internalRoles": [
@@ -7150,9 +7046,6 @@ var config = {
       "name": "insertion",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -7160,9 +7053,6 @@ var config = {
       "name": "input",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "widget"
       ]
     },
     {
@@ -7171,10 +7061,7 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": false,
-      "superclasses": [
-        "section"
-      ]
+      "nameRequired": false
     },
     {
       "name": "link",
@@ -7182,10 +7069,7 @@ var config = {
         "contents",
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "command"
-      ]
+      "nameRequired": true
     },
     {
       "implicitValues": {
@@ -7200,9 +7084,6 @@ var config = {
       "name": "list",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -7219,10 +7100,7 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "select"
-      ]
+      "nameRequired": true
     },
     {
       "internalRoles": [
@@ -7235,9 +7113,6 @@ var config = {
       "scope": [
         "group",
         "list"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -7248,27 +7123,18 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "section"
-      ]
+      "nameRequired": true
     },
     {
       "name": "main",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
       "name": "mark",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -7276,10 +7142,7 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "section"
-      ]
+      "nameRequired": true
     },
     {
       "childrenPresentational": true,
@@ -7287,10 +7150,7 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "section"
-      ]
+      "nameRequired": true
     },
     {
       "implicitValues": {
@@ -7306,9 +7166,6 @@ var config = {
       "name": "menu",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "select"
       ]
     },
     {
@@ -7326,9 +7183,6 @@ var config = {
       "name": "menubar",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "menu"
       ]
     },
     {
@@ -7345,9 +7199,6 @@ var config = {
         "group",
         "menu",
         "menubar"
-      ],
-      "superclasses": [
-        "command"
       ]
     },
     {
@@ -7367,9 +7218,6 @@ var config = {
       "scope": [
         "menu",
         "menubar"
-      ],
-      "superclasses": [
-        "menuitem"
       ]
     },
     {
@@ -7390,9 +7238,6 @@ var config = {
         "menu",
         "menubar",
         "group"
-      ],
-      "superclasses": [
-        "menuitem"
       ]
     },
     {
@@ -7404,18 +7249,12 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "structure"
-      ]
+      "nameRequired": true
     },
     {
       "name": "navigation",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -7425,18 +7264,12 @@ var config = {
       "name": "none",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
       "name": "note",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -7459,18 +7292,12 @@ var config = {
       ],
       "scope": [
         "listbox"
-      ],
-      "superclasses": [
-        "input"
       ]
     },
     {
       "name": "paragraph",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -7478,10 +7305,7 @@ var config = {
       "internalRoles": [
         "kNone"
       ],
-      "name": "presentation",
-      "superclasses": [
-        "structure"
-      ]
+      "name": "presentation"
     },
     {
       "childrenPresentational": true,
@@ -7496,10 +7320,7 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "range"
-      ]
+      "nameRequired": true
     },
     {
       "childrenPresentational": true,
@@ -7517,9 +7338,6 @@ var config = {
       "nameRequired": true,
       "requiredAttributes": [
         "aria-checked"
-      ],
-      "superclasses": [
-        "input"
       ]
     },
     {
@@ -7533,19 +7351,13 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "select"
-      ]
+      "nameRequired": true
     },
     {
       "abstract": true,
       "name": "range",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -7553,10 +7365,7 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "landmark"
-      ]
+      "nameRequired": true
     },
     {
       "abstract": true,
@@ -7579,10 +7388,6 @@ var config = {
         "rowgroup",
         "table",
         "treegrid"
-      ],
-      "superclasses": [
-        "group",
-        "widget"
       ]
     },
     {
@@ -7600,9 +7405,6 @@ var config = {
         "grid",
         "table",
         "treegrid"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -7617,11 +7419,6 @@ var config = {
       "nameRequired": true,
       "scope": [
         "row"
-      ],
-      "superclasses": [
-        "cell",
-        "gridcell",
-        "sectionhead"
       ]
     },
     {
@@ -7645,18 +7442,12 @@ var config = {
         "aria-valuemax",
         "aria-valuemin",
         "aria-valuenow"
-      ],
-      "superclasses": [
-        "range"
       ]
     },
     {
       "name": "search",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -7667,17 +7458,11 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "textbox"
-      ]
+      "nameRequired": true
     },
     {
       "abstract": true,
-      "name": "section",
-      "superclasses": [
-        "structure"
-      ]
+      "name": "section"
     },
     {
       "abstract": true,
@@ -7685,9 +7470,6 @@ var config = {
       "nameFrom": [
         "contents",
         "author"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -7695,10 +7477,6 @@ var config = {
       "name": "select",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "composite",
-        "group"
       ]
     },
     {
@@ -7713,9 +7491,6 @@ var config = {
       "name": "separator",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -7734,10 +7509,6 @@ var config = {
         "aria-valuemax",
         "aria-valuemin",
         "aria-valuenow"
-      ],
-      "superclasses": [
-        "input",
-        "range"
       ]
     },
     {
@@ -7753,11 +7524,6 @@ var config = {
         "aria-valuemax",
         "aria-valuemin",
         "aria-valuenow"
-      ],
-      "superclasses": [
-        "composite",
-        "input",
-        "range"
       ]
     },
     {
@@ -7768,52 +7534,34 @@ var config = {
       "name": "status",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
       "name": "strong",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
       "abstract": true,
-      "name": "structure",
-      "superclasses": [
-        "roletype"
-      ]
+      "name": "structure"
     },
     {
       "name": "subscript",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
       "name": "suggestion",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
       "name": "superscript",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -7829,9 +7577,6 @@ var config = {
       "nameRequired": true,
       "requiredAttributes": [
         "aria-checked"
-      ],
-      "superclasses": [
-        "checkbox"
       ]
     },
     {
@@ -7846,10 +7591,6 @@ var config = {
       ],
       "scope": [
         "tablist"
-      ],
-      "superclasses": [
-        "sectionhead",
-        "widget"
       ]
     },
     {
@@ -7860,10 +7601,7 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "section"
-      ]
+      "nameRequired": true
     },
     {
       "implicitValues": {
@@ -7878,9 +7616,6 @@ var config = {
       "name": "tablist",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "composite"
       ]
     },
     {
@@ -7891,27 +7626,18 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "section"
-      ]
+      "nameRequired": true
     },
     {
       "name": "term",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
       "name": "time",
       "nameFrom": [
         "prohibited"
-      ],
-      "superclasses": [
-        "structure"
       ]
     },
     {
@@ -7922,18 +7648,12 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "input"
-      ]
+      "nameRequired": true
     },
     {
       "name": "timer",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "status"
       ]
     },
     {
@@ -7943,9 +7663,6 @@ var config = {
       "name": "toolbar",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "group"
       ]
     },
     {
@@ -7954,10 +7671,7 @@ var config = {
         "contents",
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "section"
-      ]
+      "nameRequired": true
     },
     {
       "implicitValues": {
@@ -7971,10 +7685,7 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "select"
-      ]
+      "nameRequired": true
     },
     {
       "internalRoles": [
@@ -7987,11 +7698,7 @@ var config = {
       "nameFrom": [
         "author"
       ],
-      "nameRequired": true,
-      "superclasses": [
-        "grid",
-        "tree"
-      ]
+      "nameRequired": true
     },
     {
       "internalRoles": [
@@ -8006,27 +7713,17 @@ var config = {
       "scope": [
         "group",
         "tree"
-      ],
-      "superclasses": [
-        "listitem",
-        "option"
       ]
     },
     {
       "abstract": true,
-      "name": "widget",
-      "superclasses": [
-        "roletype"
-      ]
+      "name": "widget"
     },
     {
       "abstract": true,
       "name": "window",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "roletype"
       ]
     },
     {
@@ -8036,9 +7733,6 @@ var config = {
       "name": "sectionfooter",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -8048,9 +7742,6 @@ var config = {
       "name": "sectionheader",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -8060,9 +7751,6 @@ var config = {
       "name": "doc-abstract",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -8072,9 +7760,6 @@ var config = {
       "name": "doc-acknowledgments",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8084,9 +7769,6 @@ var config = {
       "name": "doc-afterword",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8096,9 +7778,6 @@ var config = {
       "name": "doc-appendix",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8109,9 +7788,6 @@ var config = {
       "nameFrom": [
         "contents",
         "author"
-      ],
-      "superclasses": [
-        "link"
       ]
     },
     {
@@ -8121,9 +7797,6 @@ var config = {
       "name": "doc-biblioentry",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "listitem"
       ]
     },
     {
@@ -8133,9 +7806,6 @@ var config = {
       "name": "doc-bibliography",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8146,9 +7816,6 @@ var config = {
       "nameFrom": [
         "contents",
         "author"
-      ],
-      "superclasses": [
-        "link"
       ]
     },
     {
@@ -8158,9 +7825,6 @@ var config = {
       "name": "doc-chapter",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8170,9 +7834,6 @@ var config = {
       "name": "doc-colophon",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -8182,9 +7843,6 @@ var config = {
       "name": "doc-conclusion",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8194,9 +7852,6 @@ var config = {
       "name": "doc-cover",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "img"
       ]
     },
     {
@@ -8206,9 +7861,6 @@ var config = {
       "name": "doc-credit",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -8218,9 +7870,6 @@ var config = {
       "name": "doc-credits",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8230,9 +7879,6 @@ var config = {
       "name": "doc-dedication",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -8242,9 +7888,6 @@ var config = {
       "name": "doc-endnote",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "listitem"
       ]
     },
     {
@@ -8254,9 +7897,6 @@ var config = {
       "name": "doc-endnotes",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8266,9 +7906,6 @@ var config = {
       "name": "doc-epigraph",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -8278,9 +7915,6 @@ var config = {
       "name": "doc-epilogue",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8290,9 +7924,6 @@ var config = {
       "name": "doc-errata",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8302,9 +7933,6 @@ var config = {
       "name": "doc-example",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -8314,9 +7942,6 @@ var config = {
       "name": "doc-footnote",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -8326,9 +7951,6 @@ var config = {
       "name": "doc-foreword",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8338,9 +7960,6 @@ var config = {
       "name": "doc-glossary",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8351,9 +7970,6 @@ var config = {
       "nameFrom": [
         "contents",
         "author"
-      ],
-      "superclasses": [
-        "link"
       ]
     },
     {
@@ -8363,9 +7979,6 @@ var config = {
       "name": "doc-index",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "navigation"
       ]
     },
     {
@@ -8375,9 +7988,6 @@ var config = {
       "name": "doc-introduction",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8388,9 +7998,6 @@ var config = {
       "nameFrom": [
         "contents",
         "author"
-      ],
-      "superclasses": [
-        "link"
       ]
     },
     {
@@ -8400,9 +8007,6 @@ var config = {
       "name": "doc-notice",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "note"
       ]
     },
     {
@@ -8412,9 +8016,6 @@ var config = {
       "name": "doc-pagebreak",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "separator"
       ]
     },
     {
@@ -8424,9 +8025,6 @@ var config = {
       "name": "doc-pagefooter",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "contentinfo"
       ]
     },
     {
@@ -8436,9 +8034,6 @@ var config = {
       "name": "doc-pageheader",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "banner"
       ]
     },
     {
@@ -8448,9 +8043,6 @@ var config = {
       "name": "doc-pagelist",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "navigation"
       ]
     },
     {
@@ -8460,9 +8052,6 @@ var config = {
       "name": "doc-part",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8472,9 +8061,6 @@ var config = {
       "name": "doc-preface",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8484,9 +8070,6 @@ var config = {
       "name": "doc-prologue",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "landmark"
       ]
     },
     {
@@ -8496,9 +8079,6 @@ var config = {
       "name": "doc-pullquote",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -8508,9 +8088,6 @@ var config = {
       "name": "doc-qna",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "section"
       ]
     },
     {
@@ -8521,9 +8098,6 @@ var config = {
       "nameFrom": [
         "contents",
         "author"
-      ],
-      "superclasses": [
-        "sectionhead"
       ]
     },
     {
@@ -8533,9 +8107,6 @@ var config = {
       "name": "doc-tip",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "note"
       ]
     },
     {
@@ -8545,9 +8116,6 @@ var config = {
       "name": "doc-toc",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "navigation"
       ]
     },
     {
@@ -8557,9 +8125,6 @@ var config = {
       "name": "graphics-document",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "document"
       ]
     },
     {
@@ -8570,9 +8135,6 @@ var config = {
       "nameFrom": [
         "contents",
         "author"
-      ],
-      "superclasses": [
-        "group"
       ]
     },
     {
@@ -8582,9 +8144,6 @@ var config = {
       "name": "graphics-symbol",
       "nameFrom": [
         "author"
-      ],
-      "superclasses": [
-        "img"
       ]
     }
   ]

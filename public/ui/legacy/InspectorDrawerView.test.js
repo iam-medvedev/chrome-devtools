@@ -1221,7 +1221,7 @@ describe('InspectorDrawerView', () => {
             assert.isFalse(host.classList.contains('drawer-minimized-vertical'));
             assert.strictEqual(host.getAttribute('role'), 'complementary');
             assert.strictEqual(host.getAttribute('aria-label'), 'Drawer');
-            assert.strictEqual(host.getAttribute('jslog'), 'Drawer');
+            assert.strictEqual(host.getAttribute('jslog'), 'Drawer; track: resize');
         });
         it('toggles drawer-minimized-vertical while preserving pre-existing host classes', () => {
             const host = document.createElement('div');

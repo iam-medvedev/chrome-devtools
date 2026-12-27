@@ -12,7 +12,6 @@ export declare class NodeMainImpl implements Common.Runnable.Runnable {
 export declare class NodeChildTargetManager extends SDK.SDKModel.SDKModel<void> implements ProtocolProxyApi.TargetDispatcher {
     #private;
     constructor(parentTarget: SDK.Target.Target);
-    dispose(): void;
     targetCreated({ targetInfo }: Protocol.Target.TargetCreatedEvent): void;
     attachedToTarget({ sessionId, targetInfo }: Protocol.Target.AttachedToTargetEvent): Promise<void>;
     detachedFromTarget({ sessionId }: Protocol.Target.DetachedFromTargetEvent): void;

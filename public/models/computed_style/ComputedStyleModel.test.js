@@ -5,6 +5,7 @@ import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
+import * as TextUtils from '../../core/text_utils/text_utils.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
@@ -68,6 +69,23 @@ describe('ComputedStyleModel', () => {
         const FAKE_CSS_STYLESHEET_HEADER = {};
         cssModel.dispatchEventToListeners(SDK.CSSModel.Events.StyleSheetAdded, FAKE_CSS_STYLESHEET_HEADER);
         sinon.assert.calledOnceWithExactly(modelChangedListener, FAKE_CSS_STYLESHEET_HEADER);
+    });
+    it('discards cached matched cascade on non-edit CSS model changes', () => {
+        const cssModel = domNode1.domModel().cssModel();
+        assert.isOk(cssModel);
+        computedStyleModel.node = domNode1;
+        const discardSpy = sinon.spy(cssModel, 'discardCachedMatchedCascade');
+        cssModel.dispatchEventToListeners(SDK.CSSModel.Events.StyleSheetChanged, { styleSheetId: '1' });
+        sinon.assert.calledOnce(discardSpy);
+    });
+    it('preserves cached matched cascade on in-place StyleSheetChanged edits', () => {
+        const cssModel = domNode1.domModel().cssModel();
+        assert.isOk(cssModel);
+        computedStyleModel.node = domNode1;
+        const discardSpy = sinon.spy(cssModel, 'discardCachedMatchedCascade');
+        const edit = new SDK.CSSModel.Edit('1', new TextUtils.TextRange.TextRange(0, 0, 0, 0), 'color: red;', null);
+        cssModel.dispatchEventToListeners(SDK.CSSModel.Events.StyleSheetChanged, { styleSheetId: '1', edit });
+        sinon.assert.notCalled(discardSpy);
     });
     it('emits the COMPUTED_STYLE_CHANGED event when the node ID matches', async () => {
         const cssModel = domNode1.domModel().cssModel();

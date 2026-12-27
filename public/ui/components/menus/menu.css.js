@@ -9,18 +9,6 @@ export default `/*
  * found in the LICENSE file.
  */
 
-:host {
-  border-radius: 3px;
-  width: fit-content;
-  display: flex;
-  align-items: center;
-  background-color: var(--sys-color-cdt-base-container);
-}
-
-:host([has-open-dialog]) {
-  background-color: var(--sys-color-neutral-container);
-}
-
 * {
   font-family: inherit;
 }

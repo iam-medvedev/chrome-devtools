@@ -2314,7 +2314,7 @@ export const NativeFunctions = [
     {
         name: "contains",
         signatures: [["other"]],
-        receivers: ["Node"]
+        receivers: ["Node", "SandboxWorldNode"]
     },
     {
         name: "supports",
@@ -2439,7 +2439,13 @@ export const NativeFunctions = [
     },
     {
         name: "getElementsByTagName",
-        signatures: [["qualifiedName"], ["localName"]]
+        signatures: [["qualifiedName"], ["localName"]],
+        receivers: ["Document", "Element"]
+    },
+    {
+        name: "getElementsByTagName",
+        signatures: [["qualifiedName"]],
+        receivers: ["SandboxWorldNode"]
     },
     {
         name: "getElementsByTagNameNS",
@@ -3242,11 +3248,13 @@ export const NativeFunctions = [
     },
     {
         name: "assignedElements",
-        signatures: [["?options"]]
+        signatures: [["?options"]],
+        receivers: ["HTMLSlotElement"]
     },
     {
         name: "assignedNodes",
-        signatures: [["?options"]]
+        signatures: [["?options"]],
+        receivers: ["HTMLSlotElement"]
     },
     {
         name: "deleteRow",
@@ -3761,7 +3769,8 @@ export const NativeFunctions = [
     },
     {
         name: "getRootNode",
-        signatures: [["?options"]]
+        signatures: [["?options"]],
+        receivers: ["Node"]
     },
     {
         name: "insertBefore",
@@ -8131,14 +8140,6 @@ export const NativeFunctions = [
         signatures: [["text"]]
     },
     {
-        name: "fillTextCluster",
-        signatures: [["textCluster", "x", "y", "?options"]]
-    },
-    {
-        name: "strokeTextCluster",
-        signatures: [["textCluster", "x", "y", "?options"]]
-    },
-    {
         name: "fillGlyphRun",
         signatures: [["glyphRun", "x", "y"]]
     },
@@ -8189,10 +8190,6 @@ export const NativeFunctions = [
     {
         name: "setExpires",
         signatures: [["expires"]]
-    },
-    {
-        name: "browsingTopics",
-        signatures: [["?options"]]
     },
     {
         name: "MediaStreamTrackGenerator",
@@ -8419,11 +8416,11 @@ export const NativeFunctions = [
         signatures: [["?ns"]]
     },
     {
-        name: "markConditional",
+        name: "markAnnotation",
         signatures: [["markName"]]
     },
     {
-        name: "measureConditional",
+        name: "measureAnnotation",
         signatures: [["measureName", "?startMark", "?endMark"]]
     },
     {
@@ -8789,22 +8786,6 @@ export const NativeFunctions = [
     {
         name: "positionToAdvance",
         signatures: [["position"]]
-    },
-    {
-        name: "getIndexFromOffset",
-        signatures: [["x"]]
-    },
-    {
-        name: "getSelectionRects",
-        signatures: [["start", "end"]]
-    },
-    {
-        name: "getActualBoundingBox",
-        signatures: [["start", "end"]]
-    },
-    {
-        name: "getTextClusters",
-        signatures: [["?options"], ["start", "end", "?options"]]
     },
     {
         name: "Highlight",

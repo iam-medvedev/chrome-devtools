@@ -1723,7 +1723,21 @@ var IssueCreated = /* @__PURE__ */ ((IssueCreated3) => {
   IssueCreated3[IssueCreated3["ElementAccessibilityIssue::AnchorMenuDescendant"] = 119] = "ElementAccessibilityIssue::AnchorMenuDescendant";
   IssueCreated3[IssueCreated3["ElementAccessibilityIssue::InteractiveContentMenuDescendant"] = 120] = "ElementAccessibilityIssue::InteractiveContentMenuDescendant";
   IssueCreated3[IssueCreated3["ElementAccessibilityIssue::TextMenuDescendant"] = 121] = "ElementAccessibilityIssue::TextMenuDescendant";
-  IssueCreated3[IssueCreated3["MAX_VALUE"] = 122] = "MAX_VALUE";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::UnsupportedLanguage"] = 123] = "BuiltInAIIssue::UnsupportedLanguage";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::UnsupportedDevice"] = 124] = "BuiltInAIIssue::UnsupportedDevice";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::DisallowedByPolicy"] = 125] = "BuiltInAIIssue::DisallowedByPolicy";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::InvalidStoragePartition"] = 126] = "BuiltInAIIssue::InvalidStoragePartition";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::Offline"] = 127] = "BuiltInAIIssue::Offline";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::DataSaverEnabled"] = 128] = "BuiltInAIIssue::DataSaverEnabled";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::MeteredConnectionBlocked"] = 129] = "BuiltInAIIssue::MeteredConnectionBlocked";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::DownloadFailed"] = 130] = "BuiltInAIIssue::DownloadFailed";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::InsufficientDiskSpace"] = 131] = "BuiltInAIIssue::InsufficientDiskSpace";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::LanguagePackLimitExceeded"] = 132] = "BuiltInAIIssue::LanguagePackLimitExceeded";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::ServiceLimitExceeded"] = 133] = "BuiltInAIIssue::ServiceLimitExceeded";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::InitializationFailed"] = 134] = "BuiltInAIIssue::InitializationFailed";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::DisabledByUserSetting"] = 135] = "BuiltInAIIssue::DisabledByUserSetting";
+  IssueCreated3[IssueCreated3["BuiltInAIIssue::ModelNotAvailable"] = 136] = "BuiltInAIIssue::ModelNotAvailable";
+  IssueCreated3[IssueCreated3["MAX_VALUE"] = 137] = "MAX_VALUE";
   return IssueCreated3;
 })(IssueCreated || {});
 var DeveloperResourceLoaded = /* @__PURE__ */ ((DeveloperResourceLoaded3) => {
@@ -3477,9 +3491,8 @@ __export(GcaClient_exports, {
 });
 import * as Root2 from "../root/root.js";
 var SERVICE_NAME = "gcaService";
-var OPT_OUT_DATA_COLLECTION_HEADER = {
-  "User-Agent": "Chrome (aidev_client; datacollection_opt_in=false)"
-};
+var USER_AGENT_CLIENT_TOKEN = "aidev_client";
+var DATA_COLLECTION_OPT_OUT_DIRECTIVE = "datacollection_opt_in=false";
 var ENDPOINTS = {
   CONTENT: "/v1beta:generateContent",
   SEND_TELEMETRY: "/v1beta:sendTelemetry",
@@ -3489,8 +3502,11 @@ var GcaClient = class {
   enabled() {
     return Root2.Runtime.hostConfig.devToolsUseGcaApi?.enabled;
   }
-  #getHeaders(disableUserContentLogging) {
-    return disableUserContentLogging ? OPT_OUT_DATA_COLLECTION_HEADER : void 0;
+  #getHeaders({ allowUserContentLogging }) {
+    const version = Root2.Runtime.getChromeVersion();
+    const product = version ? `Chrome/${version}` : "Chrome";
+    const directives = allowUserContentLogging ? [USER_AGENT_CLIENT_TOKEN] : [USER_AGENT_CLIENT_TOKEN, DATA_COLLECTION_OPT_OUT_DIRECTIVE];
+    return { "User-Agent": `${product} (${directives.join("; ")})` };
   }
   async conversationRequest(request, streamId, options) {
     try {
@@ -3501,7 +3517,7 @@ var GcaClient = class {
           path: ENDPOINTS.STREAM_CONTENT,
           method: "POST",
           body: JSON.stringify(gcaRequest),
-          headers: this.#getHeaders(request.metadata.disable_user_content_logging),
+          headers: this.#getHeaders({ allowUserContentLogging: !request.metadata.disable_user_content_logging }),
           streamId
         },
         options
@@ -3519,7 +3535,7 @@ var GcaClient = class {
       path: ENDPOINTS.SEND_TELEMETRY,
       method: "POST",
       body: JSON.stringify(gcaEvent),
-      headers: this.#getHeaders(clientEvent.disable_user_content_logging)
+      headers: this.#getHeaders({ allowUserContentLogging: !clientEvent.disable_user_content_logging })
     });
     return response.then(
       (result) => {
@@ -3534,14 +3550,17 @@ var GcaClient = class {
   }
   async completeCode(request) {
     const gcaRequest = aidaCompletionRequestToGcaRequest(request);
-    const result = await this.#requestContent(gcaRequest, this.#getHeaders(request.metadata.disable_user_content_logging));
+    const result = await this.#requestContent(
+      gcaRequest,
+      this.#getHeaders({ allowUserContentLogging: !request.metadata.disable_user_content_logging })
+    );
     return gcaResponseToAidaCompletionResponse(result);
   }
   async generateCode(request, options) {
     const gcaRequest = aidaGenerateCodeRequestToGcaRequest(request);
     const result = await this.#requestContent(
       gcaRequest,
-      this.#getHeaders(request.metadata.disable_user_content_logging),
+      this.#getHeaders({ allowUserContentLogging: !request.metadata.disable_user_content_logging }),
       options
     );
     return gcaResponseToAidaGenerateCodeResponse(result);

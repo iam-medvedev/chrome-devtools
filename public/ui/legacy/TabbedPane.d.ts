@@ -22,7 +22,6 @@ declare const TabbedPaneBase: Common.ObjectWrapper.EventMixin<EventTypes, typeof
 export declare class TabbedPane extends TabbedPaneBase {
     #private;
     protected readonly headerContentsElement: HTMLElement;
-    tabSlider: HTMLDivElement;
     readonly tabsElement: HTMLElement;
     private readonly tabsHistory;
     tabsById: Map<string, TabbedPaneTab>;
@@ -36,7 +35,6 @@ export declare class TabbedPane extends TabbedPaneBase {
     private closeableTabs?;
     private delegate?;
     private currentTab?;
-    private sliderEnabled?;
     private placeholderElement?;
     private focusedPlaceholderElement?;
     private placeholderContainerElement?;
@@ -95,13 +93,10 @@ export declare class TabbedPane extends TabbedPaneBase {
     wasShown(): void;
     willHide(): void;
     wasHidden(): void;
-    makeTabSlider(): void;
-    private setTabSlider;
     calculateConstraints(): Geometry.Constraints;
     setPlaceholderElement(element: Element | LitTemplate, focusedElement?: Element): void;
     waitForTabElementUpdate(): Promise<void>;
     performUpdate(): void;
-    private adjustToolbarWidth;
     private hideTabElement;
     private createDropDownButton;
     private dropDownClicked;
@@ -133,14 +128,12 @@ export declare class TabbedPane extends TabbedPaneBase {
      * DevTools reloads.
      */
     moveTab(tabId: string, newIndex: number): void;
-    private measureDropDownButton;
+    private measureDropDownAndTabWidths;
     private updateWidths;
-    private measureWidths;
     private calculateMaxWidth;
     private tabsToShowIndexes;
     private hideCurrentTab;
     private showTab;
-    updateTabSlider(): void;
     private hideTab;
     elementsToRestoreScrollPositionsFor(): Element[];
     insertBefore(tab: TabbedPaneTab, index: number): void;

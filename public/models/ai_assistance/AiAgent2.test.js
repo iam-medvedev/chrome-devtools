@@ -248,7 +248,7 @@ describe('AiAgent2', () => {
         // Verify UI step
         const titleResponse = responses.find(r => r.type === "title" /* AiAssistance.AiAgent.ResponseType.TITLE */);
         assert.isDefined(titleResponse);
-        assert.propertyVal(titleResponse, 'title', 'Learning skill: CSS and styling');
+        assert.propertyVal(titleResponse, 'title', 'Learning skill: DOM and styling');
         const actionResponse = responses.find(r => r.type === "action" /* AiAssistance.AiAgent.ResponseType.ACTION */);
         assert.isDefined(actionResponse);
         assert.deepEqual(actionResponse.action, { kind: 'call', code: 'learnSkills(\'styling\')' });
@@ -1581,7 +1581,7 @@ describe('AiAgent2', () => {
             // Verify that TITLE and ACTION events were yielded only for learnSkills.
             const titleEvents = responses.filter((r) => r.type === "title" /* AiAssistance.AiAgent.ResponseType.TITLE */);
             assert.lengthOf(titleEvents, 1);
-            assert.propertyVal(titleEvents[0], 'title', 'Learning skill: CSS and styling');
+            assert.propertyVal(titleEvents[0], 'title', 'Learning skill: DOM and styling');
             const actionEvents = responses.filter((r) => r.type === "action" /* AiAssistance.AiAgent.ResponseType.ACTION */);
             assert.lengthOf(actionEvents, 1);
             assert.deepEqual(actionEvents[0].action, { kind: 'call', code: 'learnSkills(\'styling\')' });

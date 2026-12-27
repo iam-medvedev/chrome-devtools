@@ -277,7 +277,9 @@ function renderNode(node, input) {
                         title=${i18nString(UIStrings.notOptimizedS, { PH1: node.deoptReason })}>
         </devtools-icon>` : nothing}
       ${node.functionName}
-      ${node.profileNode.scriptId !== '0' && node.profileNode.callFrame ? widget(Components.Linkifier.ScriptLocationLink, {
+      ${node.profileNode.scriptId !== '0' && node.profileNode.callFrame ? html `<devtools-widget
+        class="profile-node-file"
+        ${widget(Components.Linkifier.ScriptLocationLink, {
         target: input.target ?? undefined,
         scriptId: node.profileNode.callFrame.scriptId,
         sourceURL: node.profileNode.callFrame.url,
@@ -287,7 +289,7 @@ function renderNode(node, input) {
             maxLength: maxLinkLength,
             className: 'profile-node-file',
         },
-    }) : nothing}
+    })}></devtools-widget>` : nothing}
     </td>
     ${node.hasChildren() ? html `
       <td><table>

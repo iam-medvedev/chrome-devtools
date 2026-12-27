@@ -385,6 +385,29 @@ Cannot read properties of undefined (reading 'bar')`);
                     'el-2',
                 ]);
             });
+            it('substitutes repeated occurrences of the same element placeholder with a single DOM.describeNode call', async () => {
+                const { object, uidPlaceholderPrefix, describeNodeStub, stubStringifyResultResponse, } = createStubbedObjectSetup();
+                stubStringifyResultResponse({
+                    json: JSON.stringify({
+                        element: `${uidPlaceholderPrefix}0__<div id="hero"></div>`,
+                        list: [
+                            `${uidPlaceholderPrefix}1__<span id="badge"></span>`,
+                            `${uidPlaceholderPrefix}0__<div id="hero"></div>`,
+                        ],
+                    }),
+                    elementIds: ['el-1', 'el-2'],
+                });
+                describeNodeStub.withArgs({ objectId: 'el-1', depth: 0 })
+                    .resolves(describeNodeSuccess(15));
+                describeNodeStub.withArgs({ objectId: 'el-2', depth: 0 })
+                    .resolves(describeNodeSuccess(42));
+                const result = await AiAssistance.EvaluateAction.stringifyRemoteObject(object, exampleCode);
+                assert.deepEqual(JSON.parse(result), {
+                    element: '(uid=15) <div id="hero"></div>',
+                    list: ['(uid=42) <span id="badge"></span>', '(uid=15) <div id="hero"></div>'],
+                });
+                sinon.assert.calledTwice(describeNodeStub);
+            });
             it('strips placeholders without leaving raw tokens when DOM.describeNode fails or returns zero backendNodeId', async () => {
                 const { object, uidPlaceholderPrefix, releaseObjectStub, describeNodeStub, stubStringifyResultResponse, } = createStubbedObjectSetup();
                 stubStringifyResultResponse({
@@ -457,9 +480,12 @@ Cannot read properties of undefined (reading 'bar')`);
                 }
                 class FakeCSSStyleDeclaration {
                 }
+                class FakeSVGRect {
+                }
                 // `EvaluateAction.test.ts` belongs to `devtools_foundation_module` (compiled without DOM lib types and executed in both Karma and Node).
                 const originalElementDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'Element');
                 const originalCssStyleDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'CSSStyleDeclaration');
+                const originalSvgRectDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'SVGRect');
                 Object.defineProperty(globalThis, 'Element', {
                     value: FakeElement,
                     configurable: true,
@@ -467,6 +493,11 @@ Cannot read properties of undefined (reading 'bar')`);
                 });
                 Object.defineProperty(globalThis, 'CSSStyleDeclaration', {
                     value: FakeCSSStyleDeclaration,
+                    configurable: true,
+                    writable: true,
+                });
+                Object.defineProperty(globalThis, 'SVGRect', {
+                    value: FakeSVGRect,
                     configurable: true,
                     writable: true,
                 });
@@ -538,6 +569,12 @@ Cannot read properties of undefined (reading 'bar')`);
                     }
                     else {
                         Reflect.deleteProperty(globalThis, 'CSSStyleDeclaration');
+                    }
+                    if (originalSvgRectDescriptor) {
+                        Object.defineProperty(globalThis, 'SVGRect', originalSvgRectDescriptor);
+                    }
+                    else {
+                        Reflect.deleteProperty(globalThis, 'SVGRect');
                     }
                 }
             });

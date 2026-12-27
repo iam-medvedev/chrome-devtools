@@ -9,6 +9,7 @@ import * as Host from '../../core/host/host.js';
 import * as ProtocolClient from '../../core/protocol_client/protocol_client.js';
 import * as Root from '../../core/root/root.js';
 import * as SDK from '../../core/sdk/sdk.js';
+import { assertScreenshot, raf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { expectCall } from '../../testing/ExpectStubCall.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
@@ -306,6 +307,25 @@ describe('BackendSettingsSync', () => {
         universe.createTarget({ id: 'prerender', parentTarget: tabTarget, subtype: 'prerender' });
         assert.deepEqual(setFocusEmulationEnabled.args, [[{ enabled: true }, 'prerender']]);
         assert.deepEqual(setAdBlockingEnabled.args, [[{ enabled: false }, 'prerender']]);
+    });
+});
+describe('NodeIndicator', () => {
+    setupLocaleHooks();
+    it('renders active and inactive node icons in a toolbar', async () => {
+        const toolbar = document.createElement('devtools-toolbar');
+        renderElementIntoDOM(toolbar, { includeCommonStyles: true, width: 80, height: 32 });
+        const activeHost = document.createElement('div');
+        toolbar.appendChild(activeHost);
+        InspectorMain.InspectorMain.DEFAULT_VIEW({ nodeProcessRunning: true }, undefined, activeHost);
+        const inactiveHost = document.createElement('div');
+        toolbar.appendChild(inactiveHost);
+        InspectorMain.InspectorMain.DEFAULT_VIEW({ nodeProcessRunning: false }, undefined, inactiveHost);
+        const icons = toolbar.querySelectorAll('.node-icon');
+        assert.lengthOf(icons, 2);
+        assert.isFalse(icons[0].classList.contains('inactive'));
+        assert.isTrue(icons[1].classList.contains('inactive'));
+        await raf();
+        await assertScreenshot('inspector_main/node_indicator.png');
     });
 });
 //# sourceMappingURL=InspectorMain.test.js.map

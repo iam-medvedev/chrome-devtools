@@ -42,7 +42,7 @@ export default `/*
     .column-header {
       font-size: var(--sys-typescale-body5-size);
       font-weight: var(--ref-typeface-weight-medium);
-      border-bottom: 1px solid var(--sys-color-neutral-outline);
+      border-bottom: var(--sys-size-1) solid var(--sys-color-neutral-outline);
       padding-bottom: var(--sys-size-2);
       margin-bottom: var(--sys-size-3);
     }

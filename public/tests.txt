@@ -42,6 +42,7 @@ core/i18n/time-utilities.test.js
 core/platform/ArrayUtilities.test.js
 core/platform/DateUtilities.test.js
 core/platform/DevToolsPath.test.js
+core/platform/HostRuntime.test.js
 core/platform/KeyboardUtilities.test.js
 core/platform/MapUtilities.test.js
 core/platform/MimeType.test.js
@@ -116,7 +117,6 @@ core/sdk/TargetManager.test.js
 core/sdk/TraceObject.test.js
 core/sdk/WebAuthnModel.test.js
 core/text_utils/ContentData.test.js
-core/text_utils/Markdown.test.js
 core/text_utils/StaticContentProvider.test.js
 core/text_utils/StreamingContentData.test.js
 core/text_utils/Text.test.js
@@ -124,6 +124,7 @@ core/text_utils/TextCursor.test.js
 core/text_utils/TextRange.test.js
 core/text_utils/TextUtils.test.js
 core/text_utils/WasmDisassembly.test.js
+core/text_utils/markdown/MarkdownUtils.test.js
 entrypoints/formatter_worker/CSSFormatter.test.js
 entrypoints/formatter_worker/FormattedContentBuilder.test.js
 entrypoints/formatter_worker/FormatterWorker.test.js
@@ -138,6 +139,7 @@ foundation/Universe.test.js
 models/ai-utils/AiHistoryStorage.test.js
 models/ai-utils/AiSetting.test.js
 models/ai-utils/AiUtils.test.js
+models/ai-utils/HeaderFormatting.test.js
 models/ai_assistance/AiAgent2.test.js
 models/ai_assistance/AiConversation.test.js
 models/ai_assistance/AlwaysAllowedTools.test.js
@@ -253,6 +255,7 @@ models/har/Importer.test.js
 models/har/Log.test.js
 models/har/Writer.test.js
 models/heap_snapshot/heap_snapshot.test.js
+models/issues_manager/BuiltInAIIssue.test.js
 models/issues_manager/ConnectionAllowlistIssue.test.js
 models/issues_manager/DOMIssuesManager.test.js
 models/issues_manager/DeprecationIssue.test.js
@@ -276,6 +279,7 @@ models/issues_manager/StylesheetLoadingIssue.test.js
 models/issues_manager/UnencodedDigestIssue.test.js
 models/issues_manager/ViewportFitCoverMissingSafeAreaInsetTopIssue.test.js
 models/issues_manager/WebInstallIssue.test.js
+models/issues_manager/WebMCPToolRejectionIssue.test.js
 models/javascript_metadata/JavaScriptMetadata.test.js
 models/lighthouse/ReportOriginTracker.test.js
 models/live-metrics/LiveMetrics.test.js
@@ -394,6 +398,7 @@ models/workspace/WorkspaceImpl.test.js
 models/workspace_diff/WorkspaceDiff.test.js
 testing/MochaHelpers.test.js
 testing/TestIdGeneration.test.js
+core/platform/browser/HostRuntime.test.js
 core/sdk/Connections.test.js
 core/sdk/RehydratingConnection.test.js
 entrypoints/inspector_main/InspectorMain.test.js
@@ -470,6 +475,7 @@ panels/application/components/BackForwardCacheView.test.js
 panels/application/components/BounceTrackingMitigationsView.test.js
 panels/application/components/CrashReportContextGrid.test.js
 panels/application/components/EndpointsGrid.test.js
+panels/application/components/PermissionsPolicySection.test.js
 panels/application/components/ProtocolHandlersView.test.js
 panels/application/components/ReportsGrid.test.js
 panels/application/components/ServiceWorkerRouterView.test.js
@@ -540,6 +546,7 @@ panels/elements/DOMTreeElementWidget.test.js
 panels/elements/DOMTreeWidget.test.js
 panels/elements/ElementStatePaneWidget.test.js
 panels/elements/ElementsPanel.test.js
+panels/elements/ElementsSidebarPane.test.js
 panels/elements/EventListenersWidget.test.js
 panels/elements/ImagePreviewPopover.test.js
 panels/elements/InspectElementModeController.test.js
@@ -577,11 +584,13 @@ panels/emulation/InspectedPagePlaceholder.test.js
 panels/emulation/MediaQueryInspector.test.js
 panels/event_listeners/EventListenersView.test.js
 panels/explain/components/ConsoleInsight.test.js
+panels/issues/AffectedBuiltInAIView.test.js
 panels/issues/AffectedDescendantsWithinSelectElementView.test.js
 panels/issues/AffectedLazyLoadImagesView.test.js
 panels/issues/AffectedMetadataAllowedSitesView.test.js
 panels/issues/AffectedResourcesView.test.js
 panels/issues/AffectedSelectivePermissionsInterventionView.test.js
+panels/issues/AffectedWebMCPToolsView.test.js
 panels/issues/GenericIssueDetailsView.test.js
 panels/issues/IssueView.test.js
 panels/issues/IssuesPane.test.js
@@ -620,6 +629,7 @@ panels/mobile_throttling/NetworkThrottlingSelector.test.js
 panels/mobile_throttling/ThrottlingManager.test.js
 panels/mobile_throttling/ThrottlingSettingsTab.test.js
 panels/network/BinaryResourceView.test.js
+panels/network/EventSourceMessagesView.test.js
 panels/network/FetchHeaderCommenting.test.js
 panels/network/LinkPreloadGenerator.test.js
 panels/network/NetworkConfigView.test.js
@@ -655,6 +665,7 @@ panels/network/components/ResponseHeaderSection.test.js
 panels/performance_monitor/PerformanceMonitor.test.js
 panels/profiler/HeapDetachedElementsView.test.js
 panels/profiler/HeapProfileView.test.js
+panels/profiler/HeapProfilerPanel.test.js
 panels/profiler/HeapSnapshotDataGrids.test.js
 panels/profiler/HeapSnapshotGridNodes.test.js
 panels/profiler/HeapSnapshotView.test.js
@@ -664,6 +675,7 @@ panels/profiler/ProfileFlameChartDataProvider.test.js
 panels/profiler/ProfileLauncherView.test.js
 panels/profiler/ProfileSidebarTreeElement.test.js
 panels/profiler/ProfilesPanel.test.js
+panels/profiler/ShowMoreDataGridNode.test.js
 panels/protocol_monitor/JSONEditor.test.js
 panels/protocol_monitor/ProtocolMonitor.test.js
 panels/recorder/CreateRecordingView.test.js
@@ -754,6 +766,7 @@ panels/timeline/ModificationsManager.test.js
 panels/timeline/NetworkTrackAppender.test.js
 panels/timeline/RecordingMetadata.test.js
 panels/timeline/SaveFileFormatter.test.js
+panels/timeline/StatusDialog.test.js
 panels/timeline/TargetForEvent.test.js
 panels/timeline/ThirdPartyTreeView.test.js
 panels/timeline/ThreadAppender.test.js
@@ -761,6 +774,7 @@ panels/timeline/TimelineCommentContext.test.js
 panels/timeline/TimelineCommentController.test.js
 panels/timeline/TimelineController.test.js
 panels/timeline/TimelineDetailsView.test.js
+panels/timeline/TimelineDetailsViewA11y.test.js
 panels/timeline/TimelineFilters.test.js
 panels/timeline/TimelineFlameChartDataProvider.test.js
 panels/timeline/TimelineFlameChartNetworkDataProvider.test.js
@@ -772,6 +786,8 @@ panels/timeline/TimelineLoader.test.js
 panels/timeline/TimelineMiniMap.test.js
 panels/timeline/TimelinePaintProfilerView.test.js
 panels/timeline/TimelinePanel.test.js
+panels/timeline/TimelinePanelRightToolbarA11y.test.js
+panels/timeline/TimelinePanelToolbarA11y.test.js
 panels/timeline/TimelineSelection.test.js
 panels/timeline/TimelineSelectorStatsView.test.js
 panels/timeline/TimelineTreeView.test.js
@@ -811,6 +827,7 @@ panels/timeline/components/insights/NodeLink.test.js
 panels/timeline/components/insights/Table.test.js
 panels/timeline/overlays/OverlaysImpl.test.js
 panels/timeline/overlays/components/EntriesLinkOverlay.test.js
+panels/timeline/overlays/components/EntryLabelOverlay.test.js
 panels/timeline/overlays/components/TimeRangeOverlay.test.js
 panels/timeline/overlays/components/TimespanBreakdownOverlay.test.js
 panels/timeline/utils/EntryNodes.test.js
@@ -906,6 +923,7 @@ ui/legacy/ContextMenu.test.js
 ui/legacy/DOMUtilities.test.js
 ui/legacy/Dialog.test.js
 ui/legacy/DockController.test.js
+ui/legacy/DropTarget.test.js
 ui/legacy/EmptyWidget.test.js
 ui/legacy/FilterBar.test.js
 ui/legacy/Infobar.test.js
@@ -930,6 +948,7 @@ ui/legacy/StackedPane.test.js
 ui/legacy/StatusBar.test.js
 ui/legacy/SuggestBox.test.js
 ui/legacy/TabbedPane.test.js
+ui/legacy/TargetCrashedScreen.test.js
 ui/legacy/TextPrompt.test.js
 ui/legacy/Toolbar.test.js
 ui/legacy/Treeoutline.test.js
@@ -939,6 +958,7 @@ ui/legacy/ViewManager.test.js
 ui/legacy/ViewRegistration.test.js
 ui/legacy/Widget.test.js
 ui/legacy/components/color_picker/ColorFormatSpec.test.js
+ui/legacy/components/color_picker/ContrastDetails.test.js
 ui/legacy/components/color_picker/Spectrum.test.js
 ui/legacy/components/cookie_table/CookiesTable.test.js
 ui/legacy/components/data_grid/DataGrid.test.js
@@ -952,6 +972,7 @@ ui/legacy/components/inline_editor/CSSLinearEasingModel.test.js
 ui/legacy/components/inline_editor/CSSShadowEditor.test.js
 ui/legacy/components/inline_editor/ColorSwatch.test.js
 ui/legacy/components/inline_editor/PositionAreaEditor.test.js
+ui/legacy/components/inline_editor/SwatchPopoverHelper.test.js
 ui/legacy/components/object_ui/CSSStyleSanitizer.test.js
 ui/legacy/components/object_ui/CustomPreviewComponent.test.js
 ui/legacy/components/object_ui/JavaScriptREPL.test.js

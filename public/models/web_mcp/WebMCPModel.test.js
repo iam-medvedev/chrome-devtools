@@ -308,19 +308,21 @@ describe('WebMCPModel', () => {
             toolId: protocolTool.toolId,
         });
         assert.lengthOf(webMCPModel.toolCalls, 1);
+        const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+        assert.exists(runtimeModel);
         const removedSpy = sinon.spy();
         webMCPModel.addEventListener("ToolsRemoved" /* WebMCP.WebMCPModel.Events.TOOLS_REMOVED */, removedSpy);
-        webMCPModel.dispose();
+        target.dispose('test');
         sinon.assert.calledOnce(removedSpy);
         assert.deepEqual(removedSpy.firstCall.args[0].data, [addedTool]);
         assert.isEmpty([...webMCPModel.tools]);
         assert.isEmpty(webMCPModel.toolCalls);
-        const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
-        assert.exists(runtimeModel);
+        webMCPModel.toolsAdded({ tools: [protocolTool] });
         runtimeModel.dispatchEventToListeners(SDK.RuntimeModel.Events.ExecutionContextDestroyed, {
             isDefault: true,
             frameId,
         });
+        assert.exists(webMCPModel.toolForId(protocolTool.toolId));
         sinon.assert.calledOnce(removedSpy);
     });
 });

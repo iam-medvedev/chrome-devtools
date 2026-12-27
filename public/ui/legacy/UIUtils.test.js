@@ -355,6 +355,24 @@ describe('UIUtils', () => {
             await raf();
             sinon.assert.calledOnceWithExactly(interception, onClick);
         });
+        it('preserves slotted light DOM children when setting template', () => {
+            const container = document.createElement('div');
+            renderElementIntoDOM(container);
+            const renderHost = (showSlotted) => {
+                Lit.render(html `<test-element .template=${html `<span>inside</span>`}>${showSlotted ? html `<div slot="header" class="slotted-header"></div>` : nothing}</test-element>`, container);
+            };
+            renderHost(true);
+            const el = container.querySelector('test-element');
+            assert.exists(el);
+            assert.exists(el.querySelector('.slotted-header'));
+            assert.exists(el.querySelector('template')?.content.querySelector('span'));
+            renderHost(false);
+            assert.isNull(el.querySelector('.slotted-header'));
+            assert.exists(el.querySelector('template')?.content.querySelector('span'));
+            renderHost(true);
+            assert.exists(el.querySelector('.slotted-header'));
+            assert.exists(el.querySelector('template')?.content.querySelector('span'));
+        });
         class TestLightDOMTemplate extends UI.UIUtils.HTMLElementWithLightDOMTemplate {
         }
         customElements.define('test-light-dom-template', TestLightDOMTemplate);
@@ -1446,7 +1464,7 @@ describe('spinner', () => {
         const spinner = container.createChild('div', 'spinner');
         renderElementIntoDOM(container);
         const computedStyle = window.getComputedStyle(spinner, '::before');
-        assert.strictEqual(computedStyle.clipPath, 'inset(0px calc(100% - 15px) calc(100% - 15px) 0px)');
+        assert.strictEqual(computedStyle.clipPath, 'inset(0px calc(50% - 2px) calc(50% - 2px) 0px)');
         const smallSpinnerWrapper = container.createChild('div');
         smallSpinnerWrapper.style.setProperty('--clip-size', '9px');
         const smallSpinner = smallSpinnerWrapper.createChild('div', 'spinner');

@@ -10,8 +10,7 @@ import * as Lit from '../../ui/lit/lit.js';
 import * as VisualLogging from '../../ui/visual_logging/visual_logging.js';
 import * as Elements from '../elements/elements.js';
 import heapProfilerStyles from './heapProfiler.css.js';
-import { ProfileType, } from './ProfileHeader.js';
-import { WritableProfileHeader } from './WritableProfileHeader.js';
+import { ProfileHeader, ProfileType, } from './ProfileHeader.js';
 const { html, render } = Lit;
 const { widget } = UI.Widget;
 const UIStrings = {
@@ -198,11 +197,11 @@ export class DetachedElementsProfileType extends DetachedElementsProfileTypeBase
         Events["DETACHED_ELEMENTS_OBTAINED"] = "DetachedElementsObtained";
     })(Events = DetachedElementsProfileType.Events || (DetachedElementsProfileType.Events = {}));
 })(DetachedElementsProfileType || (DetachedElementsProfileType = {}));
-export class DetachedElementsProfileHeader extends WritableProfileHeader {
+export class DetachedElementsProfileHeader extends ProfileHeader {
     #heapProfilerModel;
     detachedElements;
     constructor(heapProfilerModel, type, detachedElements, title) {
-        super(heapProfilerModel?.debuggerModel() ?? null, type, title || i18nString(UIStrings.detachedElementProfile, { PH1: type.nextProfileUid() }));
+        super(type, title || i18nString(UIStrings.detachedElementProfile, { PH1: type.nextProfileUid() }));
         this.detachedElements = detachedElements;
         this.#heapProfilerModel = heapProfilerModel;
     }

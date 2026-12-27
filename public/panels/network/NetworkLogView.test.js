@@ -105,6 +105,15 @@ describe('NetworkLogView', () => {
         const rootNode = networkLogView.columns().dataGrid().rootNode();
         return { rootNode, filterBar, networkLogView };
     }
+    it('does not write the text filter setting after dispose', () => {
+        networkLogView = createNetworkLogView();
+        networkLogView.setTextFilterValue('stale');
+        const textFilterSetting = Common.Settings.Settings.instance().createSetting('network-text-filter', '');
+        textFilterSetting.set('fresh');
+        networkLogView.dispose();
+        Common.Settings.Settings.instance().createSetting('network-hide-data-url', false).set(true);
+        assert.strictEqual(textFilterSetting.get(), 'fresh');
+    });
     it('places the request-number column first when it is visible', () => {
         Common.Settings.Settings.instance().createSetting('network-log-columns', {}).set({
             'request-number': { visible: true },
@@ -1630,6 +1639,26 @@ describe('NetworkLogView', () => {
         assert.exists(debugWithAiItem);
         assert.isUndefined(debugWithAiItem.subItems);
         assert.strictEqual(UI.Context.Context.instance().flavor(SDK.NetworkRequest.NetworkRequest), request);
+    });
+    it('shows Clear Console and Network in the request context menu when registered', () => {
+        registerActions([{
+                actionId: 'main.clear-console-and-network',
+                title: () => 'Clear Console and Network',
+                category: "GLOBAL" /* UI.ActionRegistration.ActionCategory.GLOBAL */,
+            }]);
+        const action = UI.ActionRegistry.ActionRegistry.instance().getAction('main.clear-console-and-network');
+        const executeStub = sinon.stub(action, 'execute').resolves(true);
+        const networkLogView = createNetworkLogView(new UI.FilterBar.FilterBar('network-test'));
+        const request = createNetworkRequest({ url: 'https://www.example.com/script.js' });
+        const event = new Event('contextmenu');
+        sinon.stub(event, 'target').value(document);
+        const contextMenu = new UI.ContextMenu.ContextMenu(event);
+        networkLogView.handleContextMenuForRequest(contextMenu, request);
+        const item = findMenuItemWithLabel(contextMenu.editSection(), 'Clear Console and Network');
+        assert.exists(item);
+        assert.strictEqual(item.buildDescriptor().jslogContext, 'main.clear-console-and-network');
+        contextMenu.invokeHandler(item.id());
+        sinon.assert.calledOnce(executeStub);
     });
     it('configures visual logging for preloaded column in header context menu', () => {
         SDK.NetworkManager.MultitargetNetworkManager.instance();

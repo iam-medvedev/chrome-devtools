@@ -5,7 +5,7 @@ import { assert } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as SDK from '../../core/sdk/sdk.js';
-import { getAxeViolations } from '../../testing/AxeHelpers.js';
+import { assertNoAxeViolations } from '../../testing/AxeHelpers.js';
 import { assertScreenshot, renderElementIntoDOM, setTestUniverseForWidgets } from '../../testing/DOMHelpers.js';
 import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
@@ -201,7 +201,7 @@ describe('DOMBreakpointsSidebarPane accessibility', () => {
     afterEach(() => {
         universe.dispose();
     });
-    it('renders enabled and disabled DOM breakpoints with no axe-core violations', async () => {
+    async function setupDOMBreakpointsPane() {
         const setDOMBreakpointCalls = [];
         const removeDOMBreakpointCalls = [];
         const rootElementPayload = {
@@ -290,7 +290,7 @@ describe('DOMBreakpointsSidebarPane accessibility', () => {
         assert.exists(domModel);
         assert.exists(domDebuggerModel);
         const pane = new BrowserDebugger.DOMBreakpointsSidebarPane.DOMBreakpointsSidebarPane();
-        renderElementIntoDOM(pane, { includeCommonStyles: true, width: 300 });
+        renderElementIntoDOM(pane, { includeCommonStyles: true, width: 300, height: 600 });
         const domDocument = await domModel.requestDocument();
         assert.exists(domDocument);
         const bodyChildren = domDocument.body?.children() ?? [];
@@ -298,22 +298,66 @@ describe('DOMBreakpointsSidebarPane accessibility', () => {
         const [rootElement, hostElement] = bodyChildren;
         assert.strictEqual(rootElement.getAttribute('id'), 'rootElement');
         assert.strictEqual(hostElement.getAttribute('id'), 'hostElement');
-        domDebuggerModel.setDOMBreakpoint(rootElement, "subtree-modified" /* Protocol.DOMDebugger.DOMBreakpointType.SubtreeModified */);
-        const hostBreakpoint = domDebuggerModel.setDOMBreakpoint(hostElement, "node-removed" /* Protocol.DOMDebugger.DOMBreakpointType.NodeRemoved */);
-        domDebuggerModel.toggleDOMBreakpoint(hostBreakpoint, false);
-        await pane.updateComplete;
-        await UI.Widget.Widget.allUpdatesComplete;
-        assert.deepEqual(setDOMBreakpointCalls, [
-            { nodeId: 4, type: "subtree-modified" /* Protocol.DOMDebugger.DOMBreakpointType.SubtreeModified */ },
-            { nodeId: 6, type: "node-removed" /* Protocol.DOMDebugger.DOMBreakpointType.NodeRemoved */ },
-        ]);
-        assert.deepEqual(removeDOMBreakpointCalls, [
-            { nodeId: 6, type: "node-removed" /* Protocol.DOMDebugger.DOMBreakpointType.NodeRemoved */ },
-        ]);
-        assert.strictEqual(pane.contentElement.deepTextContent(), 'div#rootElementSubtree modifieddiv#hostElementNode removed');
-        assert.deepEqual(getDeepAriaDescriptions(pane.contentElement), ['checked', 'unchecked']);
-        const violations = await getAxeViolations(pane.contentElement);
-        assert.isEmpty(violations);
+        return {
+            pane,
+            rootElement,
+            hostElement,
+            domDebuggerModel,
+            setDOMBreakpointCalls,
+            removeDOMBreakpointCalls,
+        };
+    }
+    it('renders enabled and disabled DOM breakpoints with no axe-core violations', async () => {
+        const { pane, rootElement, hostElement, domDebuggerModel, setDOMBreakpointCalls, removeDOMBreakpointCalls, } = await setupDOMBreakpointsPane();
+        try {
+            domDebuggerModel.setDOMBreakpoint(rootElement, "subtree-modified" /* Protocol.DOMDebugger.DOMBreakpointType.SubtreeModified */);
+            const hostBreakpoint = domDebuggerModel.setDOMBreakpoint(hostElement, "node-removed" /* Protocol.DOMDebugger.DOMBreakpointType.NodeRemoved */);
+            domDebuggerModel.toggleDOMBreakpoint(hostBreakpoint, false);
+            await pane.updateComplete;
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.deepEqual(setDOMBreakpointCalls, [
+                { nodeId: 4, type: "subtree-modified" /* Protocol.DOMDebugger.DOMBreakpointType.SubtreeModified */ },
+                { nodeId: 6, type: "node-removed" /* Protocol.DOMDebugger.DOMBreakpointType.NodeRemoved */ },
+            ]);
+            assert.deepEqual(removeDOMBreakpointCalls, [
+                { nodeId: 6, type: "node-removed" /* Protocol.DOMDebugger.DOMBreakpointType.NodeRemoved */ },
+            ]);
+            assert.strictEqual(pane.contentElement.deepTextContent(), 'div#rootElementSubtree modifieddiv#hostElementNode removed');
+            assert.deepEqual(getDeepAriaDescriptions(pane.contentElement), ['checked', 'unchecked']);
+            await assertNoAxeViolations(pane.contentElement);
+        }
+        finally {
+            pane.detach();
+        }
+    });
+    it('renders multiple enabled DOM breakpoints on the same node with no axe violations', async () => {
+        const { pane, rootElement, domDebuggerModel, setDOMBreakpointCalls, } = await setupDOMBreakpointsPane();
+        try {
+            domDebuggerModel.setDOMBreakpoint(rootElement, "subtree-modified" /* Protocol.DOMDebugger.DOMBreakpointType.SubtreeModified */);
+            domDebuggerModel.setDOMBreakpoint(rootElement, "attribute-modified" /* Protocol.DOMDebugger.DOMBreakpointType.AttributeModified */);
+            await pane.updateComplete;
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.deepEqual(setDOMBreakpointCalls, [
+                { nodeId: 4, type: "subtree-modified" /* Protocol.DOMDebugger.DOMBreakpointType.SubtreeModified */ },
+                { nodeId: 4, type: "attribute-modified" /* Protocol.DOMDebugger.DOMBreakpointType.AttributeModified */ },
+            ]);
+            const rect = pane.contentElement.getBoundingClientRect();
+            assert.isAbove(rect.width, 0);
+            assert.isAbove(rect.height, 0);
+            const list = pane.contentElement.querySelector('ul.breakpoint-list');
+            assert.exists(list);
+            const entries = [...list.querySelectorAll('li.breakpoint-entry')];
+            assert.lengthOf(entries, 2);
+            const checkboxes = entries.map(entry => entry.querySelector('devtools-checkbox'));
+            assert.isTrue(checkboxes.every(checkbox => checkbox?.checked === true));
+            assert.deepEqual(checkboxes.map(checkbox => checkbox?.getAttribute('aria-label')), ['Subtree modified: div#rootElement', 'Attribute modified: div#rootElement']);
+            assert.strictEqual(pane.contentElement.deepTextContent(), 'div#rootElementSubtree modifieddiv#rootElementAttribute modified');
+            assert.deepEqual(getDeepAriaDescriptions(pane.contentElement), ['checked', 'checked']);
+            await assertNoAxeViolations(pane.contentElement);
+        }
+        finally {
+            pane.detach();
+        }
     });
 });
 //# sourceMappingURL=DOMBreakpointsSidebarPane.test.js.map

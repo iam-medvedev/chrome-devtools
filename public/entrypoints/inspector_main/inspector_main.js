@@ -34,7 +34,7 @@ var renderingOptions_css_default = `/*
 }
 
 devtools-checkbox {
-  margin: 0 0 10px;
+  margin: 0 0 var(--sys-size-6);
   flex: none;
 }
 
@@ -45,7 +45,7 @@ devtools-checkbox {
 
 .panel-section-separator {
   height: var(--sys-size-1);
-  margin-bottom: 10px;
+  margin-bottom: var(--sys-size-6);
   background: var(--sys-color-divider);
   flex: none;
 }
@@ -477,10 +477,11 @@ var nodeIcon_css_default = `/*
 
 .node-icon {
   width: var(--sys-size-12);
-  height: 26px;
+  /* Match --toolbar-height in ui/legacy/toolbar.css (28px track minus 2px vertical inset). */
+  height: var(--toolbar-height, calc(var(--sys-size-12) - var(--sys-size-2)));
   /* stylelint-disable-next-line custom-property-pattern */
   background-image: var(--image-file-nodejsHex);
-  background-size: 17px 17px;
+  background-size: var(--sys-size-8) var(--sys-size-8);
   background-repeat: no-repeat;
   background-position: center;
   opacity: 80%;
@@ -802,8 +803,9 @@ var outermostTargetSelector_css_default = `/*
     }
 
     &:focus-visible {
-      outline: 2px solid var(--sys-color-state-focus-ring);
-      outline-offset: -2px;
+      outline: var(--sys-size-2) solid var(--sys-color-state-focus-ring);
+      /* Inset focus outline by its --sys-size-2 width */
+      outline-offset: calc(-1 * var(--sys-size-2));
       border-radius: var(--sys-shape-corner-extra-small);
     }
 
@@ -835,7 +837,8 @@ var outermostTargetSelector_css_default = `/*
     white-space: nowrap;
     display: flex;
     flex-direction: column;
-    height: 36px;
+    /* Two body4 lines (.title + .subtitle) from menuItem.css + top and bottom --sys-size-2 padding */
+    height: calc(2 * var(--sys-typescale-body4-line-height) + 2 * var(--sys-size-2));
     justify-content: center;
     overflow-y: auto;
   }
@@ -849,7 +852,7 @@ var outermostTargetSelector_css_default = `/*
 
   .outermost-target-selector-item .subtitle {
     color: var(--sys-color-token-subtle);
-    margin-right: 3px;
+    margin-right: var(--sys-size-3);
     overflow: hidden;
     padding-left: var(--sys-size-5);
     text-overflow: ellipsis;

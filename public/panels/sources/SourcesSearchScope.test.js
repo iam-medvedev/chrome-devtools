@@ -3,7 +3,9 @@
 // found in the LICENSE file.
 import { assert } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
+import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
+import * as Host from '../../core/host/host.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as Root from '../../core/root/root.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
@@ -26,7 +28,12 @@ describe('SourcesSearchScope', () => {
         void backend.universe.persistence;
     });
     afterEach(() => {
-        Root.DevToolsContext.setGlobalInstance(previousGlobalContext);
+        try {
+            backend.universe.dispose();
+        }
+        finally {
+            Root.DevToolsContext.setGlobalInstance(previousGlobalContext);
+        }
     });
     it('can search in network files', async () => {
         const url = urlString `http://example.com/script.js`;
@@ -145,9 +152,9 @@ describe('SourcesSearchScope', () => {
             .set(true);
         assert.lengthOf(await performSearch(), 1);
     });
-    async function runSearch(query) {
+    async function runSearch(query, ignoreCase = true) {
         const scope = new Sources.SourcesSearchScope.SourcesSearchScope();
-        const searchConfig = new Workspace.SearchConfig.SearchConfig(query, true, false);
+        const searchConfig = new Workspace.SearchConfig.SearchConfig(query, ignoreCase, false);
         const results = [];
         const progress = new Common.Progress.Progress();
         await new Promise(resolve => {
@@ -398,6 +405,246 @@ describe('SourcesSearchScope', () => {
             { description: 'www/search.css', matches: EXPECTED_CSS_MATCHES },
             { description: 'www/search.html', matches: EXPECTED_HTML_MATCHES },
         ]);
+    });
+    describe('search in isolated filesystem files', () => {
+        const FILE_SYSTEM_PATH = '/var/www';
+        const SEARCH_FILES = new Map([
+            ['search.html', SEARCH_HTML_CONTENT],
+            ['search.js', SEARCH_JS_CONTENT],
+            ['search.css', SEARCH_CSS_CONTENT],
+        ]);
+        let searchInPathStub;
+        let fileSystemAdded = false;
+        function createFakeDOMFileSystem() {
+            const entries = [...SEARCH_FILES.entries()].map(([name, content]) => ({
+                isFile: true,
+                isDirectory: false,
+                name,
+                fullPath: `/${name}`,
+                file(successCallback) {
+                    successCallback(new File([content], name, {
+                        type: 'text/plain',
+                    }));
+                },
+            }));
+            const rootEntry = {
+                isFile: false,
+                isDirectory: true,
+                name: '',
+                fullPath: '/',
+                createReader() {
+                    let done = false;
+                    return {
+                        readEntries(successCallback) {
+                            const batch = done ? [] : entries;
+                            done = true;
+                            successCallback(batch);
+                        },
+                    };
+                },
+                getDirectory(_path, _flags, successCallback) {
+                    successCallback?.(rootEntry);
+                },
+                getFile(rawPath, _flags, successCallback, errorCallback) {
+                    const name = rawPath.startsWith('/') ? rawPath.slice(1) : rawPath;
+                    const entry = entries.find(candidate => candidate.name === name);
+                    if (entry) {
+                        successCallback?.(entry);
+                    }
+                    else {
+                        errorCallback?.(new DOMException(`Path not found: ${rawPath}`, 'NotFoundError'));
+                    }
+                },
+            };
+            return { name: FILE_SYSTEM_PATH, root: rootEntry };
+        }
+        beforeEach(async () => {
+            fileSystemAdded = false;
+            const fakeDOMFileSystem = createFakeDOMFileSystem();
+            const host = Host.InspectorFrontendHost.InspectorFrontendHostInstance;
+            sinon.stub(host, 'isolatedFileSystem').callsFake(name => name === FILE_SYSTEM_PATH ? fakeDOMFileSystem : null);
+            searchInPathStub = sinon.stub(host, 'searchInPath').callsFake((requestId, fileSystemPath) => {
+                queueMicrotask(() => {
+                    host.events.dispatchEventToListeners(Host.InspectorFrontendHostAPI.Events.SearchCompleted, {
+                        requestId,
+                        files: [...SEARCH_FILES.keys()].map(name => `${fileSystemPath}/${name}`),
+                    });
+                });
+            });
+            const manager = backend.universe.isolatedFileSystemManager;
+            void backend.universe.fileSystemWorkspaceBinding;
+            const added = manager.once(Persistence.IsolatedFileSystemManager.Events.FileSystemAdded);
+            host.events.dispatchEventToListeners(Host.InspectorFrontendHostAPI.Events.FileSystemAdded, {
+                fileSystem: {
+                    type: '',
+                    fileSystemName: FILE_SYSTEM_PATH,
+                    rootURL: '',
+                    fileSystemPath: FILE_SYSTEM_PATH,
+                },
+            });
+            await added;
+            fileSystemAdded = true;
+        });
+        afterEach(() => {
+            if (fileSystemAdded) {
+                Host.InspectorFrontendHost.InspectorFrontendHostInstance.events.dispatchEventToListeners(Host.InspectorFrontendHostAPI.Events.FileSystemRemoved, FILE_SYSTEM_PATH);
+            }
+        });
+        function summarizeSortedResults(results) {
+            return summarizeResults(results).sort((a, b) => Platform.StringUtilities.naturalOrderComparator(a.description, b.description));
+        }
+        it('searches case-insensitively across isolated filesystem files', async () => {
+            const results = await runSearch('searchTestUniqueString', true);
+            sinon.assert.calledOnceWithExactly(searchInPathStub, sinon.match.number, FILE_SYSTEM_PATH, 'searchTestUniqueString');
+            assert.deepEqual(summarizeSortedResults(results), [
+                { description: 'www/search.css', matches: EXPECTED_CSS_MATCHES },
+                { description: 'www/search.html', matches: EXPECTED_HTML_MATCHES },
+                { description: 'www/search.js', matches: EXPECTED_JS_MATCHES },
+            ]);
+        });
+        it('respects case sensitivity when ignoreCase is false', async () => {
+            const results = await runSearch('searchTestUniqueString', false);
+            assert.deepEqual(summarizeSortedResults(results), [
+                { description: 'www/search.css', matches: EXPECTED_CSS_MATCHES },
+                { description: 'www/search.html', matches: EXPECTED_HTML_MATCHES },
+                {
+                    description: 'www/search.js',
+                    matches: [
+                        { lineLabel: '1', lineContent: 'function searchTestUniqueString()' },
+                        {
+                            lineLabel: '4',
+                            lineContent: '    // searchTestUniqueString two occurrences on the same line searchTestUniqueString',
+                        },
+                        {
+                            lineLabel: '4',
+                            lineContent: '    // searchTestUniqueString two occurrences on the same line searchTestUniqueString',
+                        },
+                        { lineLabel: '5', lineContent: '    // searchTestUniqueString on the next line.' },
+                        { lineLabel: '11', lineContent: '    searchTestUniqueString();' },
+                    ],
+                },
+            ]);
+        });
+        it('filters results by a single file: extension qualifier', async () => {
+            assert.deepEqual(summarizeSortedResults(await runSearch('searchTestUniqueString file:html')), [
+                { description: 'www/search.html', matches: EXPECTED_HTML_MATCHES },
+            ]);
+            assert.deepEqual(summarizeSortedResults(await runSearch('file:js searchTestUniqueString')), [
+                { description: 'www/search.js', matches: EXPECTED_JS_MATCHES },
+            ]);
+        });
+        it('returns no results when conflicting file: qualifiers are combined', async () => {
+            assert.deepEqual(summarizeSortedResults(await runSearch('file:js searchTestUniqueString file:html')), []);
+            assert.deepEqual(summarizeSortedResults(await runSearch('file:js searchTestUnique space String file:search file:html')), []);
+            assert.deepEqual(summarizeSortedResults(await runSearch('file:js searchTestUnique file:html  space String file:search')), []);
+        });
+        it('matches space-separated words as a single phrase across files', async () => {
+            const results = await runSearch('searchTestUnique space String');
+            assert.deepEqual(summarizeSortedResults(results), [
+                {
+                    description: 'www/search.css',
+                    matches: [{ lineLabel: '10', lineContent: '/* searchTestUnique space String */' }],
+                },
+                {
+                    description: 'www/search.html',
+                    matches: [{ lineLabel: '15', lineContent: '<!-- searchTestUnique space String -->' }],
+                },
+                { description: 'www/search.js', matches: [{ lineLabel: '15', lineContent: '// searchTestUnique space String' }] },
+            ]);
+        });
+        it('filters space-phrase queries by file: qualifiers', async () => {
+            const expected = [
+                {
+                    description: 'www/search.html',
+                    matches: [{ lineLabel: '15', lineContent: '<!-- searchTestUnique space String -->' }],
+                },
+            ];
+            assert.deepEqual(summarizeSortedResults(await runSearch('file:html searchTestUnique space String')), expected);
+            assert.deepEqual(summarizeSortedResults(await runSearch('file:html searchTestUnique space String file:search')), expected);
+        });
+        it('treats words separated by a file: qualifier as multiple queries', async () => {
+            const expected = [
+                {
+                    description: 'www/search.html',
+                    matches: [
+                        ...EXPECTED_HTML_MATCHES,
+                        { lineLabel: '15', lineContent: '<!-- searchTestUnique space String -->' },
+                        { lineLabel: '15', lineContent: '<!-- searchTestUnique space String -->' },
+                    ],
+                },
+            ];
+            assert.deepEqual(summarizeSortedResults(await runSearch('searchTestUnique file:html  space String')), expected);
+            sinon.assert.calledTwice(searchInPathStub);
+            assert.strictEqual(searchInPathStub.firstCall.args[2], 'searchTestUnique');
+            assert.strictEqual(searchInPathStub.secondCall.args[2], 'space String');
+            assert.deepEqual(summarizeSortedResults(await runSearch('searchTestUnique file:html  space String file:search')), expected);
+        });
+        it('excludes files matching negated -file: qualifiers', async () => {
+            assert.deepEqual(summarizeSortedResults(await runSearch('searchTestUniqueString file:search -file:js -file:css')), [
+                { description: 'www/search.html', matches: EXPECTED_HTML_MATCHES },
+            ]);
+            assert.deepEqual(summarizeSortedResults(await runSearch('searchTestUnique -file:css  space String')), [
+                {
+                    description: 'www/search.html',
+                    matches: [
+                        ...EXPECTED_HTML_MATCHES,
+                        { lineLabel: '15', lineContent: '<!-- searchTestUnique space String -->' },
+                        { lineLabel: '15', lineContent: '<!-- searchTestUnique space String -->' },
+                    ],
+                },
+                {
+                    description: 'www/search.js',
+                    matches: [
+                        ...EXPECTED_JS_MATCHES,
+                        { lineLabel: '15', lineContent: '// searchTestUnique space String' },
+                        { lineLabel: '15', lineContent: '// searchTestUnique space String' },
+                    ],
+                },
+            ]);
+        });
+        it('matches existing project name in file: query', async () => {
+            const results = await runSearch('searchTestUnique file:www');
+            assert.deepEqual(summarizeSortedResults(results), [
+                {
+                    description: 'www/search.css',
+                    matches: [
+                        ...EXPECTED_CSS_MATCHES,
+                        { lineLabel: '10', lineContent: '/* searchTestUnique space String */' },
+                    ],
+                },
+                {
+                    description: 'www/search.html',
+                    matches: [
+                        ...EXPECTED_HTML_MATCHES,
+                        { lineLabel: '15', lineContent: '<!-- searchTestUnique space String -->' },
+                    ],
+                },
+                {
+                    description: 'www/search.js',
+                    matches: [
+                        ...EXPECTED_JS_MATCHES,
+                        { lineLabel: '15', lineContent: '// searchTestUnique space String' },
+                    ],
+                },
+            ]);
+        });
+        it('returns no results for a non-existent project name in file: query', async () => {
+            assert.deepEqual(summarizeSortedResults(await runSearch('searchTestUnique file:zzz')), []);
+        });
+        it('searches working copy of a dirty isolated filesystem file', async () => {
+            const fsJsUISourceCode = backend.universe.workspace.uiSourceCodeForURL(urlString `file:///var/www/search.js`);
+            assert.isOk(fsJsUISourceCode);
+            fsJsUISourceCode.setWorkingCopy('FOO searchTestUniqueString BAR');
+            const results = await runSearch('searchTestUniqueString');
+            assert.deepEqual(summarizeSortedResults(results), [
+                { description: 'www/search.css', matches: EXPECTED_CSS_MATCHES },
+                { description: 'www/search.html', matches: EXPECTED_HTML_MATCHES },
+                {
+                    description: 'www/search.js',
+                    matches: [{ lineLabel: '1', lineContent: 'FOO searchTestUniqueString BAR' }],
+                },
+            ]);
+        });
     });
 });
 //# sourceMappingURL=SourcesSearchScope.test.js.map

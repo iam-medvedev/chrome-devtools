@@ -114,6 +114,25 @@ describe('NetworkPanel', () => {
         };
         describe('in scope', tracingTests(true));
         describe('out of scpe', tracingTests(false));
+        it('disposes the fallback network log view after the first render', async () => {
+            const panel = Network.NetworkPanel.NetworkPanel.instance({ forceNew: true, displayScreenshotDelay: 0 });
+            const fallback = panel.networkLogView;
+            const dispose = sinon.spy(fallback, 'dispose');
+            renderElementIntoDOM(panel, { allowMultipleChildren: true });
+            await panel.updateComplete;
+            sinon.assert.calledOnce(dispose);
+            assert.notStrictEqual(panel.networkLogView, fallback);
+            panel.detach();
+        });
+        it('returns overviewPane when overview is shown and null when hidden', async () => {
+            const showOverviewSetting = Common.Settings.Settings.instance().createSetting('network-log-show-overview', true);
+            showOverviewSetting.set(true);
+            await networkPanel.updateComplete;
+            assert.instanceOf(networkPanel.overviewPane, PerfUI.TimelineOverviewPane.TimelineOverviewPane);
+            showOverviewSetting.set(false);
+            await networkPanel.updateComplete;
+            assert.isNull(networkPanel.overviewPane);
+        });
         it('filters network log when a film strip frame is selected', async () => {
             Common.Settings.Settings.instance().createSetting('network-record-film-strip-setting', false).set(true);
             await networkPanel.updateComplete;
@@ -298,7 +317,7 @@ describe('NetworkPanel', () => {
             const output = {};
             Network.NetworkPanel.DEFAULT_VIEW(createViewInput(), output, target);
             assert.isTrue(target.querySelector('devtools-split-view')?.hasAttribute('autofocus'));
-            assert.isTrue(target.querySelector('devtools-widget[slot="main"]')?.hasAttribute('autofocus'));
+            assert.isTrue(target.querySelector('devtools-split-view > [slot="main"]')?.hasAttribute('autofocus'));
             assert.isTrue(target.querySelector('.filter-bar')?.hasAttribute('autofocus'));
         });
         it('renders settings pane and file selector when showSettingsPane is true', () => {

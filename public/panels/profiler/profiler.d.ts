@@ -14,6 +14,7 @@ import * as ProfileLauncherView from './ProfileLauncherView.js';
 import * as ProfileSidebarTreeElement from './ProfileSidebarTreeElement.js';
 import * as ProfilesPanel from './ProfilesPanel.js';
 import * as ProfileTypeRegistry from './ProfileTypeRegistry.js';
+import * as ShowMoreDataGridNode from './ShowMoreDataGridNode.js';
 import * as TopDownProfileDataGrid from './TopDownProfileDataGrid.js';
 import * as WritableProfileHeader from './WritableProfileHeader.js';
-export { BottomUpProfileDataGrid, HeapDetachedElementsView, HeapProfilerPanel, HeapProfileView, HeapSnapshotDataGrids, HeapSnapshotGridNodes, HeapSnapshotView, HeapTimelineOverview, IsolateSelector, ProfileDataGrid, ProfileFlameChart, ProfileHeader, ProfileLauncherView, ProfileSidebarTreeElement, ProfilesPanel, ProfileTypeRegistry, TopDownProfileDataGrid, WritableProfileHeader, };
+export { BottomUpProfileDataGrid, HeapDetachedElementsView, HeapProfilerPanel, HeapProfileView, HeapSnapshotDataGrids, HeapSnapshotGridNodes, HeapSnapshotView, HeapTimelineOverview, IsolateSelector, ProfileDataGrid, ProfileFlameChart, ProfileHeader, ProfileLauncherView, ProfileSidebarTreeElement, ProfilesPanel, ProfileTypeRegistry, ShowMoreDataGridNode, TopDownProfileDataGrid, WritableProfileHeader, };

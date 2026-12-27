@@ -4,31 +4,14 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
-// ../../front_end/panels/issues/AffectedDescendantsWithinSelectElementView.ts
-var AffectedDescendantsWithinSelectElementView_exports = {};
-__export(AffectedDescendantsWithinSelectElementView_exports, {
-  AffectedDescendantsWithinSelectElementView: () => AffectedDescendantsWithinSelectElementView,
-  DEFAULT_VIEW: () => DEFAULT_VIEW3
-});
-import * as Host3 from "../../core/host/host.js";
-import * as i18n5 from "../../core/i18n/i18n.js";
-import * as SDK3 from "../../core/sdk/sdk.js";
-import { html as html3, render as render3 } from "../../ui/lit/lit.js";
-import * as PanelsCommon3 from "../common/common.js";
-
-// ../../front_end/panels/issues/AffectedElementsView.ts
-var AffectedElementsView_exports = {};
-__export(AffectedElementsView_exports, {
-  AffectedElementsView: () => AffectedElementsView,
+// ../../front_end/panels/issues/AffectedBuiltInAIView.ts
+var AffectedBuiltInAIView_exports = {};
+__export(AffectedBuiltInAIView_exports, {
+  AffectedBuiltInAIView: () => AffectedBuiltInAIView,
   DEFAULT_VIEW: () => DEFAULT_VIEW2
 });
-import * as Host2 from "../../core/host/host.js";
 import * as i18n3 from "../../core/i18n/i18n.js";
-import * as SDK2 from "../../core/sdk/sdk.js";
-import * as UI2 from "../../ui/legacy/legacy.js";
-import { Directives as Directives2, html as html2, render as render2 } from "../../ui/lit/lit.js";
-import * as VisualLogging from "../../ui/visual_logging/visual_logging.js";
-import * as PanelsCommon2 from "../common/common.js";
+import { html as html2, nothing as nothing2, render as render2 } from "../../ui/lit/lit.js";
 
 // ../../front_end/panels/issues/AffectedResourcesView.ts
 var AffectedResourcesView_exports = {};
@@ -286,24 +269,110 @@ var AffectedResourcesView = class extends UI.TreeOutline.TreeElement {
   }
 };
 
+// ../../front_end/panels/issues/AffectedBuiltInAIView.ts
+var UIStrings2 = {
+  /**
+   * @description Label in the Issues panel for the number of affected Built-in AI API calls.
+   */
+  nApiCalls: "{n, plural, =1 {# API call} other {# API calls}}",
+  /**
+   * @description Column header in the Issues panel for the Built-in AI API name.
+   */
+  api: "API",
+  /**
+   * @description Column header in the Issues panel for the requested source language tag.
+   */
+  sourceLanguage: "Source language",
+  /**
+   * @description Column header in the Issues panel for the requested target language tag.
+   */
+  targetLanguage: "Target language"
+};
+var str_2 = i18n3.i18n.registerUIStrings("panels/issues/AffectedBuiltInAIView.ts", UIStrings2);
+var i18nString2 = i18n3.i18n.getLocalizedString.bind(void 0, str_2);
+var DEFAULT_VIEW2 = (input, _output, target) => {
+  render2(html2`
+    <tr>
+      <td class="affected-resource-header">${i18nString2(UIStrings2.api)}</td>
+      ${input.showSourceLanguage ? html2`<td class="affected-resource-header">${i18nString2(UIStrings2.sourceLanguage)}</td>` : nothing2}
+      ${input.showTargetLanguage ? html2`<td class="affected-resource-header">${i18nString2(UIStrings2.targetLanguage)}</td>` : nothing2}
+    </tr>
+    ${input.rows.map((row) => html2`
+      <tr class="affected-resource-directive">
+        <td>${row.api}</td>
+        ${input.showSourceLanguage ? html2`<td>${row.sourceLanguage ?? ""}</td>` : nothing2}
+        ${input.showTargetLanguage ? html2`<td>${row.targetLanguage ?? ""}</td>` : nothing2}
+      </tr>
+    `)}
+  `, target);
+};
+var AffectedBuiltInAIView = class extends AffectedResourcesView {
+  #view;
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW2) {
+    super(parent, issue, jslogContext);
+    this.#view = view;
+  }
+  getResourceNameWithCount(count) {
+    return i18nString2(UIStrings2.nApiCalls, { n: count });
+  }
+  update() {
+    const rows = Array.from(this.issue.getBuiltInAIIssues(), (issue) => {
+      const details = issue.details();
+      return {
+        api: details.api,
+        sourceLanguage: details.sourceLanguage,
+        targetLanguage: details.targetLanguage
+      };
+    });
+    const showSourceLanguage = rows.some((row) => Boolean(row.sourceLanguage));
+    const showTargetLanguage = rows.some((row) => Boolean(row.targetLanguage));
+    this.#view({ rows, showSourceLanguage, showTargetLanguage }, void 0, this.affectedResources);
+    this.updateAffectedResourceCount(rows.length);
+  }
+};
+
+// ../../front_end/panels/issues/AffectedDescendantsWithinSelectElementView.ts
+var AffectedDescendantsWithinSelectElementView_exports = {};
+__export(AffectedDescendantsWithinSelectElementView_exports, {
+  AffectedDescendantsWithinSelectElementView: () => AffectedDescendantsWithinSelectElementView,
+  DEFAULT_VIEW: () => DEFAULT_VIEW4
+});
+import * as Host3 from "../../core/host/host.js";
+import * as i18n7 from "../../core/i18n/i18n.js";
+import * as SDK3 from "../../core/sdk/sdk.js";
+import { html as html4, render as render4 } from "../../ui/lit/lit.js";
+import * as PanelsCommon3 from "../common/common.js";
+
 // ../../front_end/panels/issues/AffectedElementsView.ts
+var AffectedElementsView_exports = {};
+__export(AffectedElementsView_exports, {
+  AffectedElementsView: () => AffectedElementsView,
+  DEFAULT_VIEW: () => DEFAULT_VIEW3
+});
+import * as Host2 from "../../core/host/host.js";
+import * as i18n5 from "../../core/i18n/i18n.js";
+import * as SDK2 from "../../core/sdk/sdk.js";
+import * as UI2 from "../../ui/legacy/legacy.js";
+import { Directives as Directives2, html as html3, render as render3 } from "../../ui/lit/lit.js";
+import * as VisualLogging from "../../ui/visual_logging/visual_logging.js";
+import * as PanelsCommon2 from "../common/common.js";
 var { ifDefined } = Directives2;
 var { widget: widget2 } = UI2.Widget;
-var DEFAULT_VIEW2 = (input, _output, target) => {
+var DEFAULT_VIEW3 = (input, _output, target) => {
   const renderElementCell2 = (row) => {
     const { deferredNode } = row;
     if (!deferredNode) {
-      return html2`<td>${row.nodeName || i18nString2(UIStrings2.unavailable)}</td>`;
+      return html3`<td>${row.nodeName || i18nString3(UIStrings3.unavailable)}</td>`;
     }
-    return html2`
+    return html3`
       <td class="affected-resource-element devtools-link">${widget2(PanelsCommon2.DOMLinkifier.DeferredDOMNodeLink, {
       deferredNode,
       options: { textContent: row.nodeName || void 0, onClick: row.onElementClick }
     })}</td>
     `;
   };
-  render2(html2`
-    ${input.rows.map((row) => html2`
+  render3(html3`
+    ${input.rows.map((row) => html3`
       <tr jslog=${VisualLogging.tableRow("affected-element")}
           data-backend-node-id=${ifDefined(row.backendNodeId ? String(row.backendNodeId) : void 0)}
           data-target-id=${ifDefined(row.backendNodeId ? row.targetId : void 0)}>
@@ -312,7 +381,7 @@ var DEFAULT_VIEW2 = (input, _output, target) => {
     `)}
   `, target);
 };
-var UIStrings2 = {
+var UIStrings3 = {
   /**
    * @description Label in the Issues panel for the number of affected elements.
    */
@@ -322,11 +391,11 @@ var UIStrings2 = {
    */
   unavailable: "Unavailable"
 };
-var str_2 = i18n3.i18n.registerUIStrings("panels/issues/AffectedElementsView.ts", UIStrings2);
-var i18nString2 = i18n3.i18n.getLocalizedString.bind(void 0, str_2);
+var str_3 = i18n5.i18n.registerUIStrings("panels/issues/AffectedElementsView.ts", UIStrings3);
+var i18nString3 = i18n5.i18n.getLocalizedString.bind(void 0, str_3);
 var AffectedElementsView = class extends AffectedResourcesView {
   #view;
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW2) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW3) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
@@ -336,7 +405,7 @@ var AffectedElementsView = class extends AffectedResourcesView {
     this.updateAffectedResourceCount(rows.length);
   }
   getResourceNameWithCount(count) {
-    return i18nString2(UIStrings2.nElements, { n: count });
+    return i18nString3(UIStrings3.nElements, { n: count });
   }
   #createAffectedElementRow(element) {
     const issueCategory = this.issue.getCategory();
@@ -358,13 +427,13 @@ var AffectedElementsView = class extends AffectedResourcesView {
 };
 
 // ../../front_end/panels/issues/AffectedDescendantsWithinSelectElementView.ts
-var DEFAULT_VIEW3 = (input, _output, target) => {
+var DEFAULT_VIEW4 = (input, _output, target) => {
   const renderElementCell2 = (row) => {
     if (!row.target) {
-      return html3`<td>${row.nodeName || i18nString3(UIStrings3.unavailable)}</td>`;
+      return html4`<td>${row.nodeName || i18nString4(UIStrings4.unavailable)}</td>`;
     }
     const deferredDOMNode = new SDK3.DOMModel.DeferredDOMNode(row.target, row.backendNodeId);
-    return html3`
+    return html4`
       <td class="affected-resource-element devtools-link">
         ${PanelsCommon3.DOMLinkifier.Linkifier.instance().linkify(
       deferredDOMNode,
@@ -373,15 +442,15 @@ var DEFAULT_VIEW3 = (input, _output, target) => {
       </td>
     `;
   };
-  render3(html3`
-    ${input.rows.map((row) => html3`
+  render4(html4`
+    ${input.rows.map((row) => html4`
       <tr class="affected-resource-select-element-descendant">
         ${renderElementCell2(row)}
       </tr>
     `)}
   `, target);
 };
-var UIStrings3 = {
+var UIStrings4 = {
   /**
    * @description Label in the Issues panel for the number of affected
    * descendant nodes.
@@ -398,11 +467,11 @@ var UIStrings3 = {
    */
   unavailable: "Unavailable"
 };
-var str_3 = i18n5.i18n.registerUIStrings("panels/issues/AffectedDescendantsWithinSelectElementView.ts", UIStrings3);
-var i18nString3 = i18n5.i18n.getLocalizedString.bind(void 0, str_3);
+var str_4 = i18n7.i18n.registerUIStrings("panels/issues/AffectedDescendantsWithinSelectElementView.ts", UIStrings4);
+var i18nString4 = i18n7.i18n.getLocalizedString.bind(void 0, str_4);
 var AffectedDescendantsWithinSelectElementView = class extends AffectedElementsView {
   #view;
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW3) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW4) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
@@ -411,14 +480,14 @@ var AffectedDescendantsWithinSelectElementView = class extends AffectedElementsV
     this.#appendDisallowedSelectDescendants(this.issue.getElementAccessibilityIssues());
   }
   getResourceNameWithCount(count) {
-    return i18nString3(UIStrings3.nDescendants, { n: count });
+    return i18nString4(UIStrings4.nDescendants, { n: count });
   }
   #createDisallowedSelectDescendantRow(issue) {
     const details = issue.details();
     const target = issue.model()?.target() || null;
     const category = issue.getCategory();
     return {
-      nodeName: i18nString3(UIStrings3.disallowedNode),
+      nodeName: i18nString4(UIStrings4.disallowedNode),
       backendNodeId: details.nodeId,
       target,
       onElementClick: () => {
@@ -437,26 +506,26 @@ var AffectedDescendantsWithinSelectElementView = class extends AffectedElementsV
 var AffectedLazyLoadImagesView_exports = {};
 __export(AffectedLazyLoadImagesView_exports, {
   AffectedLazyLoadImagesView: () => AffectedLazyLoadImagesView,
-  DEFAULT_VIEW: () => DEFAULT_VIEW4
+  DEFAULT_VIEW: () => DEFAULT_VIEW5
 });
-import * as i18n7 from "../../core/i18n/i18n.js";
-import { html as html4, render as render4 } from "../../ui/lit/lit.js";
-var UIStrings4 = {
+import * as i18n9 from "../../core/i18n/i18n.js";
+import { html as html5, render as render5 } from "../../ui/lit/lit.js";
+var UIStrings5 = {
   /**
    * @description Label in the Issues panel for the number of affected elements for lazy-load image issues.
    */
   nElements: "{n, plural, =1 {# element} other {# elements}}"
 };
-var str_4 = i18n7.i18n.registerUIStrings("panels/issues/AffectedLazyLoadImagesView.ts", UIStrings4);
-var i18nString4 = i18n7.i18n.getLocalizedString.bind(void 0, str_4);
-var DEFAULT_VIEW4 = (input, _output, target) => {
-  render4(html4`
-    ${input.elements.map((element) => html4`<tr>${renderElementCell(element)}</tr>`)}
+var str_5 = i18n9.i18n.registerUIStrings("panels/issues/AffectedLazyLoadImagesView.ts", UIStrings5);
+var i18nString5 = i18n9.i18n.getLocalizedString.bind(void 0, str_5);
+var DEFAULT_VIEW5 = (input, _output, target) => {
+  render5(html5`
+    ${input.elements.map((element) => html5`<tr>${renderElementCell(element)}</tr>`)}
   `, target);
 };
 var AffectedLazyLoadImagesView = class extends AffectedResourcesView {
   #view;
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW4) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW5) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
@@ -465,7 +534,7 @@ var AffectedLazyLoadImagesView = class extends AffectedResourcesView {
     this.#render();
   }
   getResourceNameWithCount(count) {
-    return i18nString4(UIStrings4.nElements, { n: count });
+    return i18nString5(UIStrings5.nElements, { n: count });
   }
   #render() {
     const issues = this.issue.getLazyLoadImageIssues();
@@ -487,12 +556,12 @@ var AffectedLazyLoadImagesView = class extends AffectedResourcesView {
 var AffectedMetadataAllowedSitesView_exports = {};
 __export(AffectedMetadataAllowedSitesView_exports, {
   AffectedMetadataAllowedSitesView: () => AffectedMetadataAllowedSitesView,
-  DEFAULT_VIEW: () => DEFAULT_VIEW5
+  DEFAULT_VIEW: () => DEFAULT_VIEW6
 });
 import "../../ui/kit/kit.js";
-import * as i18n9 from "../../core/i18n/i18n.js";
-import { html as html5, i18nTemplate, nothing as nothing2, render as render5 } from "../../ui/lit/lit.js";
-var UIStrings5 = {
+import * as i18n11 from "../../core/i18n/i18n.js";
+import { html as html6, i18nTemplate, nothing as nothing3, render as render6 } from "../../ui/lit/lit.js";
+var UIStrings6 = {
   /**
    * @description Label in the Issues panel for the number of affected websites allowed to access cookies. See https://developer.mozilla.org/en-US/docs/Glossary/eTLD.
    */
@@ -508,26 +577,26 @@ var UIStrings5 = {
    */
   learnMore: "learn more"
 };
-var str_5 = i18n9.i18n.registerUIStrings("panels/issues/AffectedMetadataAllowedSitesView.ts", UIStrings5);
-var i18nString5 = i18n9.i18n.getLocalizedString.bind(void 0, str_5);
+var str_6 = i18n11.i18n.registerUIStrings("panels/issues/AffectedMetadataAllowedSitesView.ts", UIStrings6);
+var i18nString6 = i18n11.i18n.getLocalizedString.bind(void 0, str_6);
 var OPT_OUT_LEARN_MORE_URL = "https://developers.google.com/privacy-sandbox/blog/grace-period-opt-out";
 function renderOptOut(details) {
   if (details.isOptOutTopLevel || details.optOutPercentage <= 0) {
-    return nothing2;
+    return nothing3;
   }
-  const learnMoreLink = html5`<devtools-link
+  const learnMoreLink = html6`<devtools-link
       class="devtools-link" href=${OPT_OUT_LEARN_MORE_URL}
-      jslogcontext="learn-more">${i18nString5(UIStrings5.learnMore)}</devtools-link>`;
-  return html5`<span> ${i18nTemplate(str_5, UIStrings5.optOutDetails, {
+      jslogcontext="learn-more">${i18nString6(UIStrings6.learnMore)}</devtools-link>`;
+  return html6`<span> ${i18nTemplate(str_6, UIStrings6.optOutDetails, {
     PH1: String(details.optOutPercentage),
     PH2: learnMoreLink
   })}</span>`;
 }
-var DEFAULT_VIEW5 = (input, _output, target) => {
-  const siteListFormatter = new Intl.ListFormat(i18n9.DevToolsLocale.DevToolsLocale.instance().locale, { type: "unit", style: "short" });
-  render5(html5`
+var DEFAULT_VIEW6 = (input, _output, target) => {
+  const siteListFormatter = new Intl.ListFormat(i18n11.DevToolsLocale.DevToolsLocale.instance().locale, { type: "unit", style: "short" });
+  render6(html6`
       <tbody>
-        ${input.issueDetails.map((details) => html5`
+        ${input.issueDetails.map((details) => html6`
           <tr class="affected-resource-directive">
             <td><div><span>${siteListFormatter.format(details.allowedSites)}</span>${renderOptOut(details)}</div></td>
           </tr>
@@ -537,12 +606,12 @@ var DEFAULT_VIEW5 = (input, _output, target) => {
 };
 var AffectedMetadataAllowedSitesView = class extends AffectedResourcesView {
   #view;
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW5) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW6) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
   getResourceNameWithCount(count) {
-    return i18nString5(UIStrings5.nAllowedSites, { n: count });
+    return i18nString6(UIStrings6.nAllowedSites, { n: count });
   }
   update() {
     const issueDetails = Array.from(this.issue.getCookieDeprecationMetadataIssues(), (issue) => issue.details());
@@ -555,15 +624,15 @@ var AffectedMetadataAllowedSitesView = class extends AffectedResourcesView {
 var AffectedSelectivePermissionsInterventionView_exports = {};
 __export(AffectedSelectivePermissionsInterventionView_exports, {
   AffectedSelectivePermissionsInterventionView: () => AffectedSelectivePermissionsInterventionView,
-  DEFAULT_VIEW: () => DEFAULT_VIEW6
+  DEFAULT_VIEW: () => DEFAULT_VIEW7
 });
-import * as i18n11 from "../../core/i18n/i18n.js";
+import * as i18n13 from "../../core/i18n/i18n.js";
 import * as Platform from "../../core/platform/platform.js";
 import * as Bindings from "../../models/bindings/bindings.js";
 import * as Components from "../../ui/legacy/components/utils/utils.js";
 import * as UI3 from "../../ui/legacy/legacy.js";
-import { html as html6, nothing as nothing3, render as render6 } from "../../ui/lit/lit.js";
-var UIStrings6 = {
+import { html as html7, nothing as nothing4, render as render7 } from "../../ui/lit/lit.js";
+var UIStrings7 = {
   /**
    * @description Label in the Issues panel for the number of affected violations in the selective permissions intervention table.
    */
@@ -589,21 +658,21 @@ var UIStrings6 = {
    */
   loading: "Loading\u2026"
 };
-var str_6 = i18n11.i18n.registerUIStrings("panels/issues/AffectedSelectivePermissionsInterventionView.ts", UIStrings6);
-var i18nString6 = i18n11.i18n.getLocalizedString.bind(void 0, str_6);
+var str_7 = i18n13.i18n.registerUIStrings("panels/issues/AffectedSelectivePermissionsInterventionView.ts", UIStrings7);
+var i18nString7 = i18n13.i18n.getLocalizedString.bind(void 0, str_7);
 var { widget: widget3 } = UI3.Widget;
 var STACK_TRACE_OPTIONS = {
   expandable: true
 };
-var DEFAULT_VIEW6 = (input, _output, target) => {
+var DEFAULT_VIEW7 = (input, _output, target) => {
   const renderScriptCell = (script) => {
     switch (script.status) {
       case "unknown":
-        return html6`<span>${i18nString6(UIStrings6.unknown)}</span>`;
+        return html7`<span>${i18nString7(UIStrings7.unknown)}</span>`;
       case "loading":
-        return html6`<span>${i18nString6(UIStrings6.loading)}</span>`;
+        return html7`<span>${i18nString7(UIStrings7.loading)}</span>`;
       case "ready":
-        return html6`${widget3(Components.JSPresentationUtils.StackTracePreviewContent, {
+        return html7`${widget3(Components.JSPresentationUtils.StackTracePreviewContent, {
           stackTrace: script.stackTrace,
           options: STACK_TRACE_OPTIONS
         })}`;
@@ -611,19 +680,19 @@ var DEFAULT_VIEW6 = (input, _output, target) => {
         Platform.assertNever(script, `Unhandled script cell state: ${JSON.stringify(script)}`);
     }
   };
-  render6(html6`
+  render7(html7`
     <tr>
-      <td class="affected-resource-header">${i18nString6(UIStrings6.api)}</td>
-      <td class="affected-resource-header">${i18nString6(UIStrings6.script)}</td>
-      <td class="affected-resource-header">${i18nString6(UIStrings6.adAncestry)}</td>
+      <td class="affected-resource-header">${i18nString7(UIStrings7.api)}</td>
+      <td class="affected-resource-header">${i18nString7(UIStrings7.script)}</td>
+      <td class="affected-resource-header">${i18nString7(UIStrings7.adAncestry)}</td>
     </tr>
-    ${input.rows.map((row) => html6`
+    ${input.rows.map((row) => html7`
       <tr class="affected-resource-directive">
         <td>${row.apiName}</td>
         <td>${renderScriptCell(row.script)}</td>
         <td class="affected-resource-cell">
           <div class="ad-ancestry-list">
-            ${row.adAncestryScripts.map((script) => html6`
+            ${row.adAncestryScripts.map((script) => html7`
               <div>${widget3(Components.Linkifier.ScriptLocationLink, {
     target: script.target ?? void 0,
     scriptId: script.scriptId,
@@ -631,7 +700,7 @@ var DEFAULT_VIEW6 = (input, _output, target) => {
     lineNumber: 0
   })}</div>
             `)}
-            ${row.rootScriptFilterlistRule ? html6`<div>Rule: ${row.rootScriptFilterlistRule}</div>` : nothing3}
+            ${row.rootScriptFilterlistRule ? html7`<div>Rule: ${row.rootScriptFilterlistRule}</div>` : nothing4}
           </div>
         </td>
       </tr>
@@ -641,12 +710,12 @@ var DEFAULT_VIEW6 = (input, _output, target) => {
 var AffectedSelectivePermissionsInterventionView = class extends AffectedResourcesView {
   #view;
   #updateId = 0;
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW6) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW7) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
   getResourceNameWithCount(count) {
-    return i18nString6(UIStrings6.nViolations, { n: count });
+    return i18nString7(UIStrings7.nViolations, { n: count });
   }
   #appendDetails(issues) {
     const updateId = ++this.#updateId;
@@ -698,13 +767,263 @@ var AffectedSelectivePermissionsInterventionView = class extends AffectedResourc
   }
 };
 
+// ../../front_end/panels/issues/AffectedWebMCPToolsView.ts
+var AffectedWebMCPToolsView_exports = {};
+__export(AffectedWebMCPToolsView_exports, {
+  AffectedWebMCPToolsView: () => AffectedWebMCPToolsView,
+  DEFAULT_VIEW: () => DEFAULT_VIEW8
+});
+import * as Common2 from "../../core/common/common.js";
+import * as i18n15 from "../../core/i18n/i18n.js";
+import * as Platform2 from "../../core/platform/platform.js";
+import * as SDK4 from "../../core/sdk/sdk.js";
+import * as WebMCP from "../../models/web_mcp/web_mcp.js";
+import { html as html8, render as render8 } from "../../ui/lit/lit.js";
+import * as VisualLogging2 from "../../ui/visual_logging/visual_logging.js";
+var UIStrings8 = {
+  /**
+   * @description Label in the Issues panel for the number of affected WebMCP tools.
+   */
+  nTools: "{n, plural, =1 {# tool} other {# tools}}",
+  /**
+   * @description Column header in the Issues panel for tool names in the WebMCP
+   * tool rejection affected resources table.
+   */
+  tool: "Tool",
+  /**
+   * @description Column header in the Issues panel for frames in the WebMCP
+   * tool rejection affected resources table.
+   */
+  frame: "Frame",
+  /**
+   * @description Tooltip in the Issues panel for the link to reveal a WebMCP
+   * tool in the Application panel.
+   */
+  revealToolInApplicationPanel: "Reveal in Application panel",
+  /**
+   * @description Fallback text in the Issues panel when a frame URL is unknown in the WebMCP
+   * tool rejection affected resources table.
+   */
+  unknown: "Unknown"
+};
+var str_8 = i18n15.i18n.registerUIStrings("panels/issues/AffectedWebMCPToolsView.ts", UIStrings8);
+var i18nString8 = i18n15.i18n.getLocalizedString.bind(void 0, str_8);
+var DEFAULT_VIEW8 = (input, _output, target) => {
+  render8(html8`
+    <tr>
+      <td class="affected-resource-header">${i18nString8(UIStrings8.tool)}</td>
+      <td class="affected-resource-header">${i18nString8(UIStrings8.frame)}</td>
+    </tr>
+    ${input.rows.map((row) => {
+    const toolName = Platform2.StringUtilities.escapeUnicodeAsText(
+      Platform2.StringUtilities.replaceControlCharacters(row.toolName)
+    );
+    return html8`
+        <tr class="affected-resource-row">
+          <td class="affected-resource-cell code-example">${row.onRevealTool && toolName.trim() ? html8`
+            <button
+              type="button"
+              class="link devtools-link code-example"
+              title=${i18nString8(UIStrings8.revealToolInApplicationPanel)}
+              jslog=${VisualLogging2.link("issues.reveal-webmcp-tool").track({ click: true })}
+              @click=${row.onRevealTool}
+            >${toolName}</button>` : toolName}</td>
+          ${renderFrameCell(row.frame)}
+        </tr>
+      `;
+  })}
+  `, target);
+};
+var AffectedWebMCPToolsView = class extends AffectedResourcesView {
+  #view;
+  #subscriptions = [];
+  #frameListeners = [];
+  #frameIds = /* @__PURE__ */ new Set();
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW8) {
+    super(parent, issue, jslogContext);
+    this.#view = view;
+  }
+  getResourceNameWithCount(count) {
+    return i18nString8(UIStrings8.nTools, { n: count });
+  }
+  onbind() {
+    super.onbind();
+    if (!this.isEmpty()) {
+      this.update();
+    }
+  }
+  onunbind() {
+    this.#setListeners(false);
+    super.onunbind();
+  }
+  #findTool(frameId, toolName, expectedLoaderId) {
+    if (!expectedLoaderId) {
+      return void 0;
+    }
+    const frame = SDK4.FrameManager.FrameManager.instance().getFrame(frameId);
+    if (!frame || frame.loaderId !== expectedLoaderId) {
+      return void 0;
+    }
+    const target = frame.resourceTreeModel().target();
+    if (target.isDisposed()) {
+      return void 0;
+    }
+    const webMCPModel = target.model(WebMCP.WebMCPModel.WebMCPModel);
+    if (!webMCPModel) {
+      return void 0;
+    }
+    let matchedTool;
+    for (const tool of webMCPModel.tools) {
+      if (tool.frameId === frameId && tool.name === toolName) {
+        if (matchedTool) {
+          return void 0;
+        }
+        matchedTool = tool;
+      }
+    }
+    return matchedTool;
+  }
+  #createFrameCellDataForIssue(issue, issueCategory) {
+    const { frameId } = issue.details();
+    const expectedLoaderId = issue.loaderId();
+    const liveFrame = SDK4.FrameManager.FrameManager.instance().getFrame(frameId);
+    if (expectedLoaderId && (!liveFrame || liveFrame.loaderId !== expectedLoaderId)) {
+      return {
+        url: issue.frameUrl() || i18nString8(UIStrings8.unknown),
+        hasFrame: false,
+        onReveal: () => {
+        },
+        onMouseEnter: () => {
+        },
+        onMouseLeave: () => {
+        }
+      };
+    }
+    return this.createFrameCellData(frameId, issueCategory);
+  }
+  #onWebMCPToolsChanged() {
+    this.update();
+  }
+  #onFrameNavigated(event) {
+    if (this.#frameIds.has(event.data.frame.id)) {
+      this.update();
+    }
+  }
+  #onFrameRemoved(event) {
+    if (this.#frameIds.has(event.data.frameId)) {
+      this.update();
+    }
+  }
+  #setListeners(enabled) {
+    const isListening = this.#subscriptions.length > 0 || this.#frameListeners.length > 0;
+    if (isListening === enabled) {
+      return;
+    }
+    if (enabled) {
+      const targetManager = SDK4.TargetManager.TargetManager.instance();
+      this.#subscriptions = [
+        targetManager.addModelListener(
+          WebMCP.WebMCPModel.WebMCPModel,
+          WebMCP.WebMCPModel.Events.TOOLS_ADDED,
+          this.#onWebMCPToolsChanged,
+          this,
+          { scoped: true }
+        ),
+        targetManager.addModelListener(
+          WebMCP.WebMCPModel.WebMCPModel,
+          WebMCP.WebMCPModel.Events.TOOLS_REMOVED,
+          this.#onWebMCPToolsChanged,
+          this,
+          { scoped: true }
+        ),
+        targetManager.observeModels(
+          WebMCP.WebMCPModel.WebMCPModel,
+          {
+            modelAdded: () => {
+            },
+            modelRemoved: () => {
+              this.update();
+            }
+          },
+          { scoped: true }
+        )
+      ];
+      const frameManager = SDK4.FrameManager.FrameManager.instance();
+      this.#frameListeners = [
+        frameManager.addEventListener(SDK4.FrameManager.Events.FRAME_NAVIGATED, this.#onFrameNavigated, this),
+        frameManager.addEventListener(SDK4.FrameManager.Events.FRAME_REMOVED, this.#onFrameRemoved, this)
+      ];
+    } else {
+      for (const subscription of this.#subscriptions) {
+        subscription[Symbol.dispose]();
+      }
+      this.#subscriptions = [];
+      Common2.EventTarget.removeEventListeners(this.#frameListeners);
+      this.#frameListeners = [];
+    }
+  }
+  #appendAffectedWebMCPTools(issues) {
+    const entries = [];
+    const seen = /* @__PURE__ */ new Set();
+    const frameIds = /* @__PURE__ */ new Set();
+    const issueCategory = this.issue.getCategory();
+    for (const issue of issues) {
+      const { frameId, toolNames } = issue.details();
+      if (toolNames.length === 0) {
+        continue;
+      }
+      frameIds.add(frameId);
+      const loaderId = issue.loaderId();
+      const frame = this.#createFrameCellDataForIssue(issue, issueCategory);
+      for (const toolName of toolNames) {
+        const key = `${frameId}\0${loaderId ?? ""}\0${toolName}`;
+        if (seen.has(key)) {
+          continue;
+        }
+        seen.add(key);
+        const tool = this.#findTool(frameId, toolName, loaderId);
+        entries.push({
+          frameId,
+          loaderId,
+          row: {
+            toolName,
+            frame,
+            onRevealTool: tool ? () => {
+              const currentTool = this.#findTool(frameId, toolName, loaderId);
+              if (currentTool) {
+                void Common2.Revealer.reveal(currentTool);
+              }
+            } : void 0
+          }
+        });
+      }
+    }
+    entries.sort((a, b) => a.row.toolName.localeCompare(b.row.toolName) || a.row.frame.url.localeCompare(b.row.frame.url) || a.frameId.localeCompare(b.frameId) || (a.loaderId ?? "").localeCompare(b.loaderId ?? ""));
+    const rows = entries.map((entry) => entry.row);
+    this.#frameIds = frameIds;
+    this.#setListeners(Boolean(this.treeOutline) && rows.length > 0);
+    this.#view({ rows }, void 0, this.affectedResources);
+    this.updateAffectedResourceCount(rows.length);
+  }
+  clear() {
+    this.#setListeners(false);
+    this.#frameIds.clear();
+    this.requestResolver.clear();
+    this.#view({ rows: [] }, void 0, this.affectedResources);
+  }
+  update() {
+    this.requestResolver.clear();
+    this.#appendAffectedWebMCPTools(this.issue.getWebMCPToolRejectionIssues());
+  }
+};
+
 // ../../front_end/panels/issues/GenericIssueDetailsView.ts
 var GenericIssueDetailsView_exports = {};
 __export(GenericIssueDetailsView_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW7,
+  DEFAULT_VIEW: () => DEFAULT_VIEW9,
   GenericIssueDetailsView: () => GenericIssueDetailsView
 });
-import * as i18n13 from "../../core/i18n/i18n.js";
+import * as i18n17 from "../../core/i18n/i18n.js";
 
 // gen/front_end/generated/protocol.ts
 var Accessibility;
@@ -1032,7 +1351,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
-    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
+    GenericIssueErrorType2["AdScriptMainFrameNavigationWithoutUserGesture"] = "AdScriptMainFrameNavigationWithoutUserGesture";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -1042,6 +1361,7 @@ var Audits;
     GenericIssueErrorType2["FormModelContextRequiredParameterMissingName"] = "FormModelContextRequiredParameterMissingName";
     GenericIssueErrorType2["FormModelContextParameterMissingName"] = "FormModelContextParameterMissingName";
     GenericIssueErrorType2["GeolocationPromptWithoutUserGesture"] = "GeolocationPromptWithoutUserGesture";
+    GenericIssueErrorType2["InterestForOnPopoverInvoker"] = "InterestForOnPopoverInvoker";
   })(GenericIssueErrorType = Audits2.GenericIssueErrorType || (Audits2.GenericIssueErrorType = {}));
   let ClientHintIssueReason;
   ((ClientHintIssueReason2) => {
@@ -1238,6 +1558,11 @@ var Audits;
     WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
     WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let HapticsIssueReason;
+  ((HapticsIssueReason2) => {
+    HapticsIssueReason2["PermissionsPolicyBlocked"] = "PermissionsPolicyBlocked";
+    HapticsIssueReason2["UserActivationRequired"] = "UserActivationRequired";
+  })(HapticsIssueReason = Audits2.HapticsIssueReason || (Audits2.HapticsIssueReason = {}));
   let WebMCPToolRejectionReason;
   ((WebMCPToolRejectionReason2) => {
     WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
@@ -1270,6 +1595,8 @@ var Audits;
     BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
     BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
     BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+    BuiltInAIIssueReason2["DisabledByUserSetting"] = "DisabledByUserSetting";
+    BuiltInAIIssueReason2["ModelNotAvailable"] = "ModelNotAvailable";
   })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
@@ -1306,6 +1633,7 @@ var Audits;
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
     InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
+    InspectorIssueCode2["HapticsIssue"] = "HapticsIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -2451,6 +2779,7 @@ var Page;
     PermissionsPolicyFeature2["MediaPlaybackWhileNotVisible"] = "media-playback-while-not-visible";
     PermissionsPolicyFeature2["Microphone"] = "microphone";
     PermissionsPolicyFeature2["Midi"] = "midi";
+    PermissionsPolicyFeature2["Monetization"] = "monetization";
     PermissionsPolicyFeature2["OnDeviceSpeechRecognition"] = "on-device-speech-recognition";
     PermissionsPolicyFeature2["OtpCredentials"] = "otp-credentials";
     PermissionsPolicyFeature2["Payment"] = "payment";
@@ -3206,15 +3535,15 @@ var WebAuthn;
     AuthenticatorTransport2["Internal"] = "internal";
   })(AuthenticatorTransport = WebAuthn2.AuthenticatorTransport || (WebAuthn2.AuthenticatorTransport = {}));
 })(WebAuthn || (WebAuthn = {}));
-var WebMCP;
-((WebMCP2) => {
+var WebMCP2;
+((WebMCP3) => {
   let InvocationStatus;
   ((InvocationStatus2) => {
     InvocationStatus2["Completed"] = "Completed";
     InvocationStatus2["Canceled"] = "Canceled";
     InvocationStatus2["Error"] = "Error";
-  })(InvocationStatus = WebMCP2.InvocationStatus || (WebMCP2.InvocationStatus = {}));
-})(WebMCP || (WebMCP = {}));
+  })(InvocationStatus = WebMCP3.InvocationStatus || (WebMCP3.InvocationStatus = {}));
+})(WebMCP2 || (WebMCP2 = {}));
 var Debugger;
 ((Debugger2) => {
   let ScopeType;
@@ -3463,8 +3792,8 @@ var Runtime;
 })(Runtime || (Runtime = {}));
 
 // ../../front_end/panels/issues/GenericIssueDetailsView.ts
-import { html as html7, nothing as nothing4, render as render7 } from "../../ui/lit/lit.js";
-var UIStrings7 = {
+import { html as html9, nothing as nothing5, render as render9 } from "../../ui/lit/lit.js";
+var UIStrings9 = {
   /**
    * @description Label in the Issues panel for the number of affected resources
    * in the generic issue affected resources table.
@@ -3481,31 +3810,31 @@ var UIStrings7 = {
    */
   violatingNode: "Violating node"
 };
-var str_7 = i18n13.i18n.registerUIStrings("panels/issues/GenericIssueDetailsView.ts", UIStrings7);
-var i18nString7 = i18n13.i18n.getLocalizedString.bind(void 0, str_7);
-var DEFAULT_VIEW7 = (input, _output, target) => {
-  render7(html7`
-    ${input.showFrameHeader ? html7`
+var str_9 = i18n17.i18n.registerUIStrings("panels/issues/GenericIssueDetailsView.ts", UIStrings9);
+var i18nString9 = i18n17.i18n.getLocalizedString.bind(void 0, str_9);
+var DEFAULT_VIEW9 = (input, _output, target) => {
+  render9(html9`
+    ${input.showFrameHeader ? html9`
       <tr>
-        <td class="affected-resource-header">${i18nString7(UIStrings7.frameId)}</td>
+        <td class="affected-resource-header">${i18nString9(UIStrings9.frameId)}</td>
       </tr>
-    ` : nothing4}
-    ${input.rows.map((row) => html7`
+    ` : nothing5}
+    ${input.rows.map((row) => html9`
       <tr class="affected-resource-directive">
-        ${row.frame ? renderFrameCell(row.frame) : nothing4}
-        ${row.element ? renderElementCell(row.element) : nothing4}
+        ${row.frame ? renderFrameCell(row.frame) : nothing5}
+        ${row.element ? renderElementCell(row.element) : nothing5}
       </tr>
     `)}
   `, target);
 };
 var GenericIssueDetailsView = class extends AffectedResourcesView {
   #view;
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW7) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW9) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
   getResourceNameWithCount(count) {
-    return i18nString7(UIStrings7.nResources, { n: count });
+    return i18nString9(UIStrings9.nResources, { n: count });
   }
   #appendDetails(genericIssues) {
     const sampleIssueDetails = genericIssues.values().next().value?.details();
@@ -3540,9 +3869,9 @@ var GenericIssueDetailsView = class extends AffectedResourcesView {
   #violatingNodeIdName(errorType) {
     switch (errorType) {
       case Audits.GenericIssueErrorType.FormLabelForNameError:
-        return i18n13.i18n.lockedString("Label");
+        return i18n17.i18n.lockedString("Label");
       default:
-        return i18nString7(UIStrings7.violatingNode);
+        return i18nString9(UIStrings9.violatingNode);
     }
   }
   clear() {
@@ -3571,29 +3900,29 @@ import * as UI11 from "../../ui/legacy/legacy.js";
 // ../../front_end/panels/issues/IssuesPane.ts
 var IssuesPane_exports = {};
 __export(IssuesPane_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW20,
+  DEFAULT_VIEW: () => DEFAULT_VIEW22,
   IssuesPane: () => IssuesPane,
   getGroupIssuesByCategorySetting: () => getGroupIssuesByCategorySetting
 });
 import "../../ui/legacy/legacy.js";
-import * as Common6 from "../../core/common/common.js";
-import * as i18n43 from "../../core/i18n/i18n.js";
-import * as Platform7 from "../../core/platform/platform.js";
+import * as Common7 from "../../core/common/common.js";
+import * as i18n47 from "../../core/i18n/i18n.js";
+import * as Platform8 from "../../core/platform/platform.js";
 import * as IssuesManager11 from "../../models/issues_manager/issues_manager.js";
 import * as IssueCounter5 from "../../ui/components/issue_counter/issue_counter.js";
 import * as UI10 from "../../ui/legacy/legacy.js";
-import { Directives as Directives4, html as html21, nothing as nothing7, render as render21 } from "../../ui/lit/lit.js";
-import * as VisualLogging6 from "../../ui/visual_logging/visual_logging.js";
+import { Directives as Directives4, html as html23, nothing as nothing8, render as render23 } from "../../ui/lit/lit.js";
+import * as VisualLogging7 from "../../ui/visual_logging/visual_logging.js";
 
 // ../../front_end/panels/issues/HiddenIssuesRow.ts
 import "../../ui/components/adorners/adorners.js";
-import * as i18n15 from "../../core/i18n/i18n.js";
+import * as i18n19 from "../../core/i18n/i18n.js";
 import * as IssuesManager from "../../models/issues_manager/issues_manager.js";
 import * as Buttons2 from "../../ui/components/buttons/buttons.js";
 import * as UI4 from "../../ui/legacy/legacy.js";
-import { html as html8, render as render8 } from "../../ui/lit/lit.js";
-import * as VisualLogging2 from "../../ui/visual_logging/visual_logging.js";
-var UIStrings8 = {
+import { html as html10, render as render10 } from "../../ui/lit/lit.js";
+import * as VisualLogging3 from "../../ui/visual_logging/visual_logging.js";
+var UIStrings10 = {
   /**
    * @description Title in the Issues panel for the hidden issues row.
    */
@@ -3603,30 +3932,30 @@ var UIStrings8 = {
    */
   unhideAll: "Unhide all"
 };
-var str_8 = i18n15.i18n.registerUIStrings("panels/issues/HiddenIssuesRow.ts", UIStrings8);
-var i18nString8 = i18n15.i18n.getLocalizedString.bind(void 0, str_8);
-var DEFAULT_VIEW8 = (input, _output, target) => {
+var str_10 = i18n19.i18n.registerUIStrings("panels/issues/HiddenIssuesRow.ts", UIStrings10);
+var i18nString10 = i18n19.i18n.getLocalizedString.bind(void 0, str_10);
+var DEFAULT_VIEW10 = (input, _output, target) => {
   const stopPropagationForEnter = (event) => {
     if (event.key === "Enter") {
       event.stopImmediatePropagation();
     }
   };
-  render8(html8`
+  render10(html10`
   <div class="header">
     <devtools-adorner class="aggregated-issues-count" .name=${"countWrapper"}>
       <span>${input.count}</span>
     </devtools-adorner>
-    <div class="title">${i18nString8(UIStrings8.hiddenIssues)}</div>
+    <div class="title">${i18nString10(UIStrings10.hiddenIssues)}</div>
     <devtools-button class="unhide-all-issues-button"
-                     jslog=${VisualLogging2.action().track({ click: true }).context("issues.unhide-all-hiddes")}
+                     jslog=${VisualLogging3.action().track({ click: true }).context("issues.unhide-all-hiddes")}
                      @click=${input.onUnhideAllIssues}
                      @keydown=${stopPropagationForEnter}
-                     .variant=${Buttons2.Button.Variant.OUTLINED}>${i18nString8(UIStrings8.unhideAll)}</devtools-button>
+                     .variant=${Buttons2.Button.Variant.OUTLINED}>${i18nString10(UIStrings10.unhideAll)}</devtools-button>
   </div>`, target);
 };
 var HiddenIssuesRow = class extends UI4.TreeOutline.TreeElement {
   #view;
-  constructor(view = DEFAULT_VIEW8) {
+  constructor(view = DEFAULT_VIEW10) {
     super(void 0, true, "hidden-issues");
     this.#view = view;
     this.toggleOnClick = true;
@@ -3650,16 +3979,16 @@ var HiddenIssuesRow = class extends UI4.TreeOutline.TreeElement {
 import "../../ui/components/adorners/adorners.js";
 import "../../ui/kit/kit.js";
 import "./components/components.js";
-import * as Common2 from "../../core/common/common.js";
-import * as i18n17 from "../../core/i18n/i18n.js";
-import * as Platform2 from "../../core/platform/platform.js";
+import * as Common3 from "../../core/common/common.js";
+import * as i18n21 from "../../core/i18n/i18n.js";
+import * as Platform3 from "../../core/platform/platform.js";
 import * as IssuesManager3 from "../../models/issues_manager/issues_manager.js";
 import * as IssueCounter from "../../ui/components/issue_counter/issue_counter.js";
 import * as UI5 from "../../ui/legacy/legacy.js";
-import { html as html9, render as render9 } from "../../ui/lit/lit.js";
+import { html as html11, render as render11 } from "../../ui/lit/lit.js";
 import * as Components2 from "./components/components.js";
 var { widget: widget4 } = UI5.Widget;
-var UIStrings9 = {
+var UIStrings11 = {
   /**
    * @description Context menu item in the Issues panel to hide all current page errors.
    */
@@ -3673,10 +4002,10 @@ var UIStrings9 = {
    */
   hideAllCurrentImprovements: "Hide all current improvements"
 };
-var str_9 = i18n17.i18n.registerUIStrings("panels/issues/IssueKindView.ts", UIStrings9);
-var i18nString9 = i18n17.i18n.getLocalizedString.bind(void 0, str_9);
+var str_11 = i18n21.i18n.registerUIStrings("panels/issues/IssueKindView.ts", UIStrings11);
+var i18nString11 = i18n21.i18n.getLocalizedString.bind(void 0, str_11);
 function getGroupIssuesByKindSetting() {
-  return Common2.Settings.Settings.instance().createSetting("group-issues-by-kind", false);
+  return Common3.Settings.Settings.instance().createSetting("group-issues-by-kind", false);
 }
 function issueKindViewSortPriority(a, b) {
   if (a.getKind() === b.getKind()) {
@@ -3700,8 +4029,8 @@ function getClassNameFromKind(kind) {
       return "page-errors";
   }
 }
-var DEFAULT_VIEW9 = (input, _output, target) => {
-  render9(html9`
+var DEFAULT_VIEW11 = (input, _output, target) => {
+  render11(html11`
     <div class="header">
       <devtools-icon class="leading-issue-icon extra-large" .name=${input.iconName}></devtools-icon>
       <devtools-adorner class="aggregated-issues-count" .name=${"countWrapper"}>
@@ -3719,8 +4048,8 @@ var IssueKindView = class extends UI5.TreeOutline.TreeElement {
   #kind;
   #issueCount = 0;
   #view;
-  constructor(kind, view = DEFAULT_VIEW9) {
-    super(void 0, true, Platform2.StringUtilities.toKebabCase(kind));
+  constructor(kind, view = DEFAULT_VIEW11) {
+    super(void 0, true, Platform3.StringUtilities.toKebabCase(kind));
     this.#kind = kind;
     this.#view = view;
     this.toggleOnClick = true;
@@ -3734,11 +4063,11 @@ var IssueKindView = class extends UI5.TreeOutline.TreeElement {
   getHideAllCurrentKindString() {
     switch (this.#kind) {
       case IssuesManager3.Issue.IssueKind.PAGE_ERROR:
-        return i18nString9(UIStrings9.hideAllCurrentPageErrors);
+        return i18nString11(UIStrings11.hideAllCurrentPageErrors);
       case IssuesManager3.Issue.IssueKind.IMPROVEMENT:
-        return i18nString9(UIStrings9.hideAllCurrentImprovements);
+        return i18nString11(UIStrings11.hideAllCurrentImprovements);
       case IssuesManager3.Issue.IssueKind.BREAKING_CHANGE:
-        return i18nString9(UIStrings9.hideAllCurrentBreakingChanges);
+        return i18nString11(UIStrings11.hideAllCurrentBreakingChanges);
     }
   }
   #render() {
@@ -3749,7 +4078,7 @@ var IssueKindView = class extends UI5.TreeOutline.TreeElement {
         title: IssuesManager3.Issue.getIssueKindName(this.#kind),
         menuItemLabel: this.getHideAllCurrentKindString(),
         menuItemAction: () => {
-          const setting = IssuesManager3.IssuesManager.getHideIssueByCodeSetting(Common2.Settings.Settings.instance());
+          const setting = IssuesManager3.IssuesManager.getHideIssueByCodeSetting(Common3.Settings.Settings.instance());
           const values = setting.get();
           for (const issue of IssuesManager3.IssuesManager.IssuesManager.instance().issues()) {
             if (issue.getKind() === this.#kind) {
@@ -4163,6 +4492,12 @@ devtools-icon.leading-issue-icon {
   vertical-align: sub;
 }
 
+.affected-resource-cell > button.link {
+  padding: 0;
+  line-height: inherit;
+  text-align: left;
+}
+
 .affected-resources > .parent {
   margin-top: 0;
   padding: var(--sys-size-2) var(--sys-size-3) 0;
@@ -4237,7 +4572,7 @@ devtools-button.elements-panel {
 // ../../front_end/panels/issues/IssueView.ts
 var IssueView_exports = {};
 __export(IssueView_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW19,
+  DEFAULT_VIEW: () => DEFAULT_VIEW21,
   IssueView: () => IssueView,
   MIXED_CONTENT_ROWS_VIEW: () => MIXED_CONTENT_ROWS_VIEW,
   REQUEST_ROWS_VIEW: () => REQUEST_ROWS_VIEW
@@ -4245,25 +4580,25 @@ __export(IssueView_exports, {
 import "../../ui/components/adorners/adorners.js";
 import "../../ui/components/request_link_icon/request_link_icon.js";
 import "../../ui/kit/kit.js";
-import * as Common5 from "../../core/common/common.js";
+import * as Common6 from "../../core/common/common.js";
 import * as Host9 from "../../core/host/host.js";
-import * as i18n41 from "../../core/i18n/i18n.js";
-import * as Platform6 from "../../core/platform/platform.js";
+import * as i18n45 from "../../core/i18n/i18n.js";
+import * as Platform7 from "../../core/platform/platform.js";
 import * as IssuesManager9 from "../../models/issues_manager/issues_manager.js";
 import * as NetworkForward3 from "../network/forward/forward.js";
 import * as IssueCounter3 from "../../ui/components/issue_counter/issue_counter.js";
 import * as MarkdownView from "../../ui/components/markdown_view/markdown_view.js";
 import * as UI9 from "../../ui/legacy/legacy.js";
-import { Directives as Directives3, html as html20, render as render20 } from "../../ui/lit/lit.js";
-import * as VisualLogging5 from "../../ui/visual_logging/visual_logging.js";
+import { Directives as Directives3, html as html22, render as render22 } from "../../ui/lit/lit.js";
+import * as VisualLogging6 from "../../ui/visual_logging/visual_logging.js";
 
 // ../../front_end/panels/issues/AffectedBlockedByResponseView.ts
 import "../../ui/components/request_link_icon/request_link_icon.js";
 import * as Host4 from "../../core/host/host.js";
-import * as i18n19 from "../../core/i18n/i18n.js";
+import * as i18n23 from "../../core/i18n/i18n.js";
 import * as IssuesManager5 from "../../models/issues_manager/issues_manager.js";
-import { html as html10, render as render10 } from "../../ui/lit/lit.js";
-var UIStrings10 = {
+import { html as html12, render as render12 } from "../../ui/lit/lit.js";
+var UIStrings12 = {
   /**
    * @description Label in the Issues panel for the number of affected network
    * requests.
@@ -4285,16 +4620,16 @@ var UIStrings10 = {
    */
   blockedResource: "Blocked resource"
 };
-var str_10 = i18n19.i18n.registerUIStrings("panels/issues/AffectedBlockedByResponseView.ts", UIStrings10);
-var i18nString10 = i18n19.i18n.getLocalizedString.bind(void 0, str_10);
-var DEFAULT_VIEW10 = (input, _output, target) => {
-  render10(html10`
+var str_12 = i18n23.i18n.registerUIStrings("panels/issues/AffectedBlockedByResponseView.ts", UIStrings12);
+var i18nString12 = i18n23.i18n.getLocalizedString.bind(void 0, str_12);
+var DEFAULT_VIEW12 = (input, _output, target) => {
+  render12(html12`
     <tr>
-      <td class="affected-resource-header">${i18nString10(UIStrings10.requestC)}</td>
-      <td class="affected-resource-header">${i18nString10(UIStrings10.parentFrame)}</td>
-      <td class="affected-resource-header">${i18nString10(UIStrings10.blockedResource)}</td>
+      <td class="affected-resource-header">${i18nString12(UIStrings12.requestC)}</td>
+      <td class="affected-resource-header">${i18nString12(UIStrings12.parentFrame)}</td>
+      <td class="affected-resource-header">${i18nString12(UIStrings12.blockedResource)}</td>
     </tr>
-    ${input.rows.map((row) => html10`
+    ${input.rows.map((row) => html12`
       <tr class="affected-resource-row">
         <td class="affected-resource-cell">
           <devtools-request-link-icon .data=${{
@@ -4312,7 +4647,7 @@ var DEFAULT_VIEW10 = (input, _output, target) => {
 };
 var AffectedBlockedByResponseView = class extends AffectedResourcesView {
   #view;
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW10) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW12) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
@@ -4338,7 +4673,7 @@ var AffectedBlockedByResponseView = class extends AffectedResourcesView {
     this.updateAffectedResourceCount(rows.length);
   }
   getResourceNameWithCount(count) {
-    return i18nString10(UIStrings10.nRequests, { n: count });
+    return i18nString12(UIStrings12.nRequests, { n: count });
   }
   #createDetailRow(details) {
     const issueCategory = this.issue.getCategory();
@@ -4355,28 +4690,28 @@ var AffectedBlockedByResponseView = class extends AffectedResourcesView {
 };
 
 // ../../front_end/panels/issues/AffectedCookiesView.ts
-import * as Common3 from "../../core/common/common.js";
+import * as Common4 from "../../core/common/common.js";
 import * as Host5 from "../../core/host/host.js";
-import * as i18n21 from "../../core/i18n/i18n.js";
+import * as i18n25 from "../../core/i18n/i18n.js";
 import * as NetworkForward from "../network/forward/forward.js";
-import { html as html11, render as render11 } from "../../ui/lit/lit.js";
-import * as VisualLogging3 from "../../ui/visual_logging/visual_logging.js";
-var DEFAULT_VIEW11 = (input, _output, target) => {
-  render11(html11`
+import { html as html13, render as render13 } from "../../ui/lit/lit.js";
+import * as VisualLogging4 from "../../ui/visual_logging/visual_logging.js";
+var DEFAULT_VIEW13 = (input, _output, target) => {
+  render13(html13`
     <tr>
-      <td class="affected-resource-header">${i18nString11(UIStrings11.name)}</td>
+      <td class="affected-resource-header">${i18nString13(UIStrings13.name)}</td>
       <td class="affected-resource-header affected-resource-cookie-info-header">
-        ${i18nString11(UIStrings11.domainAndPath)}
+        ${i18nString13(UIStrings13.domainAndPath)}
       </td>
     </tr>
-    ${input.cookies.map((cookie) => html11`
-      <tr class="affected-resource-cookie" jslog=${VisualLogging3.tableRow("affected-cookie")}>
+    ${input.cookies.map((cookie) => html13`
+      <tr class="affected-resource-cookie" jslog=${VisualLogging4.tableRow("affected-cookie")}>
         <td>
-          ${cookie.hasRequest ? html11`
+          ${cookie.hasRequest ? html13`
             <button
               class="link devtools-link"
               tabindex="0"
-              jslog=${VisualLogging3.link("issues.filter-network-requests-by-cookie").track({ click: true })}
+              jslog=${VisualLogging4.link("issues.filter-network-requests-by-cookie").track({ click: true })}
               @click=${cookie.onClick}
             >${cookie.name}</button>
           ` : cookie.name}
@@ -4387,16 +4722,16 @@ var DEFAULT_VIEW11 = (input, _output, target) => {
   `, target);
 };
 var RAW_COOKIE_LINES_VIEW = (input, _output, target) => {
-  render11(html11`
-    ${input.cookieLines.map((cookie) => html11`
-      <tr class="affected-resource-directive" jslog=${VisualLogging3.tableRow("affected-raw-cookie")}>
+  render13(html13`
+    ${input.cookieLines.map((cookie) => html13`
+      <tr class="affected-resource-directive" jslog=${VisualLogging4.tableRow("affected-raw-cookie")}>
         <td>
-          ${cookie.hasRequest ? html11`
+          ${cookie.hasRequest ? html13`
             <button
               class="link devtools-link"
-              title=${i18nString11(UIStrings11.filterSetCookieTitle)}
+              title=${i18nString13(UIStrings13.filterSetCookieTitle)}
               tabindex="0"
-              jslog=${VisualLogging3.link("issues.filter-network-requests-by-raw-cookie").track({ click: true })}
+              jslog=${VisualLogging4.link("issues.filter-network-requests-by-raw-cookie").track({ click: true })}
               @click=${() => input.onRawCookieClick(cookie.rawCookieLine)}
             >${cookie.rawCookieLine}</button>
           ` : cookie.rawCookieLine}
@@ -4405,7 +4740,7 @@ var RAW_COOKIE_LINES_VIEW = (input, _output, target) => {
     `)}
   `, target);
 };
-var UIStrings11 = {
+var UIStrings13 = {
   /**
    * @description Label in the Issues panel for the number of affected cookies.
    * See https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies.
@@ -4433,16 +4768,16 @@ var UIStrings11 = {
    */
   filterSetCookieTitle: "Show network requests that include this `Set-Cookie` header in the Network panel"
 };
-var str_11 = i18n21.i18n.registerUIStrings("panels/issues/AffectedCookiesView.ts", UIStrings11);
-var i18nString11 = i18n21.i18n.getLocalizedString.bind(void 0, str_11);
+var str_13 = i18n25.i18n.registerUIStrings("panels/issues/AffectedCookiesView.ts", UIStrings13);
+var i18nString13 = i18n25.i18n.getLocalizedString.bind(void 0, str_13);
 var AffectedCookiesView = class extends AffectedResourcesView {
   #view;
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW11) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW13) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
   getResourceNameWithCount(count) {
-    return i18nString11(UIStrings11.nCookies, { n: count });
+    return i18nString13(UIStrings13.nCookies, { n: count });
   }
   #appendAffectedCookies(cookies) {
     const cookieList = Array.from(
@@ -4453,7 +4788,7 @@ var AffectedCookiesView = class extends AffectedResourcesView {
         hasRequest,
         onClick: () => {
           Host5.userMetrics.issuesPanelResourceOpened(this.issue.getCategory(), "Cookie" /* COOKIE */);
-          void Common3.Revealer.reveal(NetworkForward.UIFilter.UIRequestFilter.filters([
+          void Common4.Revealer.reveal(NetworkForward.UIFilter.UIRequestFilter.filters([
             {
               filterType: NetworkForward.UIFilter.FilterType.CookieDomain,
               filterValue: cookie.domain
@@ -4485,7 +4820,7 @@ var AffectedRawCookieLinesView = class extends AffectedResourcesView {
     this.#view = view;
   }
   getResourceNameWithCount(count) {
-    return i18nString11(UIStrings11.nRawCookieLines, { n: count });
+    return i18nString13(UIStrings13.nRawCookieLines, { n: count });
   }
   update() {
     this.requestResolver.clear();
@@ -4494,7 +4829,7 @@ var AffectedRawCookieLinesView = class extends AffectedResourcesView {
       {
         cookieLines,
         onRawCookieClick: (rawCookieLine) => {
-          void Common3.Revealer.reveal(NetworkForward.UIFilter.UIRequestFilter.filters([
+          void Common4.Revealer.reveal(NetworkForward.UIFilter.UIRequestFilter.filters([
             {
               filterType: NetworkForward.UIFilter.FilterType.ResponseHeaderValueSetCookie,
               filterValue: rawCookieLine
@@ -4510,28 +4845,28 @@ var AffectedRawCookieLinesView = class extends AffectedResourcesView {
 };
 
 // ../../front_end/panels/issues/AffectedDirectivesView.ts
-import * as Common4 from "../../core/common/common.js";
+import * as Common5 from "../../core/common/common.js";
 import * as Host6 from "../../core/host/host.js";
-import * as i18n23 from "../../core/i18n/i18n.js";
-import * as Platform3 from "../../core/platform/platform.js";
-import * as SDK4 from "../../core/sdk/sdk.js";
+import * as i18n27 from "../../core/i18n/i18n.js";
+import * as Platform4 from "../../core/platform/platform.js";
+import * as SDK5 from "../../core/sdk/sdk.js";
 import * as IssuesManager6 from "../../models/issues_manager/issues_manager.js";
 import * as Components3 from "../../ui/legacy/components/utils/utils.js";
 import * as UI6 from "../../ui/legacy/legacy.js";
-import { html as html12, nothing as nothing5, render as render12 } from "../../ui/lit/lit.js";
-import * as VisualLogging4 from "../../ui/visual_logging/visual_logging.js";
+import { html as html14, nothing as nothing6, render as render14 } from "../../ui/lit/lit.js";
+import * as VisualLogging5 from "../../ui/visual_logging/visual_logging.js";
 import * as IssuesComponents from "./components/components.js";
 var { widget: widget5 } = UI6.Widget;
-var DEFAULT_VIEW12 = (input, _output, target) => {
-  const renderStatus = (isReportOnly) => html12`
+var DEFAULT_VIEW14 = (input, _output, target) => {
+  const renderStatus = (isReportOnly) => html14`
     <td class=${isReportOnly ? "affected-resource-report-only-status" : "affected-resource-blocked-status"}>
-      ${isReportOnly ? i18nString12(UIStrings12.reportonly) : i18nString12(UIStrings12.blocked)}
+      ${isReportOnly ? i18nString14(UIStrings14.reportonly) : i18nString14(UIStrings14.blocked)}
     </td>
   `;
-  const renderViolatedDirective = (directive) => html12`<td>${directive}</td>`;
+  const renderViolatedDirective = (directive) => html14`<td>${directive}</td>`;
   const renderSourceLocation = (location) => {
     if (!location) {
-      return html12`<td class="affected-source-location"></td>`;
+      return html14`<td class="affected-source-location"></td>`;
     }
     const sourceAnchor = input.linkifier.linkifyScriptLocation(
       location.target,
@@ -4540,46 +4875,46 @@ var DEFAULT_VIEW12 = (input, _output, target) => {
       location.lineNumber,
       { columnNumber: location.columnNumber }
     );
-    sourceAnchor.setAttribute("jslog", `${VisualLogging4.link("source-location").track({ click: true })}`);
-    return html12`<td class="affected-source-location">${sourceAnchor}</td>`;
+    sourceAnchor.setAttribute("jslog", `${VisualLogging5.link("source-location").track({ click: true })}`);
+    return html14`<td class="affected-source-location">${sourceAnchor}</td>`;
   };
   const renderBlockedElement = (data) => {
     if (!data) {
-      return html12`<td class="affected-resource-csp-info-node"></td>`;
+      return html14`<td class="affected-resource-csp-info-node"></td>`;
     }
-    return html12`
+    return html14`
           <td class="affected-resource-csp-info-node">
             <devtools-widget
-              title=${i18nString12(UIStrings12.clickToRevealTheViolatingDomNode)}
+              title=${i18nString14(UIStrings14.clickToRevealTheViolatingDomNode)}
               ${widget5(IssuesComponents.ElementsPanelLink.ElementsPanelLink, data)}
             ></devtools-widget>
           </td>
         `;
   };
-  render12(html12`
-    ${input.issueCode === IssuesManager6.ContentSecurityPolicyIssue.inlineViolationCode ? html12`
+  render14(html14`
+    ${input.issueCode === IssuesManager6.ContentSecurityPolicyIssue.inlineViolationCode ? html14`
       <tr>
-        <td class="affected-resource-header">${i18nString12(UIStrings12.directiveC)}</td>
-        <td class="affected-resource-header">${i18nString12(UIStrings12.element)}</td>
-        <td class="affected-resource-header">${i18nString12(UIStrings12.sourceLocation)}</td>
-        <td class="affected-resource-header">${i18nString12(UIStrings12.status)}</td>
+        <td class="affected-resource-header">${i18nString14(UIStrings14.directiveC)}</td>
+        <td class="affected-resource-header">${i18nString14(UIStrings14.element)}</td>
+        <td class="affected-resource-header">${i18nString14(UIStrings14.sourceLocation)}</td>
+        <td class="affected-resource-header">${i18nString14(UIStrings14.status)}</td>
       </tr>
-      ${input.rows.map((row) => row.hasModel ? html12`
+      ${input.rows.map((row) => row.hasModel ? html14`
         <tr class="affected-resource-directive">
           ${renderViolatedDirective(row.violatedDirective)}
           ${renderBlockedElement(row.elementsPanelLinkData)}
           ${renderSourceLocation(row.sourceLocation)}
           ${renderStatus(row.isReportOnly)}
         </tr>
-      ` : nothing5)}
-    ` : input.issueCode === IssuesManager6.ContentSecurityPolicyIssue.urlViolationCode ? html12`
+      ` : nothing6)}
+    ` : input.issueCode === IssuesManager6.ContentSecurityPolicyIssue.urlViolationCode ? html14`
       <tr>
-        <td class="affected-resource-header affected-resource-directive-info-header">${i18nString12(UIStrings12.resourceC)}</td>
-        <td class="affected-resource-header">${i18nString12(UIStrings12.status)}</td>
-        <td class="affected-resource-header">${i18nString12(UIStrings12.directiveC)}</td>
-        <td class="affected-resource-header">${i18nString12(UIStrings12.sourceLocation)}</td>
+        <td class="affected-resource-header affected-resource-directive-info-header">${i18nString14(UIStrings14.resourceC)}</td>
+        <td class="affected-resource-header">${i18nString14(UIStrings14.status)}</td>
+        <td class="affected-resource-header">${i18nString14(UIStrings14.directiveC)}</td>
+        <td class="affected-resource-header">${i18nString14(UIStrings14.sourceLocation)}</td>
       </tr>
-      ${input.rows.map((row) => html12`
+      ${input.rows.map((row) => html14`
         <tr class="affected-resource-directive">
           <td class="affected-resource-directive-info">${row.blockedURL}</td>
           ${renderStatus(row.isReportOnly)}
@@ -4587,34 +4922,34 @@ var DEFAULT_VIEW12 = (input, _output, target) => {
           ${renderSourceLocation(row.sourceLocation)}
         </tr>
       `)}
-    ` : input.issueCode === IssuesManager6.ContentSecurityPolicyIssue.evalViolationCode || input.issueCode === IssuesManager6.ContentSecurityPolicyIssue.trustedTypesPolicyViolationCode ? html12`
+    ` : input.issueCode === IssuesManager6.ContentSecurityPolicyIssue.evalViolationCode || input.issueCode === IssuesManager6.ContentSecurityPolicyIssue.trustedTypesPolicyViolationCode ? html14`
       <tr>
-        <td class="affected-resource-header">${i18nString12(UIStrings12.sourceLocation)}</td>
-        <td class="affected-resource-header">${i18nString12(UIStrings12.directiveC)}</td>
-        <td class="affected-resource-header">${i18nString12(UIStrings12.status)}</td>
+        <td class="affected-resource-header">${i18nString14(UIStrings14.sourceLocation)}</td>
+        <td class="affected-resource-header">${i18nString14(UIStrings14.directiveC)}</td>
+        <td class="affected-resource-header">${i18nString14(UIStrings14.status)}</td>
       </tr>
-      ${input.rows.map((row) => html12`
+      ${input.rows.map((row) => html14`
         <tr class="affected-resource-directive">
           ${renderSourceLocation(row.sourceLocation)}
           ${renderViolatedDirective(row.violatedDirective)}
           ${renderStatus(row.isReportOnly)}
         </tr>
       `)}
-    ` : input.issueCode === IssuesManager6.ContentSecurityPolicyIssue.trustedTypesSinkViolationCode ? html12`
+    ` : input.issueCode === IssuesManager6.ContentSecurityPolicyIssue.trustedTypesSinkViolationCode ? html14`
       <tr>
-        <td class="affected-resource-header">${i18nString12(UIStrings12.sourceLocation)}</td>
-        <td class="affected-resource-header">${i18nString12(UIStrings12.status)}</td>
+        <td class="affected-resource-header">${i18nString14(UIStrings14.sourceLocation)}</td>
+        <td class="affected-resource-header">${i18nString14(UIStrings14.status)}</td>
       </tr>
-      ${input.rows.map((row) => html12`
+      ${input.rows.map((row) => html14`
         <tr class="affected-resource-directive">
           ${renderSourceLocation(row.sourceLocation)}
           ${renderStatus(row.isReportOnly)}
         </tr>
       `)}
-    ` : nothing5}
+    ` : nothing6}
   `, target);
 };
-var UIStrings12 = {
+var UIStrings14 = {
   /**
    * @description Label in the Issues panel for the number of affected Content
    * Security Policy (CSP) directives. See
@@ -4662,17 +4997,17 @@ var UIStrings12 = {
    */
   resourceC: "Resource"
 };
-var str_12 = i18n23.i18n.registerUIStrings("panels/issues/AffectedDirectivesView.ts", UIStrings12);
-var i18nString12 = i18n23.i18n.getLocalizedString.bind(void 0, str_12);
+var str_14 = i18n27.i18n.registerUIStrings("panels/issues/AffectedDirectivesView.ts", UIStrings14);
+var i18nString14 = i18n27.i18n.getLocalizedString.bind(void 0, str_14);
 var AffectedDirectivesView = class extends AffectedResourcesView {
   #view;
   #linkifier = new Components3.Linkifier.Linkifier(UI6.UIUtils.MaxLengthForDisplayedURLsInConsole);
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW12) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW14) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
   getResourceNameWithCount(count) {
-    return i18nString12(UIStrings12.nDirectives, { n: count });
+    return i18nString14(UIStrings14.nDirectives, { n: count });
   }
   #appendAffectedContentSecurityPolicyDetails(cspIssues) {
     const issueCode = this.issue.code();
@@ -4703,7 +5038,7 @@ var AffectedDirectivesView = class extends AffectedResourcesView {
         columnNumber: location.columnNumber
       };
     }
-    const blockedURL = cspIssueDetails.blockedURL ? cspIssueDetails.blockedURL : Platform3.DevToolsPath.EmptyUrlString;
+    const blockedURL = cspIssueDetails.blockedURL ? cspIssueDetails.blockedURL : Platform4.DevToolsPath.EmptyUrlString;
     const nodeId = cspIssueDetails.violatingNodeId;
     let elementsPanelLinkData;
     if (model && nodeId) {
@@ -4713,21 +5048,21 @@ var AffectedDirectivesView = class extends AffectedResourcesView {
           const sdkTarget = model.getTargetIfNotDisposed();
           if (sdkTarget) {
             Host6.userMetrics.issuesPanelResourceOpened(category, "Element" /* ELEMENT */);
-            const deferredDOMNode = new SDK4.DOMModel.DeferredDOMNode(sdkTarget, nodeId);
-            void Common4.Revealer.reveal(deferredDOMNode);
+            const deferredDOMNode = new SDK5.DOMModel.DeferredDOMNode(sdkTarget, nodeId);
+            void Common5.Revealer.reveal(deferredDOMNode);
           }
         },
         onElementRevealIconMouseEnter: () => {
           const sdkTarget = model.getTargetIfNotDisposed();
           if (sdkTarget) {
-            const deferredDOMNode = new SDK4.DOMModel.DeferredDOMNode(sdkTarget, nodeId);
+            const deferredDOMNode = new SDK5.DOMModel.DeferredDOMNode(sdkTarget, nodeId);
             if (deferredDOMNode) {
               deferredDOMNode.highlight();
             }
           }
         },
         onElementRevealIconMouseLeave: () => {
-          SDK4.OverlayModel.OverlayModel.hideDOMNodeHighlight(SDK4.TargetManager.TargetManager.instance());
+          SDK5.OverlayModel.OverlayModel.hideDOMNodeHighlight(SDK5.TargetManager.TargetManager.instance());
         }
       };
     }
@@ -4749,11 +5084,11 @@ var AffectedDirectivesView = class extends AffectedResourcesView {
 
 // ../../front_end/panels/issues/AffectedDocumentsInQuirksModeView.ts
 import * as Host7 from "../../core/host/host.js";
-import * as i18n25 from "../../core/i18n/i18n.js";
-import * as SDK5 from "../../core/sdk/sdk.js";
-import { html as html13, render as render13 } from "../../ui/lit/lit.js";
+import * as i18n29 from "../../core/i18n/i18n.js";
+import * as SDK6 from "../../core/sdk/sdk.js";
+import { html as html15, render as render15 } from "../../ui/lit/lit.js";
 import * as PanelsCommon4 from "../common/common.js";
-var UIStrings13 = {
+var UIStrings15 = {
   /**
    * @description Label in the Issues panel for the number of affected document nodes.
    */
@@ -4775,15 +5110,15 @@ var UIStrings13 = {
    */
   unavailable: "Unavailable"
 };
-var str_13 = i18n25.i18n.registerUIStrings("panels/issues/AffectedDocumentsInQuirksModeView.ts", UIStrings13);
-var i18nString13 = i18n25.i18n.getLocalizedString.bind(void 0, str_13);
-var DEFAULT_VIEW13 = (input, _output, target) => {
+var str_15 = i18n29.i18n.registerUIStrings("panels/issues/AffectedDocumentsInQuirksModeView.ts", UIStrings15);
+var i18nString15 = i18n29.i18n.getLocalizedString.bind(void 0, str_15);
+var DEFAULT_VIEW15 = (input, _output, target) => {
   const renderElementCell2 = (row) => {
     if (!row.target) {
-      return html13`<td>${row.nodeName || i18nString13(UIStrings13.unavailable)}</td>`;
+      return html15`<td>${row.nodeName || i18nString15(UIStrings15.unavailable)}</td>`;
     }
-    const deferredDOMNode = new SDK5.DOMModel.DeferredDOMNode(row.target, row.backendNodeId);
-    return html13`
+    const deferredDOMNode = new SDK6.DOMModel.DeferredDOMNode(row.target, row.backendNodeId);
+    return html15`
       <td class="affected-resource-element devtools-link">
         ${PanelsCommon4.DOMLinkifier.Linkifier.instance().linkify(
       deferredDOMNode,
@@ -4792,13 +5127,13 @@ var DEFAULT_VIEW13 = (input, _output, target) => {
       </td>
     `;
   };
-  render13(html13`
+  render15(html15`
     <tr>
-      <td class="affected-resource-header">${i18nString13(UIStrings13.documentInTheDOMTree)}</td>
-      <td class="affected-resource-header">${i18nString13(UIStrings13.mode)}</td>
-      <td class="affected-resource-header">${i18nString13(UIStrings13.url)}</td>
+      <td class="affected-resource-header">${i18nString15(UIStrings15.documentInTheDOMTree)}</td>
+      <td class="affected-resource-header">${i18nString15(UIStrings15.mode)}</td>
+      <td class="affected-resource-header">${i18nString15(UIStrings15.url)}</td>
     </tr>
-    ${input.rows.map((row) => html13`
+    ${input.rows.map((row) => html15`
       <tr class="affected-resource-quirks-mode">
         ${renderElementCell2(row)}
         <td>${row.mode}</td>
@@ -4809,7 +5144,7 @@ var DEFAULT_VIEW13 = (input, _output, target) => {
 };
 var AffectedDocumentsInQuirksModeView = class extends AffectedElementsView {
   #view;
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW13) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW15) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
@@ -4818,11 +5153,11 @@ var AffectedDocumentsInQuirksModeView = class extends AffectedElementsView {
     this.#appendQuirksModeDocuments(this.issue.getQuirksModeIssues());
   }
   getResourceName(count) {
-    return i18nString13(UIStrings13.nDocuments, { n: count });
+    return i18nString15(UIStrings15.nDocuments, { n: count });
   }
   #createQuirksModeDocumentRow(issue) {
     const details = issue.details();
-    const target = SDK5.FrameManager.FrameManager.instance().getFrame(details.frameId)?.resourceTreeModel().target() || null;
+    const target = SDK6.FrameManager.FrameManager.instance().getFrame(details.frameId)?.resourceTreeModel().target() || null;
     const category = issue.getCategory();
     return {
       nodeName: "document",
@@ -4843,16 +5178,16 @@ var AffectedDocumentsInQuirksModeView = class extends AffectedElementsView {
 };
 
 // ../../front_end/panels/issues/AffectedHeavyAdView.ts
-import * as i18n27 from "../../core/i18n/i18n.js";
-import { html as html14, render as render14 } from "../../ui/lit/lit.js";
-var DEFAULT_VIEW14 = (input, _output, target) => {
-  render14(html14`
+import * as i18n31 from "../../core/i18n/i18n.js";
+import { html as html16, render as render16 } from "../../ui/lit/lit.js";
+var DEFAULT_VIEW16 = (input, _output, target) => {
+  render16(html16`
     <tr>
-      <td class="affected-resource-header">${i18nString14(UIStrings14.limitExceeded)}</td>
-      <td class="affected-resource-header">${i18nString14(UIStrings14.resolutionStatus)}</td>
-      <td class="affected-resource-header">${i18nString14(UIStrings14.frameUrl)}</td>
+      <td class="affected-resource-header">${i18nString16(UIStrings16.limitExceeded)}</td>
+      <td class="affected-resource-header">${i18nString16(UIStrings16.resolutionStatus)}</td>
+      <td class="affected-resource-header">${i18nString16(UIStrings16.frameUrl)}</td>
     </tr>
-    ${input.rows.map((row) => html14`
+    ${input.rows.map((row) => html16`
       <tr class="affected-resource-heavy-ad">
         <td class="affected-resource-heavy-ad-info">${row.reason}</td>
         <td class="affected-resource-heavy-ad-info">${row.status}</td>
@@ -4861,7 +5196,7 @@ var DEFAULT_VIEW14 = (input, _output, target) => {
     `)}
   `, target);
 };
-var UIStrings14 = {
+var UIStrings16 = {
   /**
    * @description Label in the Issues panel for the number of affected heavy ad
    * resources.
@@ -4908,11 +5243,11 @@ var UIStrings14 = {
    */
   networkLimit: "Network limit"
 };
-var str_14 = i18n27.i18n.registerUIStrings("panels/issues/AffectedHeavyAdView.ts", UIStrings14);
-var i18nString14 = i18n27.i18n.getLocalizedString.bind(void 0, str_14);
+var str_16 = i18n31.i18n.registerUIStrings("panels/issues/AffectedHeavyAdView.ts", UIStrings16);
+var i18nString16 = i18n31.i18n.getLocalizedString.bind(void 0, str_16);
 var AffectedHeavyAdView = class extends AffectedResourcesView {
   #view;
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW14) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW16) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
@@ -4931,25 +5266,25 @@ var AffectedHeavyAdView = class extends AffectedResourcesView {
     this.updateAffectedResourceCount(rows.length);
   }
   getResourceNameWithCount(count) {
-    return i18nString14(UIStrings14.nResources, { n: count });
+    return i18nString16(UIStrings16.nResources, { n: count });
   }
   #statusToString(status) {
     switch (status) {
       case Audits.HeavyAdResolutionStatus.HeavyAdBlocked:
-        return i18nString14(UIStrings14.removed);
+        return i18nString16(UIStrings16.removed);
       case Audits.HeavyAdResolutionStatus.HeavyAdWarning:
-        return i18nString14(UIStrings14.warned);
+        return i18nString16(UIStrings16.warned);
     }
     return "";
   }
   #limitToString(status) {
     switch (status) {
       case Audits.HeavyAdReason.CpuPeakLimit:
-        return i18nString14(UIStrings14.cpuPeakLimit);
+        return i18nString16(UIStrings16.cpuPeakLimit);
       case Audits.HeavyAdReason.CpuTotalLimit:
-        return i18nString14(UIStrings14.cpuTotalLimit);
+        return i18nString16(UIStrings16.cpuTotalLimit);
       case Audits.HeavyAdReason.NetworkTotalLimit:
-        return i18nString14(UIStrings14.networkLimit);
+        return i18nString16(UIStrings16.networkLimit);
     }
     return "";
   }
@@ -4960,14 +5295,14 @@ var AffectedHeavyAdView = class extends AffectedResourcesView {
 };
 
 // ../../front_end/panels/issues/AffectedPartitioningBlobURLView.ts
-import * as i18n29 from "../../core/i18n/i18n.js";
-import { html as html15, render as render15 } from "../../ui/lit/lit.js";
-var DEFAULT_VIEW15 = (input, _output, target) => {
-  render15(html15`
-    ${input.messages.map((message) => html15`<div>${message}</div>`)}
+import * as i18n33 from "../../core/i18n/i18n.js";
+import { html as html17, render as render17 } from "../../ui/lit/lit.js";
+var DEFAULT_VIEW17 = (input, _output, target) => {
+  render17(html17`
+    ${input.messages.map((message) => html17`<div>${message}</div>`)}
   `, target);
 };
-var UIStrings15 = {
+var UIStrings17 = {
   /**
    * @description Description in the Issues panel for a partitioning blob URL
    * issue when cross-partition fetching is blocked.
@@ -4991,16 +5326,16 @@ var UIStrings15 = {
    */
   noBlobURLAvailable: "No Blob URL available for this issue"
 };
-var str_15 = i18n29.i18n.registerUIStrings("panels/issues/AffectedPartitioningBlobURLView.ts", UIStrings15);
-var i18nString15 = i18n29.i18n.getLocalizedString.bind(void 0, str_15);
+var str_17 = i18n33.i18n.registerUIStrings("panels/issues/AffectedPartitioningBlobURLView.ts", UIStrings17);
+var i18nString17 = i18n33.i18n.getLocalizedString.bind(void 0, str_17);
 var AffectedPartitioningBlobURLView = class extends AffectedResourcesView {
   #view;
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW15) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW17) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
   getResourceNameWithCount(count) {
-    return i18nString15(UIStrings15.blobURLCount, { count });
+    return i18nString17(UIStrings17.blobURLCount, { count });
   }
   update() {
     this.requestResolver.clear();
@@ -5014,16 +5349,16 @@ var AffectedPartitioningBlobURLView = class extends AffectedResourcesView {
         let description;
         switch (partitioningBlobURLInfo) {
           case Audits.PartitioningBlobURLInfo.BlockedCrossPartitionFetching:
-            description = i18nString15(UIStrings15.blockedCrossPartitionFetching, { url: blobURL });
+            description = i18nString17(UIStrings17.blockedCrossPartitionFetching, { url: blobURL });
             break;
           case Audits.PartitioningBlobURLInfo.EnforceNoopenerForNavigation:
-            description = i18nString15(UIStrings15.enforceNoopenerForNavigation, { url: blobURL });
+            description = i18nString17(UIStrings17.enforceNoopenerForNavigation, { url: blobURL });
             break;
         }
         messages.push(description);
         count++;
       } else {
-        messages.push(i18nString15(UIStrings15.noBlobURLAvailable));
+        messages.push(i18nString17(UIStrings17.noBlobURLAvailable));
       }
     }
     this.#view({ messages }, void 0, this.affectedResources);
@@ -5032,15 +5367,15 @@ var AffectedPartitioningBlobURLView = class extends AffectedResourcesView {
 };
 
 // ../../front_end/panels/issues/AffectedPermissionElementsView.ts
-import * as i18n31 from "../../core/i18n/i18n.js";
-var UIStrings16 = {
+import * as i18n35 from "../../core/i18n/i18n.js";
+var UIStrings18 = {
   /**
    * @description Label in the Issues panel for the number of affected permission elements.
    */
   nElements: "{n, plural, =1 {# element} other {# elements}}"
 };
-var str_16 = i18n31.i18n.registerUIStrings("panels/issues/AffectedPermissionElementsView.ts", UIStrings16);
-var i18nString16 = i18n31.i18n.getLocalizedString.bind(void 0, str_16);
+var str_18 = i18n35.i18n.registerUIStrings("panels/issues/AffectedPermissionElementsView.ts", UIStrings18);
+var i18nString18 = i18n35.i18n.getLocalizedString.bind(void 0, str_18);
 var AffectedPermissionElementsView = class extends AffectedElementsView {
   update() {
     this.requestResolver.clear();
@@ -5051,24 +5386,24 @@ var AffectedPermissionElementsView = class extends AffectedElementsView {
     this.appendAffectedElements(elements);
   }
   getResourceNameWithCount(count) {
-    return i18nString16(UIStrings16.nElements, { n: count });
+    return i18nString18(UIStrings18.nElements, { n: count });
   }
 };
 
 // ../../front_end/panels/issues/AffectedSharedArrayBufferIssueDetailsView.ts
-import * as i18n33 from "../../core/i18n/i18n.js";
-import * as Platform4 from "../../core/platform/platform.js";
+import * as i18n37 from "../../core/i18n/i18n.js";
+import * as Platform5 from "../../core/platform/platform.js";
 import * as IssuesManager7 from "../../models/issues_manager/issues_manager.js";
 import * as Components4 from "../../ui/legacy/components/utils/utils.js";
 import * as UI7 from "../../ui/legacy/legacy.js";
-import { html as html16, render as render16 } from "../../ui/lit/lit.js";
+import { html as html18, render as render18 } from "../../ui/lit/lit.js";
 var { widget: widget6 } = UI7.Widget;
-var DEFAULT_VIEW16 = (input, _output, target) => {
+var DEFAULT_VIEW18 = (input, _output, target) => {
   const renderSourceLocation = (location) => {
     if (!location) {
-      return html16`<td class="affected-source-location"></td>`;
+      return html18`<td class="affected-source-location"></td>`;
     }
-    return html16`
+    return html18`
       <td class="affected-source-location">${widget6(Components4.Linkifier.ScriptLocationLink, {
       target: location.target ?? void 0,
       scriptId: location.scriptId ?? void 0,
@@ -5082,24 +5417,24 @@ var DEFAULT_VIEW16 = (input, _output, target) => {
     })}</td>
     `;
   };
-  render16(html16`
+  render18(html18`
     <tr>
-      <td class="affected-resource-header">${i18nString17(UIStrings17.sourceLocation)}</td>
-      <td class="affected-resource-header">${i18nString17(UIStrings17.trigger)}</td>
-      <td class="affected-resource-header">${i18nString17(UIStrings17.status)}</td>
+      <td class="affected-resource-header">${i18nString19(UIStrings19.sourceLocation)}</td>
+      <td class="affected-resource-header">${i18nString19(UIStrings19.trigger)}</td>
+      <td class="affected-resource-header">${i18nString19(UIStrings19.status)}</td>
     </tr>
-    ${input.rows.map((row) => html16`
+    ${input.rows.map((row) => html18`
       <tr class="affected-resource-directive">
         ${renderSourceLocation(row.sourceLocation)}
         <td title=${row.triggerTitle}>${row.triggerText}</td>
         <td class=${row.isWarning ? "affected-resource-report-only-status" : "affected-resource-blocked-status"}>
-          ${row.isWarning ? i18nString17(UIStrings17.warning) : i18nString17(UIStrings17.blocked)}
+          ${row.isWarning ? i18nString19(UIStrings19.warning) : i18nString19(UIStrings19.blocked)}
         </td>
       </tr>
     `)}
   `, target);
 };
-var UIStrings17 = {
+var UIStrings19 = {
   /**
    * @description Label in the Issues panel for the number of affected
    * violations in the SharedArrayBuffer affected resources table.
@@ -5151,16 +5486,16 @@ var UIStrings17 = {
    */
   status: "Status"
 };
-var str_17 = i18n33.i18n.registerUIStrings("panels/issues/AffectedSharedArrayBufferIssueDetailsView.ts", UIStrings17);
-var i18nString17 = i18n33.i18n.getLocalizedString.bind(void 0, str_17);
+var str_19 = i18n37.i18n.registerUIStrings("panels/issues/AffectedSharedArrayBufferIssueDetailsView.ts", UIStrings19);
+var i18nString19 = i18n37.i18n.getLocalizedString.bind(void 0, str_19);
 var AffectedSharedArrayBufferIssueDetailsView = class extends AffectedResourcesView {
   #view;
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW16) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW18) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
   getResourceNameWithCount(count) {
-    return i18nString17(UIStrings17.nViolations, { n: count });
+    return i18nString19(UIStrings19.nViolations, { n: count });
   }
   #appendDetails(sabIssues) {
     const rows = [];
@@ -5187,15 +5522,15 @@ var AffectedSharedArrayBufferIssueDetailsView = class extends AffectedResourcesV
     let triggerTitle;
     switch (sabIssueDetails.type) {
       case Audits.SharedArrayBufferIssueType.CreationIssue:
-        triggerText = i18nString17(UIStrings17.instantiation);
-        triggerTitle = i18nString17(UIStrings17.aSharedarraybufferWas);
+        triggerText = i18nString19(UIStrings19.instantiation);
+        triggerTitle = i18nString19(UIStrings19.aSharedarraybufferWas);
         break;
       case Audits.SharedArrayBufferIssueType.TransferIssue:
-        triggerText = i18nString17(UIStrings17.transfer);
-        triggerTitle = i18nString17(UIStrings17.sharedarraybufferWasTransferedTo);
+        triggerText = i18nString19(UIStrings19.transfer);
+        triggerTitle = i18nString19(UIStrings19.sharedarraybufferWasTransferedTo);
         break;
       default:
-        Platform4.assertNever(sabIssueDetails.type, `Unhandled issue type: ${sabIssueDetails.type}`);
+        Platform5.assertNever(sabIssueDetails.type, `Unhandled issue type: ${sabIssueDetails.type}`);
     }
     return {
       sourceLocation,
@@ -5211,12 +5546,12 @@ var AffectedSharedArrayBufferIssueDetailsView = class extends AffectedResourcesV
 };
 
 // ../../front_end/panels/issues/AffectedSourcesView.ts
-import * as i18n35 from "../../core/i18n/i18n.js";
+import * as i18n39 from "../../core/i18n/i18n.js";
 import * as Components5 from "../../ui/legacy/components/utils/utils.js";
-import { html as html17, render as render17 } from "../../ui/lit/lit.js";
-var DEFAULT_VIEW17 = (input, _output, target) => {
-  render17(html17`
-    ${input.sources.map((source) => html17`
+import { html as html19, render as render19 } from "../../ui/lit/lit.js";
+var DEFAULT_VIEW19 = (input, _output, target) => {
+  render19(html19`
+    ${input.sources.map((source) => html19`
       <tr class="affected-resource-source">
         <td>
           ${Components5.Linkifier.Linkifier.renderLinkifiedUrl(
@@ -5234,18 +5569,18 @@ var DEFAULT_VIEW17 = (input, _output, target) => {
     `)}
   `, target);
 };
-var UIStrings18 = {
+var UIStrings20 = {
   /**
    * @description Label in the Issues panel for the number of affected source
    * code locations.
    */
   nSources: "{n, plural, =1 {# source} other {# sources}}"
 };
-var str_18 = i18n35.i18n.registerUIStrings("panels/issues/AffectedSourcesView.ts", UIStrings18);
-var i18nString18 = i18n35.i18n.getLocalizedString.bind(void 0, str_18);
+var str_20 = i18n39.i18n.registerUIStrings("panels/issues/AffectedSourcesView.ts", UIStrings20);
+var i18nString20 = i18n39.i18n.getLocalizedString.bind(void 0, str_20);
 var AffectedSourcesView = class extends AffectedResourcesView {
   #view;
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW17) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW19) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
@@ -5255,7 +5590,7 @@ var AffectedSourcesView = class extends AffectedResourcesView {
     this.updateAffectedResourceCount(sources.length);
   }
   getResourceNameWithCount(count) {
-    return i18nString18(UIStrings18.nSources, { n: count });
+    return i18nString20(UIStrings20.nSources, { n: count });
   }
   clear() {
     this.requestResolver.clear();
@@ -5268,21 +5603,21 @@ var AffectedSourcesView = class extends AffectedResourcesView {
 };
 
 // ../../front_end/panels/issues/AffectedTrackingSitesView.ts
-import * as i18n37 from "../../core/i18n/i18n.js";
-import { html as html18, render as render18 } from "../../ui/lit/lit.js";
-var UIStrings19 = {
+import * as i18n41 from "../../core/i18n/i18n.js";
+import { html as html20, render as render20 } from "../../ui/lit/lit.js";
+var UIStrings21 = {
   /**
    * @description Label in the Issues panel for the number of affected potentially tracking websites. See https://github.com/privacycg/nav-tracking-mitigations/blob/main/bounce-tracking-explainer.md and https://developer.mozilla.org/en-US/docs/Glossary/eTLD.
    */
   nTrackingSites: "{n, plural, =1 {1 potentially tracking website} other {# potentially tracking websites}}"
 };
-var str_19 = i18n37.i18n.registerUIStrings("panels/issues/AffectedTrackingSitesView.ts", UIStrings19);
-var i18nString19 = i18n37.i18n.getLocalizedString.bind(void 0, str_19);
+var str_21 = i18n41.i18n.registerUIStrings("panels/issues/AffectedTrackingSitesView.ts", UIStrings21);
+var i18nString21 = i18n41.i18n.getLocalizedString.bind(void 0, str_21);
 function defaultView(input, output, target) {
-  render18(
-    html18`
+  render20(
+    html20`
       <tbody>
-        ${input.trackingSites.map((site) => html18`
+        ${input.trackingSites.map((site) => html20`
           <tr class="affected-resource-directive">
             <td class="affected-resource-cell" title=${site}>${site}</td>
           </tr>
@@ -5295,7 +5630,7 @@ function defaultView(input, output, target) {
 var AffectedTrackingSitesView = class extends AffectedResourcesView {
   #view = defaultView;
   getResourceNameWithCount(count) {
-    return i18nString19(UIStrings19.nTrackingSites, { n: count });
+    return i18nString21(UIStrings21.nTrackingSites, { n: count });
   }
   update() {
     const trackingSites = Array.from(this.issue.getBounceTrackingSites());
@@ -5310,22 +5645,22 @@ import * as Components7 from "./components/components.js";
 // ../../front_end/panels/issues/CorsIssueDetailsView.ts
 import "../../ui/components/request_link_icon/request_link_icon.js";
 import * as Host8 from "../../core/host/host.js";
-import * as i18n39 from "../../core/i18n/i18n.js";
-import * as Platform5 from "../../core/platform/platform.js";
+import * as i18n43 from "../../core/i18n/i18n.js";
+import * as Platform6 from "../../core/platform/platform.js";
 import * as IssuesManager8 from "../../models/issues_manager/issues_manager.js";
 import * as NetworkForward2 from "../network/forward/forward.js";
 import * as Components6 from "../../ui/legacy/components/utils/utils.js";
 import * as UI8 from "../../ui/legacy/legacy.js";
-import { html as html19, nothing as nothing6, render as render19 } from "../../ui/lit/lit.js";
+import { html as html21, nothing as nothing7, render as render21 } from "../../ui/lit/lit.js";
 var { widget: widget7 } = UI8.Widget;
-var DEFAULT_VIEW18 = (input, _output, target) => {
-  const renderStatus = (isWarning) => html19`
+var DEFAULT_VIEW20 = (input, _output, target) => {
+  const renderStatus = (isWarning) => html21`
     <td class=${isWarning ? "affected-resource-report-only-status" : "affected-resource-blocked-status"}>
-      ${isWarning ? i18nString20(UIStrings20.warning) : i18nString20(UIStrings20.blocked)}
+      ${isWarning ? i18nString22(UIStrings22.warning) : i18nString22(UIStrings22.blocked)}
     </td>
   `;
   const renderRequestCell2 = (request) => {
-    return html19`
+    return html21`
       <td class="affected-resource-cell">
         <devtools-request-link-icon .data=${{
       ...request,
@@ -5335,13 +5670,13 @@ var DEFAULT_VIEW18 = (input, _output, target) => {
       </td>
     `;
   };
-  const renderPreflightCell = (preflight) => preflight ? renderRequestCell2(preflight) : html19`<td></td>`;
-  const renderCodeExampleCell = (text) => html19`<td class="code-example">${text}</td>`;
+  const renderPreflightCell = (preflight) => preflight ? renderRequestCell2(preflight) : html21`<td></td>`;
+  const renderCodeExampleCell = (text) => html21`<td class="code-example">${text}</td>`;
   const renderSourceLocationCell = (location) => {
     if (!location) {
-      return html19`<td class="affected-source-location"></td>`;
+      return html21`<td class="affected-source-location"></td>`;
     }
-    return html19`
+    return html21`
       <td class="affected-source-location">${widget7(Components6.Linkifier.ScriptLocationLink, {
       target: location.target ?? void 0,
       scriptId: location.scriptId ?? void 0,
@@ -5355,88 +5690,88 @@ var DEFAULT_VIEW18 = (input, _output, target) => {
     })}</td>
     `;
   };
-  const renderSecureContextCell = (isSecureContext) => html19`
-    <td>${isSecureContext === void 0 ? nothing6 : isSecureContext ? i18nString20(UIStrings20.secure) : i18nString20(UIStrings20.insecure)}</td>
+  const renderSecureContextCell = (isSecureContext) => html21`
+    <td>${isSecureContext === void 0 ? nothing7 : isSecureContext ? i18nString22(UIStrings22.secure) : i18nString22(UIStrings22.insecure)}</td>
   `;
   const renderExtraHeaderColumns = (issueCode2) => {
     switch (issueCode2) {
       case IssuesManager8.CorsIssue.IssueCode.INVALID_HEADER_VALUES:
-        return html19`
-          <td class="affected-resource-header">${i18nString20(UIStrings20.preflightRequestIfProblematic)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.header)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.problem)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.invalidValue)}</td>
+        return html21`
+          <td class="affected-resource-header">${i18nString22(UIStrings22.preflightRequestIfProblematic)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.header)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.problem)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.invalidValue)}</td>
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.WILDCARD_ORIGN_NOT_ALLOWED:
-        return html19`<td class="affected-resource-header">${i18nString20(UIStrings20.preflightRequestIfProblematic)}</td>`;
+        return html21`<td class="affected-resource-header">${i18nString22(UIStrings22.preflightRequestIfProblematic)}</td>`;
       case IssuesManager8.CorsIssue.IssueCode.PREFLIGHT_RESPONSE_INVALID:
-        return html19`
-          <td class="affected-resource-header">${i18nString20(UIStrings20.preflightRequest)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.problem)}</td>
+        return html21`
+          <td class="affected-resource-header">${i18nString22(UIStrings22.preflightRequest)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.problem)}</td>
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.ORIGIN_MISMATCH:
-        return html19`
-          <td class="affected-resource-header">${i18nString20(UIStrings20.preflightRequestIfProblematic)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.initiatorContext)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.allowedOrigin)}</td>
+        return html21`
+          <td class="affected-resource-header">${i18nString22(UIStrings22.preflightRequestIfProblematic)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.initiatorContext)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.allowedOrigin)}</td>
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.ALLOW_CREDENTIALS_REQUIRED:
-        return html19`
-          <td class="affected-resource-header">${i18nString20(UIStrings20.preflightRequestIfProblematic)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.allowCredentialsValueFromHeader)}</td>
+        return html21`
+          <td class="affected-resource-header">${i18nString22(UIStrings22.preflightRequestIfProblematic)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.allowCredentialsValueFromHeader)}</td>
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.INSECURE_LOCAL_NETWORK:
-        return html19`
-          <td class="affected-resource-header">${i18nString20(UIStrings20.resourceAddressSpace)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.initiatorAddressSpace)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.initiatorContext)}</td>
+        return html21`
+          <td class="affected-resource-header">${i18nString22(UIStrings22.resourceAddressSpace)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.initiatorAddressSpace)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.initiatorContext)}</td>
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.METHOD_DISALLOWED_BY_PREFLIGHT_RESPONSE:
-        return html19`
-          <td class="affected-resource-header">${i18nString20(UIStrings20.preflightRequest)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.disallowedRequestMethod)}</td>
+        return html21`
+          <td class="affected-resource-header">${i18nString22(UIStrings22.preflightRequest)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.disallowedRequestMethod)}</td>
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.HEADER_DISALLOWED_BY_PREFLIGHT_RESPONSE:
-        return html19`
-          <td class="affected-resource-header">${i18nString20(UIStrings20.preflightRequest)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.disallowedRequestHeader)}</td>
+        return html21`
+          <td class="affected-resource-header">${i18nString22(UIStrings22.preflightRequest)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.disallowedRequestHeader)}</td>
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.DISALLOWED_BY_MODE:
-        return html19`
-          <td class="affected-resource-header">${i18nString20(UIStrings20.initiatorContext)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.sourceLocation)}</td>
+        return html21`
+          <td class="affected-resource-header">${i18nString22(UIStrings22.initiatorContext)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.sourceLocation)}</td>
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.CORS_DISABLED_SCHEME:
-        return html19`
-          <td class="affected-resource-header">${i18nString20(UIStrings20.initiatorContext)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.sourceLocation)}</td>
-          <td class="affected-resource-header">${i18nString20(UIStrings20.unsupportedScheme)}</td>
+        return html21`
+          <td class="affected-resource-header">${i18nString22(UIStrings22.initiatorContext)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.sourceLocation)}</td>
+          <td class="affected-resource-header">${i18nString22(UIStrings22.unsupportedScheme)}</td>
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.NO_CORS_REDIRECT_MODE_NOT_FOLLOW:
-        return html19`<td class="affected-resource-header">${i18nString20(UIStrings20.sourceLocation)}</td>`;
+        return html21`<td class="affected-resource-header">${i18nString22(UIStrings22.sourceLocation)}</td>`;
       case IssuesManager8.CorsIssue.IssueCode.REDIRECT_CONTAINS_CREDENTIALS:
       case IssuesManager8.CorsIssue.IssueCode.PREFLIGHT_MISSING_ALLOW_EXTERNAL:
       case IssuesManager8.CorsIssue.IssueCode.PREFLIGHT_INVALID_ALLOW_EXTERNAL:
       case IssuesManager8.CorsIssue.IssueCode.INVALID_LOCAL_NETWORK_ACCESS:
       case IssuesManager8.CorsIssue.IssueCode.LOCAL_NETWORK_ACCESS_PERMISSION_DENIED:
-        return nothing6;
+        return nothing7;
       default:
-        Platform5.assertNever(issueCode2, "Unknown issue code: " + issueCode2);
+        Platform6.assertNever(issueCode2, "Unknown issue code: " + issueCode2);
     }
   };
   const renderRow = (issueCode2, row) => {
     switch (issueCode2) {
       case IssuesManager8.CorsIssue.IssueCode.INVALID_HEADER_VALUES:
-        return html19`
+        return html21`
           <tr class="affected-resource-directive">
             ${renderRequestCell2(row.request)}
             ${renderStatus(row.isWarning)}
@@ -5448,7 +5783,7 @@ var DEFAULT_VIEW18 = (input, _output, target) => {
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.WILDCARD_ORIGN_NOT_ALLOWED:
-        return html19`
+        return html21`
           <tr class="affected-resource-directive">
             ${renderRequestCell2(row.request)}
             ${renderStatus(row.isWarning)}
@@ -5457,7 +5792,7 @@ var DEFAULT_VIEW18 = (input, _output, target) => {
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.PREFLIGHT_RESPONSE_INVALID:
-        return html19`
+        return html21`
           <tr class="affected-resource-directive">
             ${renderRequestCell2(row.request)}
             ${renderStatus(row.isWarning)}
@@ -5467,7 +5802,7 @@ var DEFAULT_VIEW18 = (input, _output, target) => {
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.ORIGIN_MISMATCH:
-        return html19`
+        return html21`
           <tr class="affected-resource-directive">
             ${renderRequestCell2(row.request)}
             ${renderStatus(row.isWarning)}
@@ -5480,7 +5815,7 @@ var DEFAULT_VIEW18 = (input, _output, target) => {
       case IssuesManager8.CorsIssue.IssueCode.ALLOW_CREDENTIALS_REQUIRED:
       case IssuesManager8.CorsIssue.IssueCode.METHOD_DISALLOWED_BY_PREFLIGHT_RESPONSE:
       case IssuesManager8.CorsIssue.IssueCode.HEADER_DISALLOWED_BY_PREFLIGHT_RESPONSE:
-        return html19`
+        return html21`
           <tr class="affected-resource-directive">
             ${renderRequestCell2(row.request)}
             ${renderStatus(row.isWarning)}
@@ -5490,7 +5825,7 @@ var DEFAULT_VIEW18 = (input, _output, target) => {
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.INSECURE_LOCAL_NETWORK:
-        return html19`
+        return html21`
           <tr class="affected-resource-directive">
             ${renderRequestCell2(row.request)}
             ${renderStatus(row.isWarning)}
@@ -5501,7 +5836,7 @@ var DEFAULT_VIEW18 = (input, _output, target) => {
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.DISALLOWED_BY_MODE:
-        return html19`
+        return html21`
           <tr class="affected-resource-directive">
             ${renderRequestCell2(row.request)}
             ${renderStatus(row.isWarning)}
@@ -5511,7 +5846,7 @@ var DEFAULT_VIEW18 = (input, _output, target) => {
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.CORS_DISABLED_SCHEME:
-        return html19`
+        return html21`
           <tr class="affected-resource-directive">
             ${renderRequestCell2(row.request)}
             ${renderStatus(row.isWarning)}
@@ -5522,7 +5857,7 @@ var DEFAULT_VIEW18 = (input, _output, target) => {
         `;
       // clang-format on
       case IssuesManager8.CorsIssue.IssueCode.NO_CORS_REDIRECT_MODE_NOT_FOLLOW:
-        return html19`
+        return html21`
           <tr class="affected-resource-directive">
             ${renderRequestCell2(row.request)}
             ${renderStatus(row.isWarning)}
@@ -5535,7 +5870,7 @@ var DEFAULT_VIEW18 = (input, _output, target) => {
       case IssuesManager8.CorsIssue.IssueCode.PREFLIGHT_INVALID_ALLOW_EXTERNAL:
       case IssuesManager8.CorsIssue.IssueCode.INVALID_LOCAL_NETWORK_ACCESS:
       case IssuesManager8.CorsIssue.IssueCode.LOCAL_NETWORK_ACCESS_PERMISSION_DENIED:
-        return html19`
+        return html21`
           <tr class="affected-resource-directive">
             ${renderRequestCell2(row.request)}
             ${renderStatus(row.isWarning)}
@@ -5543,20 +5878,20 @@ var DEFAULT_VIEW18 = (input, _output, target) => {
         `;
       // clang-format on
       default:
-        Platform5.assertNever(issueCode2, "Unknown issue code: " + issueCode2);
+        Platform6.assertNever(issueCode2, "Unknown issue code: " + issueCode2);
     }
   };
   const issueCode = input.issueCode;
-  render19(issueCode ? html19`
+  render21(issueCode ? html21`
     <tr>
-      <td class="affected-resource-header">${i18nString20(UIStrings20.request)}</td>
-      <td class="affected-resource-header">${i18nString20(UIStrings20.status)}</td>
+      <td class="affected-resource-header">${i18nString22(UIStrings22.request)}</td>
+      <td class="affected-resource-header">${i18nString22(UIStrings22.status)}</td>
       ${renderExtraHeaderColumns(issueCode)}
     </tr>
     ${input.rows.map((row) => renderRow(issueCode, row))}
-  ` : nothing6, target);
+  ` : nothing7, target);
 };
-var UIStrings20 = {
+var UIStrings22 = {
   /**
    * @description Label in the Issues panel for the number of affected requests
    * in the CORS affected resources table.
@@ -5694,14 +6029,14 @@ var UIStrings20 = {
    */
   failedRequest: "Failed request"
 };
-var str_20 = i18n39.i18n.registerUIStrings("panels/issues/CorsIssueDetailsView.ts", UIStrings20);
-var i18nString20 = i18n39.i18n.getLocalizedString.bind(void 0, str_20);
+var str_22 = i18n43.i18n.registerUIStrings("panels/issues/CorsIssueDetailsView.ts", UIStrings22);
+var i18nString22 = i18n43.i18n.getLocalizedString.bind(void 0, str_22);
 var CorsIssueDetailsView = class _CorsIssueDetailsView extends AffectedResourcesView {
   #view;
   #onRequestClick = () => {
     Host8.userMetrics.issuesPanelResourceOpened(IssuesManager8.Issue.IssueCategory.CORS, "Request" /* REQUEST */);
   };
-  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW18) {
+  constructor(parent, issue, jslogContext, view = DEFAULT_VIEW20) {
     super(parent, issue, jslogContext);
     this.#view = view;
   }
@@ -5709,7 +6044,7 @@ var CorsIssueDetailsView = class _CorsIssueDetailsView extends AffectedResources
     return "cors-issue-affected-resource-label";
   }
   getResourceNameWithCount(count) {
-    return i18nString20(UIStrings20.nRequests, { n: count });
+    return i18nString22(UIStrings22.nRequests, { n: count });
   }
   #appendDetails(issueCode, issues) {
     const rows = [];
@@ -5755,19 +6090,19 @@ var CorsIssueDetailsView = class _CorsIssueDetailsView extends AffectedResources
       case Network.CorsError.InvalidAllowMethodsPreflightResponse:
       case Network.CorsError.PreflightInvalidAllowOriginValue:
       case Network.CorsError.InvalidAllowOriginValue:
-        return i18nString20(UIStrings20.problemInvalidValue);
+        return i18nString22(UIStrings22.problemInvalidValue);
       case Network.CorsError.PreflightMultipleAllowOriginValues:
       case Network.CorsError.MultipleAllowOriginValues:
-        return i18nString20(UIStrings20.problemMultipleValues);
+        return i18nString22(UIStrings22.problemMultipleValues);
       case Network.CorsError.MissingAllowOriginHeader:
       case Network.CorsError.PreflightMissingAllowOriginHeader:
-        return i18nString20(UIStrings20.problemMissingHeader);
+        return i18nString22(UIStrings22.problemMissingHeader);
       case Network.CorsError.PreflightInvalidStatus:
-        return i18nString20(UIStrings20.preflightInvalidStatus);
+        return i18nString22(UIStrings22.preflightInvalidStatus);
       case Network.CorsError.PreflightDisallowedRedirect:
-        return i18nString20(UIStrings20.preflightDisallowedRedirect);
+        return i18nString22(UIStrings22.preflightDisallowedRedirect);
       case Network.CorsError.InvalidResponse:
-        return i18nString20(UIStrings20.failedRequest);
+        return i18nString22(UIStrings22.failedRequest);
     }
     throw new Error("Invalid Argument");
   }
@@ -5876,7 +6211,7 @@ var CorsIssueDetailsView = class _CorsIssueDetailsView extends AffectedResources
 // ../../front_end/panels/issues/IssueView.ts
 var { ifDefined: ifDefined2 } = Directives3;
 var { widget: widget8 } = UI9.Widget;
-var UIStrings21 = {
+var UIStrings23 = {
   /**
    * @description Column header in the Issues panel for the resource name in the mixed content affected resources table.
    */
@@ -5923,8 +6258,8 @@ var UIStrings21 = {
    */
   unhideIssuesLikeThis: "Unhide issues like this"
 };
-var str_21 = i18n41.i18n.registerUIStrings("panels/issues/IssueView.ts", UIStrings21);
-var i18nString21 = i18n41.i18n.getLocalizedString.bind(void 0, str_21);
+var str_23 = i18n45.i18n.registerUIStrings("panels/issues/IssueView.ts", UIStrings23);
+var i18nString23 = i18n45.i18n.getLocalizedString.bind(void 0, str_23);
 function renderRequestCell(request, requestResolver, onRequestClick) {
   const data = {
     affectedRequest: request.affectedRequest,
@@ -5933,17 +6268,17 @@ function renderRequestCell(request, requestResolver, onRequestClick) {
     displayURL: true,
     additionalOnClickAction: onRequestClick
   };
-  return html20`
+  return html22`
     <td class="affected-resource-cell">
       <devtools-request-link-icon .data=${data}></devtools-request-link-icon>
     </td>
   `;
 }
 var REQUEST_ROWS_VIEW = (input, _output, target) => {
-  render20(html20`
-    ${input.requests.map((request) => html20`
+  render22(html22`
+    ${input.requests.map((request) => html22`
       <tr class="affected-resource-request"
-          jslog=${VisualLogging5.tableRow("affected-request")}
+          jslog=${VisualLogging6.tableRow("affected-request")}
           data-network-request-id=${ifDefined2(request.affectedRequest.requestId)}>
         ${renderRequestCell(request, input.requestResolver, input.onRequestClick)}
       </tr>
@@ -5971,7 +6306,7 @@ var AffectedRequestsView = class extends AffectedResourcesView {
     this.updateAffectedResourceCount(requests.length);
   }
   getResourceNameWithCount(count) {
-    return i18nString21(UIStrings21.nRequests, { n: count });
+    return i18nString23(UIStrings23.nRequests, { n: count });
   }
   update() {
     this.requestResolver.clear();
@@ -5999,14 +6334,14 @@ var MIXED_CONTENT_ROWS_VIEW = (input, _output, target) => {
     if (row.request) {
       return renderRequestCell(row.request, input.requestResolver, input.onRequestClick);
     }
-    return html20`<td class="affected-resource-mixed-content-info" title=${row.insecureURL}>${row.shortPath}</td>`;
+    return html22`<td class="affected-resource-mixed-content-info" title=${row.insecureURL}>${row.shortPath}</td>`;
   };
-  render20(html20`
+  render22(html22`
     <tr>
-      <td class="affected-resource-header">${i18nString21(UIStrings21.name)}</td>
-      <td class="affected-resource-header">${i18nString21(UIStrings21.restrictionStatus)}</td>
+      <td class="affected-resource-header">${i18nString23(UIStrings23.name)}</td>
+      <td class="affected-resource-header">${i18nString23(UIStrings23.restrictionStatus)}</td>
     </tr>
-    ${input.rows.map((row) => html20`
+    ${input.rows.map((row) => html22`
       <tr class="affected-resource-mixed-content">
         ${renderResourceCell(row)}
         <td class="affected-resource-mixed-content-info">${row.status}</td>
@@ -6045,16 +6380,16 @@ var AffectedMixedContentView = class _AffectedMixedContentView extends AffectedR
     this.updateAffectedResourceCount(rows.length);
   }
   getResourceNameWithCount(count) {
-    return i18nString21(UIStrings21.nResources, { n: count });
+    return i18nString23(UIStrings23.nResources, { n: count });
   }
   static #translateStatus(resolutionStatus) {
     switch (resolutionStatus) {
       case Audits.MixedContentResolutionStatus.MixedContentBlocked:
-        return i18nString21(UIStrings21.blocked);
+        return i18nString23(UIStrings23.blocked);
       case Audits.MixedContentResolutionStatus.MixedContentAutomaticallyUpgraded:
-        return i18nString21(UIStrings21.automaticallyUpgraded);
+        return i18nString23(UIStrings23.automaticallyUpgraded);
       case Audits.MixedContentResolutionStatus.MixedContentWarning:
-        return i18nString21(UIStrings21.warned);
+        return i18nString23(UIStrings23.warned);
     }
   }
   update() {
@@ -6063,11 +6398,11 @@ var AffectedMixedContentView = class _AffectedMixedContentView extends AffectedR
   }
 };
 function renderLinks(links) {
-  return html20`
+  return html22`
     <ul class="link-list">
-      ${links.map(({ link: link3, linkTitle }) => html20`
+      ${links.map(({ link: link4, linkTitle }) => html22`
         <li>
-          <devtools-link class="link devtools-link" href=${link3} jslogcontext="learn-more">${i18nString21(UIStrings21.learnMoreS, { PH1: linkTitle })}</devtools-link>
+          <devtools-link class="link devtools-link" href=${link4} jslogcontext="learn-more">${i18nString23(UIStrings23.learnMoreS, { PH1: linkTitle })}</devtools-link>
         </li>
       `)}
     </ul>`;
@@ -6075,12 +6410,12 @@ function renderLinks(links) {
 function renderIssueBodyItem(input, _output, target) {
   switch (input.kind) {
     case "description":
-      render20(html20`<devtools-markdown-view .data=${input.markdownData}></devtools-markdown-view>`, target, {
+      render22(html22`<devtools-markdown-view .data=${input.markdownData}></devtools-markdown-view>`, target, {
         container: { attributes: { "aria-posinset": 1, "aria-setsize": input.setSize } }
       });
       return;
     case "affected-resources":
-      render20(html20`${i18nString21(UIStrings21.affectedResources)}`, target, {
+      render22(html22`${i18nString23(UIStrings23.affectedResources)}`, target, {
         container: {
           classes: ["affected-resources-label"],
           attributes: { "aria-posinset": 2, "aria-setsize": input.setSize }
@@ -6088,12 +6423,12 @@ function renderIssueBodyItem(input, _output, target) {
       });
       return;
     case "links":
-      render20(renderLinks(input.links), target, {
+      render22(renderLinks(input.links), target, {
         container: { classes: ["link-wrapper"], attributes: { "aria-posinset": 3, "aria-setsize": 3 } }
       });
       return;
     default:
-      Platform6.assertNever(input, `Unhandled IssueBodyItemInput: ${JSON.stringify(input)}`);
+      Platform7.assertNever(input, `Unhandled IssueBodyItemInput: ${JSON.stringify(input)}`);
   }
 }
 var IssueBodyTreeElement = class extends UI9.TreeOutline.TreeElement {
@@ -6104,8 +6439,8 @@ var IssueBodyTreeElement = class extends UI9.TreeOutline.TreeElement {
     renderIssueBodyItem(input, void 0, this.listItemElement);
   }
 };
-var DEFAULT_VIEW19 = (input, _output, target) => {
-  render20(html20`
+var DEFAULT_VIEW21 = (input, _output, target) => {
+  render22(html22`
     <div class="header">
       <devtools-icon class="leading-issue-icon extra-large"
                      .name=${input.iconName}
@@ -6132,12 +6467,12 @@ var IssueView = class _IssueView extends UI9.TreeOutline.TreeElement {
   #needsUpdateOnExpand = true;
   #contentCreated = false;
   #view;
-  constructor(issue, description, view = DEFAULT_VIEW19) {
-    super(void 0, void 0, Platform6.StringUtilities.toKebabCase(issue.getCategory()));
+  constructor(issue, description, view = DEFAULT_VIEW21) {
+    super(void 0, void 0, Platform7.StringUtilities.toKebabCase(issue.getCategory()));
     this.#issue = issue;
     this.#description = description;
     this.#view = view;
-    this.#throttle = new Common5.Throttler.Throttler(250);
+    this.#throttle = new Common6.Throttler.Throttler(250);
     this.toggleOnClick = true;
     this.childrenListElement.classList.add("issue-body", _IssueView.#getBodyCSSClass(this.#issue.getKind()));
     this.affectedResources = this.#createAffectedResources();
@@ -6161,7 +6496,9 @@ var IssueView = class _IssueView extends UI9.TreeOutline.TreeElement {
       new AffectedPartitioningBlobURLView(this, this.#issue, "partitioning-blob-url-details"),
       new AffectedPermissionElementsView(this, this.#issue, "permission-element-elements"),
       new AffectedLazyLoadImagesView(this, this.#issue, "lazy-load-image-details"),
-      new AffectedSelectivePermissionsInterventionView(this, this.#issue, "selective-permissions-intervention-details")
+      new AffectedSelectivePermissionsInterventionView(this, this.#issue, "selective-permissions-intervention-details"),
+      new AffectedBuiltInAIView(this, this.#issue, "built-in-ai-details"),
+      new AffectedWebMCPToolsView(this, this.#issue, "webmcp-tool-rejection-details")
     ];
   }
   /**
@@ -6232,13 +6569,13 @@ var IssueView = class _IssueView extends UI9.TreeOutline.TreeElement {
       aggregatedIssuesCount: this.#issue.getAggregatedIssuesCount(),
       title: this.#description.title,
       isHidden,
-      hideIssuesMenuLabel: isHidden ? i18nString21(UIStrings21.unhideIssuesLikeThis) : i18nString21(UIStrings21.hideIssuesLikeThis),
+      hideIssuesMenuLabel: isHidden ? i18nString23(UIStrings23.unhideIssuesLikeThis) : i18nString23(UIStrings23.hideIssuesLikeThis),
       onToggleHideIssues: this.#onToggleHideIssues
     };
     this.#view(input, void 0, this.listItemElement);
   }
   #onToggleHideIssues = () => {
-    const setting = IssuesManager9.IssuesManager.getHideIssueByCodeSetting(Common5.Settings.Settings.instance());
+    const setting = IssuesManager9.IssuesManager.getHideIssueByCodeSetting(Common6.Settings.Settings.instance());
     const values = setting.get();
     values[this.#issue.code()] = this.#issue.isHidden() ? IssuesManager9.IssuesManager.IssueStatus.UNHIDDEN : IssuesManager9.IssuesManager.IssueStatus.HIDDEN;
     setting.set(values);
@@ -6327,7 +6664,7 @@ var IssueView = class _IssueView extends UI9.TreeOutline.TreeElement {
 };
 
 // ../../front_end/panels/issues/IssuesPane.ts
-var UIStrings22 = {
+var UIStrings24 = {
   /**
    * @description Category title in the Issues panel for a group of Cross-Origin Embedder Policy (COEP) issues.
    */
@@ -6413,8 +6750,8 @@ var UIStrings22 = {
    */
   selectivePermissionsIntervention: "Selective permissions intervention"
 };
-var str_22 = i18n43.i18n.registerUIStrings("panels/issues/IssuesPane.ts", UIStrings22);
-var i18nString22 = i18n43.i18n.getLocalizedString.bind(void 0, str_22);
+var str_24 = i18n47.i18n.registerUIStrings("panels/issues/IssuesPane.ts", UIStrings24);
+var i18nString24 = i18n47.i18n.getLocalizedString.bind(void 0, str_24);
 var ISSUES_PANEL_EXPLANATION_URL = "https://developer.chrome.com/docs/devtools/issues";
 var { repeat } = Directives4;
 var { widget: widget9 } = UI10.Widget;
@@ -6510,62 +6847,62 @@ function syncRootTreeElements(listItem, treeElements) {
 function getCategoryTitle(category) {
   switch (category) {
     case IssuesManager11.Issue.IssueCategory.CROSS_ORIGIN_EMBEDDER_POLICY:
-      return i18nString22(UIStrings22.crossOriginEmbedderPolicy);
+      return i18nString24(UIStrings24.crossOriginEmbedderPolicy);
     case IssuesManager11.Issue.IssueCategory.MIXED_CONTENT:
-      return i18nString22(UIStrings22.mixedContent);
+      return i18nString24(UIStrings24.mixedContent);
     case IssuesManager11.Issue.IssueCategory.COOKIE:
-      return i18nString22(UIStrings22.samesiteCookie);
+      return i18nString24(UIStrings24.samesiteCookie);
     case IssuesManager11.Issue.IssueCategory.HEAVY_AD:
-      return i18nString22(UIStrings22.heavyAds);
+      return i18nString24(UIStrings24.heavyAds);
     case IssuesManager11.Issue.IssueCategory.CONTENT_SECURITY_POLICY:
-      return i18nString22(UIStrings22.contentSecurityPolicy);
+      return i18nString24(UIStrings24.contentSecurityPolicy);
     case IssuesManager11.Issue.IssueCategory.LOW_TEXT_CONTRAST:
-      return i18nString22(UIStrings22.lowTextContrast);
+      return i18nString24(UIStrings24.lowTextContrast);
     case IssuesManager11.Issue.IssueCategory.CORS:
-      return i18nString22(UIStrings22.cors);
+      return i18nString24(UIStrings24.cors);
     case IssuesManager11.Issue.IssueCategory.QUIRKS_MODE:
-      return i18nString22(UIStrings22.quirksMode);
+      return i18nString24(UIStrings24.quirksMode);
     case IssuesManager11.Issue.IssueCategory.GENERIC:
-      return i18nString22(UIStrings22.generic);
+      return i18nString24(UIStrings24.generic);
     case IssuesManager11.Issue.IssueCategory.PERMISSION_ELEMENT:
-      return i18nString22(UIStrings22.permissionElement);
+      return i18nString24(UIStrings24.permissionElement);
     case IssuesManager11.Issue.IssueCategory.SELECTIVE_PERMISSIONS_INTERVENTION:
-      return i18nString22(UIStrings22.selectivePermissionsIntervention);
+      return i18nString24(UIStrings24.selectivePermissionsIntervention);
     case IssuesManager11.Issue.IssueCategory.OTHER:
-      return i18nString22(UIStrings22.other);
+      return i18nString24(UIStrings24.other);
     default:
-      Platform7.assertNever(category, `Unhandled issue category: ${category}`);
+      Platform8.assertNever(category, `Unhandled issue category: ${category}`);
   }
 }
 function getGroupIssuesByCategorySetting() {
-  return Common6.Settings.Settings.instance().createSetting("group-issues-by-category", false);
+  return Common7.Settings.Settings.instance().createSetting("group-issues-by-category", false);
 }
-var DEFAULT_VIEW20 = (input, _output, target) => {
-  render21(html21`
+var DEFAULT_VIEW22 = (input, _output, target) => {
+  render23(html23`
     <style>${issuesPane_css_default}</style>
-    <div class="issues-toolbar-container" role="toolbar" jslog=${VisualLogging6.toolbar()}>
+    <div class="issues-toolbar-container" role="toolbar" jslog=${VisualLogging7.toolbar()}>
       <devtools-toolbar class="issues-toolbar-left" role="presentation"></devtools-toolbar>
       <devtools-toolbar class="issues-toolbar-right" role="presentation">
         <!-- The option to toggle category grouping is hidden for now. -->
-        <devtools-checkbox hidden title=${i18nString22(UIStrings22.groupDisplayedIssuesUnder)}
-            ${bindToSetting(input.groupByCategorySetting)}>${i18nString22(UIStrings22.groupByCategory)}</devtools-checkbox>
-        <devtools-checkbox title=${i18nString22(UIStrings22.groupDisplayedIssuesUnderKind)}
-            ${bindToSetting(input.groupByKindSetting)}>${i18nString22(UIStrings22.groupByKind)}</devtools-checkbox>
-        <devtools-checkbox title=${i18nString22(UIStrings22.includeCookieIssuesCausedBy)}
-            ${bindToSetting(input.showThirdPartyIssuesSetting)}>${i18nString22(UIStrings22.includeThirdpartyCookieIssues)}</devtools-checkbox>
+        <devtools-checkbox hidden title=${i18nString24(UIStrings24.groupDisplayedIssuesUnder)}
+            ${bindToSetting(input.groupByCategorySetting)}>${i18nString24(UIStrings24.groupByCategory)}</devtools-checkbox>
+        <devtools-checkbox title=${i18nString24(UIStrings24.groupDisplayedIssuesUnderKind)}
+            ${bindToSetting(input.groupByKindSetting)}>${i18nString24(UIStrings24.groupByKind)}</devtools-checkbox>
+        <devtools-checkbox title=${i18nString24(UIStrings24.includeCookieIssuesCausedBy)}
+            ${bindToSetting(input.showThirdPartyIssuesSetting)}>${i18nString24(UIStrings24.includeThirdpartyCookieIssues)}</devtools-checkbox>
         <div class="toolbar-divider"></div>
         <devtools-issue-counter id="console-issues-counter" title=${input.issueCounterTitle}
-            .data=${input.issueCounterData} jslog=${VisualLogging6.counter("issues")}></devtools-issue-counter>
+            .data=${input.issueCounterData} jslog=${VisualLogging7.counter("issues")}></devtools-issue-counter>
       </devtools-toolbar>
     </div>
-    <devtools-tree ?autofocus=${input.showTree} show-selection-on-keyboard-focus ?hidden=${!input.showTree} .template=${html21`
+    <devtools-tree ?autofocus=${input.showTree} show-selection-on-keyboard-focus ?hidden=${!input.showTree} .template=${html23`
       <style>${issuesTree_css_default}</style>
       <ul role="tree" class="issues">
         <li role="treeitem" hidden ${clonedRef((el) => syncRootTreeElements(el, input.treeElements))}></li>
-        ${repeat(input.categories, (category) => category.category, (category) => html21`
+        ${repeat(input.categories, (category) => category.category, (category) => html23`
           <li role="treeitem"
               class="issue-category"
-              jslog-context=${Platform7.StringUtilities.toKebabCase(category.category)}
+              jslog-context=${Platform8.StringUtilities.toKebabCase(category.category)}
               toggle-on-click
               ${clonedRef((el) => syncCategoryChildren(el, category.issues))}>
             <div class="header">
@@ -6575,11 +6912,11 @@ var DEFAULT_VIEW20 = (input, _output, target) => {
           </li>`)}
       </ul>`}>
     </devtools-tree>
-    ${input.showTree ? nothing7 : widget9(UI10.EmptyWidget.EmptyWidget, {
+    ${input.showTree ? nothing8 : widget9(UI10.EmptyWidget.EmptyWidget, {
     header: input.noIssuesHeader,
-    text: i18nString22(UIStrings22.issuesPanelDescription),
+    text: i18nString24(UIStrings24.issuesPanelDescription),
     link: ISSUES_PANEL_EXPLANATION_URL
-  })}`, target, { container: { classes: ["issues-pane"], attributes: { jslog: `${VisualLogging6.panel("issues")}` } } });
+  })}`, target, { container: { classes: ["issues-pane"], attributes: { jslog: `${VisualLogging7.panel("issues")}` } } });
 };
 var IssuesPane = class extends UI10.Widget.VBox {
   #issueViews;
@@ -6591,13 +6928,13 @@ var IssuesPane = class extends UI10.Widget.VBox {
   #dirtyIssues = /* @__PURE__ */ new Set();
   #groupByCategorySetting = getGroupIssuesByCategorySetting();
   #groupByKindSetting = getGroupIssuesByKindSetting();
-  #showThirdPartyIssuesSetting = IssuesManager11.Issue.getShowThirdPartyIssuesSetting(Common6.Settings.Settings.instance());
+  #showThirdPartyIssuesSetting = IssuesManager11.Issue.getShowThirdPartyIssuesSetting(Common7.Settings.Settings.instance());
   #issueCounterData;
   #issueCounterTitle = "";
   #showTree = false;
   #noIssuesHeader = "";
   #view;
-  constructor(element, view = DEFAULT_VIEW20) {
+  constructor(element, view = DEFAULT_VIEW22) {
     super(element, { useShadowDom: "pure" });
     this.#view = view;
     this.#kindViews = /* @__PURE__ */ new Map();
@@ -6879,7 +7216,7 @@ var IssuesPane = class extends UI10.Widget.VBox {
       this.#hiddenIssuesRow.update(0);
       this.#showTree = false;
       const hasOnlyThirdPartyIssues = this.#issuesManager.numberOfAllStoredIssues() - this.#issuesManager.numberOfThirdPartyCookiePhaseoutIssues() > 0;
-      this.#noIssuesHeader = hasOnlyThirdPartyIssues ? i18nString22(UIStrings22.onlyThirdpartyCookieIssues) : i18nString22(UIStrings22.noIssues);
+      this.#noIssuesHeader = hasOnlyThirdPartyIssues ? i18nString24(UIStrings24.onlyThirdpartyCookieIssues) : i18nString24(UIStrings24.noIssues);
     }
   }
   async reveal(issue) {
@@ -6919,12 +7256,14 @@ var IssueRevealer = class {
   }
 };
 export {
+  AffectedBuiltInAIView_exports as AffectedBuiltInAIView,
   AffectedDescendantsWithinSelectElementView_exports as AffectedDescendantsWithinSelectElementView,
   AffectedElementsView_exports as AffectedElementsView,
   AffectedLazyLoadImagesView_exports as AffectedLazyLoadImagesView,
   AffectedMetadataAllowedSitesView_exports as AffectedMetadataAllowedSitesView,
   AffectedResourcesView_exports as AffectedResourcesView,
   AffectedSelectivePermissionsInterventionView_exports as AffectedSelectivePermissionsInterventionView,
+  AffectedWebMCPToolsView_exports as AffectedWebMCPToolsView,
   GenericIssueDetailsView_exports as GenericIssueDetailsView,
   IssueRevealer_exports as IssueRevealer,
   IssueView_exports as IssueView,

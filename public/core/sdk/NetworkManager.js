@@ -1984,9 +1984,6 @@ export class MultitargetNetworkManager extends Common.ObjectWrapper.ObjectWrappe
         }
         return Root.DevToolsContext.globalInstance().get(MultitargetNetworkManager);
     }
-    static dispose() {
-        Root.DevToolsContext.globalInstance().delete(MultitargetNetworkManager);
-    }
     static patchUserAgentWithChromeVersion(uaString) {
         // Patches Chrome/ChrOS version from user #agent ("1.2.3.4" when user #agent is: "Chrome/1.2.3.4").
         // Otherwise, ignore it. This assumes additional appVersions appear after the Chrome version.
@@ -2193,14 +2190,14 @@ export class MultitargetNetworkManager extends Common.ObjectWrapper.ObjectWrappe
     async requestIntercepted(interceptedRequest) {
         for (const requestInterceptor of this.#urlsForRequestInterceptor.keysArray()) {
             await requestInterceptor(interceptedRequest);
-            if (interceptedRequest.hasResponded() && interceptedRequest.networkRequest) {
-                this.dispatchEventToListeners("RequestIntercepted" /* MultitargetNetworkManager.Events.REQUEST_INTERCEPTED */, interceptedRequest.networkRequest.requestId());
+            if (interceptedRequest.hasResponded()) {
+                if (interceptedRequest.networkRequest) {
+                    this.dispatchEventToListeners("RequestIntercepted" /* MultitargetNetworkManager.Events.REQUEST_INTERCEPTED */, interceptedRequest.networkRequest.requestId());
+                }
                 return;
             }
         }
-        if (!interceptedRequest.hasResponded()) {
-            interceptedRequest.continueRequestWithoutChange();
-        }
+        interceptedRequest.continueRequestWithoutChange();
     }
     clearBrowserCache() {
         for (const agent of this.#networkAgents) {

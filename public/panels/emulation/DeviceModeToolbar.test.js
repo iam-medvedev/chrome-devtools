@@ -4,6 +4,7 @@
 import { assert } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
+import * as Common from '../../core/common/common.js';
 import * as i18n from '../../core/i18n/i18n.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
@@ -12,12 +13,14 @@ import { assertScreenshot, doubleRaf, renderElementIntoDOM } from '../../testing
 import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { createViewFunctionStub } from '../../testing/ViewFunctionHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as Emulation from './emulation.js';
 describe('DeviceModeToolbar', () => {
     setupLocaleHooks();
     setupGlobalTestUniverseHooks();
+    setupRuntimeHooks();
     let tabTarget;
     let target;
     let deviceModeModel;
@@ -234,6 +237,134 @@ describe('DeviceModeToolbar', () => {
             widthInput = toolbar.element.querySelector('.device-mode-size-input');
             assert.isTrue(widthInput.disabled);
         });
+        function registerFakePhone(title, vertical = { width: 320, height: 480 }, horizontal = { width: 480, height: 320 }) {
+            const device = EmulationModel.EmulatedDevices.EmulatedDevice.fromJSONV1({
+                'show-by-default': true,
+                title,
+                screen: {
+                    horizontal,
+                    'device-pixel-ratio': 2,
+                    vertical,
+                },
+                capabilities: ['touch', 'mobile'],
+                'user-agent': 'fakeUserAgent',
+                type: 'phone',
+                modes: [
+                    { title: 'default', orientation: EmulationModel.EmulatedDevices.Vertical },
+                    { title: 'default', orientation: EmulationModel.EmulatedDevices.Horizontal },
+                ],
+            });
+            assert.exists(device);
+            EmulationModel.EmulatedDevices.EmulatedDevicesList.instance().addCustomDevice(device);
+            return device;
+        }
+        async function fireSelectChange(handler, value) {
+            const select = document.createElement('select');
+            select.add(new Option(value, value));
+            select.value = value;
+            select.addEventListener('change', handler);
+            select.dispatchEvent(new Event('change'));
+            await toolbar.updateComplete;
+        }
+        async function selectDevice(view, title) {
+            await fireSelectChange(view.input.onDeviceChange, title);
+        }
+        async function selectZoom(view, value) {
+            await fireSelectChange(view.input.onScaleChange, value);
+        }
+        async function rotateDevice(view) {
+            view.input.onModeMenuClick(new MouseEvent('click'));
+            await toolbar.updateComplete;
+        }
+        async function setupDeviceSwitchingToolbar() {
+            const phoneA = registerFakePhone('Fake Phone A');
+            const phoneB = registerFakePhone('Fake Phone B');
+            const phoneLarge = registerFakePhone('Fake Phone Large', { width: 720, height: 3840 }, { width: 3840, height: 720 });
+            const view = createViewFunctionStub(Emulation.DeviceModeToolbar.DeviceModeToolbar);
+            toolbar = new Emulation.DeviceModeToolbar.DeviceModeToolbar(undefined, view);
+            toolbar.model = deviceModeModel;
+            renderElementIntoDOM(toolbar);
+            await toolbar.updateComplete;
+            deviceModeModel.setAvailableSize(new Platform.Size(800, 600), new Platform.Size(800, 600));
+            await toolbar.updateComplete;
+            return { phoneA, phoneB, phoneLarge, view };
+        }
+        it('auto-adjusts scale to fit when switching devices and rotating', async () => {
+            const { phoneA, phoneB, phoneLarge, view } = await setupDeviceSwitchingToolbar();
+            await selectDevice(view, phoneA.title);
+            assert.strictEqual(deviceModeModel.device(), phoneA);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 1);
+            assert.strictEqual(view.input.scaleOptions.find(o => o.selected)?.value, 0);
+            deviceModeModel.scaleSetting().set(0.5);
+            await toolbar.updateComplete;
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.5);
+            await selectDevice(view, phoneB.title);
+            assert.strictEqual(deviceModeModel.device(), phoneB);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 1);
+            await selectDevice(view, phoneLarge.title);
+            assert.strictEqual(deviceModeModel.device(), phoneLarge);
+            assert.strictEqual(deviceModeModel.mode()?.orientation, EmulationModel.EmulatedDevices.Vertical);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.15);
+            await rotateDevice(view);
+            assert.strictEqual(deviceModeModel.mode()?.orientation, EmulationModel.EmulatedDevices.Horizontal);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.2);
+            await rotateDevice(view);
+            assert.strictEqual(deviceModeModel.mode()?.orientation, EmulationModel.EmulatedDevices.Vertical);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.15);
+            await selectDevice(view, phoneA.title);
+            assert.strictEqual(deviceModeModel.device(), phoneA);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 1);
+        });
+        it('preserves fixed scale when rotating and restores per-device scale across switches', async () => {
+            const { phoneA, phoneB, phoneLarge, view } = await setupDeviceSwitchingToolbar();
+            await selectDevice(view, phoneA.title);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 1);
+            await selectZoom(view, '0.75');
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.75);
+            await selectDevice(view, phoneB.title);
+            assert.strictEqual(deviceModeModel.device(), phoneB);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 1);
+            assert.strictEqual(view.input.scaleOptions.find(o => o.selected)?.value, 0);
+            await selectDevice(view, phoneLarge.title);
+            assert.strictEqual(deviceModeModel.device(), phoneLarge);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.15);
+            await selectZoom(view, '0.75');
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.75);
+            await rotateDevice(view);
+            assert.strictEqual(deviceModeModel.mode()?.orientation, EmulationModel.EmulatedDevices.Horizontal);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.75);
+            await rotateDevice(view);
+            assert.strictEqual(deviceModeModel.mode()?.orientation, EmulationModel.EmulatedDevices.Vertical);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.75);
+            await selectDevice(view, phoneA.title);
+            assert.strictEqual(deviceModeModel.device(), phoneA);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.75);
+            assert.strictEqual(view.input.scaleOptions.find(o => o.selected)?.value, 0.75);
+        });
+        it('recomputes fit scale when switching from fixed zoom back to Fit to window', async () => {
+            const { phoneLarge, view } = await setupDeviceSwitchingToolbar();
+            await selectDevice(view, phoneLarge.title);
+            await selectZoom(view, '0.75');
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.75);
+            await selectZoom(view, '0');
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.15);
+            assert.strictEqual(view.input.scaleOptions.find(o => o.selected)?.value, 0);
+        });
+        it('preserves device orientation when switching away and back', async () => {
+            const { phoneA, phoneLarge, view } = await setupDeviceSwitchingToolbar();
+            await selectDevice(view, phoneLarge.title);
+            assert.strictEqual(deviceModeModel.mode()?.orientation, EmulationModel.EmulatedDevices.Vertical);
+            await rotateDevice(view);
+            assert.strictEqual(deviceModeModel.mode()?.orientation, EmulationModel.EmulatedDevices.Horizontal);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.2);
+            await selectDevice(view, phoneA.title);
+            assert.strictEqual(deviceModeModel.device(), phoneA);
+            assert.strictEqual(deviceModeModel.mode()?.orientation, EmulationModel.EmulatedDevices.Vertical);
+            await selectDevice(view, phoneLarge.title);
+            assert.strictEqual(deviceModeModel.device(), phoneLarge);
+            assert.strictEqual(deviceModeModel.mode()?.orientation, EmulationModel.EmulatedDevices.Horizontal);
+            assert.strictEqual(deviceModeModel.scaleSetting().get(), 0.2);
+        });
     });
     it('resets the device dropdown to the current device when "Edit" is selected', async () => {
         deviceModeModel.emulate(EmulationModel.DeviceModeModel.Type.Responsive, null, null);
@@ -351,6 +482,94 @@ describe('DeviceModeToolbar', () => {
             renderElementIntoDOM(toolbar);
             await toolbar.updateComplete;
             assert.isFalse(view.input.hasDevicePresets);
+        });
+        function createStepperViewInput(deviceModeOptions, hasDevicePresets = true) {
+            const settings = Common.Settings.Settings.instance();
+            return {
+                isResponsive: true,
+                isFullHeight: false,
+                hasDevicePresets,
+                widthValue: '400',
+                heightValue: '800',
+                heightPlaceholder: '',
+                modeButtonTitle: '',
+                modeButtonDisabled: false,
+                showSpanButton: false,
+                showPostureItem: false,
+                deviceModeOptions,
+                scaleOptions: [],
+                dprOptions: [],
+                uaOptions: [],
+                postureOptions: [],
+                selectedDeviceOption: deviceModeOptions.responsive,
+                deviceText: 'Responsive',
+                scaleText: '100%',
+                dprText: '2',
+                uaText: 'Mobile',
+                postureText: 'Continuous',
+                onDeviceChange: () => { },
+                onPreviousDevice: () => { },
+                onNextDevice: () => { },
+                onWidthChange: () => { },
+                onHeightChange: () => { },
+                onScaleChange: () => { },
+                onDeviceScaleChange: () => { },
+                onUAChange: () => { },
+                onPostureChange: () => { },
+                onModeMenuClick: () => { },
+                onSpanClick: () => { },
+                onMoreOptionsClick: () => { },
+                autoAdjustScaleSetting: settings.createSetting('test-auto-adjust-scale', false),
+                showDeviceScaleFactorSetting: settings.createSetting('test-show-dpr', false),
+                showUserAgentTypeSetting: settings.createSetting('test-show-ua', false),
+            };
+        }
+        it('includes the adjacent preset names in previous and next stepper tooltips', () => {
+            const container = document.createElement('div');
+            Emulation.DeviceModeToolbar.DEFAULT_VIEW(createStepperViewInput({
+                responsive: { device: null, title: 'Responsive', selected: true, jslogContext: 'responsive' },
+                groups: [{
+                        label: 'Devices',
+                        options: [
+                            { device: null, title: 'Pixel 7', selected: false, jslogContext: 'pixel-7' },
+                            { device: null, title: 'iPhone 14', selected: false, jslogContext: 'iphone-14' },
+                        ],
+                    }],
+                edit: { title: 'Edit…', jslogContext: 'edit' },
+            }), undefined, container);
+            const previousButton = container.querySelector('devtools-button[jslog*="previous-device"]');
+            const nextButton = container.querySelector('devtools-button[jslog*="next-device"]');
+            assert.exists(previousButton);
+            assert.exists(nextButton);
+            assert.strictEqual(previousButton.title, 'Previous device: iPhone 14');
+            assert.strictEqual(nextButton.title, 'Next device: Pixel 7');
+            Emulation.DeviceModeToolbar.DEFAULT_VIEW(createStepperViewInput({
+                responsive: { device: null, title: 'Responsive', selected: false, jslogContext: 'responsive' },
+                groups: [{
+                        label: 'Devices',
+                        options: [
+                            { device: null, title: 'Pixel 7', selected: true, jslogContext: 'pixel-7' },
+                            { device: null, title: 'iPhone 14', selected: false, jslogContext: 'iphone-14' },
+                        ],
+                    }],
+                edit: { title: 'Edit…', jslogContext: 'edit' },
+            }), undefined, container);
+            assert.strictEqual(previousButton.title, 'Previous device: Responsive');
+            assert.strictEqual(nextButton.title, 'Next device: iPhone 14');
+        });
+        it('falls back to generic stepper tooltips when no presets are enabled', () => {
+            const container = document.createElement('div');
+            Emulation.DeviceModeToolbar.DEFAULT_VIEW(createStepperViewInput({
+                responsive: { device: null, title: 'Responsive', selected: true, jslogContext: 'responsive' },
+                groups: [],
+                edit: { title: 'Edit…', jslogContext: 'edit' },
+            }, false), undefined, container);
+            const previousButton = container.querySelector('devtools-button[jslog*="previous-device"]');
+            const nextButton = container.querySelector('devtools-button[jslog*="next-device"]');
+            assert.exists(previousButton);
+            assert.exists(nextButton);
+            assert.strictEqual(previousButton.title, 'Previous device');
+            assert.strictEqual(nextButton.title, 'Next device');
         });
         it('renders device preset stepper buttons screenshot', async () => {
             deviceModeModel.emulate(EmulationModel.DeviceModeModel.Type.Responsive, null, null);

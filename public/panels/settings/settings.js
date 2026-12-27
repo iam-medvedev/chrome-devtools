@@ -143,7 +143,6 @@ div:has(.settings-select) + div:has(.settings-select) {
 }
 
 .settings-card-container-wrapper select {
-  margin-left: 10px;
   width: var(--sys-size-28);
 }
 
@@ -1928,7 +1927,7 @@ var backendLinkingSettingsTab_css_default = `/*
     .column-header {
       font-size: var(--sys-typescale-body5-size);
       font-weight: var(--ref-typeface-weight-medium);
-      border-bottom: 1px solid var(--sys-color-neutral-outline);
+      border-bottom: var(--sys-size-1) solid var(--sys-color-neutral-outline);
       padding-bottom: var(--sys-size-2);
       margin-bottom: var(--sys-size-3);
     }
@@ -3162,7 +3161,7 @@ var keybindsSettingsTab_css_default = `/*
   padding: var(--sys-size-4) 0;
   display: grid;
   grid-template-rows: 1fr;
-  grid-template-columns: 1fr 30px 2fr 30px 30px;
+  grid-template-columns: 1fr var(--sys-size-12) 2fr var(--sys-size-12) var(--sys-size-12);
   border-top: var(--sys-size-1) solid var(--app-color-card-divider);
 }
 
@@ -3271,6 +3270,7 @@ button.text-button {
   & .settings-select {
     display: flex;
     justify-content: space-between;
+    column-gap: var(--sys-size-5);
 
     & label {
       padding: 0;
@@ -3286,20 +3286,15 @@ button.text-button {
   flex-shrink: 0;
 }
 
-.docs-link.devtools-link {
-  align-self: flex-start;
-  min-height: 2em;
-  line-height: 2em;
-  margin-bottom: var(--sys-size-3);
-}
-
 .keybinds-footer {
   padding: var(--sys-size-5) var(--sys-size-7);
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
+  gap: var(--sys-size-3);
   min-height: fit-content;
-  margin-top: 10px;
+  margin-top: var(--sys-size-5);
 }
 
 @media (forced-colors: active) {
