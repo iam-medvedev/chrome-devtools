@@ -12,7 +12,7 @@ import * as i18n21 from "../../core/i18n/i18n.js";
 import * as Platform6 from "../../core/platform/platform.js";
 import * as Root4 from "../../core/root/root.js";
 import * as SDK6 from "../../core/sdk/sdk.js";
-import * as TextUtils4 from "../../core/text_utils/text_utils.js";
+import * as TextUtilsMarkdown from "../../core/text_utils/markdown/markdown.js";
 import * as AiAssistanceModel8 from "../../models/ai_assistance/ai_assistance.js";
 import * as Badges from "../../models/badges/badges.js";
 import * as LHModel from "../../models/lighthouse/lighthouse.js";
@@ -498,7 +498,7 @@ var chatMessage_css_default = `/*
         position: relative;
         display: flex;
         align-items: center;
-        flex: 1 1 200px;
+        flex: 1 1 var(--sys-size-26);
         min-width: 0;
         margin-left: calc(-1 * (var(--sys-size-4) + var(--sys-size-1) + var(--sys-size-2)));
         padding-left: calc(var(--sys-size-4) + var(--sys-size-1) + var(--sys-size-2));
@@ -4262,7 +4262,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
-    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
+    GenericIssueErrorType2["AdScriptMainFrameNavigationWithoutUserGesture"] = "AdScriptMainFrameNavigationWithoutUserGesture";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -4272,6 +4272,7 @@ var Audits;
     GenericIssueErrorType2["FormModelContextRequiredParameterMissingName"] = "FormModelContextRequiredParameterMissingName";
     GenericIssueErrorType2["FormModelContextParameterMissingName"] = "FormModelContextParameterMissingName";
     GenericIssueErrorType2["GeolocationPromptWithoutUserGesture"] = "GeolocationPromptWithoutUserGesture";
+    GenericIssueErrorType2["InterestForOnPopoverInvoker"] = "InterestForOnPopoverInvoker";
   })(GenericIssueErrorType = Audits2.GenericIssueErrorType || (Audits2.GenericIssueErrorType = {}));
   let ClientHintIssueReason;
   ((ClientHintIssueReason2) => {
@@ -4468,6 +4469,11 @@ var Audits;
     WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
     WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let HapticsIssueReason;
+  ((HapticsIssueReason2) => {
+    HapticsIssueReason2["PermissionsPolicyBlocked"] = "PermissionsPolicyBlocked";
+    HapticsIssueReason2["UserActivationRequired"] = "UserActivationRequired";
+  })(HapticsIssueReason = Audits2.HapticsIssueReason || (Audits2.HapticsIssueReason = {}));
   let WebMCPToolRejectionReason;
   ((WebMCPToolRejectionReason2) => {
     WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
@@ -4500,6 +4506,8 @@ var Audits;
     BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
     BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
     BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+    BuiltInAIIssueReason2["DisabledByUserSetting"] = "DisabledByUserSetting";
+    BuiltInAIIssueReason2["ModelNotAvailable"] = "ModelNotAvailable";
   })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
@@ -4536,6 +4544,7 @@ var Audits;
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
     InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
+    InspectorIssueCode2["HapticsIssue"] = "HapticsIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -5681,6 +5690,7 @@ var Page;
     PermissionsPolicyFeature2["MediaPlaybackWhileNotVisible"] = "media-playback-while-not-visible";
     PermissionsPolicyFeature2["Microphone"] = "microphone";
     PermissionsPolicyFeature2["Midi"] = "midi";
+    PermissionsPolicyFeature2["Monetization"] = "monetization";
     PermissionsPolicyFeature2["OnDeviceSpeechRecognition"] = "on-device-speech-recognition";
     PermissionsPolicyFeature2["OtpCredentials"] = "otp-credentials";
     PermissionsPolicyFeature2["Payment"] = "payment";
@@ -7865,11 +7875,11 @@ main {
   container-type: size;
   scrollbar-width: thin;
   /*
-  Even though \\'transform: translateZ(1px)\\' doesn't have a visual effect,
+  Even though \\'transform: translateZ(0)\\' doesn't have a visual effect,
   it puts \\'main\\' element into another rendering layer which somehow
   fixes the \\'.input-form\\' jumping on scroll issue.
   */
-  transform: translateZ(1px);
+  transform: translateZ(0);
   scroll-timeline: --scroll-timeline y;
 }
 
@@ -9150,12 +9160,17 @@ var optInChangeDialog_css_default = `/*
   }
 
   .opt-in-change-dialog {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    min-height: 0;
     width: var(--sys-size-33);
     max-width: 100%;
   }
 
   header {
     display: flex;
+    flex-shrink: 0;
     flex-direction: row;
     align-items: center;
     gap: var(--sys-size-8);
@@ -9188,6 +9203,8 @@ var optInChangeDialog_css_default = `/*
   }
 
   main {
+    min-height: 0;
+    overflow-y: auto;
     background-color: var(--sys-color-surface4);
     border-radius: var(--sys-shape-corner-medium-small);
     padding: var(--sys-size-8);
@@ -9198,6 +9215,7 @@ var optInChangeDialog_css_default = `/*
 
     .item {
       display: flex;
+      flex-shrink: 0;
       flex-direction: row;
       align-items: center;
       gap: var(--sys-size-8);
@@ -9218,6 +9236,7 @@ var optInChangeDialog_css_default = `/*
 
   footer {
     display: flex;
+    flex-shrink: 0;
     flex-direction: row;
     align-items: center;
     justify-content: flex-end;
@@ -11415,7 +11434,7 @@ function getResponseMarkdown(message) {
   const contentParts = ["## AI"];
   for (const part of message.parts) {
     if (part.type === "answer") {
-      const normalizedText = TextUtils4.Markdown.normalizeOverIndentedClosingFences(part.text);
+      const normalizedText = TextUtilsMarkdown.normalizeOverIndentedClosingFences(part.text);
       contentParts.push(`### Answer
 
 ${normalizedText}`);
@@ -11428,7 +11447,7 @@ ${normalizedText}`);
         contentParts.push(AiAssistanceModel8.AiConversation.generateContextDetailsMarkdown(step.contextDetails));
       }
       if (step.thought) {
-        contentParts.push(TextUtils4.Markdown.normalizeOverIndentedClosingFences(step.thought));
+        contentParts.push(TextUtilsMarkdown.normalizeOverIndentedClosingFences(step.thought));
       }
       if (step.action) {
         contentParts.push(AiAssistanceModel8.AiConversation.formatStepActionForMarkdown(step.action));

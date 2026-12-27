@@ -15,7 +15,7 @@ import * as Trace from '../../models/trace/trace.js';
 import * as Workspace from '../../models/workspace/workspace.js';
 import * as TraceBounds from '../../services/trace_bounds/trace_bounds.js';
 import * as Tracing from '../../services/tracing/tracing.js';
-import { dispatchClickEvent, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
+import { assertScreenshot, dispatchClickEvent, doubleRaf, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
 import { createTarget, deinitializeGlobalVars, initializeGlobalVars, registerNoopActions, registerTestTeardown, } from '../../testing/EnvironmentHelpers.js';
 import { stubFileManager } from '../../testing/FileManagerHelpers.js';
 import { makeCompleteEvent } from '../../testing/TraceHelpers.js';
@@ -1444,6 +1444,7 @@ describe('TimelinePanel', function () {
                 isFlameChartEntryAt: () => false,
                 onPopulateContextMenu: noop,
                 onTogglePopover: noop,
+                onDrop: noop,
                 onClearClick: noop,
                 onLoadClick: noop,
                 onSaveToFile: async () => { },
@@ -1582,6 +1583,48 @@ describe('TimelinePanel', function () {
                 navSetting.set('classic');
             }
         });
+        async function startPendingRecording() {
+            const target = createTarget();
+            registerTestTeardown(() => target.dispose('test'));
+            const resourceTreeModel = target.model(SDK.ResourceTreeModel.ResourceTreeModel);
+            assert.exists(resourceTreeModel);
+            sinon.stub(resourceTreeModel, 'navigationHistory').resolves(null);
+            const startEntered = Promise.withResolvers();
+            const startDeferred = Promise.withResolvers();
+            sinon.stub(Timeline.TimelineController.TimelineController.prototype, 'startRecording').callsFake(() => {
+                startEntered.resolve();
+                return startDeferred.promise;
+            });
+            const { panel, view } = createPanelWithStub();
+            await panel.updateComplete;
+            const recordPromise = panel.toggleRecording();
+            await startEntered.promise;
+            await panel.updateComplete;
+            return { panel, view, startDeferred, recordPromise };
+        }
+        it('hides the status dialog stop button during start pending and shows it once recording starts', async () => {
+            const { panel, view, startDeferred, recordPromise } = await startPendingRecording();
+            assert.exists(view.input.statusDialog);
+            assert.isTrue(view.input.statusDialog.hideStopButton);
+            startDeferred.resolve();
+            await recordPromise;
+            await panel.updateComplete;
+            assert.exists(view.input.statusDialog);
+            assert.isFalse(view.input.statusDialog.hideStopButton);
+        });
+        it('ignores status dialog stop requests while recording is still starting', async () => {
+            const stopRecordingStub = sinon.stub(Timeline.TimelineController.TimelineController.prototype, 'stopRecording').resolves();
+            const { panel, view, startDeferred, recordPromise } = await startPendingRecording();
+            assert.exists(view.input.statusDialog);
+            await view.input.statusDialog.onButtonClick();
+            sinon.assert.notCalled(stopRecordingStub);
+            startDeferred.resolve();
+            await recordPromise;
+            await panel.updateComplete;
+            assert.exists(view.input.statusDialog);
+            await view.input.statusDialog.onButtonClick();
+            sinon.assert.calledOnce(stopRecordingStub);
+        });
     });
     it('renders and updates the Node.js isolate selector in the main toolbar', async () => {
         sinon.stub(Root.Runtime.Runtime, 'isNodeApp').returns(true);
@@ -1670,6 +1713,86 @@ describe('TimelinePanel', function () {
         assert.isAtMost(mainRect.right, containerRect.right);
         assert.isAtMost(rightRect.right, containerRect.right);
         assert.isAbove(mainRect.height, 40);
+    });
+});
+describe('TimelinePanel screenshots', function () {
+    if (this.timeout() > 0) {
+        this.timeout(30_000);
+    }
+    let timeline;
+    beforeEach(async () => {
+        await initializeGlobalVars();
+        registerTestTeardown(deinitializeGlobalVars);
+        registerTestTeardown(SettingsUI.SettingUIRegistration.resetSettings);
+        for (const descriptor of [SettingsUI.TimelineSettings.timelineCaptureSelectorStatsSettingDescriptor,
+            SettingsUI.TimelineSettings.timelineCaptureLayersAndPicturesSettingDescriptor,
+            SettingsUI.TimelineSettings.timelineDisableJsSamplingSettingDescriptor,
+            SettingsUI.TimelineSettings.timelineScreenshotCaptureModeSettingDescriptor,
+            SettingsUI.TimelineSettings.timelineShowScreenshotsSettingDescriptor,
+            SettingsUI.TimelineSettings.timelineShowMemorySettingDescriptor,
+            SettingsUI.TimelineSettings.timelineDimThirdPartiesSettingDescriptor,
+            SettingsUI.TimelineSettings.timelineShowExtensionDataSettingDescriptor,
+        ]) {
+            SettingsUI.SettingUIRegistration.register(descriptor, {});
+        }
+        registerNoopActions(['timeline.toggle-recording', 'timeline.record-reload', 'timeline.show-history', 'components.collect-garbage']);
+        Common.Settings.Settings.instance()
+            .createSetting('timeline.user-had-shortcuts-dialog-opened-once', false)
+            .set(true);
+        const targetManager = SDK.TargetManager.TargetManager.instance();
+        const isolateManager = SDK.IsolateManager.IsolateManager.instance();
+        const workspace = Workspace.Workspace.WorkspaceImpl.instance();
+        const resourceMapping = new Bindings.ResourceMapping.ResourceMapping(targetManager, workspace);
+        const ignoreListManager = Workspace.IgnoreListManager.IgnoreListManager.instance({ forceNew: true });
+        Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance({
+            forceNew: true,
+            resourceMapping,
+            targetManager,
+            workspace,
+            ignoreListManager,
+        });
+        Timeline.ModificationsManager.ModificationsManager.reset();
+        const traceModel = Trace.TraceModel.Model.createWithAllHandlers();
+        const resourceLoader = sinon.createStubInstance(SDK.PageResourceLoader.PageResourceLoader);
+        timeline = Timeline.TimelinePanel.TimelinePanel.instance({
+            forceNew: true,
+            resourceLoader,
+            targetManager,
+            isolateManager,
+            commentManager: new CommentManager.CommentManager.CommentManager(),
+            traceModel,
+        });
+        renderElementIntoDOM(timeline, { includeCommonStyles: true, width: 900, height: 600 });
+        assert.exists(timeline.element.parentElement);
+        timeline.element.parentElement.style.position = 'relative';
+    });
+    afterEach(async () => {
+        timeline.detach(/* overrideHideOnDetach= */ true);
+        await UI.Widget.Widget.allUpdatesComplete;
+        Timeline.TimelinePanel.TimelinePanel.removeInstance();
+        Workspace.IgnoreListManager.IgnoreListManager.removeInstance();
+        Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.removeInstance();
+    });
+    it('renders a loaded trace with toolbar, minimap, and flame chart', async function () {
+        const events = await TraceLoader.rawEvents(this, 'web-dev-with-commit.json.gz');
+        await timeline.loadingComplete(events, null, null);
+        await UI.Widget.Widget.allUpdatesComplete;
+        timeline.doResize();
+        await UI.Widget.Widget.allUpdatesComplete;
+        await doubleRaf();
+        document.activeElement?.blur();
+        await assertScreenshot('timeline/timeline_panel_trace.png');
+    });
+    it('renders the capture settings pane when toggled open', async function () {
+        const events = await TraceLoader.rawEvents(this, 'web-dev-with-commit.json.gz');
+        await timeline.loadingComplete(events, null, null);
+        Common.Settings.Settings.instance().createSetting('timeline-show-settings-toolbar', false).set(true);
+        await UI.Widget.Widget.allUpdatesComplete;
+        timeline.doResize();
+        await UI.Widget.Widget.allUpdatesComplete;
+        await doubleRaf();
+        document.activeElement?.blur();
+        await assertScreenshot('timeline/timeline_panel_settings_pane.png');
     });
 });
 //# sourceMappingURL=TimelinePanel.test.js.map

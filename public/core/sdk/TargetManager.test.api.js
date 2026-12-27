@@ -106,7 +106,7 @@ describe('TargetManager API Test', () => {
         }
         finally {
             universe.targetManager.unobserveTargets(observer);
-            childTargetManager.dispose();
+            childTargetManager[Symbol.dispose]();
         }
     });
     it('pauses on event listener breakpoints after suspending and resuming all targets', async ({ inspectedPage, universe }) => {

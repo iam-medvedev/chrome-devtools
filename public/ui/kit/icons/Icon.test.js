@@ -31,6 +31,19 @@ describe('Icon', () => {
                 assert.strictEqual(icon.getBoundingClientRect().height, 14);
             });
         }
+        for (const [className, size] of [['extra-small', 12],
+            ['small', 14],
+            ['medium', 16],
+            ['large', 20],
+            ['extra-large', 20],
+        ]) {
+            it(`renders a ${size}x${size} icon for the "${className}" class`, () => {
+                const icon = createIcon('bin', className);
+                renderElementIntoDOM(icon);
+                assert.strictEqual(icon.getBoundingClientRect().width, size);
+                assert.strictEqual(icon.getBoundingClientRect().height, size);
+            });
+        }
         describe('data', () => {
             it('can be used to set name and style', () => {
                 const icon = new Icon();

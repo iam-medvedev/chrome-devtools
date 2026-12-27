@@ -24,7 +24,7 @@ export default `/*
   }
 
   .breakpoint-list {
-    padding: 0 0 3px;
+    padding: 0 0 var(--sys-size-2);
     list-style-type: none;
     margin: 0;
   }

@@ -4157,7 +4157,7 @@ var DEFAULT_VIEW = (input, _output, target) => {
         style=${styleMap({ height: `${input.contentHeight}px` })}
         ${ref((content) => {
     const scrollElement = content?.parentElement;
-    if (!scrollElement?.isConnected || !input.verticalScrollVisible) {
+    if (!input.verticalScrollVisible || !scrollElement?.isConnected || !scrollElement.offsetParent) {
       return;
     }
     if (scrollElement.scrollTop !== input.scrollTop) {
@@ -5671,7 +5671,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
-    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
+    GenericIssueErrorType2["AdScriptMainFrameNavigationWithoutUserGesture"] = "AdScriptMainFrameNavigationWithoutUserGesture";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -5681,6 +5681,7 @@ var Audits;
     GenericIssueErrorType2["FormModelContextRequiredParameterMissingName"] = "FormModelContextRequiredParameterMissingName";
     GenericIssueErrorType2["FormModelContextParameterMissingName"] = "FormModelContextParameterMissingName";
     GenericIssueErrorType2["GeolocationPromptWithoutUserGesture"] = "GeolocationPromptWithoutUserGesture";
+    GenericIssueErrorType2["InterestForOnPopoverInvoker"] = "InterestForOnPopoverInvoker";
   })(GenericIssueErrorType = Audits2.GenericIssueErrorType || (Audits2.GenericIssueErrorType = {}));
   let ClientHintIssueReason;
   ((ClientHintIssueReason2) => {
@@ -5877,6 +5878,11 @@ var Audits;
     WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
     WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let HapticsIssueReason;
+  ((HapticsIssueReason2) => {
+    HapticsIssueReason2["PermissionsPolicyBlocked"] = "PermissionsPolicyBlocked";
+    HapticsIssueReason2["UserActivationRequired"] = "UserActivationRequired";
+  })(HapticsIssueReason = Audits2.HapticsIssueReason || (Audits2.HapticsIssueReason = {}));
   let WebMCPToolRejectionReason;
   ((WebMCPToolRejectionReason2) => {
     WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
@@ -5909,6 +5915,8 @@ var Audits;
     BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
     BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
     BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+    BuiltInAIIssueReason2["DisabledByUserSetting"] = "DisabledByUserSetting";
+    BuiltInAIIssueReason2["ModelNotAvailable"] = "ModelNotAvailable";
   })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
@@ -5945,6 +5953,7 @@ var Audits;
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
     InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
+    InspectorIssueCode2["HapticsIssue"] = "HapticsIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -7090,6 +7099,7 @@ var Page;
     PermissionsPolicyFeature2["MediaPlaybackWhileNotVisible"] = "media-playback-while-not-visible";
     PermissionsPolicyFeature2["Microphone"] = "microphone";
     PermissionsPolicyFeature2["Midi"] = "midi";
+    PermissionsPolicyFeature2["Monetization"] = "monetization";
     PermissionsPolicyFeature2["OnDeviceSpeechRecognition"] = "on-device-speech-recognition";
     PermissionsPolicyFeature2["OtpCredentials"] = "otp-credentials";
     PermissionsPolicyFeature2["Payment"] = "payment";
@@ -8277,7 +8287,6 @@ var overviewGrid_css_default = `/*
   .create-breadcrumb-button-container {
     visibility: hidden;
     opacity: 0%;
-    transition: opacity 100ms 250ms;
     display: flex;
     position: absolute;
     top: var(--sys-size-8);
@@ -8290,6 +8299,7 @@ var overviewGrid_css_default = `/*
   .is-breadcrumb-button-visible {
     visibility: visible;
     opacity: 100%;
+    transition: opacity 100ms 250ms, visibility 0ms 250ms;
   }
 
   .create-breadcrumb-button-container.with-screenshots {
@@ -8463,6 +8473,8 @@ var Window = class extends Common4.ObjectWrapper.ObjectWrapper {
   resizerParentOffsetLeft;
   #breadcrumbsEnabled = false;
   #mouseOverGridOverview = false;
+  #dragStartedOnBreadcrumbButton = false;
+  #suppressNextBreadcrumbClick = false;
   constructor(parentElement, dividersLabelBarElement, calculator) {
     super();
     this.parentElement = parentElement;
@@ -8533,6 +8545,10 @@ var Window = class extends Common4.ObjectWrapper.ObjectWrapper {
     this.breadcrumbZoomIcon = createIcon("zoom-in");
     this.createBreadcrumbButton.appendChild(this.breadcrumbZoomIcon);
     this.createBreadcrumbButton.addEventListener("click", () => {
+      if (this.#suppressNextBreadcrumbClick) {
+        this.#suppressNextBreadcrumbClick = false;
+        return;
+      }
       this.#createBreadcrumb();
     });
     this.#breadcrumbsEnabled = true;
@@ -8638,6 +8654,8 @@ var Window = class extends Common4.ObjectWrapper.ObjectWrapper {
     if (!this.resizeEnabled) {
       return false;
     }
+    this.#dragStartedOnBreadcrumbButton = event.target instanceof Node && this.createBreadcrumbButton.contains(event.target);
+    this.#suppressNextBreadcrumbClick = false;
     const mouseEvent = event;
     this.offsetLeft = this.parentElement.getBoundingClientRect().left;
     const position = mouseEvent.x - this.offsetLeft;
@@ -8653,16 +8671,28 @@ var Window = class extends Common4.ObjectWrapper.ObjectWrapper {
     this.overviewWindowSelector.updatePosition(mouseEvent.x - this.offsetLeft);
     event.preventDefault();
   }
+  #isOutsideBreadcrumbButton(event) {
+    const rect = this.createBreadcrumbButton.getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+  }
   endWindowSelectorDragging(event) {
     if (!this.overviewWindowSelector) {
       return;
     }
     const mouseEvent = event;
     const window2 = this.overviewWindowSelector.close(mouseEvent.x - this.offsetLeft);
+    const dragStartedOnBreadcrumbButton = this.#dragStartedOnBreadcrumbButton;
+    this.#dragStartedOnBreadcrumbButton = false;
+    delete this.overviewWindowSelector;
     if (this.#breadcrumbsEnabled && window2.start === window2.end) {
+      if (dragStartedOnBreadcrumbButton && this.#isOutsideBreadcrumbButton(mouseEvent)) {
+        this.#suppressNextBreadcrumbClick = true;
+      }
       return;
     }
-    delete this.overviewWindowSelector;
+    if (dragStartedOnBreadcrumbButton) {
+      this.#suppressNextBreadcrumbClick = true;
+    }
     const clickThreshold = 3;
     if (window2.end - window2.start < clickThreshold) {
       if (this.clickHandler?.call(null, event)) {
@@ -9386,6 +9416,23 @@ var timelineOverviewPane_css_default = `/*
     flex: none;
     position: relative;
     overflow: hidden;
+  }
+
+  #timeline-overview-grid {
+    background-color: var(--sys-color-cdt-base-container);
+  }
+
+  #timeline-overview-grid .timeline-grid-header {
+    height: var(--sys-size-6);
+  }
+
+  #timeline-overview-grid .resources-dividers-label-bar {
+    pointer-events: auto;
+    height: var(--sys-size-6);
+  }
+
+  #timeline-overview-grid .resources-divider-label {
+    top: var(--sys-size-1);
   }
 
   .timeline-minimap-dim-highlight-svg {

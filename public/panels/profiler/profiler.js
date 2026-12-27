@@ -630,8 +630,8 @@ __export(HeapDetachedElementsView_exports, {
   DetachedElementsProfileView: () => DetachedElementsProfileView
 });
 import "../../ui/legacy/components/data_grid/data_grid.js";
-import * as Common3 from "../../core/common/common.js";
-import * as i18n3 from "../../core/i18n/i18n.js";
+import * as Common2 from "../../core/common/common.js";
+import * as i18n from "../../core/i18n/i18n.js";
 import * as SDK from "../../core/sdk/sdk.js";
 import * as UI2 from "../../ui/legacy/legacy.js";
 import * as Lit from "../../ui/lit/lit.js";
@@ -705,6 +705,27 @@ var heapProfiler_css_default = `/*
   :scope .data-grid tr:empty {
     height: var(--sys-size-8);
     visibility: hidden;
+  }
+
+  :scope .data-grid tbody tr:has(td.show-more) {
+    height: var(--sys-size-13);
+  }
+
+  :scope .data-grid td.show-more {
+    white-space: normal;
+    gap: var(--sys-size-3);
+
+    devtools-button {
+      margin-right: var(--sys-size-6);
+      position: relative;
+      /* 2px (--sys-size-2) focus outline + 2px (--sys-size-2) outline-offset
+       * minus 1px (--sys-size-1) cell padding. */
+      margin-block: calc(2 * var(--sys-size-2) - var(--sys-size-1));
+    }
+  }
+
+  :scope .data-grid td.show-more::before {
+    display: none;
   }
 
   :scope .data-grid span.percent-column {
@@ -1068,144 +1089,10 @@ var ProfileEvents = /* @__PURE__ */ ((ProfileEvents2) => {
   return ProfileEvents2;
 })(ProfileEvents || {});
 
-// ../../front_end/panels/profiler/WritableProfileHeader.ts
-var WritableProfileHeader_exports = {};
-__export(WritableProfileHeader_exports, {
-  WritableProfileHeader: () => WritableProfileHeader
-});
-import * as Common2 from "../../core/common/common.js";
-import * as i18n from "../../core/i18n/i18n.js";
-import * as Platform3 from "../../core/platform/platform.js";
-import * as Bindings from "../../models/bindings/bindings.js";
-import * as Workspace from "../../models/workspace/workspace.js";
-var UIStrings = {
-  /**
-   * @description Name of a profile.
-   * @example {2} PH1
-   */
-  profileD: "Profile {PH1}",
-  /**
-   * @description Status update showing data loaded size while reading a profile file from disk.
-   * @example {4 MB} PH1
-   */
-  loadingD: "Loading\u2026 {PH1}",
-  /**
-   * @description Error message shown when reading a profile file from disk fails.
-   * @example {example.file} PH1
-   * @example {cannot open file} PH2
-   */
-  fileSReadErrorS: 'File "{PH1}" read error: {PH2}',
-  /**
-   * @description Text when something is loading.
-   */
-  loading: "Loading\u2026",
-  /**
-   * @description Error message when loading a profile file fails.
-   */
-  failedToReadFile: "Failed to read file",
-  /**
-   * @description Status update message while parsing profile JSON content.
-   */
-  parsing: "Parsing\u2026",
-  /**
-   * @description Status indicator in the JS Profiler to show that a file has been successfully loaded
-   * from file, as opposed to a profile that has been captured locally.
-   */
-  loaded: "Loaded"
-};
-var str_ = i18n.i18n.registerUIStrings("panels/profiler/WritableProfileHeader.ts", UIStrings);
-var i18nString = i18n.i18n.getLocalizedString.bind(void 0, str_);
-var WritableProfileHeader = class extends ProfileHeader {
-  debuggerModel;
-  fileName;
-  jsonifiedProfile;
-  profile;
-  protocolProfileInternal;
-  #profileReceivedPromise = Promise.withResolvers();
-  constructor(debuggerModel, type, title) {
-    super(type, title || i18nString(UIStrings.profileD, { PH1: type.nextProfileUid() }));
-    this.debuggerModel = debuggerModel;
-  }
-  onChunkTransferred(_reader) {
-    if (this.jsonifiedProfile) {
-      this.updateStatus(
-        i18nString(UIStrings.loadingD, { PH1: i18n.ByteUtilities.bytesToString(this.jsonifiedProfile.length) })
-      );
-    }
-  }
-  onError(reader) {
-    const error = reader.error();
-    if (error) {
-      this.updateStatus(i18nString(UIStrings.fileSReadErrorS, { PH1: reader.fileName(), PH2: error.message }));
-    }
-  }
-  async write(text) {
-    this.jsonifiedProfile += text;
-  }
-  async close() {
-  }
-  dispose() {
-    this.removeTempFile();
-  }
-  canSaveToFile() {
-    return !this.fromFile();
-  }
-  async saveToFile() {
-    await this.#profileReceivedPromise.promise;
-    const fileOutputStream = new Bindings.FileUtils.FileOutputStream(Workspace.FileManager.FileManager.instance());
-    if (!this.fileName) {
-      const now = Platform3.DateUtilities.toISO8601Compact(/* @__PURE__ */ new Date());
-      const fileExtension = this.profileType().fileExtension();
-      this.fileName = `${this.profileType().typeName()}-${now}${fileExtension}`;
-    }
-    const accepted = await fileOutputStream.open(this.fileName);
-    if (!accepted || !this.tempFile) {
-      return;
-    }
-    const data = await this.tempFile.read();
-    if (data) {
-      await fileOutputStream.write(data);
-    }
-    void fileOutputStream.close();
-  }
-  async loadFromFile(file) {
-    this.updateStatus(i18nString(UIStrings.loading), true);
-    const fileReader = new Bindings.FileUtils.ChunkedFileReader(file, 1e7, this.onChunkTransferred.bind(this));
-    this.jsonifiedProfile = "";
-    const success = await fileReader.read(this);
-    if (!success) {
-      this.onError(fileReader);
-      return new Error(i18nString(UIStrings.failedToReadFile));
-    }
-    this.updateStatus(i18nString(UIStrings.parsing), true);
-    let error = null;
-    try {
-      this.profile = JSON.parse(this.jsonifiedProfile);
-      this.setProfile(this.profile);
-      this.updateStatus(i18nString(UIStrings.loaded), false);
-    } catch (e) {
-      error = e;
-      this.profileType().removeProfile(this);
-    }
-    this.jsonifiedProfile = null;
-    if (this.profileType().profileBeingRecorded() === this) {
-      this.profileType().setProfileBeingRecorded(null);
-    }
-    return error;
-  }
-  setProtocolProfile(profile) {
-    this.setProfile(profile);
-    this.protocolProfileInternal = profile;
-    this.tempFile = new Bindings.TempFile.TempFile(Common2.Console.Console.instance());
-    this.tempFile.write([JSON.stringify(profile)]);
-    this.#profileReceivedPromise.resolve();
-  }
-};
-
 // ../../front_end/panels/profiler/HeapDetachedElementsView.ts
 var { html, render } = Lit;
 var { widget } = UI2.Widget;
-var UIStrings2 = {
+var UIStrings = {
   /**
    * @description Button text to get the detached elements retained by JavaScript.
    */
@@ -1236,16 +1123,16 @@ var UIStrings2 = {
    */
   detachedElementsList: "Detached elements list"
 };
-var str_2 = i18n3.i18n.registerUIStrings("panels/profiler/HeapDetachedElementsView.ts", UIStrings2);
-var i18nString2 = i18n3.i18n.getLocalizedString.bind(void 0, str_2);
+var str_ = i18n.i18n.registerUIStrings("panels/profiler/HeapDetachedElementsView.ts", UIStrings);
+var i18nString = i18n.i18n.getLocalizedString.bind(void 0, str_);
 var DEFAULT_VIEW = (input, _output, target) => {
   render(html`
     <style>${heapProfiler_css_default}</style>
-    <devtools-data-grid striped class="flex-auto" name=${i18nString2(UIStrings2.detachedElementsList)}>
+    <devtools-data-grid striped class="flex-auto" name=${i18nString(UIStrings.detachedElementsList)}>
       <table>
         <tr>
-          <th id="detached-node">${i18nString2(UIStrings2.detachedNodes)}</th>
-          <th id="detached-node-count">${i18nString2(UIStrings2.nodeSize)}</th>
+          <th id="detached-node">${i18nString(UIStrings.detachedNodes)}</th>
+          <th id="detached-node-count">${i18nString(UIStrings.nodeSize)}</th>
         </tr>
         ${input.parsedElements.map((parsed) => html`
           <tr jslog=${VisualLogging.tableRow("detached-element")}>
@@ -1299,7 +1186,7 @@ var DetachedElementsProfileView = class extends UI2.View.SimpleView {
   parentDataDisplayDelegate;
   constructor(dataDisplayDelegate, profile, view = DEFAULT_VIEW) {
     super({
-      title: i18nString2(UIStrings2.detachedElementsTitle),
+      title: i18nString(UIStrings.detachedElementsTitle),
       viewId: "detached-elements"
     });
     this.#view = view;
@@ -1337,21 +1224,21 @@ var DetachedElementsProfileView = class extends UI2.View.SimpleView {
     this.requestUpdate();
   }
 };
-var DetachedElementsProfileTypeBase = Common3.ObjectWrapper.eventMixin(
+var DetachedElementsProfileTypeBase = Common2.ObjectWrapper.eventMixin(
   ProfileType
 );
 var DetachedElementsProfileType = class extends DetachedElementsProfileTypeBase {
   constructor(typeId, description) {
     super(
-      typeId || i18nString2(UIStrings2.detachedElementsTitle),
-      description || i18nString2(UIStrings2.detachedElementsTitle)
+      typeId || i18nString(UIStrings.detachedElementsTitle),
+      description || i18nString(UIStrings.detachedElementsTitle)
     );
   }
   profileBeingRecorded() {
     return super.profileBeingRecorded();
   }
   get buttonTooltip() {
-    return i18nString2(UIStrings2.startDetachedElements);
+    return i18nString(UIStrings.startDetachedElements);
   }
   buttonClicked() {
     void this.getDetachedElements();
@@ -1373,10 +1260,10 @@ var DetachedElementsProfileType = class extends DetachedElementsProfileTypeBase 
     this.dispatchEventToListeners("profile-complete" /* PROFILE_COMPLETE */, profile);
   }
   get treeItemTitle() {
-    return i18nString2(UIStrings2.detachedElementsTitle);
+    return i18nString(UIStrings.detachedElementsTitle);
   }
   get description() {
-    return i18nString2(UIStrings2.detachedElementsDescription);
+    return i18nString(UIStrings.detachedElementsDescription);
   }
   isInstantProfile() {
     return true;
@@ -1392,14 +1279,13 @@ var DetachedElementsProfileType = class extends DetachedElementsProfileTypeBase 
     Events5["DETACHED_ELEMENTS_OBTAINED"] = "DetachedElementsObtained";
   })(Events4 = DetachedElementsProfileType2.Events || (DetachedElementsProfileType2.Events = {}));
 })(DetachedElementsProfileType || (DetachedElementsProfileType = {}));
-var DetachedElementsProfileHeader = class extends WritableProfileHeader {
+var DetachedElementsProfileHeader = class extends ProfileHeader {
   #heapProfilerModel;
   detachedElements;
   constructor(heapProfilerModel, type, detachedElements, title) {
     super(
-      heapProfilerModel?.debuggerModel() ?? null,
       type,
-      title || i18nString2(UIStrings2.detachedElementProfile, { PH1: type.nextProfileUid() })
+      title || i18nString(UIStrings.detachedElementProfile, { PH1: type.nextProfileUid() })
     );
     this.detachedElements = detachedElements;
     this.#heapProfilerModel = heapProfilerModel;
@@ -1417,121 +1303,26 @@ var HeapProfilerPanel_exports = {};
 __export(HeapProfilerPanel_exports, {
   HeapProfilerPanel: () => HeapProfilerPanel
 });
-import * as i18n23 from "../../core/i18n/i18n.js";
+import * as i18n25 from "../../core/i18n/i18n.js";
 import * as UI13 from "../../ui/legacy/legacy.js";
 
 // ../../front_end/panels/profiler/ProfilesPanel.ts
 var ProfilesPanel_exports = {};
 __export(ProfilesPanel_exports, {
   ActionDelegate: () => ActionDelegate,
-  DEFAULT_VIEW: () => DEFAULT_VIEW9,
+  DEFAULT_VIEW: () => DEFAULT_VIEW10,
   ProfileTypeSidebarSection: () => ProfileTypeSidebarSection,
   ProfilesPanel: () => ProfilesPanel
 });
 import "../../ui/legacy/legacy.js";
 import "../../ui/kit/kit.js";
 import * as Common12 from "../../core/common/common.js";
-import * as i18n21 from "../../core/i18n/i18n.js";
+import * as i18n23 from "../../core/i18n/i18n.js";
 import * as SDK6 from "../../core/sdk/sdk.js";
-import * as Buttons3 from "../../ui/components/buttons/buttons.js";
+import * as Buttons4 from "../../ui/components/buttons/buttons.js";
 import * as Geometry from "../../ui/geometry/geometry.js";
-
-// gen/front_end/ui/legacy/components/object_ui/objectValue.css.js
-var objectValue_css_default = `/*
- * Copyright 2015 The Chromium Authors
- * Use of this source code is governed by a BSD-style license that can be
- * found in the LICENSE file.
- */
-
-.value.object-value-node:hover {
-  background-color: var(--sys-color-state-hover-on-subtle);
-}
-
-.object-value-function-prefix {
-  color: var(--sys-color-token-attribute-value);
-}
-
-.object-value-function {
-  font-style: italic;
-}
-
-.object-value-function.linkified:hover {
-  background-color: var(--app-color-object-function-hover-background);
-  cursor: pointer;
-}
-
-.object-value-number,
-.object-value-boolean {
-  color: var(--app-color-object-primitive);
-}
-
-.object-value-bigint {
-  color: var(--sys-color-token-comment);
-}
-
-.object-value-string,
-.object-value-regexp,
-.object-value-symbol {
-  white-space: pre;
-  unicode-bidi: isolate;
-  color: var(--sys-color-token-property-special);
-}
-
-.object-value-node {
-  position: relative;
-  vertical-align: baseline;
-  color: var(--sys-color-token-variable);
-  white-space: nowrap;
-}
-
-.object-value-null,
-.object-value-undefined {
-  color: var(--sys-color-state-disabled);
-}
-
-.object-value-unavailable {
-  color: var(--sys-color-token-tag);
-}
-
-.object-value-calculate-value-button:hover {
-  text-decoration: underline;
-}
-
-.object-properties-section-custom-section {
-  display: inline-flex;
-  flex-direction: column;
-}
-
-.object-properties-section .object-description {
-  color: var(--sys-color-token-subtle);
-}
-
-.value .object-properties-preview {
-  white-space: nowrap;
-}
-
-.name {
-  color: var(--sys-color-token-tag);
-  flex-shrink: 0;
-  unicode-bidi: isolate;
-}
-
-.object-properties-preview .name {
-  color: var(--sys-color-token-subtle);
-}
-
-@media (forced-colors: active) {
-  .object-value-calculate-value-button:hover {
-    forced-color-adjust: none;
-    color: Highlight;
-  }
-}
-
-/*# sourceURL=${import.meta.resolve("./objectValue.css")} */`;
-
-// ../../front_end/panels/profiler/ProfilesPanel.ts
 import * as UI12 from "../../ui/legacy/legacy.js";
-import { Directive, Directives as Directives6, html as html9, noChange, nothing as nothing6, render as render9 } from "../../ui/lit/lit.js";
+import { Directive, Directives as Directives6, html as html10, noChange, nothing as nothing7, render as render10 } from "../../ui/lit/lit.js";
 import * as VisualLogging8 from "../../ui/visual_logging/visual_logging.js";
 
 // ../../front_end/panels/profiler/HeapProfileView.ts
@@ -1577,9 +1368,9 @@ __export(HeapTimelineOverview_exports, {
   Samples: () => Samples,
   SmoothScale: () => SmoothScale
 });
-import * as Common4 from "../../core/common/common.js";
-import * as i18n5 from "../../core/i18n/i18n.js";
-import * as Platform4 from "../../core/platform/platform.js";
+import * as Common3 from "../../core/common/common.js";
+import * as i18n3 from "../../core/i18n/i18n.js";
+import * as Platform3 from "../../core/platform/platform.js";
 import * as PerfUI from "../../ui/legacy/components/perf_ui/perf_ui.js";
 import * as UI3 from "../../ui/legacy/legacy.js";
 import * as ThemeSupport from "../../ui/legacy/theme_support/theme_support.js";
@@ -1613,7 +1404,7 @@ var DEFAULT_VIEW2 = (input, output, target) => {
     }
   });
 };
-var HeapTimelineOverviewBase = Common4.ObjectWrapper.eventMixin(
+var HeapTimelineOverviewBase = Common3.ObjectWrapper.eventMixin(
   UI3.Widget.VBox
 );
 var HeapTimelineOverview = class extends HeapTimelineOverviewBase {
@@ -1797,7 +1588,7 @@ var HeapTimelineOverview = class extends HeapTimelineOverviewBase {
     context.stroke();
     context.closePath();
     if (gridValue) {
-      const label = i18n5.ByteUtilities.bytesToString(gridValue);
+      const label = i18n3.ByteUtilities.bytesToString(gridValue);
       const labelPadding = 4;
       const labelX = 0;
       const labelY = gridY - 0.5;
@@ -1876,8 +1667,8 @@ var HeapTimelineOverview = class extends HeapTimelineOverviewBase {
     const totalTime = this.profileSamples.totalTime;
     const timeLeft = startTime + totalTime * this.windowLeftRatio;
     const timeRight = startTime + totalTime * this.windowRightRatio;
-    const minIndex = Platform4.ArrayUtilities.lowerBound(timestamps, timeLeft, Platform4.ArrayUtilities.DEFAULT_COMPARATOR);
-    const maxIndex = Platform4.ArrayUtilities.upperBound(timestamps, timeRight, Platform4.ArrayUtilities.DEFAULT_COMPARATOR);
+    const minIndex = Platform3.ArrayUtilities.lowerBound(timestamps, timeLeft, Platform3.ArrayUtilities.DEFAULT_COMPARATOR);
+    const maxIndex = Platform3.ArrayUtilities.upperBound(timestamps, timeRight, Platform3.ArrayUtilities.DEFAULT_COMPARATOR);
     let size = 0;
     for (let i = minIndex; i < maxIndex; ++i) {
       size += sizes[i];
@@ -1907,7 +1698,7 @@ var SmoothScale = class {
       const maxChangePerSec = 20;
       const maxChangePerDelta = Math.pow(maxChangePerSec, timeDeltaMs / 1e3);
       const scaleChange = target / this.currentScale;
-      this.currentScale *= Platform4.NumberUtilities.clamp(scaleChange, 1 / maxChangePerDelta, maxChangePerDelta);
+      this.currentScale *= Platform3.NumberUtilities.clamp(scaleChange, 1 / maxChangePerDelta, maxChangePerDelta);
     } else {
       this.currentScale = target;
     }
@@ -1946,7 +1737,7 @@ var OverviewCalculator = class {
     return (time - this.minimumBoundaries) * this.xScaleFactor;
   }
   formatValue(value2, precision) {
-    return i18n5.TimeUtilities.secondsToString(value2 / 1e3, Boolean(precision));
+    return i18n3.TimeUtilities.secondsToString(value2 / 1e3, Boolean(precision));
   }
   maximumBoundary() {
     return this.maximumBoundaries;
@@ -1973,12 +1764,157 @@ __export(ProfileFlameChartDataProvider_exports, {
   ProfileFlameChart: () => ProfileFlameChart,
   ProfileFlameChartDataProvider: () => ProfileFlameChartDataProvider
 });
-import * as Common5 from "../../core/common/common.js";
-import * as i18n6 from "../../core/i18n/i18n.js";
-import * as Platform5 from "../../core/platform/platform.js";
+import * as Common4 from "../../core/common/common.js";
+import * as i18n4 from "../../core/i18n/i18n.js";
+import * as Platform4 from "../../core/platform/platform.js";
 import * as PerfUI2 from "../../ui/legacy/components/perf_ui/perf_ui.js";
 import * as UI4 from "../../ui/legacy/legacy.js";
 import { Directives as Directives2, html as html3, render as render3 } from "../../ui/lit/lit.js";
+
+// gen/front_end/panels/profiler/profilesPanel.css.js
+var profilesPanel_css_default = `/*
+ * Copyright (C) 2006, 2007, 2008 Apple Inc.  All rights reserved.
+ * Copyright (C) 2009 Anthony Ricaud <rik@webkit.org>
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ *
+ * 1.  Redistributions of source code must retain the above copyright
+ *     notice, this list of conditions and the following disclaimer.
+ * 2.  Redistributions in binary form must reproduce the above copyright
+ *     notice, this list of conditions and the following disclaimer in the
+ *     documentation and/or other materials provided with the distribution.
+ * 3.  Neither the name of Apple Computer, Inc. ("Apple") nor the names of
+ *     its contributors may be used to endorse or promote products derived
+ *     from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE AND ITS CONTRIBUTORS "AS IS" AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL APPLE OR ITS CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+ * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+@scope to (devtools-widget > *) {
+  #profile-views {
+    flex: auto;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .data-grid table.data {
+    background: var(--sys-color-cdt-base-container);
+  }
+
+  .data-grid tr:hover td:not(.bottom-filler-td) {
+    background-color: var(--sys-color-state-hover-on-subtle);
+  }
+
+  .data-grid td.numeric-column {
+    text-align: right;
+  }
+
+  .data-grid div.profile-multiple-values {
+    float: right;
+  }
+
+  .data-grid span.percent-column {
+    color: var(--sys-color-token-subtle);
+    width: 9ex;
+    display: inline-block;
+  }
+
+  .data-grid tr.selected span,
+  .data-grid tr.selected .profile-node-file {
+    color: inherit;
+
+    --text-link: currentcolor;
+  }
+
+  .profiles-toolbar {
+    background-color: var(--sys-color-cdt-base-container);
+    border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
+    flex-shrink: 0;
+  }
+
+  .profiles-tree-sidebar {
+    flex: auto;
+    overflow: hidden;
+  }
+
+  .profiles-sidebar-tree-box {
+    overflow-y: auto;
+  }
+
+  .data-grid {
+    border: none;
+    flex: auto;
+  }
+
+  .data-grid th.self-column,
+  .data-grid th.total-column {
+    text-align: center;
+  }
+
+  .profile-node-file {
+    float: right;
+    color: var(--sys-color-token-subtle);
+
+    --text-link: var(--sys-color-token-subtle);
+  }
+
+  .profile-warn-marker {
+    vertical-align: calc(-1 * var(--sys-size-1));
+    margin-right: var(--sys-size-2);
+  }
+
+  .cpu-profile-flame-chart-overview-container {
+    overflow: hidden;
+    position: absolute;
+    top: 0;
+    width: 100%;
+    height: var(--sys-size-19);
+  }
+
+  #cpu-profile-flame-chart-overview-container {
+    border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
+    overflow: hidden;
+  }
+
+  .cpu-profile-flame-chart-overview-canvas {
+    position: absolute;
+    inset: var(--sys-size-9) 0 0;
+  }
+
+  #cpu-profile-flame-chart-overview-grid .resources-dividers-label-bar {
+    pointer-events: auto;
+  }
+
+  :scope.cpu-profile-flame-chart-overview-pane,
+  .cpu-profile-flame-chart-overview-pane {
+    flex: 0 0 var(--sys-size-19) !important; /* stylelint-disable-line declaration-no-important */
+  }
+
+  @media (forced-colors: active) {
+    :scope .data-grid tr:hover td:not(.bottom-filler-td) {
+      background: Highlight;
+    }
+
+    :scope .data-grid table.data {
+      background: transparent;
+    }
+  }
+}
+
+/*# sourceURL=${import.meta.resolve("./profilesPanel.css")} */`;
+
+// ../../front_end/panels/profiler/ProfileFlameChartDataProvider.ts
 var colorGeneratorInstance = null;
 var ProfileFlameChartDataProvider = class _ProfileFlameChartDataProvider {
   #colorGenerator;
@@ -1996,7 +1932,7 @@ var ProfileFlameChartDataProvider = class _ProfileFlameChartDataProvider {
   }
   static colorGenerator() {
     if (!colorGeneratorInstance) {
-      colorGeneratorInstance = new Common5.Color.Generator(
+      colorGeneratorInstance = new Common4.Color.Generator(
         {
           min: 30,
           max: 330
@@ -2025,7 +1961,7 @@ var ProfileFlameChartDataProvider = class _ProfileFlameChartDataProvider {
     throw new Error("Not implemented");
   }
   formatValue(value2, precision) {
-    return i18n6.TimeUtilities.preciseMillisToString(value2, precision);
+    return i18n4.TimeUtilities.preciseMillisToString(value2, precision);
   }
   maxStackDepth() {
     return this.maxStackDepthInternal;
@@ -2075,11 +2011,12 @@ var ProfileFlameChartDataProvider = class _ProfileFlameChartDataProvider {
 };
 var DEFAULT_VIEW3 = (input, _output, target) => {
   render3(html3`
+    <style>${profilesPanel_css_default}</style>
     <devtools-widget class="cpu-profile-flame-chart-overview-pane">${input.overviewPane.element}</devtools-widget>
     <devtools-widget class="vbox flex-auto">${input.mainPane.element}</devtools-widget>
   `, target, { container: { attributes: { id: "cpu-flame-chart" } } });
 };
-var ProfileFlameChartBase = Common5.ObjectWrapper.eventMixin(
+var ProfileFlameChartBase = Common4.ObjectWrapper.eventMixin(
   UI4.Widget.VBox
 );
 var ProfileFlameChart = class extends ProfileFlameChartBase {
@@ -2169,7 +2106,7 @@ var ProfileFlameChart = class extends ProfileFlameChartBase {
     this.mainPane.update();
   }
   performSearch(searchConfig, _shouldJump, jumpBackwards) {
-    const matcher = Platform5.StringUtilities.createPlainTextSearchRegex(searchConfig.query, searchConfig.caseSensitive ? "" : "i");
+    const matcher = Platform4.StringUtilities.createPlainTextSearchRegex(searchConfig.query, searchConfig.caseSensitive ? "" : "i");
     const selectedEntryIndex = this.searchResultIndex !== -1 ? this.searchResults[this.searchResultIndex] : -1;
     this.searchResults = [];
     const entriesCount = this.dataProvider.entryNodesLength();
@@ -2250,6 +2187,7 @@ var OverviewCalculator2 = class {
 };
 var DEFAULT_OVERVIEW_PANE_VIEW = (input, output, target) => {
   render3(html3`
+    <style>${profilesPanel_css_default}</style>
     <div class="cpu-profile-flame-chart-overview-container" ${Directives2.ref((el) => {
     output.container = el;
   })}>
@@ -2260,7 +2198,7 @@ var DEFAULT_OVERVIEW_PANE_VIEW = (input, output, target) => {
     </div>
   `, target, { container: { classes: ["cpu-profile-flame-chart-overview-pane"] } });
 };
-var OverviewPaneBase = Common5.ObjectWrapper.eventMixin(
+var OverviewPaneBase = Common4.ObjectWrapper.eventMixin(
   UI4.Widget.VBox
 );
 var OverviewPane = class extends OverviewPaneBase {
@@ -2421,150 +2359,6 @@ var OverviewPaneEvents = /* @__PURE__ */ ((OverviewPaneEvents2) => {
   return OverviewPaneEvents2;
 })(OverviewPaneEvents || {});
 
-// gen/front_end/panels/profiler/profilesPanel.css.js
-var profilesPanel_css_default = `/*
- * Copyright (C) 2006, 2007, 2008 Apple Inc.  All rights reserved.
- * Copyright (C) 2009 Anthony Ricaud <rik@webkit.org>
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- *
- * 1.  Redistributions of source code must retain the above copyright
- *     notice, this list of conditions and the following disclaimer.
- * 2.  Redistributions in binary form must reproduce the above copyright
- *     notice, this list of conditions and the following disclaimer in the
- *     documentation and/or other materials provided with the distribution.
- * 3.  Neither the name of Apple Computer, Inc. ("Apple") nor the names of
- *     its contributors may be used to endorse or promote products derived
- *     from this software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY APPLE AND ITS CONTRIBUTORS "AS IS" AND ANY
- * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
- * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
- * DISCLAIMED. IN NO EVENT SHALL APPLE OR ITS CONTRIBUTORS BE LIABLE FOR ANY
- * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
- * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
- * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
- * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
- * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- */
-
-#profile-views {
-  flex: auto;
-  position: relative;
-}
-
-.data-grid table.data {
-  background: var(--sys-color-cdt-base-container);
-}
-
-.data-grid tr:hover td:not(.bottom-filler-td) {
-  background-color: var(--sys-color-state-hover-on-subtle);
-}
-
-.data-grid td.numeric-column {
-  text-align: right;
-}
-
-.data-grid div.profile-multiple-values {
-  float: right;
-}
-
-.data-grid span.percent-column {
-  color: var(--sys-color-token-subtle);
-  width: 9ex;
-  display: inline-block;
-}
-
-.data-grid tr.selected span,
-.data-grid tr.selected .profile-node-file {
-  color: inherit;
-
-  --text-link: currentcolor;
-}
-
-.profiles-toolbar {
-  background-color: var(--sys-color-cdt-base-container);
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-  flex-shrink: 0;
-}
-
-.profiles-tree-sidebar {
-  flex: auto;
-  overflow: hidden;
-}
-
-.profiles-sidebar-tree-box {
-  overflow-y: auto;
-}
-
-.profile-view {
-  display: flex;
-  overflow: hidden;
-}
-
-.data-grid {
-  border: none;
-  flex: auto;
-}
-
-.data-grid th.self-column,
-.data-grid th.total-column {
-  text-align: center;
-}
-
-.profile-node-file {
-  float: right;
-  color: var(--sys-color-token-subtle);
-
-  --text-link: var(--sys-color-token-subtle);
-}
-
-.profile-warn-marker {
-  vertical-align: calc(-1 * var(--sys-size-1));
-  margin-right: var(--sys-size-2);
-}
-
-.cpu-profile-flame-chart-overview-container {
-  overflow: hidden;
-  position: absolute;
-  top: 0;
-  width: 100%;
-  height: var(--sys-size-19);
-}
-
-#cpu-profile-flame-chart-overview-container {
-  border-bottom: var(--sys-size-1) solid var(--sys-color-divider);
-  overflow: hidden;
-}
-
-.cpu-profile-flame-chart-overview-canvas {
-  position: absolute;
-  inset: var(--sys-size-9) 0 0;
-}
-
-#cpu-profile-flame-chart-overview-grid .resources-dividers-label-bar {
-  pointer-events: auto;
-}
-
-.cpu-profile-flame-chart-overview-pane {
-  flex: 0 0 var(--sys-size-19) !important; /* stylelint-disable-line declaration-no-important */
-}
-
-@media (forced-colors: active) {
-  .profile-view .data-grid tr:hover td:not(.bottom-filler-td) {
-    background: Highlight;
-  }
-
-  .profile-view .data-grid table.data {
-    background: transparent;
-  }
-}
-
-/*# sourceURL=${import.meta.resolve("./profilesPanel.css")} */`;
-
 // ../../front_end/panels/profiler/TopDownProfileDataGrid.ts
 var TopDownProfileDataGrid_exports = {};
 __export(TopDownProfileDataGrid_exports, {
@@ -2638,6 +2432,140 @@ var TopDownProfileDataGridTree = class extends ProfileDataGridTree {
   }
   populateChildren() {
     TopDownProfileEntry.sharedPopulate(this);
+  }
+};
+
+// ../../front_end/panels/profiler/WritableProfileHeader.ts
+var WritableProfileHeader_exports = {};
+__export(WritableProfileHeader_exports, {
+  WritableProfileHeader: () => WritableProfileHeader
+});
+import * as Common5 from "../../core/common/common.js";
+import * as i18n5 from "../../core/i18n/i18n.js";
+import * as Platform5 from "../../core/platform/platform.js";
+import * as Bindings from "../../models/bindings/bindings.js";
+import * as Workspace from "../../models/workspace/workspace.js";
+var UIStrings2 = {
+  /**
+   * @description Name of a profile.
+   * @example {2} PH1
+   */
+  profileD: "Profile {PH1}",
+  /**
+   * @description Status update showing data loaded size while reading a profile file from disk.
+   * @example {4 MB} PH1
+   */
+  loadingD: "Loading\u2026 {PH1}",
+  /**
+   * @description Error message shown when reading a profile file from disk fails.
+   * @example {example.file} PH1
+   * @example {cannot open file} PH2
+   */
+  fileSReadErrorS: 'File "{PH1}" read error: {PH2}',
+  /**
+   * @description Text when something is loading.
+   */
+  loading: "Loading\u2026",
+  /**
+   * @description Error message when loading a profile file fails.
+   */
+  failedToReadFile: "Failed to read file",
+  /**
+   * @description Status update message while parsing profile JSON content.
+   */
+  parsing: "Parsing\u2026",
+  /**
+   * @description Status indicator in the JS Profiler to show that a file has been successfully loaded
+   * from file, as opposed to a profile that has been captured locally.
+   */
+  loaded: "Loaded"
+};
+var str_2 = i18n5.i18n.registerUIStrings("panels/profiler/WritableProfileHeader.ts", UIStrings2);
+var i18nString2 = i18n5.i18n.getLocalizedString.bind(void 0, str_2);
+var WritableProfileHeader = class extends ProfileHeader {
+  debuggerModel;
+  fileName;
+  jsonifiedProfile;
+  profile;
+  protocolProfileInternal;
+  #profileReceivedPromise = Promise.withResolvers();
+  constructor(debuggerModel, type, title) {
+    super(type, title || i18nString2(UIStrings2.profileD, { PH1: type.nextProfileUid() }));
+    this.debuggerModel = debuggerModel;
+  }
+  onChunkTransferred(_reader) {
+    if (this.jsonifiedProfile) {
+      this.updateStatus(
+        i18nString2(UIStrings2.loadingD, { PH1: i18n5.ByteUtilities.bytesToString(this.jsonifiedProfile.length) })
+      );
+    }
+  }
+  onError(reader) {
+    const error = reader.error();
+    if (error) {
+      this.updateStatus(i18nString2(UIStrings2.fileSReadErrorS, { PH1: reader.fileName(), PH2: error.message }));
+    }
+  }
+  async write(text) {
+    this.jsonifiedProfile += text;
+  }
+  async close() {
+  }
+  dispose() {
+    this.removeTempFile();
+  }
+  canSaveToFile() {
+    return !this.fromFile();
+  }
+  async saveToFile() {
+    await this.#profileReceivedPromise.promise;
+    const fileOutputStream = new Bindings.FileUtils.FileOutputStream(Workspace.FileManager.FileManager.instance());
+    if (!this.fileName) {
+      const now = Platform5.DateUtilities.toISO8601Compact(/* @__PURE__ */ new Date());
+      const fileExtension = this.profileType().fileExtension();
+      this.fileName = `${this.profileType().typeName()}-${now}${fileExtension}`;
+    }
+    const accepted = await fileOutputStream.open(this.fileName);
+    if (!accepted || !this.tempFile) {
+      return;
+    }
+    const data = await this.tempFile.read();
+    if (data) {
+      await fileOutputStream.write(data);
+    }
+    void fileOutputStream.close();
+  }
+  async loadFromFile(file) {
+    this.updateStatus(i18nString2(UIStrings2.loading), true);
+    const fileReader = new Bindings.FileUtils.ChunkedFileReader(file, 1e7, this.onChunkTransferred.bind(this));
+    this.jsonifiedProfile = "";
+    const success = await fileReader.read(this);
+    if (!success) {
+      this.onError(fileReader);
+      return new Error(i18nString2(UIStrings2.failedToReadFile));
+    }
+    this.updateStatus(i18nString2(UIStrings2.parsing), true);
+    let error = null;
+    try {
+      this.profile = JSON.parse(this.jsonifiedProfile);
+      this.setProfile(this.profile);
+      this.updateStatus(i18nString2(UIStrings2.loaded), false);
+    } catch (e) {
+      error = e;
+      this.profileType().removeProfile(this);
+    }
+    this.jsonifiedProfile = null;
+    if (this.profileType().profileBeingRecorded() === this) {
+      this.profileType().setProfileBeingRecorded(null);
+    }
+    return error;
+  }
+  setProtocolProfile(profile) {
+    this.setProfile(profile);
+    this.protocolProfileInternal = profile;
+    this.tempFile = new Bindings.TempFile.TempFile(Common5.Console.Console.instance());
+    this.tempFile.write([JSON.stringify(profile)]);
+    this.#profileReceivedPromise.resolve();
   }
 };
 
@@ -2891,7 +2819,9 @@ function renderNode(node, input) {
                         title=${i18nString3(UIStrings3.notOptimizedS, { PH1: node.deoptReason })}>
         </devtools-icon>` : nothing}
       ${node.functionName}
-      ${node.profileNode.scriptId !== "0" && node.profileNode.callFrame ? widget2(Components.Linkifier.ScriptLocationLink, {
+      ${node.profileNode.scriptId !== "0" && node.profileNode.callFrame ? html4`<devtools-widget
+        class="profile-node-file"
+        ${widget2(Components.Linkifier.ScriptLocationLink, {
     target: input.target ?? void 0,
     scriptId: node.profileNode.callFrame.scriptId,
     sourceURL: node.profileNode.callFrame.url,
@@ -2901,7 +2831,7 @@ function renderNode(node, input) {
       maxLength: maxLinkLength,
       className: "profile-node-file"
     }
-  }) : nothing}
+  })}></devtools-widget>` : nothing}
     </td>
     ${node.hasChildren() ? html4`
       <td><table>
@@ -3835,7 +3765,7 @@ __export(HeapSnapshotView_exports, {
   AllocationPerspective: () => AllocationPerspective,
   ComparisonPerspective: () => ComparisonPerspective,
   ContainmentPerspective: () => ContainmentPerspective,
-  DEFAULT_VIEW: () => DEFAULT_VIEW6,
+  DEFAULT_VIEW: () => DEFAULT_VIEW7,
   HeapAllocationStackView: () => HeapAllocationStackView,
   HeapProfileHeader: () => HeapProfileHeader,
   HeapSnapshotProfileType: () => HeapSnapshotProfileType,
@@ -3853,14 +3783,109 @@ __export(HeapSnapshotView_exports, {
 import "../../ui/legacy/components/perf_ui/perf_ui.js";
 import * as Common9 from "../../core/common/common.js";
 import * as Host2 from "../../core/host/host.js";
-import * as i18n13 from "../../core/i18n/i18n.js";
+import * as i18n15 from "../../core/i18n/i18n.js";
 import * as Platform8 from "../../core/platform/platform.js";
 import * as SDK4 from "../../core/sdk/sdk.js";
 import * as Bindings3 from "../../models/bindings/bindings.js";
 import * as HeapSnapshotModel5 from "../../models/heap_snapshot/heap_snapshot.js";
 import * as Workspace2 from "../../models/workspace/workspace.js";
-import * as DataGrid5 from "../../ui/legacy/components/data_grid/data_grid.js";
+import * as DataGrid7 from "../../ui/legacy/components/data_grid/data_grid.js";
 import * as ObjectUI from "../../ui/legacy/components/object_ui/object_ui.js";
+
+// gen/front_end/ui/legacy/components/object_ui/objectValue.css.js
+var objectValue_css_default = `/*
+ * Copyright 2015 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file.
+ */
+
+.value.object-value-node:hover {
+  background-color: var(--sys-color-state-hover-on-subtle);
+}
+
+.object-value-function-prefix {
+  color: var(--sys-color-token-attribute-value);
+}
+
+.object-value-function {
+  font-style: italic;
+}
+
+.object-value-function.linkified:hover {
+  background-color: var(--app-color-object-function-hover-background);
+  cursor: pointer;
+}
+
+.object-value-number,
+.object-value-boolean {
+  color: var(--app-color-object-primitive);
+}
+
+.object-value-bigint {
+  color: var(--sys-color-token-comment);
+}
+
+.object-value-string,
+.object-value-regexp,
+.object-value-symbol {
+  white-space: pre;
+  unicode-bidi: isolate;
+  color: var(--sys-color-token-property-special);
+}
+
+.object-value-node {
+  position: relative;
+  vertical-align: baseline;
+  color: var(--sys-color-token-variable);
+  white-space: nowrap;
+}
+
+.object-value-null,
+.object-value-undefined {
+  color: var(--sys-color-state-disabled);
+}
+
+.object-value-unavailable {
+  color: var(--sys-color-token-tag);
+}
+
+.object-value-calculate-value-button:hover {
+  text-decoration: underline;
+}
+
+.object-properties-section-custom-section {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.object-properties-section .object-description {
+  color: var(--sys-color-token-subtle);
+}
+
+.value .object-properties-preview {
+  white-space: nowrap;
+}
+
+.name {
+  color: var(--sys-color-token-tag);
+  flex-shrink: 0;
+  unicode-bidi: isolate;
+}
+
+.object-properties-preview .name {
+  color: var(--sys-color-token-subtle);
+}
+
+@media (forced-colors: active) {
+  .object-value-calculate-value-button:hover {
+    forced-color-adjust: none;
+    color: Highlight;
+  }
+}
+
+/*# sourceURL=${import.meta.resolve("./objectValue.css")} */`;
+
+// ../../front_end/panels/profiler/HeapSnapshotView.ts
 import * as SettingsUI3 from "../../ui/legacy/components/settings_ui/settings_ui.js";
 import * as Components3 from "../../ui/legacy/components/utils/utils.js";
 import * as UI8 from "../../ui/legacy/legacy.js";
@@ -3881,16 +3906,16 @@ __export(HeapSnapshotDataGrids_exports, {
   HeapSnapshotViewportDataGrid: () => HeapSnapshotViewportDataGrid
 });
 import * as Common8 from "../../core/common/common.js";
-import * as i18n11 from "../../core/i18n/i18n.js";
+import * as i18n13 from "../../core/i18n/i18n.js";
 import * as HeapSnapshotModel3 from "../../models/heap_snapshot/heap_snapshot.js";
-import * as DataGrid3 from "../../ui/legacy/components/data_grid/data_grid.js";
+import * as DataGrid5 from "../../ui/legacy/components/data_grid/data_grid.js";
 import * as UI7 from "../../ui/legacy/legacy.js";
 
 // ../../front_end/panels/profiler/HeapSnapshotGridNodes.ts
 var HeapSnapshotGridNodes_exports = {};
 __export(HeapSnapshotGridNodes_exports, {
   AllocationGridNode: () => AllocationGridNode,
-  DEFAULT_VIEW: () => DEFAULT_VIEW5,
+  DEFAULT_VIEW: () => DEFAULT_VIEW6,
   HeapSnapshotConstructorNode: () => HeapSnapshotConstructorNode,
   HeapSnapshotDiffNode: () => HeapSnapshotDiffNode,
   HeapSnapshotDiffNodesProvider: () => HeapSnapshotDiffNodesProvider,
@@ -3902,16 +3927,163 @@ __export(HeapSnapshotGridNodes_exports, {
 });
 import "../../ui/kit/kit.js";
 import * as Common7 from "../../core/common/common.js";
-import * as i18n9 from "../../core/i18n/i18n.js";
+import * as i18n11 from "../../core/i18n/i18n.js";
 import * as Platform7 from "../../core/platform/platform.js";
 import * as SDK3 from "../../core/sdk/sdk.js";
 import * as HeapSnapshotModel from "../../models/heap_snapshot/heap_snapshot.js";
-import * as DataGrid from "../../ui/legacy/components/data_grid/data_grid.js";
+import * as DataGrid3 from "../../ui/legacy/components/data_grid/data_grid.js";
 import * as Components2 from "../../ui/legacy/components/utils/utils.js";
 import * as UI6 from "../../ui/legacy/legacy.js";
-import { Directives as Directives4, html as html5, nothing as nothing2, render as render5 } from "../../ui/lit/lit.js";
+import { Directives as Directives4, html as html6, nothing as nothing3, render as render6 } from "../../ui/lit/lit.js";
 import * as VisualLogging4 from "../../ui/visual_logging/visual_logging.js";
+
+// ../../front_end/panels/profiler/ShowMoreDataGridNode.ts
+var ShowMoreDataGridNode_exports = {};
+__export(ShowMoreDataGridNode_exports, {
+  DEFAULT_VIEW: () => DEFAULT_VIEW5,
+  ShowMoreDataGridNode: () => ShowMoreDataGridNode
+});
+import * as i18n9 from "../../core/i18n/i18n.js";
+import * as Buttons2 from "../../ui/components/buttons/buttons.js";
+import * as DataGrid from "../../ui/legacy/components/data_grid/data_grid.js";
+import { html as html5, nothing as nothing2, render as render5 } from "../../ui/lit/lit.js";
 var UIStrings4 = {
+  /**
+   * @description Button label in a datagrid to show more rows before the current position.
+   * @example {5} PH1
+   */
+  showDBefore: "Show {PH1} before",
+  /**
+   * @description Button label in a datagrid to show more rows after the current position.
+   * @example {5} PH1
+   */
+  showDAfter: "Show {PH1} after",
+  /**
+   * @description Button label in a datagrid to show all remaining hidden rows.
+   * @example {50} PH1
+   */
+  showAllD: "Show all {PH1}"
+};
+var str_4 = i18n9.i18n.registerUIStrings("panels/profiler/ShowMoreDataGridNode.ts", UIStrings4);
+var i18nString4 = i18n9.i18n.getLocalizedString.bind(void 0, str_4);
+var showNextLabel = (chunkSize) => i18nString4(UIStrings4.showDBefore, { PH1: chunkSize });
+var showAllLabel = (totalSize) => i18nString4(UIStrings4.showAllD, { PH1: totalSize });
+var showLastLabel = (chunkSize) => i18nString4(UIStrings4.showDAfter, { PH1: chunkSize });
+var DEFAULT_VIEW5 = (input, _output, target) => {
+  if (!input.showButtons) {
+    render5(nothing2, target, { container: { classes: ["show-more"] } });
+    return;
+  }
+  const attributes = input.indent ? { style: `padding-left: ${input.indent}px` } : {};
+  const hasMultipleChunks = input.totalSize > input.chunkSize;
+  render5(
+    html5`
+    <devtools-button
+        .variant=${Buttons2.Button.Variant.OUTLINED}
+        .jslogContext=${"show-more"}
+        ?hidden=${!hasMultipleChunks}
+        @click=${input.onShowNextChunk}>
+      ${showNextLabel(input.chunkSize)}
+    </devtools-button>
+    <devtools-button
+        .variant=${Buttons2.Button.Variant.OUTLINED}
+        .jslogContext=${"show-all"}
+        @click=${input.onShowAll}>
+      ${showAllLabel(input.totalSize)}
+    </devtools-button>
+    <devtools-button
+        .variant=${Buttons2.Button.Variant.OUTLINED}
+        .jslogContext=${"show-more"}
+        ?hidden=${!hasMultipleChunks}
+        @click=${input.onShowLastChunk}>
+      ${showLastLabel(input.chunkSize)}
+    </devtools-button>`,
+    target,
+    { container: { classes: ["show-more"], attributes } }
+  );
+};
+var ShowMoreDataGridNode = class extends DataGrid.DataGrid.DataGridNode {
+  #callback;
+  #startPosition;
+  #endPosition;
+  #chunkSize;
+  selectable;
+  #view;
+  #buttonsCell = null;
+  constructor(callback, startPosition, endPosition, chunkSize, view = DEFAULT_VIEW5) {
+    super({ summaryRow: true }, false);
+    this.#callback = callback;
+    this.#startPosition = startPosition;
+    this.#endPosition = endPosition;
+    this.#chunkSize = chunkSize;
+    this.#view = view;
+    this.selectable = false;
+  }
+  get showNext() {
+    return { textContent: showNextLabel(this.#chunkSize), click: () => this.#showNextChunk() };
+  }
+  get showAll() {
+    return { textContent: showAllLabel(this.#endPosition - this.#startPosition), click: () => this.#showAll() };
+  }
+  get showLast() {
+    return { textContent: showLastLabel(this.#chunkSize), click: () => this.#showLastChunk() };
+  }
+  #showNextChunk() {
+    void this.#callback(this.#startPosition, this.#startPosition + this.#chunkSize);
+  }
+  #showAll() {
+    void this.#callback(this.#startPosition, this.#endPosition);
+  }
+  #showLastChunk() {
+    void this.#callback(this.#endPosition - this.#chunkSize, this.#endPosition);
+  }
+  #renderCell(cell, showButtons) {
+    const input = {
+      showButtons,
+      indent: this.dataGrid ? this.depth * this.dataGrid.indentWidth : 0,
+      chunkSize: this.#chunkSize,
+      totalSize: this.#endPosition - this.#startPosition,
+      onShowNextChunk: this.#showNextChunk.bind(this),
+      onShowAll: this.#showAll.bind(this),
+      onShowLastChunk: this.#showLastChunk.bind(this)
+    };
+    this.#view(input, void 0, cell);
+  }
+  #updateLabels() {
+    if (this.#buttonsCell) {
+      this.#renderCell(this.#buttonsCell, true);
+    }
+  }
+  createCells(element) {
+    this.#buttonsCell = null;
+    super.createCells(element);
+  }
+  createCell(columnIdentifier) {
+    const cell = this.createTD(columnIdentifier);
+    const showButtons = !this.#buttonsCell;
+    if (showButtons) {
+      this.#buttonsCell = cell;
+    }
+    this.#renderCell(cell, showButtons);
+    return cell;
+  }
+  setStartPosition(from) {
+    this.#startPosition = from;
+    this.#updateLabels();
+  }
+  setEndPosition(to) {
+    this.#endPosition = to;
+    this.#updateLabels();
+  }
+  nodeSelfHeight() {
+    return 40;
+  }
+  dispose() {
+  }
+};
+
+// ../../front_end/panels/profiler/HeapSnapshotGridNodes.ts
+var UIStrings5 = {
   /**
    * @description Accessible name template combining a numeric value and its percentage (e.g. "1,613,680, 44%").
    * @example {1 613 680} PH1
@@ -4014,25 +4186,25 @@ var UIStrings4 = {
    */
   levelS: "Level {PH1}"
 };
-var str_4 = i18n9.i18n.registerUIStrings("panels/profiler/HeapSnapshotGridNodes.ts", UIStrings4);
-var i18nString4 = i18n9.i18n.getLocalizedString.bind(void 0, str_4);
+var str_5 = i18n11.i18n.registerUIStrings("panels/profiler/HeapSnapshotGridNodes.ts", UIStrings5);
+var i18nString5 = i18n11.i18n.getLocalizedString.bind(void 0, str_5);
 var { classMap, ifDefined, styleMap, until } = Directives4;
 function renderValueCell(input) {
-  return html5`<td class="numeric-column"
+  return html6`<td class="numeric-column"
                   aria-label=${ifDefined(input.accessibleName)}
-                  jslog=${VisualLogging4.tableCell("numeric-column").track({ click: true })}>${input.value === null ? nothing2 : input.percent ? html5`
+                  jslog=${VisualLogging4.tableCell("numeric-column").track({ click: true })}>${input.value === null ? nothing3 : input.percent ? html6`
       <div class="profile-multiple-values" aria-hidden="true">
         <span aria-hidden="true" title=${ifDefined(input.tooltip)}>${input.value}</span>
         <span class="percent-column" aria-hidden="true">${input.percent}</span>
-      </div>` : html5`
+      </div>` : html6`
       <div>
         <span title=${ifDefined(input.tooltip)}>${input.value}</span>
       </div>`}</td>`;
 }
 function renderSourceLink(sourceLink) {
-  return html5`${until(
-    sourceLink.then((link) => link ? html5`<span class="heap-object-source-link">${link}</span>` : nothing2),
-    html5`<span class="heap-object-source-link"></span>`
+  return html6`${until(
+    sourceLink.then((link) => link ? html6`<span class="heap-object-source-link">${link}</span>` : nothing3),
+    html6`<span class="heap-object-source-link"></span>`
   )}`;
 }
 function renderObjectCell(input) {
@@ -4042,20 +4214,20 @@ function renderObjectCell(input) {
     "cycled-ancestor-node": input.isCycledWithAncestor,
     "unreachable-ancestor-node": input.isUnreachable
   };
-  return html5`<td class="object-column disclosure"
+  return html6`<td class="object-column disclosure"
                   style=${styleMap({ "padding-left": input.indent ? `${input.indent}px` : void 0 })}
                   jslog=${VisualLogging4.tableCell("object-column").track({ click: true })}>
     <div class=${classMap(classes)} style="overflow: visible;">
-      ${input.prefix ? html5`
-        <span class="property-name ${input.prefix.nameClass}">${input.prefix.name}</span><span class="grayed">${input.prefix.separator}</span>` : nothing2}
+      ${input.prefix ? html6`
+        <span class="property-name ${input.prefix.nameClass}">${input.prefix.name}</span><span class="grayed">${input.prefix.separator}</span>` : nothing3}
       <span class="value object-value-${input.valueStyle}">${input.value}</span>
       <span class="object-value-id">@${input.snapshotNodeId}</span>
-      ${input.reachableFromWindow ? html5`
+      ${input.reachableFromWindow ? html6`
         <devtools-icon name="frame" class="heap-object-tag"
-            title=${i18nString4(UIStrings4.userObjectReachableFromWindow)}></devtools-icon>` : nothing2}
-      ${input.detachedFromDOMTree ? html5`
+            title=${i18nString5(UIStrings5.userObjectReachableFromWindow)}></devtools-icon>` : nothing3}
+      ${input.detachedFromDOMTree ? html6`
         <devtools-icon name="scissors" class="heap-object-tag"
-            title=${i18nString4(UIStrings4.detachedFromDomTree)}></devtools-icon>` : nothing2}
+            title=${i18nString5(UIStrings5.detachedFromDomTree)}></devtools-icon>` : nothing3}
       ${renderSourceLink(input.sourceLink)}
     </div>
   </td>`;
@@ -4066,18 +4238,18 @@ function renderTextCell(input) {
     disclosure: input.disclosure,
     "numeric-column": input.numeric
   };
-  return html5`<td class=${classMap(classes)}
+  return html6`<td class=${classMap(classes)}
                   style=${styleMap({ "padding-left": input.disclosure && input.indent ? `${input.indent}px` : void 0 })}
                   jslog=${VisualLogging4.tableCell().track({ click: true }).context(
     Platform7.StringUtilities.toKebabCase(input.columnId)
-  )}>${input.text}${input.objectsCount !== null ? html5`
-      <span class="objects-count">×${input.objectsCount}</span>` : nothing2}</td>`;
+  )}>${input.text}${input.objectsCount !== null ? html6`
+      <span class="objects-count">×${input.objectsCount}</span>` : nothing3}</td>`;
 }
 function renderAllocationNameCell(input) {
   const location = input.scriptLocation;
-  return html5`<td class="name-column disclosure"
+  return html6`<td class="name-column disclosure"
                   style=${styleMap({ "padding-left": input.indent ? `${input.indent}px` : void 0 })}
-                  jslog=${VisualLogging4.tableCell().track({ click: true }).context("name")}>${location ? UI6.Widget.widget(Components2.Linkifier.ScriptLocationLink, location) : nothing2}${input.name}</td>`;
+                  jslog=${VisualLogging4.tableCell().track({ click: true }).context("name")}>${location ? html6`<devtools-widget class="profile-node-file" ${UI6.Widget.widget(Components2.Linkifier.ScriptLocationLink, location)}></devtools-widget>` : nothing3}${input.name}</td>`;
 }
 function renderCell(input) {
   switch (input.type) {
@@ -4093,13 +4265,13 @@ function renderCell(input) {
       Platform7.assertNever(input, `Unknown cell type: ${JSON.stringify(input)}`);
   }
 }
-var DEFAULT_VIEW5 = (input, _output, target) => {
-  render5(
-    input.cells.length === 0 ? nothing2 : html5`${input.cells.map(renderCell)}<td class="corner" aria-hidden="true"></td>`,
+var DEFAULT_VIEW6 = (input, _output, target) => {
+  render6(
+    input.cells.length === 0 ? nothing3 : html6`${input.cells.map(renderCell)}<td class="corner" aria-hidden="true"></td>`,
     target
   );
 };
-var HeapSnapshotGridNodeRawBase = class extends DataGrid.DataGrid.DataGridNode {
+var HeapSnapshotGridNodeRawBase = class extends DataGrid3.DataGrid.DataGridNode {
 };
 var HeapSnapshotGridNodeBase = Common7.ObjectWrapper.eventMixin(
   HeapSnapshotGridNodeRawBase
@@ -4195,7 +4367,7 @@ var HeapSnapshotGridNode = class _HeapSnapshotGridNode extends HeapSnapshotGridN
   }
   createCells(element) {
     if (!this.dataGrid || !this.parent) {
-      DEFAULT_VIEW5({ cells: [] }, void 0, element);
+      DEFAULT_VIEW6({ cells: [] }, void 0, element);
       return;
     }
     const columnsArray = this.dataGrid.visibleColumnsArray;
@@ -4206,10 +4378,10 @@ var HeapSnapshotGridNode = class _HeapSnapshotGridNode extends HeapSnapshotGridN
       }
       return cellInput;
     });
-    DEFAULT_VIEW5({ cells }, void 0, element);
+    DEFAULT_VIEW6({ cells }, void 0, element);
     const accessibleTextArray = [];
     if (this.hasChildren() || !this.parent.isRoot) {
-      accessibleTextArray.push(i18nString4(UIStrings4.levelS, { PH1: this.depth + 1 }));
+      accessibleTextArray.push(i18nString5(UIStrings5.levelS, { PH1: this.depth + 1 }));
     }
     for (let i = 0; i < columnsArray.length; ++i) {
       const column = columnsArray[i];
@@ -4234,7 +4406,7 @@ var HeapSnapshotGridNode = class _HeapSnapshotGridNode extends HeapSnapshotGridN
     if (!percent) {
       return { type: "value", value: value2, tooltip };
     }
-    const accessibleName = i18nString4(UIStrings4.genericStringsTwoPlaceholders, { PH1: value2, PH2: percent });
+    const accessibleName = i18nString5(UIStrings5.genericStringsTwoPlaceholders, { PH1: value2, PH2: percent });
     return { type: "value", value: value2, percent, tooltip, accessibleName };
   }
   populate() {
@@ -4281,7 +4453,7 @@ var HeapSnapshotGridNode = class _HeapSnapshotGridNode extends HeapSnapshotGridN
         this.dataGridInternal.insertChild(this, this.createChildNode(item3), insertionIndex);
       }
       function insertShowMoreButton(from, to, insertionIndex) {
-        const button = new DataGrid.ShowMoreDataGridNode.ShowMoreDataGridNode(
+        const button = new ShowMoreDataGridNode(
           this.populateChildren.bind(this),
           from,
           to,
@@ -4454,12 +4626,12 @@ var HeapSnapshotGenericObjectNode = class extends HeapSnapshotGridNode {
     const retainedSizePercent = this.retainedSize / snapshot.totalSize * 100;
     this.data = {
       distance: this.toUIDistance(this.distance),
-      shallowSize: i18n9.ByteUtilities.formatBytesToKb(this.shallowSize),
-      retainedSize: i18n9.ByteUtilities.formatBytesToKb(this.retainedSize),
+      shallowSize: i18n11.ByteUtilities.formatBytesToKb(this.shallowSize),
+      retainedSize: i18n11.ByteUtilities.formatBytesToKb(this.retainedSize),
       "shallowSize-percent": this.toPercentString(shallowSizePercent),
       "retainedSize-percent": this.toPercentString(retainedSizePercent),
-      "shallowSize-tooltip": i18n9.ByteUtilities.bytesToString(this.shallowSize),
-      "retainedSize-tooltip": i18n9.ByteUtilities.bytesToString(this.retainedSize)
+      "shallowSize-tooltip": i18n11.ByteUtilities.bytesToString(this.shallowSize),
+      "retainedSize-tooltip": i18n11.ByteUtilities.bytesToString(this.retainedSize)
     };
   }
   get name() {
@@ -4503,7 +4675,7 @@ var HeapSnapshotGenericObjectNode = class extends HeapSnapshotGridNode {
         valueStyle = "null";
         break;
       case "array":
-        value2 = value2 ? `${value2}[]` : i18nString4(UIStrings4.internalArray);
+        value2 = value2 ? `${value2}[]` : i18nString5(UIStrings5.internalArray);
         break;
     }
     return {
@@ -4532,7 +4704,7 @@ var HeapSnapshotGenericObjectNode = class extends HeapSnapshotGridNode {
   async queryObjectContent(heapProfilerModel, objectGroupName) {
     const remoteObject = await this.tryQueryObjectContent(heapProfilerModel, objectGroupName);
     return remoteObject || this.tryGetTooltipDescription() || heapProfilerModel.runtimeModel().createRemoteObjectFromPrimitiveValue(
-      i18nString4(UIStrings4.previewIsNotAvailable)
+      i18nString5(UIStrings5.previewIsNotAvailable)
     );
   }
   async tryQueryObjectContent(heapProfilerModel, objectGroupName) {
@@ -4548,28 +4720,28 @@ var HeapSnapshotGenericObjectNode = class extends HeapSnapshotGridNode {
     const baseLink = "https://developer.chrome.com/docs/devtools/memory-problems/heap-snapshots#";
     switch (this.type) {
       case "code":
-        return { description: i18nString4(UIStrings4.compiledCodeSummary), link: baseLink + "compiled-code" };
+        return { description: i18nString5(UIStrings5.compiledCodeSummary), link: baseLink + "compiled-code" };
       case "concatenated string":
-        return { description: i18nString4(UIStrings4.concatenatedStringSummary), link: baseLink + "concatenated-string" };
+        return { description: i18nString5(UIStrings5.concatenatedStringSummary), link: baseLink + "concatenated-string" };
       case "sliced string":
-        return { description: i18nString4(UIStrings4.slicedStringSummary), link: baseLink + "sliced-string" };
+        return { description: i18nString5(UIStrings5.slicedStringSummary), link: baseLink + "sliced-string" };
     }
     switch (this.type + ":" + this.nameInternal) {
       case "array:":
-        return { description: i18nString4(UIStrings4.internalArraySummary), link: baseLink + "array" };
+        return { description: i18nString5(UIStrings5.internalArraySummary), link: baseLink + "array" };
       case "array:(object elements)":
-        return { description: i18nString4(UIStrings4.objectElementsSummary), link: baseLink + "array" };
+        return { description: i18nString5(UIStrings5.objectElementsSummary), link: baseLink + "array" };
       case "array:(object properties)":
       case "hidden:system / PropertyArray":
-        return { description: i18nString4(UIStrings4.objectPropertiesSummary), link: baseLink + "array" };
+        return { description: i18nString5(UIStrings5.objectPropertiesSummary), link: baseLink + "array" };
       case "object:system / Context":
-        return { description: i18nString4(UIStrings4.contextSummary), link: baseLink + "system-context" };
+        return { description: i18nString5(UIStrings5.contextSummary), link: baseLink + "system-context" };
       case "object shape:system / DescriptorArray":
-        return { description: i18nString4(UIStrings4.descriptorArraySummary), link: baseLink + "object-shape" };
+        return { description: i18nString5(UIStrings5.descriptorArraySummary), link: baseLink + "object-shape" };
       case "object shape:system / Map":
-        return { description: i18nString4(UIStrings4.mapSummary), link: baseLink + "object-shape" };
+        return { description: i18nString5(UIStrings5.mapSummary), link: baseLink + "object-shape" };
       case "native:InternalNode":
-        return { description: i18nString4(UIStrings4.internalNodeSummary), link: baseLink + "internal-node" };
+        return { description: i18nString5(UIStrings5.internalNodeSummary), link: baseLink + "internal-node" };
     }
     return void 0;
   }
@@ -4592,27 +4764,27 @@ var HeapSnapshotGenericObjectNode = class extends HeapSnapshotGridNode {
   }
   populateContextMenu(contextMenu, dataDisplayDelegate, heapProfilerModel) {
     if (this.shallowSize !== 0) {
-      contextMenu.revealSection().appendItem(i18nString4(UIStrings4.revealInSummaryView), () => {
-        dataDisplayDelegate.showObject(String(this.snapshotNodeId), i18nString4(UIStrings4.summary));
+      contextMenu.revealSection().appendItem(i18nString5(UIStrings5.revealInSummaryView), () => {
+        dataDisplayDelegate.showObject(String(this.snapshotNodeId), i18nString5(UIStrings5.summary));
       }, { jslogContext: "reveal-in-summary" });
     }
     if (this.referenceName) {
       for (const match of this.referenceName.matchAll(/\((?<objectName>[^@)]*) @(?<snapshotNodeId>\d+)\)/g)) {
         const { objectName, snapshotNodeId } = match.groups;
         contextMenu.revealSection().appendItem(
-          i18nString4(UIStrings4.revealObjectSWithIdSInSummary, { PH1: objectName, PH2: snapshotNodeId }),
+          i18nString5(UIStrings5.revealObjectSWithIdSInSummary, { PH1: objectName, PH2: snapshotNodeId }),
           () => {
-            dataDisplayDelegate.showObject(snapshotNodeId, i18nString4(UIStrings4.summary));
+            dataDisplayDelegate.showObject(snapshotNodeId, i18nString5(UIStrings5.summary));
           },
           { jslogContext: "reveal-in-summary" }
         );
       }
     }
     if (heapProfilerModel) {
-      contextMenu.revealSection().appendItem(i18nString4(UIStrings4.storeAsGlobalVariable), async () => {
+      contextMenu.revealSection().appendItem(i18nString5(UIStrings5.storeAsGlobalVariable), async () => {
         const remoteObject = await this.tryQueryObjectContent(heapProfilerModel, "");
         if (!remoteObject) {
-          Common7.Console.Console.instance().error(i18nString4(UIStrings4.previewIsNotAvailable));
+          Common7.Console.Console.instance().error(i18nString5(UIStrings5.previewIsNotAvailable));
         } else {
           const consoleModel = heapProfilerModel.target().model(SDK3.ConsoleModel.ConsoleModel);
           await consoleModel?.saveToTempVariable(
@@ -4741,7 +4913,7 @@ var HeapSnapshotRetainingObjectNode = class _HeapSnapshotRetainingObjectNode ext
     super(dataGrid, snapshot, edge, parentRetainingObjectNode);
     this.#ignored = edge.node.ignored;
     if (this.#ignored) {
-      this.data["distance"] = i18nString4(UIStrings4.ignored);
+      this.data["distance"] = i18nString5(UIStrings5.ignored);
     }
   }
   createProvider() {
@@ -4759,7 +4931,7 @@ var HeapSnapshotRetainingObjectNode = class _HeapSnapshotRetainingObjectNode ext
     );
   }
   edgeNodeSeparator() {
-    return i18nString4(UIStrings4.inElement);
+    return i18nString5(UIStrings5.inElement);
   }
   expand() {
     this.expandRetainersChain(20);
@@ -4771,12 +4943,12 @@ var HeapSnapshotRetainingObjectNode = class _HeapSnapshotRetainingObjectNode ext
       return;
     }
     if (this.#ignored) {
-      contextMenu.revealSection().appendItem(i18nString4(UIStrings4.stopIgnoringThisRetainer), async () => {
+      contextMenu.revealSection().appendItem(i18nString5(UIStrings5.stopIgnoringThisRetainer), async () => {
         await this.snapshot.unignoreNodeInRetainersView(snapshotNodeIndex);
         await this.dataGridInternal.dataSourceChanged();
       }, { jslogContext: "stop-ignoring-this-retainer" });
     } else {
-      contextMenu.revealSection().appendItem(i18nString4(UIStrings4.ignoreThisRetainer), async () => {
+      contextMenu.revealSection().appendItem(i18nString5(UIStrings5.ignoreThisRetainer), async () => {
         await this.snapshot.ignoreNodeInRetainersView(snapshotNodeIndex);
         await this.dataGridInternal.dataSourceChanged();
       }, { jslogContext: "ignore-this-retainer" });
@@ -4831,10 +5003,10 @@ var HeapSnapshotInstanceNode = class extends HeapSnapshotGenericObjectNode {
       data["addedCount"] = "";
       data["addedSize"] = "";
       data["removedCount"] = "\u2022";
-      data["removedSize"] = i18n9.ByteUtilities.formatBytesToKb(this.shallowSize || 0);
+      data["removedSize"] = i18n11.ByteUtilities.formatBytesToKb(this.shallowSize || 0);
     } else {
       data["addedCount"] = "\u2022";
-      data["addedSize"] = i18n9.ByteUtilities.formatBytesToKb(this.shallowSize || 0);
+      data["addedSize"] = i18n11.ByteUtilities.formatBytesToKb(this.shallowSize || 0);
       data["removedCount"] = "";
       data["removedSize"] = "";
     }
@@ -4912,7 +5084,7 @@ var HeapSnapshotConstructorNode = class extends HeapSnapshotGridNode {
   shallowSize;
   retainedSize;
   classKey;
-  #numberFormatter = new Intl.NumberFormat(i18n9.DevToolsLocale.DevToolsLocale.instance().locale);
+  #numberFormatter = new Intl.NumberFormat(i18n11.DevToolsLocale.DevToolsLocale.instance().locale);
   constructor(dataGrid, classKey, aggregate, nodeFilter) {
     super(dataGrid, aggregate.count > 0);
     this.nameInternal = aggregate.name;
@@ -4929,12 +5101,12 @@ var HeapSnapshotConstructorNode = class extends HeapSnapshotGridNode {
       object: this.nameInternal,
       count: this.#numberFormatter.format(this.count),
       distance: this.toUIDistance(this.distance),
-      shallowSize: i18n9.ByteUtilities.formatBytesToKb(this.shallowSize),
-      retainedSize: i18n9.ByteUtilities.formatBytesToKb(this.retainedSize),
+      shallowSize: i18n11.ByteUtilities.formatBytesToKb(this.shallowSize),
+      retainedSize: i18n11.ByteUtilities.formatBytesToKb(this.retainedSize),
       "shallowSize-percent": this.toPercentString(shallowSizePercent),
       "retainedSize-percent": this.toPercentString(retainedSizePercent),
-      "shallowSize-tooltip": i18n9.ByteUtilities.bytesToString(this.shallowSize),
-      "retainedSize-tooltip": i18n9.ByteUtilities.bytesToString(this.retainedSize)
+      "shallowSize-tooltip": i18n11.ByteUtilities.bytesToString(this.shallowSize),
+      "retainedSize-tooltip": i18n11.ByteUtilities.bytesToString(this.retainedSize)
     };
   }
   get name() {
@@ -5086,9 +5258,9 @@ var HeapSnapshotDiffNode = class extends HeapSnapshotGridNode {
       addedCount: Platform7.NumberUtilities.withThousandsSeparator(this.addedCount),
       removedCount: Platform7.NumberUtilities.withThousandsSeparator(this.removedCount),
       countDelta: this.signForDelta(this.countDelta) + Platform7.NumberUtilities.withThousandsSeparator(Math.abs(this.countDelta)),
-      addedSize: i18n9.ByteUtilities.bytesToString(this.addedSize),
-      removedSize: i18n9.ByteUtilities.bytesToString(this.removedSize),
-      sizeDelta: this.signForDelta(this.sizeDelta) + i18n9.ByteUtilities.bytesToString(Math.abs(this.sizeDelta))
+      addedSize: i18n11.ByteUtilities.bytesToString(this.addedSize),
+      removedSize: i18n11.ByteUtilities.bytesToString(this.removedSize),
+      sizeDelta: this.signForDelta(this.sizeDelta) + i18n11.ByteUtilities.bytesToString(Math.abs(this.sizeDelta))
     };
   }
   get name() {
@@ -5195,8 +5367,8 @@ var AllocationGridNode = class _AllocationGridNode extends HeapSnapshotGridNode 
     this.data = {
       liveCount: Platform7.NumberUtilities.withThousandsSeparator(data.liveCount),
       count: Platform7.NumberUtilities.withThousandsSeparator(data.count),
-      liveSize: i18n9.ByteUtilities.bytesToString(data.liveSize),
-      size: i18n9.ByteUtilities.bytesToString(data.size),
+      liveSize: i18n11.ByteUtilities.bytesToString(data.liveSize),
+      size: i18n11.ByteUtilities.bytesToString(data.size),
       name: data.name
     };
   }
@@ -5265,7 +5437,7 @@ var AllocationGridNode = class _AllocationGridNode extends HeapSnapshotGridNode 
 };
 
 // ../../front_end/panels/profiler/HeapSnapshotDataGrids.ts
-var UIStrings5 = {
+var UIStrings6 = {
   /**
    * @description Tooltip for the distance column header in heap snapshot data grids.
    */
@@ -5361,10 +5533,10 @@ var UIStrings5 = {
    */
   allocation: "Allocation"
 };
-var str_5 = i18n11.i18n.registerUIStrings("panels/profiler/HeapSnapshotDataGrids.ts", UIStrings5);
-var i18nString5 = i18n11.i18n.getLocalizedString.bind(void 0, str_5);
+var str_6 = i18n13.i18n.registerUIStrings("panels/profiler/HeapSnapshotDataGrids.ts", UIStrings6);
+var i18nString6 = i18n13.i18n.getLocalizedString.bind(void 0, str_6);
 var adjacencyMap = /* @__PURE__ */ new WeakMap();
-var HeapSnapshotSortableDataGridRawBase = class extends DataGrid3.DataGrid.DataGridImpl {
+var HeapSnapshotSortableDataGridRawBase = class extends DataGrid5.DataGrid.DataGridImpl {
 };
 var HeapSnapshotSortableDataGridBase = Common8.ObjectWrapper.eventMixin(
   HeapSnapshotSortableDataGridRawBase
@@ -5385,9 +5557,9 @@ var HeapSnapshotSortableDataGrid = class extends HeapSnapshotSortableDataGridBas
     this.heapProfilerModelInternal = heapProfilerModel;
     this.dataDisplayDelegateInternal = dataDisplayDelegate;
     const tooltips = [
-      ["distance", i18nString5(UIStrings5.distanceFromWindowObject)],
-      ["shallowSize", i18nString5(UIStrings5.sizeOfTheObjectItselfInBytes)],
-      ["retainedSize", i18nString5(UIStrings5.sizeOfTheObjectPlusTheGraphIt)]
+      ["distance", i18nString6(UIStrings6.distanceFromWindowObject)],
+      ["shallowSize", i18nString6(UIStrings6.sizeOfTheObjectItselfInBytes)],
+      ["retainedSize", i18nString6(UIStrings6.sizeOfTheObjectPlusTheGraphIt)]
     ];
     for (const info of tooltips) {
       const headerCell = this.headerTableHeader(info[0]);
@@ -5400,7 +5572,7 @@ var HeapSnapshotSortableDataGrid = class extends HeapSnapshotSortableDataGridBas
     this.nameFilter = null;
     this.nodeFilterInternal = new HeapSnapshotModel3.HeapSnapshotModel.NodeFilter();
     this.addEventListener("SortingComplete" /* SortingComplete */, this.sortingComplete, this);
-    this.addEventListener(DataGrid3.DataGrid.Events.SORTING_CHANGED, this.sortingChanged, this);
+    this.addEventListener(DataGrid5.DataGrid.Events.SORTING_CHANGED, this.sortingChanged, this);
     this.setRowContextMenuCallback(this.populateContextMenu.bind(this));
   }
   async setDataSource(_snapshot, _nodeIndex) {
@@ -5772,22 +5944,22 @@ var HeapSnapshotViewportDataGrid = class extends HeapSnapshotSortableDataGrid {
 var HeapSnapshotContainmentDataGrid = class extends HeapSnapshotSortableDataGrid {
   constructor(heapProfilerModel, dataDisplayDelegate, displayName, columns) {
     const defaultColumns = [
-      { id: "object", title: i18nString5(UIStrings5.object), disclosure: true, sortable: true },
-      { id: "distance", title: i18nString5(UIStrings5.distance), width: "70px", sortable: true, fixedWidth: true },
+      { id: "object", title: i18nString6(UIStrings6.object), disclosure: true, sortable: true },
+      { id: "distance", title: i18nString6(UIStrings6.distance), width: "70px", sortable: true, fixedWidth: true },
       {
         id: "shallowSize",
-        title: i18nString5(UIStrings5.shallowSize),
+        title: i18nString6(UIStrings6.shallowSize),
         width: "110px",
         sortable: true,
         fixedWidth: true
       },
       {
         id: "retainedSize",
-        title: i18nString5(UIStrings5.retainedSize),
+        title: i18nString6(UIStrings6.retainedSize),
         width: "110px",
         sortable: true,
         fixedWidth: true,
-        sort: DataGrid3.DataGrid.Order.Descending
+        sort: DataGrid5.DataGrid.Order.Descending
       }
     ];
     columns = columns || defaultColumns;
@@ -5822,19 +5994,19 @@ var HeapSnapshotRetainmentDataGrid = class extends HeapSnapshotContainmentDataGr
   resetRetainersButton;
   constructor(heapProfilerModel, dataDisplayDelegate) {
     const columns = [
-      { id: "object", title: i18nString5(UIStrings5.object), disclosure: true, sortable: true },
+      { id: "object", title: i18nString6(UIStrings6.object), disclosure: true, sortable: true },
       {
         id: "distance",
-        title: i18nString5(UIStrings5.distance),
+        title: i18nString6(UIStrings6.distance),
         width: "70px",
         sortable: true,
         fixedWidth: true,
-        sort: DataGrid3.DataGrid.Order.Ascending
+        sort: DataGrid5.DataGrid.Order.Ascending
       },
-      { id: "shallowSize", title: i18nString5(UIStrings5.shallowSize), width: "110px", sortable: true, fixedWidth: true },
-      { id: "retainedSize", title: i18nString5(UIStrings5.retainedSize), width: "110px", sortable: true, fixedWidth: true }
+      { id: "shallowSize", title: i18nString6(UIStrings6.shallowSize), width: "110px", sortable: true, fixedWidth: true },
+      { id: "retainedSize", title: i18nString6(UIStrings6.retainedSize), width: "110px", sortable: true, fixedWidth: true }
     ];
-    super(heapProfilerModel, dataDisplayDelegate, i18nString5(UIStrings5.heapSnapshotRetainment), columns);
+    super(heapProfilerModel, dataDisplayDelegate, i18nString6(UIStrings6.heapSnapshotRetainment), columns);
   }
   createRootNode(snapshot, node) {
     const fakeEdge = new HeapSnapshotModel3.HeapSnapshotModel.Edge("", node, "", -1);
@@ -5891,20 +6063,20 @@ var HeapSnapshotConstructorsDataGrid = class extends HeapSnapshotViewportDataGri
   filterTotalSize;
   constructor(heapProfilerModel, dataDisplayDelegate) {
     const columns = [
-      { id: "object", title: i18nString5(UIStrings5.constructorString), disclosure: true, sortable: true },
-      { id: "distance", title: i18nString5(UIStrings5.distance), width: "70px", sortable: true, fixedWidth: true },
+      { id: "object", title: i18nString6(UIStrings6.constructorString), disclosure: true, sortable: true },
+      { id: "distance", title: i18nString6(UIStrings6.distance), width: "70px", sortable: true, fixedWidth: true },
       {
         id: "shallowSize",
-        title: i18nString5(UIStrings5.shallowSize),
+        title: i18nString6(UIStrings6.shallowSize),
         width: "110px",
         sortable: true,
         fixedWidth: true
       },
       {
         id: "retainedSize",
-        title: i18nString5(UIStrings5.retainedSize),
+        title: i18nString6(UIStrings6.retainedSize),
         width: "110px",
-        sort: DataGrid3.DataGrid.Order.Descending,
+        sort: DataGrid5.DataGrid.Order.Descending,
         sortable: true,
         fixedWidth: true
       }
@@ -5913,7 +6085,7 @@ var HeapSnapshotConstructorsDataGrid = class extends HeapSnapshotViewportDataGri
       heapProfilerModel,
       dataDisplayDelegate,
       {
-        displayName: i18nString5(UIStrings5.heapSnapshotConstructors).toString(),
+        displayName: i18nString6(UIStrings6.heapSnapshotConstructors).toString(),
         columns
       }
     );
@@ -6038,25 +6210,25 @@ var HeapSnapshotDiffDataGrid = class extends HeapSnapshotViewportDataGrid {
   baseSnapshot;
   constructor(heapProfilerModel, dataDisplayDelegate) {
     const columns = [
-      { id: "object", title: i18nString5(UIStrings5.constructorString), disclosure: true, sortable: true },
-      { id: "addedCount", title: i18nString5(UIStrings5.New), width: "75px", sortable: true, fixedWidth: true },
-      { id: "removedCount", title: i18nString5(UIStrings5.Deleted), width: "75px", sortable: true, fixedWidth: true },
-      { id: "countDelta", title: i18nString5(UIStrings5.Delta), width: "65px", sortable: true, fixedWidth: true },
+      { id: "object", title: i18nString6(UIStrings6.constructorString), disclosure: true, sortable: true },
+      { id: "addedCount", title: i18nString6(UIStrings6.New), width: "75px", sortable: true, fixedWidth: true },
+      { id: "removedCount", title: i18nString6(UIStrings6.Deleted), width: "75px", sortable: true, fixedWidth: true },
+      { id: "countDelta", title: i18nString6(UIStrings6.Delta), width: "65px", sortable: true, fixedWidth: true },
       {
         id: "addedSize",
-        title: i18nString5(UIStrings5.allocSize),
+        title: i18nString6(UIStrings6.allocSize),
         width: "75px",
         sortable: true,
         fixedWidth: true,
-        sort: DataGrid3.DataGrid.Order.Descending
+        sort: DataGrid5.DataGrid.Order.Descending
       },
-      { id: "removedSize", title: i18nString5(UIStrings5.freedSize), width: "75px", sortable: true, fixedWidth: true },
-      { id: "sizeDelta", title: i18nString5(UIStrings5.sizeDelta), width: "75px", sortable: true, fixedWidth: true }
+      { id: "removedSize", title: i18nString6(UIStrings6.freedSize), width: "75px", sortable: true, fixedWidth: true },
+      { id: "sizeDelta", title: i18nString6(UIStrings6.sizeDelta), width: "75px", sortable: true, fixedWidth: true }
     ];
     super(
       heapProfilerModel,
       dataDisplayDelegate,
-      { displayName: i18nString5(UIStrings5.heapSnapshotDiff).toString(), columns }
+      { displayName: i18nString6(UIStrings6.heapSnapshotDiff).toString(), columns }
     );
   }
   defaultPopulateCount() {
@@ -6113,23 +6285,23 @@ var AllocationDataGrid = class extends HeapSnapshotViewportDataGrid {
   topNodes;
   constructor(heapProfilerModel, dataDisplayDelegate) {
     const columns = [
-      { id: "liveCount", title: i18nString5(UIStrings5.liveCount), width: "75px", sortable: true, fixedWidth: true },
-      { id: "count", title: i18nString5(UIStrings5.count), width: "65px", sortable: true, fixedWidth: true },
-      { id: "liveSize", title: i18nString5(UIStrings5.liveSize), width: "75px", sortable: true, fixedWidth: true },
+      { id: "liveCount", title: i18nString6(UIStrings6.liveCount), width: "75px", sortable: true, fixedWidth: true },
+      { id: "count", title: i18nString6(UIStrings6.count), width: "65px", sortable: true, fixedWidth: true },
+      { id: "liveSize", title: i18nString6(UIStrings6.liveSize), width: "75px", sortable: true, fixedWidth: true },
       {
         id: "size",
-        title: i18nString5(UIStrings5.size),
+        title: i18nString6(UIStrings6.size),
         width: "75px",
         sortable: true,
         fixedWidth: true,
-        sort: DataGrid3.DataGrid.Order.Descending
+        sort: DataGrid5.DataGrid.Order.Descending
       },
-      { id: "name", title: i18nString5(UIStrings5.function), disclosure: true, sortable: true }
+      { id: "name", title: i18nString6(UIStrings6.function), disclosure: true, sortable: true }
     ];
     super(
       heapProfilerModel,
       dataDisplayDelegate,
-      { displayName: i18nString5(UIStrings5.allocation).toString(), columns }
+      { displayName: i18nString6(UIStrings6.allocation).toString(), columns }
     );
   }
   async setDataSource(snapshot, _nodeIndex) {
@@ -6155,7 +6327,7 @@ var AllocationDataGrid = class extends HeapSnapshotViewportDataGrid {
   }
   createComparator() {
     const fieldName = this.sortColumnId();
-    const compareResult = this.sortOrder() === DataGrid3.DataGrid.Order.Ascending ? 1 : -1;
+    const compareResult = this.sortOrder() === DataGrid5.DataGrid.Order.Ascending ? 1 : -1;
     function compare(a, b) {
       if (a[fieldName] > b[fieldName]) {
         return compareResult;
@@ -6170,7 +6342,7 @@ var AllocationDataGrid = class extends HeapSnapshotViewportDataGrid {
 };
 
 // ../../front_end/panels/profiler/ModuleUIStrings.ts
-var UIStrings6 = {
+var UIStrings7 = {
   /**
    * @description Text to indicate the status of a heap snapshot in the Performance panel.
    */
@@ -6291,9 +6463,9 @@ var UIStrings6 = {
 };
 
 // ../../front_end/panels/profiler/HeapSnapshotView.ts
-var { Directives: { live }, html: html6, nothing: nothing3, render: render6 } = Lit2;
+var { Directives: { live }, html: html7, nothing: nothing4, render: render7 } = Lit2;
 var { widget: widget3 } = UI8.Widget;
-var UIStrings7 = {
+var UIStrings8 = {
   /**
    * @description Text to find an item.
    */
@@ -6530,10 +6702,10 @@ var UIStrings7 = {
    */
   filterSummarySObjectsS: "{PH1} objects ({PH2})"
 };
-var str_6 = i18n13.i18n.registerUIStrings("panels/profiler/HeapSnapshotView.ts", UIStrings7);
-var i18nString6 = i18n13.i18n.getLocalizedString.bind(void 0, str_6);
-var moduleUIstr_ = i18n13.i18n.registerUIStrings("panels/profiler/ModuleUIStrings.ts", UIStrings6);
-var moduleI18nString = i18n13.i18n.getLocalizedString.bind(void 0, moduleUIstr_);
+var str_7 = i18n15.i18n.registerUIStrings("panels/profiler/HeapSnapshotView.ts", UIStrings8);
+var i18nString7 = i18n15.i18n.getLocalizedString.bind(void 0, str_7);
+var moduleUIstr_ = i18n15.i18n.registerUIStrings("panels/profiler/ModuleUIStrings.ts", UIStrings7);
+var moduleI18nString = i18n15.i18n.getLocalizedString.bind(void 0, moduleUIstr_);
 var PerspectiveType = /* @__PURE__ */ ((PerspectiveType2) => {
   PerspectiveType2["SUMMARY"] = "Summary";
   PerspectiveType2["COMPARISON"] = "Comparison";
@@ -6557,14 +6729,14 @@ function masterGridForPerspective(state, perspectiveType) {
       return null;
   }
 }
-var DEFAULT_VIEW6 = (input, output, target) => {
+var DEFAULT_VIEW7 = (input, output, target) => {
   let state = gridsByTarget.get(target);
   if (!state) {
     const containmentDataGrid = new HeapSnapshotContainmentDataGrid(
       input.heapProfilerModel,
       input.dataDisplayDelegate,
       /* displayName */
-      i18nString6(UIStrings7.containment)
+      i18nString7(UIStrings8.containment)
     );
     const containmentWidget = containmentDataGrid.asWidget();
     containmentWidget.setMinimumSize(50, 25);
@@ -6595,20 +6767,20 @@ var DEFAULT_VIEW6 = (input, output, target) => {
       onAggregatesReceived: input.onAggregatesReceived
     };
     containmentDataGrid.addEventListener(
-      DataGrid5.DataGrid.Events.SELECTED_NODE,
+      DataGrid7.DataGrid.Events.SELECTED_NODE,
       (event) => newState.onSelectNode(event.data)
     );
     constructorsDataGrid.addEventListener(
-      DataGrid5.DataGrid.Events.SELECTED_NODE,
+      DataGrid7.DataGrid.Events.SELECTED_NODE,
       (event) => newState.onSelectNode(event.data)
     );
     constructorsDataGrid.addEventListener(
       "AggregatesReceived" /* AggregatesReceived */,
       (event) => newState.onAggregatesReceived(event.data)
     );
-    diffDataGrid.addEventListener(DataGrid5.DataGrid.Events.SELECTED_NODE, (event) => newState.onSelectNode(event.data));
+    diffDataGrid.addEventListener(DataGrid7.DataGrid.Events.SELECTED_NODE, (event) => newState.onSelectNode(event.data));
     retainmentDataGrid.addEventListener(
-      DataGrid5.DataGrid.Events.SELECTED_NODE,
+      DataGrid7.DataGrid.Events.SELECTED_NODE,
       (event) => newState.onInspectedObjectChanged(event.data)
     );
     gridsByTarget.set(target, newState);
@@ -6623,7 +6795,7 @@ var DEFAULT_VIEW6 = (input, output, target) => {
   if (input.isHeapTimeline && input.hasAllocationStacks && !currentState.allocationDataGrid) {
     currentState.allocationDataGrid = new AllocationDataGrid(input.heapProfilerModel, input.dataDisplayDelegate);
     currentState.allocationDataGrid.addEventListener(
-      DataGrid5.DataGrid.Events.SELECTED_NODE,
+      DataGrid7.DataGrid.Events.SELECTED_NODE,
       (event) => currentState.onSelectAllocationNode(event.data)
     );
     currentState.allocationWidget = currentState.allocationDataGrid.asWidget();
@@ -6729,25 +6901,27 @@ var DEFAULT_VIEW6 = (input, output, target) => {
     return node ?? null;
   };
   const mainWidget = input.perspectiveType === "Statistics" /* STATISTICS */ ? null : input.perspectiveType === "Comparison" /* COMPARISON */ ? currentState.diffWidget : input.perspectiveType === "Containment" /* CONTAINMENT */ ? currentState.containmentWidget : currentState.constructorsWidget;
-  const constructorsLog = mainWidget === currentState.constructorsWidget ? VisualLogging5.pane("heap-snapshot.constructors-view").track({ resize: true }) : nothing3;
-  const sidebarContent = input.isHeapTimeline && input.hasAllocationStacks ? html6`
+  const constructorsLog = mainWidget === currentState.constructorsWidget ? VisualLogging5.pane("heap-snapshot.constructors-view").track({ resize: true }) : nothing4;
+  const sidebarContent = input.isHeapTimeline && input.hasAllocationStacks ? html7`
     <devtools-tabbed-pane id="heap-snapshot-details-resizer" slot="sidebar">
-      <devtools-widget id="retainers" label=${i18nString6(UIStrings7.retainers)}
+      <devtools-widget id="retainers" label=${i18nString7(UIStrings8.retainers)}
           class="vbox flex-auto retaining-paths-view"
           jslog=${VisualLogging5.pane("heap-snapshot.retaining-paths-view").track({ resize: true })}
           ${widget3(UI8.Widget.VBox)}>
+        <style>@scope to (devtools-widget > *) { ${objectValue_css_default} }</style>
+        <style>${profilesPanel_css_default}</style>
         <style>${heapProfiler_css_default}</style>
         <div ${widget3(UI8.Widget.WrapperWidget, { widget: currentState.retainmentWidget })}></div>
       </devtools-widget>
-      <devtools-widget id="allocation-stack" label=${i18nString6(UIStrings7.allocationStack)}
+      <devtools-widget id="allocation-stack" label=${i18nString7(UIStrings8.allocationStack)}
           ${widget3(HeapAllocationStackView, {
     heapProfilerModel: input.heapProfilerModel,
     frames: input.allocationStackFrames
   })}></devtools-widget>
-    </devtools-tabbed-pane>` : html6`
+    </devtools-tabbed-pane>` : html7`
     <div slot="sidebar" class="vbox flex-auto" ${widget3(UI8.Widget.VBox)}>
       <div id="heap-snapshot-details-resizer" class="heap-snapshot-view-resizer">
-        <div class="title"><span>${i18nString6(UIStrings7.retainers)}</span></div>
+        <div class="title"><span>${i18nString7(UIStrings8.retainers)}</span></div>
       </div>
       <div class="vbox flex-auto retaining-paths-view"
           jslog=${VisualLogging5.pane("heap-snapshot.retaining-paths-view").track({ resize: true })}
@@ -6755,7 +6929,7 @@ var DEFAULT_VIEW6 = (input, output, target) => {
         <div ${widget3(UI8.Widget.WrapperWidget, { widget: currentState.retainmentWidget })}></div>
       </div>
     </div>`;
-  const mainSplitView = html6`
+  const mainSplitView = html7`
     <devtools-split-view direction="row" sidebar-position="second" name="heap-snapshot-split-view-state"
         sidebar-initial-size="200" resizer="heap-snapshot-details-resizer"
         ?hidden=${input.perspectiveType === "Statistics" /* STATISTICS */}>
@@ -6766,28 +6940,30 @@ var DEFAULT_VIEW6 = (input, output, target) => {
       </div>
       ${sidebarContent}
     </devtools-split-view>`;
-  render6(html6`
+  render7(html7`
+    <style>@scope to (devtools-widget > *) { ${objectValue_css_default} }</style>
+    <style>${profilesPanel_css_default}</style>
     <style>${heapProfiler_css_default}</style>
     <div class="vbox flex-auto" @scroll=${{ handleEvent: () => input.onScroll(), capture: true }}>
       <div class="vbox flex-auto"
           ${widget3(UI8.SearchableView.SearchableView, {
     searchProvider: input.searchProvider,
     searchTarget: input.searchTarget,
-    placeholder: i18nString6(UIStrings7.find),
-    searchAriaLabel: i18nString6(UIStrings7.find)
+    placeholder: i18nString7(UIStrings8.find),
+    searchAriaLabel: i18nString7(UIStrings8.find)
   })}>
-        ${input.isHeapTimeline ? html6`<devtools-widget ?hidden=${input.perspectiveType !== "Summary" /* SUMMARY */}
+        ${input.isHeapTimeline ? html7`<devtools-widget ?hidden=${input.perspectiveType !== "Summary" /* SUMMARY */}
             @IdsRangeChanged=${(e) => input.onIdsRangeChanged(e.detail)}
             ${widget3(HeapTimelineOverview, {
     samples: input.overviewSamples,
     isRunning: input.overviewRunning
-  })}></devtools-widget>` : nothing3}
+  })}></devtools-widget>` : nothing4}
         <devtools-widget ?hidden=${input.perspectiveType !== "Statistics" /* STATISTICS */}
             ${widget3(HeapSnapshotStatisticsView, {
     total: input.statisticsTotal,
     records: input.statisticsRecords
   })}></devtools-widget>
-        ${input.perspectiveType === "Allocation" /* ALLOCATION */ ? html6`
+        ${input.perspectiveType === "Allocation" /* ALLOCATION */ ? html7`
           <devtools-split-view direction="row" sidebar-position="second"
               name="heap-snapshot-allocation-split-view-state" sidebar-initial-size="200"
               resizer="heap-snapshot-allocation-resizer">
@@ -6796,7 +6972,7 @@ var DEFAULT_VIEW6 = (input, output, target) => {
             </div>
             <div slot="sidebar" class="vbox flex-auto" ${widget3(UI8.Widget.VBox)}>
               <div id="heap-snapshot-allocation-resizer" class="heap-snapshot-view-resizer">
-                <div class="title"><span>${i18nString6(UIStrings7.liveObjects)}</span></div>
+                <div class="title"><span>${i18nString7(UIStrings8.liveObjects)}</span></div>
               </div>
               ${mainSplitView}
             </div>
@@ -6850,9 +7026,9 @@ var HeapSnapshotView = class _HeapSnapshotView extends UI8.View.SimpleView {
       this.currentSearch.query = value2;
     }
   }
-  constructor(dataDisplayDelegate, profile, registry, view = DEFAULT_VIEW6) {
+  constructor(dataDisplayDelegate, profile, registry, view = DEFAULT_VIEW7) {
     super({
-      title: i18nString6(UIStrings7.heapSnapshot),
+      title: i18nString7(UIStrings8.heapSnapshot),
       viewId: "heap-snapshot"
     });
     this.#view = view;
@@ -6887,14 +7063,14 @@ var HeapSnapshotView = class _HeapSnapshotView extends UI8.View.SimpleView {
     this.currentPerspective = this.perspectives[0];
     this.perspectiveSelect = new UI8.Toolbar.ToolbarComboBox(
       this.onSelectedPerspectiveChanged.bind(this),
-      i18nString6(UIStrings7.perspective),
+      i18nString7(UIStrings8.perspective),
       void 0,
       "profiler.heap-snapshot-perspective"
     );
     this.updatePerspectiveOptions();
     this.baseSelect = new UI8.Toolbar.ToolbarComboBox(
       this.changeBase.bind(this),
-      i18nString6(UIStrings7.baseSnapshot),
+      i18nString7(UIStrings8.baseSnapshot),
       void 0,
       "profiler.heap-snapshot-base"
     );
@@ -6902,16 +7078,16 @@ var HeapSnapshotView = class _HeapSnapshotView extends UI8.View.SimpleView {
     this.updateBaseOptions();
     this.filterSelect = new UI8.Toolbar.ToolbarComboBox(
       this.changeFilter.bind(this),
-      i18nString6(UIStrings7.filter),
+      i18nString7(UIStrings8.filter),
       void 0,
       "profiler.heap-snapshot-filter"
     );
     this.filterSelect.setVisible(false);
     this.updateFilterOptions();
-    this.classNameFilter = new UI8.Toolbar.ToolbarFilter(i18nString6(UIStrings7.filterByClass));
+    this.classNameFilter = new UI8.Toolbar.ToolbarFilter(i18nString7(UIStrings8.filterByClass));
     this.classNameFilter.setVisible(false);
     this.selectedSizeText = new UI8.Toolbar.ToolbarText();
-    const restoreIgnoredRetainers = i18nString6(UIStrings7.restoreIgnoredRetainers);
+    const restoreIgnoredRetainers = i18nString7(UIStrings8.restoreIgnoredRetainers);
     this.resetRetainersButton = new UI8.Toolbar.ToolbarButton(restoreIgnoredRetainers, "clear-list", restoreIgnoredRetainers);
     this.resetRetainersButton.setVisible(false);
     this.resetRetainersButton.addEventListener(UI8.Toolbar.ToolbarButton.Events.CLICK, async () => {
@@ -7054,20 +7230,20 @@ var HeapSnapshotView = class _HeapSnapshotView extends UI8.View.SimpleView {
     const { v8heap, native } = statistics;
     const otherJSObjectsSize = v8heap.total - v8heap.code - v8heap.strings - v8heap.jsArrays - v8heap.system;
     const records = [
-      { value: v8heap.code, color: "var(--app-color-code)", title: i18nString6(UIStrings7.code) },
-      { value: v8heap.strings, color: "var(--app-color-strings)", title: i18nString6(UIStrings7.strings) },
-      { value: v8heap.jsArrays, color: "var(--app-color-js-arrays)", title: i18nString6(UIStrings7.jsArrays) },
-      { value: native.typedArrays, color: "var(--app-color-typed-arrays)", title: i18nString6(UIStrings7.typedArrays) },
-      { value: v8heap.system, color: "var(--app-color-system)", title: i18nString6(UIStrings7.systemObjects) },
+      { value: v8heap.code, color: "var(--app-color-code)", title: i18nString7(UIStrings8.code) },
+      { value: v8heap.strings, color: "var(--app-color-strings)", title: i18nString7(UIStrings8.strings) },
+      { value: v8heap.jsArrays, color: "var(--app-color-js-arrays)", title: i18nString7(UIStrings8.jsArrays) },
+      { value: native.typedArrays, color: "var(--app-color-typed-arrays)", title: i18nString7(UIStrings8.typedArrays) },
+      { value: v8heap.system, color: "var(--app-color-system)", title: i18nString7(UIStrings8.systemObjects) },
       {
         value: otherJSObjectsSize,
         color: "var(--app-color-other-js-objects)",
-        title: i18nString6(UIStrings7.otherJSObjects)
+        title: i18nString7(UIStrings8.otherJSObjects)
       },
       {
         value: native.total - native.typedArrays,
         color: "var(--app-color-other-non-js-objects)",
-        title: i18nString6(UIStrings7.otherNonJSObjects)
+        title: i18nString7(UIStrings8.otherNonJSObjects)
       }
     ];
     this.#statisticsTotal = statistics.total;
@@ -7090,25 +7266,25 @@ var HeapSnapshotView = class _HeapSnapshotView extends UI8.View.SimpleView {
         name = name.substring("system / NativeContext".length);
       }
       filters.push({
-        uiName: i18nString6(UIStrings7.objectsAttributedToNativeContextS, {
+        uiName: i18nString7(UIStrings8.objectsAttributedToNativeContextS, {
           PH1: name ? `${name} ` : "",
           PH2: nativeContext.nodeId,
-          PH3: i18n13.ByteUtilities.bytesToString(nativeContext.attributedSize)
+          PH3: i18n15.ByteUtilities.bytesToString(nativeContext.attributedSize)
         }),
         filterName: `nativeContext_${nativeContext.nodeIndex}`
       });
     }
     filters.push({
-      uiName: i18nString6(
-        UIStrings7.objectsSharedBetweenNativeContextsS,
-        { PH1: i18n13.ByteUtilities.bytesToString(sizes.sharedSize) }
+      uiName: i18nString7(
+        UIStrings8.objectsSharedBetweenNativeContextsS,
+        { PH1: i18n15.ByteUtilities.bytesToString(sizes.sharedSize) }
       ),
       filterName: "sharedNativeContext"
     });
     filters.push({
-      uiName: i18nString6(
-        UIStrings7.objectsNotAttributedToNativeContextS,
-        { PH1: i18n13.ByteUtilities.bytesToString(sizes.noAttributionSize) }
+      uiName: i18nString7(
+        UIStrings8.objectsNotAttributedToNativeContextS,
+        { PH1: i18n15.ByteUtilities.bytesToString(sizes.noAttributionSize) }
       ),
       filterName: "noNativeContext"
     });
@@ -7128,9 +7304,9 @@ var HeapSnapshotView = class _HeapSnapshotView extends UI8.View.SimpleView {
     if (this.currentPerspective instanceof SummaryPerspective) {
       const resolvedTotals = totals ?? this.#filterTotals;
       if (resolvedTotals !== void 0) {
-        this.selectedSizeText.setText(i18nString6(UIStrings7.filterSummarySObjectsS, {
+        this.selectedSizeText.setText(i18nString7(UIStrings8.filterSummarySObjectsS, {
           PH1: resolvedTotals.count.toLocaleString(),
-          PH2: i18n13.ByteUtilities.bytesToString(resolvedTotals.size)
+          PH2: i18n15.ByteUtilities.bytesToString(resolvedTotals.size)
         }));
       }
     }
@@ -7146,7 +7322,7 @@ var HeapSnapshotView = class _HeapSnapshotView extends UI8.View.SimpleView {
     }
     result.push(this.selectedSizeText);
     result.push(this.resetRetainersButton);
-    return html6`${result.map((item3) => item3.element)}`;
+    return html7`${result.map((item3) => item3.element)}`;
   }
   willHide() {
     super.willHide();
@@ -7266,14 +7442,14 @@ var HeapSnapshotView = class _HeapSnapshotView extends UI8.View.SimpleView {
   }
   static get alwaysAvailableFilters() {
     return [
-      { uiName: i18nString6(UIStrings7.duplicatedStrings), filterName: "duplicatedStrings" },
+      { uiName: i18nString7(UIStrings8.duplicatedStrings), filterName: "duplicatedStrings" },
       {
-        uiName: i18nString6(UIStrings7.objectsRetainedByDetachedDomNodes),
+        uiName: i18nString7(UIStrings8.objectsRetainedByDetachedDomNodes),
         filterName: "objectsRetainedByDetachedDomNodes"
       },
-      { uiName: i18nString6(UIStrings7.objectsRetainedByContexts), filterName: "objectsRetainedByContexts" },
-      { uiName: i18nString6(UIStrings7.objectsRetainedByConsole), filterName: "objectsRetainedByConsole" },
-      { uiName: i18nString6(UIStrings7.objectsRetainedByEventHandlers), filterName: "objectsRetainedByEventHandlers" }
+      { uiName: i18nString7(UIStrings8.objectsRetainedByContexts), filterName: "objectsRetainedByContexts" },
+      { uiName: i18nString7(UIStrings8.objectsRetainedByConsole), filterName: "objectsRetainedByConsole" },
+      { uiName: i18nString7(UIStrings8.objectsRetainedByEventHandlers), filterName: "objectsRetainedByEventHandlers" }
     ];
   }
   changeFilter() {
@@ -7477,13 +7653,13 @@ var HeapSnapshotView = class _HeapSnapshotView extends UI8.View.SimpleView {
       return createOption({ uiName: "\u2014".repeat(18), profileIndex: -1, disabled: true });
     };
     this.filterSelect.removeOptions();
-    createOption({ uiName: i18nString6(UIStrings7.allObjects), profileIndex: -1 });
+    createOption({ uiName: i18nString7(UIStrings8.allObjects), profileIndex: -1 });
     for (let i = 0; i < list.length; ++i) {
       let title;
       if (!i) {
-        title = i18nString6(UIStrings7.objectsAllocatedBeforeS, { PH1: list[i].title });
+        title = i18nString7(UIStrings8.objectsAllocatedBeforeS, { PH1: list[i].title });
       } else {
-        title = i18nString6(UIStrings7.objectsAllocatedBetweenSAndS, { PH1: list[i - 1].title, PH2: list[i].title });
+        title = i18nString7(UIStrings8.objectsAllocatedBetweenSAndS, { PH1: list[i - 1].title, PH2: list[i].title });
       }
       createOption({ uiName: title, profileIndex: i });
     }
@@ -7576,7 +7752,7 @@ var Perspective = class {
 };
 var SummaryPerspective = class extends Perspective {
   constructor() {
-    super(i18nString6(UIStrings7.summary), "Summary" /* SUMMARY */);
+    super(i18nString7(UIStrings8.summary), "Summary" /* SUMMARY */);
   }
   activate(heapSnapshotView) {
     heapSnapshotView.filterSelect.setVisible(true);
@@ -7593,7 +7769,7 @@ var SummaryPerspective = class extends Perspective {
 };
 var ComparisonPerspective = class extends Perspective {
   constructor() {
-    super(i18nString6(UIStrings7.comparison), "Comparison" /* COMPARISON */);
+    super(i18nString7(UIStrings8.comparison), "Comparison" /* COMPARISON */);
   }
   activate(heapSnapshotView) {
     heapSnapshotView.baseSelect.setVisible(true);
@@ -7608,7 +7784,7 @@ var ComparisonPerspective = class extends Perspective {
 };
 var ContainmentPerspective = class extends Perspective {
   constructor() {
-    super(i18nString6(UIStrings7.containment), "Containment" /* CONTAINMENT */);
+    super(i18nString7(UIStrings8.containment), "Containment" /* CONTAINMENT */);
   }
   hasMasterGrid() {
     return true;
@@ -7616,7 +7792,7 @@ var ContainmentPerspective = class extends Perspective {
 };
 var AllocationPerspective = class extends Perspective {
   constructor() {
-    super(i18nString6(UIStrings7.allocation), "Allocation" /* ALLOCATION */);
+    super(i18nString7(UIStrings8.allocation), "Allocation" /* ALLOCATION */);
   }
   activate(heapSnapshotView) {
     heapSnapshotView.activateAllocationPerspective();
@@ -7627,7 +7803,7 @@ var AllocationPerspective = class extends Perspective {
 };
 var StatisticsPerspective = class extends Perspective {
   constructor() {
-    super(i18nString6(UIStrings7.statistics), "Statistics" /* STATISTICS */);
+    super(i18nString7(UIStrings8.statistics), "Statistics" /* STATISTICS */);
   }
 };
 var HeapSnapshotProfileTypeBase = Common9.ObjectWrapper.eventMixin(
@@ -7636,7 +7812,7 @@ var HeapSnapshotProfileTypeBase = Common9.ObjectWrapper.eventMixin(
 var HeapSnapshotProfileType = class _HeapSnapshotProfileType extends HeapSnapshotProfileTypeBase {
   customContentInternal;
   constructor(id, title) {
-    super(id || _HeapSnapshotProfileType.TypeId, title || i18nString6(UIStrings7.heapSnapshot));
+    super(id || _HeapSnapshotProfileType.TypeId, title || i18nString7(UIStrings8.heapSnapshot));
     SDK4.TargetManager.TargetManager.instance().observeModels(SDK4.HeapProfilerModel.HeapProfilerModel, this);
     SDK4.TargetManager.TargetManager.instance().addModelListener(
       SDK4.HeapProfilerModel.HeapProfilerModel,
@@ -7670,7 +7846,7 @@ var HeapSnapshotProfileType = class _HeapSnapshotProfileType extends HeapSnapsho
     return ".heapsnapshot";
   }
   get buttonTooltip() {
-    return i18nString6(UIStrings7.takeHeapSnapshot);
+    return i18nString7(UIStrings8.takeHeapSnapshot);
   }
   isInstantProfile() {
     return true;
@@ -7681,10 +7857,10 @@ var HeapSnapshotProfileType = class _HeapSnapshotProfileType extends HeapSnapsho
     return false;
   }
   get treeItemTitle() {
-    return i18nString6(UIStrings7.heapSnapshots);
+    return i18nString7(UIStrings8.heapSnapshots);
   }
   get description() {
-    return i18nString6(UIStrings7.heapSnapshotProfilesShowMemory);
+    return i18nString7(UIStrings8.heapSnapshotProfilesShowMemory);
   }
   createProfileLoadedFromFile(title) {
     return new HeapProfileHeader(null, this, title);
@@ -7700,7 +7876,7 @@ var HeapSnapshotProfileType = class _HeapSnapshotProfileType extends HeapSnapsho
     let profile = new HeapProfileHeader(heapProfilerModel, this);
     this.setProfileBeingRecorded(profile);
     this.addProfile(profile);
-    profile.updateStatus(i18nString6(UIStrings7.snapshotting));
+    profile.updateStatus(i18nString7(UIStrings8.snapshotting));
     await heapProfilerModel.takeHeapSnapshot({
       reportProgress: true,
       captureNumericValue: true,
@@ -7710,7 +7886,7 @@ var HeapSnapshotProfileType = class _HeapSnapshotProfileType extends HeapSnapsho
     if (!profile) {
       return;
     }
-    profile.title = i18nString6(UIStrings7.snapshotD, { PH1: profile.uid });
+    profile.title = i18nString7(UIStrings8.snapshotD, { PH1: profile.uid });
     profile.finishLoad();
     this.setProfileBeingRecorded(null);
     this.dispatchEventToListeners("profile-complete" /* PROFILE_COMPLETE */, profile);
@@ -7728,7 +7904,7 @@ var HeapSnapshotProfileType = class _HeapSnapshotProfileType extends HeapSnapsho
       return;
     }
     const { done, total, finished } = event.data;
-    profile.updateStatus(i18nString6(UIStrings7.percentagePlaceholder, { PH1: (done / total * 100).toFixed(0) }), true);
+    profile.updateStatus(i18nString7(UIStrings8.percentagePlaceholder, { PH1: (done / total * 100).toFixed(0) }), true);
     if (finished) {
       profile.prepareToLoad();
     }
@@ -7766,7 +7942,7 @@ var TrackingHeapSnapshotProfileType = class _TrackingHeapSnapshotProfileType ext
   recording;
   profileSamples;
   constructor() {
-    super(_TrackingHeapSnapshotProfileType.TypeId, i18nString6(UIStrings7.allocationInstrumentationOn));
+    super(_TrackingHeapSnapshotProfileType.TypeId, i18nString7(UIStrings8.allocationInstrumentationOn));
     this.recordAllocationStacksSettingInternal = Common9.Settings.Settings.instance().createSetting("record-allocation-stacks", false);
     this.customContentInternal = null;
     this.recording = false;
@@ -7828,7 +8004,7 @@ var TrackingHeapSnapshotProfileType = class _TrackingHeapSnapshotProfileType ext
     return true;
   }
   get buttonTooltip() {
-    return this.recording ? i18nString6(UIStrings7.stopRecordingHeapProfile) : i18nString6(UIStrings7.startRecordingHeapProfile);
+    return this.recording ? i18nString7(UIStrings8.stopRecordingHeapProfile) : i18nString7(UIStrings8.startRecordingHeapProfile);
   }
   isInstantProfile() {
     return false;
@@ -7849,7 +8025,7 @@ var TrackingHeapSnapshotProfileType = class _TrackingHeapSnapshotProfileType ext
   customContent() {
     if (!this.customContentInternal) {
       const checkboxSetting = SettingsUI3.SettingsUI.createSettingCheckbox(
-        i18nString6(UIStrings7.recordAllocationStacksExtra),
+        i18nString7(UIStrings8.recordAllocationStacksExtra),
         this.recordAllocationStacksSettingInternal
       );
       this.customContentInternal = checkboxSetting;
@@ -7873,13 +8049,13 @@ var TrackingHeapSnapshotProfileType = class _TrackingHeapSnapshotProfileType ext
     this.profileSamples = new Samples();
     this.recording = true;
     this.addProfile(this.profileBeingRecorded());
-    this.profileBeingRecorded().updateStatus(i18nString6(UIStrings7.recording));
+    this.profileBeingRecorded().updateStatus(i18nString7(UIStrings8.recording));
     this.dispatchEventToListeners("TrackingStarted" /* TRACKING_STARTED */);
     return heapProfilerModel;
   }
   async stopRecordingProfile() {
     let profile = this.profileBeingRecorded();
-    profile.updateStatus(i18nString6(UIStrings7.snapshotting));
+    profile.updateStatus(i18nString7(UIStrings8.snapshotting));
     const stopPromise = profile.heapProfilerModel().stopTrackingHeapObjects(true);
     this.recording = false;
     this.dispatchEventToListeners("TrackingStopped" /* TRACKING_STOPPED */);
@@ -7905,10 +8081,10 @@ var TrackingHeapSnapshotProfileType = class _TrackingHeapSnapshotProfileType ext
     return ".heaptimeline";
   }
   get treeItemTitle() {
-    return i18nString6(UIStrings7.allocationTimelines);
+    return i18nString7(UIStrings8.allocationTimelines);
   }
   get description() {
-    return i18nString6(UIStrings7.AllocationTimelinesShowInstrumented);
+    return i18nString7(UIStrings8.AllocationTimelinesShowInstrumented);
   }
   resetProfiles(event) {
     const wasRecording = this.recording;
@@ -7947,7 +8123,7 @@ var HeapProfileHeader = class extends ProfileHeader {
   wasDisposed;
   fileName;
   constructor(heapProfilerModel, type, title) {
-    super(type, title || i18nString6(UIStrings7.snapshotD, { PH1: type.nextProfileUid() }));
+    super(type, title || i18nString7(UIStrings8.snapshotD, { PH1: type.nextProfileUid() }));
     this.heapProfilerModelInternal = heapProfilerModel;
     const { promise, resolve } = Promise.withResolvers();
     this.loadPromise = promise;
@@ -7965,7 +8141,7 @@ var HeapProfileHeader = class extends ProfileHeader {
   prepareToLoad() {
     console.assert(!this.receiver, "Already loading");
     this.setupWorker();
-    this.updateStatus(i18nString6(UIStrings7.loading), true);
+    this.updateStatus(i18nString7(UIStrings8.loading), true);
   }
   finishLoad() {
     if (!this.wasDisposed && this.receiver) {
@@ -8015,7 +8191,7 @@ var HeapProfileHeader = class extends ProfileHeader {
     if (HeapSnapshotModel5.HeapSnapshotModel.HeapSnapshotProgressEvent.Update !== eventName) {
       return;
     }
-    const messageObject = i18n13.i18n.deserializeUIString(data);
+    const messageObject = i18n15.i18n.deserializeUIString(data);
     this.updateStatus(moduleI18nString(messageObject.string, messageObject.values));
   }
   dispose() {
@@ -8029,7 +8205,7 @@ var HeapProfileHeader = class extends ProfileHeader {
     if (!this.snapshotProxy) {
       return;
     }
-    this.updateStatus(i18n13.ByteUtilities.bytesToString(this.snapshotProxy.totalSize), false);
+    this.updateStatus(i18n15.ByteUtilities.bytesToString(this.snapshotProxy.totalSize), false);
   }
   transferChunk(chunk) {
     if (!this.bufferedWriter) {
@@ -8096,10 +8272,10 @@ var HeapProfileHeader = class extends ProfileHeader {
   }
   updateSaveProgress(value2, total) {
     const percentValue = ((total && value2 / total) * 100).toFixed(0);
-    this.updateStatus(i18nString6(UIStrings7.savingD, { PH1: percentValue }));
+    this.updateStatus(i18nString7(UIStrings8.savingD, { PH1: percentValue }));
   }
   async loadFromFile(file) {
-    this.updateStatus(i18nString6(UIStrings7.loading), true);
+    this.updateStatus(i18nString7(UIStrings8.loading), true);
     this.setupWorker();
     const reader = new Bindings3.FileUtils.ChunkedFileReader(file, 1e7);
     const success = await reader.read(this.receiver);
@@ -8114,7 +8290,7 @@ var HeapProfileHeader = class extends ProfileHeader {
   }
 };
 var STATISTICS_DEFAULT_VIEW = (input, _output, target) => {
-  render6(html6`
+  render7(html7`
     <style>${heapProfiler_css_default}</style>
     <devtools-perf-piechart
       class="heap-snapshot-stats-pie-chart"
@@ -8142,7 +8318,7 @@ var HeapSnapshotStatisticsView = class _HeapSnapshotStatisticsView extends UI8.W
     this.requestUpdate();
   }
   static valueFormatter(value2) {
-    const formatter = new Intl.NumberFormat(i18n13.DevToolsLocale.DevToolsLocale.instance().locale, {
+    const formatter = new Intl.NumberFormat(i18n15.DevToolsLocale.DevToolsLocale.instance().locale, {
       style: "unit",
       unit: "kilobyte"
     });
@@ -8173,7 +8349,7 @@ var HeapSnapshotStatisticsView = class _HeapSnapshotStatisticsView extends UI8.W
   performUpdate() {
     const viewInput = {
       pieChartData: {
-        chartName: i18nString6(UIStrings7.heapMemoryUsage),
+        chartName: i18nString7(UIStrings8.heapMemoryUsage),
         size: 150,
         formatter: _HeapSnapshotStatisticsView.valueFormatter,
         showLegend: true,
@@ -8186,14 +8362,14 @@ var HeapSnapshotStatisticsView = class _HeapSnapshotStatisticsView extends UI8.W
 };
 var ALLOCATION_STACK_DEFAULT_VIEW = (input, _output, target) => {
   if (input.frames === void 0) {
-    render6(nothing3, target);
+    render7(nothing4, target);
     return;
   }
   if (input.frames === null) {
-    render6(html6`
+    render7(html7`
       <style>${heapProfiler_css_default}</style>
       <div class="no-heap-allocation-stack">
-        ${i18nString6(UIStrings7.stackWasNotRecordedForThisObject)}
+        ${i18nString7(UIStrings8.stackWasNotRecordedForThisObject)}
       </div>
     `, target);
     return;
@@ -8205,23 +8381,23 @@ var ALLOCATION_STACK_DEFAULT_VIEW = (input, _output, target) => {
       HeapAllocationStackView.onContextMenu(link, event);
     }
   };
-  render6(html6`
+  render7(html7`
     <style>${heapProfiler_css_default}</style>
     <div class="heap-allocation-stack" @keydown=${HeapAllocationStackView.onStackViewKeydown}>
-      ${input.frames.map((frame, index) => html6`
+      ${input.frames.map((frame, index) => html7`
         <div
           class="stack-frame"
           .tabIndex=${live(index === 0 ? 0 : -1)}
-          @contextmenu=${frame.scriptId ? onFrameContextMenu : nothing3}
+          @contextmenu=${frame.scriptId ? onFrameContextMenu : nothing4}
         >
           <div>${UI8.UIUtils.beautifyFunctionName(frame.functionName)}</div>
-          ${frame.scriptId ? html6`<devtools-widget class="flex-none" ${widget3(Components3.Linkifier.ScriptLocationLink, {
+          ${frame.scriptId ? html7`<devtools-widget class="flex-none" ${widget3(Components3.Linkifier.ScriptLocationLink, {
     target: input.target ?? void 0,
     scriptId: String(frame.scriptId),
     sourceURL: Platform8.DevToolsPath.urlString`${frame.scriptName}`,
     lineNumber: frame.line - 1,
     options: { columnNumber: frame.column - 1 }
-  })}></devtools-widget>` : nothing3}
+  })}></devtools-widget>` : nothing4}
         </div>
       `)}
     </div>
@@ -8342,29 +8518,29 @@ var HeapAllocationStackView = class _HeapAllocationStackView extends UI8.Widget.
 // ../../front_end/panels/profiler/ProfileLauncherView.ts
 var ProfileLauncherView_exports = {};
 __export(ProfileLauncherView_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW8,
+  DEFAULT_VIEW: () => DEFAULT_VIEW9,
   Events: () => Events3,
   ProfileLauncherView: () => ProfileLauncherView
 });
 import * as Common11 from "../../core/common/common.js";
-import * as i18n17 from "../../core/i18n/i18n.js";
+import * as i18n19 from "../../core/i18n/i18n.js";
 import * as Platform9 from "../../core/platform/platform.js";
-import * as Buttons2 from "../../ui/components/buttons/buttons.js";
+import * as Buttons3 from "../../ui/components/buttons/buttons.js";
 import * as UI10 from "../../ui/legacy/legacy.js";
-import { html as html8, nothing as nothing5, render as render8 } from "../../ui/lit/lit.js";
+import { html as html9, nothing as nothing6, render as render9 } from "../../ui/lit/lit.js";
 import * as VisualLogging7 from "../../ui/visual_logging/visual_logging.js";
 
 // ../../front_end/panels/profiler/IsolateSelector.ts
 var IsolateSelector_exports = {};
 __export(IsolateSelector_exports, {
-  DEFAULT_VIEW: () => DEFAULT_VIEW7,
+  DEFAULT_VIEW: () => DEFAULT_VIEW8,
   IsolateSelector: () => IsolateSelector
 });
 import * as Common10 from "../../core/common/common.js";
-import * as i18n15 from "../../core/i18n/i18n.js";
+import * as i18n17 from "../../core/i18n/i18n.js";
 import * as SDK5 from "../../core/sdk/sdk.js";
 import * as UI9 from "../../ui/legacy/legacy.js";
-import { Directives as Directives5, html as html7, nothing as nothing4, render as render7 } from "../../ui/lit/lit.js";
+import { Directives as Directives5, html as html8, nothing as nothing5, render as render8 } from "../../ui/lit/lit.js";
 import * as VisualLogging6 from "../../ui/visual_logging/visual_logging.js";
 
 // gen/front_end/panels/profiler/isolateSelector.css.js
@@ -8486,7 +8662,7 @@ var isolateSelector_css_default = `/*
 
 // ../../front_end/panels/profiler/IsolateSelector.ts
 var { classMap: classMap2, ifDefined: ifDefined2, ref: ref3, repeat: repeat2 } = Directives5;
-var UIStrings8 = {
+var UIStrings9 = {
   /**
    * @description Aria label for JavaScript VM instances target list in heap profiler.
    */
@@ -8533,9 +8709,9 @@ var UIStrings8 = {
    */
   empty: "(empty)"
 };
-var str_7 = i18n15.i18n.registerUIStrings("panels/profiler/IsolateSelector.ts", UIStrings8);
-var i18nString7 = i18n15.i18n.getLocalizedString.bind(void 0, str_7);
-var DEFAULT_VIEW7 = (input, output, target) => {
+var str_8 = i18n17.i18n.registerUIStrings("panels/profiler/IsolateSelector.ts", UIStrings9);
+var i18nString8 = i18n17.i18n.getLocalizedString.bind(void 0, str_8);
+var DEFAULT_VIEW8 = (input, output, target) => {
   output.scrollSelectedIntoView = void 0;
   const onKeyDown = (event) => {
     if (!input.items.length) {
@@ -8566,18 +8742,18 @@ var DEFAULT_VIEW7 = (input, output, target) => {
       input.onSelect(nextIndex, true);
     }
   };
-  render7(html7`
+  render8(html8`
     <style>${isolateSelector_css_default}</style>
     <div class="vbox profile-launcher-target-list profile-launcher-target-list-container">
       <div class="javascript-vm-instances-list"
            role="listbox"
-           aria-label=${i18nString7(UIStrings8.javascriptVmInstances)}
+           aria-label=${i18nString8(UIStrings9.javascriptVmInstances)}
            aria-activedescendant=${ifDefined2(input.items[input.selectedIndex]?.optionId)}
            tabindex=${input.items.length ? 0 : -1}
            @keydown=${onKeyDown}>
         ${repeat2(input.items, (item3) => item3.id, (item3, index) => {
     const isSelected = index === input.selectedIndex;
-    return html7`
+    return html8`
             <div id=${item3.optionId}
                  class=${classMap2({
       "profile-memory-usage-item": true,
@@ -8598,21 +8774,21 @@ var DEFAULT_VIEW7 = (input, output, target) => {
       if (el instanceof HTMLElement) {
         output.scrollSelectedIntoView = () => el.scrollIntoViewIfNeeded(false);
       }
-    }) : nothing4}>
+    }) : nothing5}>
               <div class="profile-memory-usage-item-size"
-                   title=${i18nString7(UIStrings8.heapSizeInUseByLiveJsObjects)}>
+                   title=${i18nString8(UIStrings9.heapSizeInUseByLiveJsObjects)}>
                 ${item3.heapText}
               </div>
               <div class=${classMap2({
       "profile-memory-usage-item-trend": true,
       increasing: item3.trend.increasing
     })}
-                   title=${i18nString7(UIStrings8.heapSizeChangeTrendOverTheLastS, { PH1: input.trendIntervalMinutes })}
+                   title=${i18nString8(UIStrings9.heapSizeChangeTrendOverTheLastS, { PH1: input.trendIntervalMinutes })}
                    aria-label=${ifDefined2(item3.trend.label)}>
                 ${item3.trend.text}
               </div>
               <div class="profile-memory-usage-item-name">
-                ${item3.titles.map((title) => html7`<div title=${String(title)}>${title}</div>`)}
+                ${item3.titles.map((title) => html8`<div title=${String(title)}>${title}</div>`)}
               </div>
             </div>
           `;
@@ -8621,18 +8797,18 @@ var DEFAULT_VIEW7 = (input, output, target) => {
     </div>
     <div class="profile-memory-usage-item hbox">
       <div class="profile-memory-usage-item-size"
-           title=${i18nString7(UIStrings8.totalPageJsHeapSizeAcrossAllVm)}>
+           title=${i18nString8(UIStrings9.totalPageJsHeapSizeAcrossAllVm)}>
         ${input.totalText}
       </div>
       <div class=${classMap2({
     "profile-memory-usage-item-trend": true,
     increasing: input.trend.increasing
   })}
-           title=${i18nString7(UIStrings8.totalPageJsHeapSizeChangeTrend, { PH1: input.trendIntervalMinutes })}
+           title=${i18nString8(UIStrings9.totalPageJsHeapSizeChangeTrend, { PH1: input.trendIntervalMinutes })}
            aria-label=${ifDefined2(input.trend.label)}>
         ${input.trend.text}
       </div>
-      <div>${i18nString7(UIStrings8.totalJsHeapSize)}</div>
+      <div>${i18nString8(UIStrings9.totalJsHeapSize)}</div>
     </div>
   `, target);
 };
@@ -8642,17 +8818,17 @@ function formatTrend(trendValueMs, previous) {
   if (Math.abs(changeRateBytesPerSecond) < changeRateThresholdBytesPerSecond) {
     return previous;
   }
-  const changeRateText = i18n15.ByteUtilities.bytesToString(Math.abs(changeRateBytesPerSecond));
+  const changeRateText = i18n17.ByteUtilities.bytesToString(Math.abs(changeRateBytesPerSecond));
   if (changeRateBytesPerSecond > 0) {
     return {
-      text: "\u2B06" + i18nString7(UIStrings8.changeRate, { PH1: changeRateText }),
-      label: i18nString7(UIStrings8.increasingBySPerSecond, { PH1: changeRateText }),
+      text: "\u2B06" + i18nString8(UIStrings9.changeRate, { PH1: changeRateText }),
+      label: i18nString8(UIStrings9.increasingBySPerSecond, { PH1: changeRateText }),
       increasing: true
     };
   }
   return {
-    text: "\u2B07" + i18nString7(UIStrings8.changeRate, { PH1: changeRateText }),
-    label: i18nString7(UIStrings8.decreasingBySPerSecond, { PH1: changeRateText }),
+    text: "\u2B07" + i18nString8(UIStrings9.changeRate, { PH1: changeRateText }),
+    label: i18nString8(UIStrings9.decreasingBySPerSecond, { PH1: changeRateText }),
     increasing: false
   };
 }
@@ -8665,7 +8841,7 @@ function getIsolateTitles(isolate) {
     const name = target.name();
     const parsedURL = new Common10.ParsedURL.ParsedURL(target.inspectedURL());
     const domain = parsedURL.isValid ? parsedURL.domain() : "";
-    const title = target.decorateLabel(domain && !isPrimaryPageTarget ? `${domain}: ${name}` : name || domain || i18nString7(UIStrings8.empty));
+    const title = target.decorateLabel(domain && !isPrimaryPageTarget ? `${domain}: ${name}` : name || domain || i18nString8(UIStrings9.empty));
     modelCountByName.set(title, (modelCountByName.get(title) || 0) + 1);
   }
   const titles = [];
@@ -8684,7 +8860,7 @@ var IsolateSelector = class extends UI9.Widget.VBox {
   #pendingScrollToSelected = false;
   #totalText = "";
   #totalTrend = { text: "", increasing: false };
-  constructor(element, view = DEFAULT_VIEW7) {
+  constructor(element, view = DEFAULT_VIEW8) {
     super(element);
     this.#view = view;
     SDK5.IsolateManager.IsolateManager.instance().observeIsolates(this);
@@ -8810,7 +8986,7 @@ var IsolateSelector = class extends UI9.Widget.VBox {
     const isolate = event.data;
     const item3 = this.#itemStates.get(isolate);
     if (item3) {
-      item3.heapText = i18n15.ByteUtilities.bytesToString(isolate.usedHeapSize());
+      item3.heapText = i18n17.ByteUtilities.bytesToString(isolate.usedHeapSize());
       item3.trend = formatTrend(isolate.usedHeapSizeGrowRate(), item3.trend);
     }
     this.updateTotal();
@@ -8822,7 +8998,7 @@ var IsolateSelector = class extends UI9.Widget.VBox {
       total += isolate.usedHeapSize();
       trend += isolate.usedHeapSizeGrowRate();
     }
-    this.#totalText = i18n15.ByteUtilities.bytesToString(total);
+    this.#totalText = i18n17.ByteUtilities.bytesToString(total);
     this.#totalTrend = formatTrend(trend, this.#totalTrend);
     this.requestUpdate();
   }
@@ -8854,12 +9030,12 @@ var profileLauncherView_css_default = `/*
   }
 
   .profile-launcher-view-content {
-    margin: 10px var(--sys-size-8);
+    margin: var(--sys-size-5) var(--sys-size-8);
     flex: auto 1 0;
 
     & h1 {
       font: var(--sys-typescale-headline4);
-      margin: var(--sys-size-4) 0 10px;
+      margin: var(--sys-size-4) 0 var(--sys-size-5);
     }
 
     & label {
@@ -8911,7 +9087,7 @@ var profileLauncherView_css_default = `/*
 /*# sourceURL=${import.meta.resolve("./profileLauncherView.css")} */`;
 
 // ../../front_end/panels/profiler/ProfileLauncherView.ts
-var UIStrings9 = {
+var UIStrings10 = {
   /**
    * @description Header above the JavaScript VM instance selector in the Memory panel launcher.
    */
@@ -8937,11 +9113,11 @@ var UIStrings9 = {
    */
   selectProfilingType: "Select profiling type"
 };
-var str_8 = i18n17.i18n.registerUIStrings("panels/profiler/ProfileLauncherView.ts", UIStrings9);
-var i18nString8 = i18n17.i18n.getLocalizedString.bind(void 0, str_8);
+var str_9 = i18n19.i18n.registerUIStrings("panels/profiler/ProfileLauncherView.ts", UIStrings10);
+var i18nString9 = i18n19.i18n.getLocalizedString.bind(void 0, str_9);
 var { widget: widget4 } = UI10.Widget;
-var DEFAULT_VIEW8 = (input, _output, target) => {
-  render8(html8`
+var DEFAULT_VIEW9 = (input, _output, target) => {
+  render9(html9`
     <style>${profileLauncherView_css_default}</style>
     <div class="profile-launcher-view-content vbox" jslog=${VisualLogging7.section("profiler.launcher")}>
       <div class="vbox">
@@ -8950,7 +9126,7 @@ var DEFAULT_VIEW8 = (input, _output, target) => {
           ${input.profileTypes.map((entry) => {
     const radioId = `profile-type-${entry.profileType.id}`;
     const customContent = entry.customContent;
-    return html8`
+    return html9`
               <div class="profile-type-option" jslog=${VisualLogging7.item(Platform9.StringUtilities.toKebabCase(entry.profileType.id))}>
                 <input id=${radioId} type="radio" name="profile-type"
                     .checked=${entry.selected}
@@ -8960,31 +9136,31 @@ var DEFAULT_VIEW8 = (input, _output, target) => {
                   />
                 <label for=${radioId}>${entry.profileType.name}</label>
                 <p>${entry.profileType.description}</p>
-                ${customContent ? html8`
+                ${customContent ? html9`
                   <p>
                     <span role="group" aria-labelledby=${radioId}>
                       ${customContent}
                     </span>
                   </p>
-                ` : nothing5}
+                ` : nothing6}
               </div>
             `;
   })}
         </form>
       </div>
       <div class="vbox profile-isolate-selector-block">
-        <h1>${i18nString8(UIStrings9.selectJavascriptVmInstance)}</h1>
+        <h1>${i18nString9(UIStrings10.selectJavascriptVmInstance)}</h1>
         ${widget4(IsolateSelector)}
       </div>
       <div class="hbox profile-launcher-buttons">
         <devtools-button
-          .variant=${Buttons2.Button.Variant.OUTLINED}
+          .variant=${Buttons3.Button.Variant.OUTLINED}
           .iconName=${"import"}
           @click=${input.onLoadClick}
           .jslogContext=${"profiler.load-from-file"}
-        >${i18nString8(UIStrings9.load)}</devtools-button>
+        >${i18nString9(UIStrings10.load)}</devtools-button>
         <devtools-button
-          .variant=${Buttons2.Button.Variant.PRIMARY}
+          .variant=${Buttons3.Button.Variant.PRIMARY}
           ?disabled=${input.controlButtonDisabled}
           title=${input.controlButtonTooltip}
           @click=${input.onControlClick}
@@ -9007,7 +9183,7 @@ var ProfileLauncherView = class extends ProfileLauncherViewBase {
   #isEnabled = false;
   #recordButtonEnabled = true;
   #selectedTypeId = "";
-  constructor(profilesPanel, view = DEFAULT_VIEW8) {
+  constructor(profilesPanel, view = DEFAULT_VIEW9) {
     super();
     this.#view = view;
     this.panel = profilesPanel;
@@ -9018,7 +9194,7 @@ var ProfileLauncherView = class extends ProfileLauncherViewBase {
     this.requestUpdate();
   }
   #getHeaderText() {
-    return this.#profileTypes.size > 1 ? i18nString8(UIStrings9.selectProfilingType) : this.#profileTypes.values().next().value?.name ?? "";
+    return this.#profileTypes.size > 1 ? i18nString9(UIStrings10.selectProfilingType) : this.#profileTypes.values().next().value?.name ?? "";
   }
   profileStarted() {
     this.#isProfiling = true;
@@ -9082,7 +9258,7 @@ var ProfileLauncherView = class extends ProfileLauncherViewBase {
         customContent
       });
     }
-    const controlButtonText = this.#isInstantProfile ? i18nString8(UIStrings9.takeSnapshot) : this.#isProfiling ? i18nString8(UIStrings9.stop) : i18nString8(UIStrings9.start);
+    const controlButtonText = this.#isInstantProfile ? i18nString9(UIStrings10.takeSnapshot) : this.#isProfiling ? i18nString9(UIStrings10.stop) : i18nString9(UIStrings10.start);
     const controlButtonDisabled = !(this.#isEnabled && this.#recordButtonEnabled);
     const controlButtonTooltip = this.#recordButtonEnabled ? "" : UI10.UIUtils.anotherProfilerActiveLabel();
     this.#view(
@@ -9119,16 +9295,16 @@ var ProfileSidebarTreeElement_exports = {};
 __export(ProfileSidebarTreeElement_exports, {
   ProfileSidebarTreeElement: () => ProfileSidebarTreeElement
 });
-import * as i18n19 from "../../core/i18n/i18n.js";
+import * as i18n21 from "../../core/i18n/i18n.js";
 import * as UI11 from "../../ui/legacy/legacy.js";
-var UIStrings10 = {
+var UIStrings11 = {
   /**
    * @description Tooltip for the 3-dots menu in the Memory panel profiles list.
    */
   profileOptions: "Profile options"
 };
-var str_9 = i18n19.i18n.registerUIStrings("panels/profiler/ProfileSidebarTreeElement.ts", UIStrings10);
-var i18nString9 = i18n19.i18n.getLocalizedString.bind(void 0, str_9);
+var str_10 = i18n21.i18n.registerUIStrings("panels/profiler/ProfileSidebarTreeElement.ts", UIStrings11);
+var i18nString10 = i18n21.i18n.getLocalizedString.bind(void 0, str_10);
 var ProfileSidebarTreeElement = class {
   className;
   dataDisplayDelegate;
@@ -9150,7 +9326,7 @@ var ProfileSidebarTreeElement = class {
     profile.addEventListener("ProfileTitleChanged" /* PROFILE_TITLE_CHANGED */, this.#onProfileTitleChanged, this);
   }
   get profileOptionsTitle() {
-    return i18nString9(UIStrings10.profileOptions);
+    return i18nString10(UIStrings11.profileOptions);
   }
   #onProfileTitleChanged() {
     if (!this.small) {
@@ -9398,8 +9574,9 @@ li.wait .spinner::before {
 
 li.wait.small .spinner::before {
   --dimension: var(--sys-size-7);
-  --clip-size: 9px;
   --override-spinner-size: var(--sys-size-2);
+  /* Half the spinner diameter plus one border thickness for the clipped arc. */
+  --clip-size: calc(var(--dimension) / 2 + var(--override-spinner-size));
 
   margin: var(--sys-size-1);
 }
@@ -9497,7 +9674,7 @@ li.selected:hover devtools-menu-button {
 /*# sourceURL=${import.meta.resolve("./profilesSidebarTree.css")} */`;
 
 // ../../front_end/panels/profiler/ProfilesPanel.ts
-var UIStrings11 = {
+var UIStrings12 = {
   /**
    * @description Error message when attempting to load an unsupported profile file format.
    * @example {".js", ".json"} PH1
@@ -9526,8 +9703,8 @@ var UIStrings11 = {
    */
   profiles: "Profiles"
 };
-var str_10 = i18n21.i18n.registerUIStrings("panels/profiler/ProfilesPanel.ts", UIStrings11);
-var i18nString10 = i18n21.i18n.getLocalizedString.bind(void 0, str_10);
+var str_11 = i18n23.i18n.registerUIStrings("panels/profiler/ProfilesPanel.ts", UIStrings12);
+var i18nString11 = i18n23.i18n.getLocalizedString.bind(void 0, str_11);
 var { classMap: classMap3, ifDefined: ifDefined3, repeat: repeat3 } = Directives6;
 var { bindToAction } = UI12.UIUtils;
 var { widget: widget5 } = UI12.Widget;
@@ -9546,9 +9723,9 @@ var ProfileViewToolbarItemsDirective = class extends Directive.Directive {
   }
 };
 var renderToolbarItems = Directive.directive(ProfileViewToolbarItemsDirective);
-var DEFAULT_VIEW9 = (input, _output, target) => {
+var DEFAULT_VIEW10 = (input, _output, target) => {
   const recordButtonData = {
-    variant: Buttons3.Button.Variant.ICON_TOGGLE,
+    variant: Buttons4.Button.Variant.ICON_TOGGLE,
     iconName: input.recordButton.iconName,
     toggledIconName: input.recordButton.toggledIconName,
     toggleType: input.recordButton.toggleType,
@@ -9556,15 +9733,14 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
     toggleOnClick: false,
     disabled: !input.recordButton.enabled
   };
-  render9(
-    html9`
-    <style>${objectValue_css_default}</style>
+  render10(
+    html10`
     <style>${profilesPanel_css_default}</style>
     <devtools-split-view direction="column" name=${`${input.panelName}-panel-split-view-state`}
                          sidebar-initial-size="200">
-      <devtools-widget slot="sidebar" class="panel-sidebar profiles-tree-sidebar"
-                       jslog=${VisualLogging8.pane("sidebar").track({ resize: true })}
-                       ${widget5(UI12.Widget.VBox, { minimumSize: SIDEBAR_MINIMUM_SIZE })}>
+      <div slot="sidebar" class="panel-sidebar profiles-tree-sidebar vbox flex-auto"
+           jslog=${VisualLogging8.pane("sidebar").track({ resize: true })}
+           ${widget5(UI12.Widget.VBox, { minimumSize: SIDEBAR_MINIMUM_SIZE })}>
         <div class="profiles-toolbar" jslog=${VisualLogging8.toolbar("profiles-sidebar")}>
           <devtools-toolbar wrappable>
             <devtools-button .title=${input.recordButton.title}
@@ -9581,7 +9757,7 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
           </devtools-toolbar>
         </div>
         <devtools-tree class="profiles-sidebar-tree-box" autofocus
-                       .template=${html9`
+                       .template=${html10`
                          <style>${profilesSidebarTree_css_default}</style>
                          <ul role="tree">
                            <li role="treeitem"
@@ -9597,14 +9773,14 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
                              </div>
                              <div class="titles no-subtitle">
                                <span class="title-container">
-                                 <span class="title">${i18nString10(UIStrings11.profiles)}</span>
+                                 <span class="title">${i18nString11(UIStrings12.profiles)}</span>
                                </span>
                              </div>
                            </li>
                            ${repeat3(
       input.sidebarSections.filter((section3) => section3.entries.length > 0),
       (section3) => section3.typeId,
-      (section3) => html9`
+      (section3) => html10`
                              <li role="treeitem"
                                  class="profiles-tree-section"
                                  selectable="false"
@@ -9612,7 +9788,7 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
                                  open>
                                ${section3.title}
                                <ul role="group">
-                                 ${repeat3(section3.entries, (entry) => entry, (entry) => entry instanceof ProfileSidebarTreeElement ? renderProfileTreeItem(entry, entry === input.selectedSidebarElement) : html9`
+                                 ${repeat3(section3.entries, (entry) => entry, (entry) => entry instanceof ProfileSidebarTreeElement ? renderProfileTreeItem(entry, entry === input.selectedSidebarElement) : html10`
                                        <li role="treeitem"
                                            class="profile-group-sidebar-tree-item"
                                            selectable="false"
@@ -9633,8 +9809,8 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
     )}
                          </ul>`}>
         </devtools-tree>
-      </devtools-widget>
-      <devtools-widget slot="main" ${widget5(UI12.Widget.VBox)}>
+      </div>
+      <div slot="main" class="vbox flex-auto" ${widget5(UI12.Widget.VBox)}>
         <div class="profiles-toolbar" ?hidden=${input.profileViewToolbarHidden}>
           <devtools-toolbar wrappable jslog=${VisualLogging8.toolbar("profile-view")}>
             ${renderToolbarItems(input.profileViewToolbarItems)}
@@ -9643,14 +9819,14 @@ var DEFAULT_VIEW9 = (input, _output, target) => {
         <div id="profile-views" class="vbox">
           ${widget5(UI12.Widget.WrapperWidget, { widget: input.visibleView })}
         </div>
-      </devtools-widget>
+      </div>
     </devtools-split-view>`,
     target
   );
 };
 var PROFILE_SIDEBAR_ITEM_VIEW = (input, _output, target) => {
   const hasSubtitle = input.subtitle.length > 0;
-  render9(html9`
+  render10(html10`
     <div class=${classMap3({ icon: true, spinner: input.wait })}></div>
     <div class=${classMap3({ titles: true, "no-subtitle": !hasSubtitle })}
          jslog=${VisualLogging8.value("title").track({ dblclick: true, change: true })}>
@@ -9662,7 +9838,7 @@ var PROFILE_SIDEBAR_ITEM_VIEW = (input, _output, target) => {
             @commit=${(event) => input.onCommit(event.detail)}
             @cancel=${input.onCancel}>${input.title}</devtools-prompt>
       </span>
-      <span class="subtitle">${hasSubtitle ? `(${input.subtitle})` : nothing6}</span>
+      <span class="subtitle">${hasSubtitle ? `(${input.subtitle})` : nothing7}</span>
     </div>
     <devtools-menu-button
         .iconName=${"dots-vertical"}
@@ -9767,7 +9943,7 @@ var ProfileSidebarItemWidget = class extends UI12.Widget.Widget {
 };
 function renderProfileTreeItem(entry, selected) {
   const ariaLabel = entry.hasStatusSubtitle ? `${entry.profile.title}, ${entry.subtitle}` : void 0;
-  return html9`
+  return html10`
     <li role="treeitem"
         class=${classMap3({
     [entry.className]: Boolean(entry.className),
@@ -9812,7 +9988,7 @@ function createSidebarTreeElement(profiler, dataDisplayDelegate, onStateChange) 
       onStateChange
     );
   }
-  if (profiler instanceof WritableProfileHeader) {
+  if (profiler instanceof WritableProfileHeader || profiler instanceof DetachedElementsProfileHeader) {
     return new ProfileSidebarTreeElement(dataDisplayDelegate, profiler, "profile-sidebar-tree-item", onStateChange);
   }
   throw new Error("Not implemented.");
@@ -9844,7 +10020,7 @@ var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.Panel {
   #recordButtonTitle;
   #recordButtonEnabled;
   #recordButtonToggled;
-  #profileViewToolbarItems = nothing6;
+  #profileViewToolbarItems = nothing7;
   #fileSelectorElement;
   static #registry = null;
   static get registry() {
@@ -9861,7 +10037,7 @@ var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.Panel {
   static resetRegistryForTest() {
     _ProfilesPanel.#registry = null;
   }
-  constructor(name, recordingActionId, view = DEFAULT_VIEW9) {
+  constructor(name, recordingActionId, view = DEFAULT_VIEW10) {
     super(name);
     this.#view = view;
     this.toggleRecordAction = UI12.ActionRegistry.ActionRegistry.instance().getAction(recordingActionId);
@@ -9905,7 +10081,7 @@ var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.Panel {
         jslogContext: this.toggleRecordAction.id(),
         iconName,
         toggledIconName: this.toggleRecordAction.toggledIcon() ?? iconName,
-        toggleType: this.toggleRecordAction.toggleWithRedColor() ? Buttons3.Button.ToggleType.RED : Buttons3.Button.ToggleType.PRIMARY,
+        toggleType: this.toggleRecordAction.toggleWithRedColor() ? Buttons4.Button.ToggleType.RED : Buttons4.Button.ToggleType.PRIMARY,
         title: this.#recordButtonTitle,
         enabled: this.#recordButtonEnabled,
         toggled: this.#recordButtonToggled
@@ -9946,19 +10122,19 @@ var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.Panel {
     if (!profileType) {
       const extensions = new Set(this.profileTypes.map((type) => type.fileExtension()).filter((ext) => ext));
       Common12.Console.Console.instance().error(
-        i18nString10(UIStrings11.cantLoadFileSupportedFile, { PH1: Array.from(extensions, (ext) => `"${ext}"`).join(", ") })
+        i18nString11(UIStrings12.cantLoadFileSupportedFile, { PH1: Array.from(extensions, (ext) => `"${ext}"`).join(", ") })
       );
       return;
     }
     if (Boolean(profileType.profileBeingRecorded())) {
-      Common12.Console.Console.instance().error(i18nString10(UIStrings11.cantLoadProfileWhileAnother));
+      Common12.Console.Console.instance().error(i18nString11(UIStrings12.cantLoadProfileWhileAnother));
       return;
     }
     const error = await profileType.loadFromFile(file);
     if (error && "message" in error) {
       void UI12.UIUtils.MessageDialog.show(
-        i18nString10(UIStrings11.profileLoadingFailed),
-        i18nString10(UIStrings11.failReason, { PH1: error.message }),
+        i18nString11(UIStrings12.profileLoadingFailed),
+        i18nString11(UIStrings12.failReason, { PH1: error.message }),
         void 0,
         "profile-loading-failed"
       );
@@ -10027,13 +10203,13 @@ var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.Panel {
     this.profileGroups = {};
     this.updateToggleRecordAction(false);
     this.launcherView.profileFinished();
-    this.#profileViewToolbarItems = nothing6;
+    this.#profileViewToolbarItems = nothing7;
     this.showLauncherView();
   }
   showLauncherView() {
     this.closeVisibleView();
     this.#selectedSidebarElement = null;
-    this.#profileViewToolbarItems = nothing6;
+    this.#profileViewToolbarItems = nothing7;
     this.#setVisibleView(this.launcherView);
     this.#saveToFileAction.setEnabled(false);
   }
@@ -10103,15 +10279,16 @@ var ProfilesPanel = class _ProfilesPanel extends UI12.Panel.Panel {
     const profileTypeSection = this.typeIdToSidebarSection[profile.profileType().id];
     const sidebarElement = profileTypeSection?.sidebarElementForProfile(profile) ?? null;
     this.#selectSidebarElement(sidebarElement);
-    this.#saveToFileAction.setEnabled(profile.canSaveToFile());
     const view = this.viewForProfile(profile);
     if (view === this.visibleView) {
+      this.#saveToFileAction.setEnabled(profile.canSaveToFile());
       return view;
     }
     this.closeVisibleView();
     UI12.Context.Context.instance().setFlavor(ProfileHeader, profile);
+    this.#saveToFileAction.setEnabled(profile.canSaveToFile());
     this.#setVisibleView(view);
-    this.#profileViewToolbarItems = nothing6;
+    this.#profileViewToolbarItems = nothing7;
     void view.toolbarItems().then((items) => {
       if (this.visibleView !== view) {
         return;
@@ -10215,11 +10392,11 @@ var ProfileTypeSidebarSection = class {
           this.#entries.push(group.sidebarGroup);
         }
         firstProfileTreeElement.setSmall(true);
-        firstProfileTreeElement.setMainTitle(i18nString10(UIStrings11.runD, { PH1: 1 }));
+        firstProfileTreeElement.setMainTitle(i18nString11(UIStrings12.runD, { PH1: 1 }));
       }
       if (groupSize >= 2) {
         profileTreeElement.setSmall(true);
-        profileTreeElement.setMainTitle(i18nString10(UIStrings11.runD, { PH1: groupSize }));
+        profileTreeElement.setMainTitle(i18nString11(UIStrings12.runD, { PH1: groupSize }));
         group.sidebarGroup.elements = [...group.profileSidebarTreeElements];
         return;
       }
@@ -10308,7 +10485,7 @@ var ActionDelegate = class {
       }
       case "profiler.save-to-file": {
         const profile = context.flavor(ProfileHeader);
-        if (profile !== null) {
+        if (profile?.canSaveToFile()) {
           profile.saveToFile();
           return true;
         }
@@ -10328,24 +10505,28 @@ var ActionDelegate = class {
 };
 
 // ../../front_end/panels/profiler/HeapProfilerPanel.ts
-var UIStrings12 = {
+var UIStrings13 = {
   /**
    * @description Context menu item to reveal the selected object in the summary perspective.
    */
   revealInSummaryView: "Reveal in summary view"
 };
-var str_11 = i18n23.i18n.registerUIStrings("panels/profiler/HeapProfilerPanel.ts", UIStrings12);
-var i18nString11 = i18n23.i18n.getLocalizedString.bind(void 0, str_11);
-var heapProfilerPanelInstance;
+var str_12 = i18n25.i18n.registerUIStrings("panels/profiler/HeapProfilerPanel.ts", UIStrings13);
+var i18nString12 = i18n25.i18n.getLocalizedString.bind(void 0, str_12);
+var heapProfilerPanelInstance = null;
 var HeapProfilerPanel = class _HeapProfilerPanel extends ProfilesPanel {
   constructor() {
     super("heap-profiler", "profiler.heap-toggle-recording");
   }
-  static instance() {
-    if (!heapProfilerPanelInstance) {
+  static instance(opts = { forceNew: null }) {
+    const { forceNew } = opts;
+    if (!heapProfilerPanelInstance || forceNew) {
       heapProfilerPanelInstance = new _HeapProfilerPanel();
     }
     return heapProfilerPanelInstance;
+  }
+  static removeInstance() {
+    heapProfilerPanelInstance = null;
   }
   appendApplicableItems(_event, contextMenu, object) {
     if (this.isHidden()) {
@@ -10371,7 +10552,7 @@ var HeapProfilerPanel = class _HeapProfilerPanel extends ProfilesPanel {
       });
     }
     contextMenu.revealSection().appendItem(
-      i18nString11(UIStrings12.revealInSummaryView),
+      i18nString12(UIStrings13.revealInSummaryView),
       revealInView.bind(this, "Summary"),
       { jslogContext: "reveal-in-summary" }
     );
@@ -10426,6 +10607,7 @@ export {
   ProfileSidebarTreeElement_exports as ProfileSidebarTreeElement,
   ProfileTypeRegistry_exports as ProfileTypeRegistry,
   ProfilesPanel_exports as ProfilesPanel,
+  ShowMoreDataGridNode_exports as ShowMoreDataGridNode,
   TopDownProfileDataGrid_exports as TopDownProfileDataGrid,
   WritableProfileHeader_exports as WritableProfileHeader
 };

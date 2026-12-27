@@ -116,8 +116,8 @@ var breadcrumbsUI_css_default = `/*
   .breadcrumbs {
     display: none;
     align-items: center;
-    height: 29px;
-    padding: 3px;
+    height: var(--sys-size-12);
+    padding: var(--sys-size-3);
     overflow: scroll hidden;
     /* Keep the pre-widget (shadow DOM) sizing; the global reset sets border-box. */
     box-sizing: content-box;
@@ -138,6 +138,8 @@ var breadcrumbsUI_css_default = `/*
   }
 
   .breadcrumb {
+    display: flex;
+    align-items: center;
     padding: var(--sys-size-2) var(--sys-size-4);
     border-radius: var(--sys-shape-corner-extra-small);
   }
@@ -148,6 +150,7 @@ var breadcrumbsUI_css_default = `/*
 
   .range {
     font-size: var(--sys-typescale-body4-size);
+    line-height: var(--sys-typescale-body4-line-height);
     white-space: nowrap;
   }
 
@@ -294,7 +297,7 @@ var cwvMetrics_css_default = `/*
   display: grid;
   align-items: end;
   grid-template-columns: repeat(3, 1fr) 0.5fr;
-  row-gap: 5px;
+  row-gap: var(--sys-size-3);
 }
 
 .row-border {
@@ -371,7 +374,7 @@ var cwvMetrics_css_default = `/*
   border: var(--sys-size-1) solid var(--sys-color-divider);
 
   h3 {
-    margin-block: 3px;
+    margin-block: var(--sys-size-3);
     font: var(--sys-typescale-body4-medium);
     color: var(--sys-color-on-base);
     padding: var(--sys-size-5) var(--sys-size-6) 0 var(--sys-size-6);
@@ -379,16 +382,6 @@ var cwvMetrics_css_default = `/*
 
   .field-mismatch-notice__body {
     padding: var(--sys-size-3) var(--sys-size-6) var(--sys-size-5) var(--sys-size-6);
-  }
-
-  button {
-    padding: 5px;
-    background: unset;
-    border: unset;
-    font: inherit;
-    color: var(--sys-color-primary);
-    text-decoration: underline;
-    cursor: pointer;
   }
 }
 
@@ -808,7 +801,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
-    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
+    GenericIssueErrorType2["AdScriptMainFrameNavigationWithoutUserGesture"] = "AdScriptMainFrameNavigationWithoutUserGesture";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -818,6 +811,7 @@ var Audits;
     GenericIssueErrorType2["FormModelContextRequiredParameterMissingName"] = "FormModelContextRequiredParameterMissingName";
     GenericIssueErrorType2["FormModelContextParameterMissingName"] = "FormModelContextParameterMissingName";
     GenericIssueErrorType2["GeolocationPromptWithoutUserGesture"] = "GeolocationPromptWithoutUserGesture";
+    GenericIssueErrorType2["InterestForOnPopoverInvoker"] = "InterestForOnPopoverInvoker";
   })(GenericIssueErrorType = Audits2.GenericIssueErrorType || (Audits2.GenericIssueErrorType = {}));
   let ClientHintIssueReason;
   ((ClientHintIssueReason2) => {
@@ -1014,6 +1008,11 @@ var Audits;
     WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
     WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let HapticsIssueReason;
+  ((HapticsIssueReason2) => {
+    HapticsIssueReason2["PermissionsPolicyBlocked"] = "PermissionsPolicyBlocked";
+    HapticsIssueReason2["UserActivationRequired"] = "UserActivationRequired";
+  })(HapticsIssueReason = Audits2.HapticsIssueReason || (Audits2.HapticsIssueReason = {}));
   let WebMCPToolRejectionReason;
   ((WebMCPToolRejectionReason2) => {
     WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
@@ -1046,6 +1045,8 @@ var Audits;
     BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
     BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
     BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+    BuiltInAIIssueReason2["DisabledByUserSetting"] = "DisabledByUserSetting";
+    BuiltInAIIssueReason2["ModelNotAvailable"] = "ModelNotAvailable";
   })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
@@ -1082,6 +1083,7 @@ var Audits;
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
     InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
+    InspectorIssueCode2["HapticsIssue"] = "HapticsIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -2227,6 +2229,7 @@ var Page;
     PermissionsPolicyFeature2["MediaPlaybackWhileNotVisible"] = "media-playback-while-not-visible";
     PermissionsPolicyFeature2["Microphone"] = "microphone";
     PermissionsPolicyFeature2["Midi"] = "midi";
+    PermissionsPolicyFeature2["Monetization"] = "monetization";
     PermissionsPolicyFeature2["OnDeviceSpeechRecognition"] = "on-device-speech-recognition";
     PermissionsPolicyFeature2["OtpCredentials"] = "otp-credentials";
     PermissionsPolicyFeature2["Payment"] = "payment";
@@ -5068,7 +5071,7 @@ var ignoreListSetting_css_default = `/*
 }
 
 .ignore-list-setting-description {
-  margin-bottom: 5px;
+  margin-bottom: var(--sys-size-4);
 }
 
 .regex-row {
@@ -5390,15 +5393,23 @@ var interactionBreakdown_css_default = `/*
   }
 
   .breakdown {
+    display: grid;
+    grid-template-columns: auto max-content;
+    justify-content: start;
+    column-gap: var(--sys-size-3);
     margin: 0;
     padding: 0;
     list-style: none;
     color: var(--sys-color-token-subtle);
   }
 
+  .breakdown > li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
   .value {
-    display: inline-block;
-    padding: 0 5px;
     color: var(--sys-color-on-surface);
   }
 }
@@ -6885,10 +6896,6 @@ var UIStrings12 = {
    */
   interactToMeasure: "Interact with the page to measure INP",
   /**
-   * @description Tooltip label to expand more details in the metric card of the Performance panel.
-   */
-  viewCardDetails: "View card details",
-  /**
    * @description Header recommending the user inspect their local test environment in the live metrics view of the Performance panel.
    */
   considerTesting: "Consider your local test conditions",
@@ -7100,6 +7107,7 @@ var DEFAULT_VIEW7 = (input, output, target) => {
       if (metric === "INP") {
         return html11`
           <div class="detailed-compare-text">${i18nString11(UIStrings12.interactToMeasure)}</div>
+          <span class="screen-reader-only">. </span>
         `;
       }
       return nothing8;
@@ -7129,6 +7137,7 @@ var DEFAULT_VIEW7 = (input, output, target) => {
       fieldValue: fieldValueEl2,
       percent: getPercentLabelForRating(input.histogram, localRating)
     })}</div>
+      ${fieldRating === void 0 ? html11`<span class="screen-reader-only">. </span>` : nothing8}
     `;
   }
   function renderFieldHistogram() {
@@ -7157,8 +7166,11 @@ var DEFAULT_VIEW7 = (input, output, target) => {
       return html11`
         <div class="bucket-summaries">
           ${goodLabel}
+          <span class="screen-reader-only">, </span>
           ${needsImprovementLabel}
+          <span class="screen-reader-only">, </span>
           ${poorLabel}
+          <span class="screen-reader-only">. </span>
         </div>
       `;
     }
@@ -7167,40 +7179,58 @@ var DEFAULT_VIEW7 = (input, output, target) => {
         ${goodLabel}
         <div class="histogram-bar good-bg" style="width: ${getBarWidthForRating(input.histogram, "good")}"></div>
         <div class="histogram-percent">${getPercentLabelForRating(input.histogram, "good")}</div>
+        <span class="screen-reader-only">, </span>
         ${needsImprovementLabel}
         <div class="histogram-bar needs-improvement-bg" style="width: ${getBarWidthForRating(input.histogram, "needs-improvement")}"></div>
         <div class="histogram-percent">${getPercentLabelForRating(input.histogram, "needs-improvement")}</div>
+        <span class="screen-reader-only">, </span>
         ${poorLabel}
         <div class="histogram-bar poor-bg" style="width: ${getBarWidthForRating(input.histogram, "poor")}"></div>
         <div class="histogram-percent">${getPercentLabelForRating(input.histogram, "poor")}</div>
+        <span class="screen-reader-only">. </span>
       </div>
     `;
   }
   function renderSubpartTable(subparts) {
     const hasFieldData = subparts.every((subpart) => subpart[2] !== void 0);
+    const localHeaderSeparator = hasFieldData ? ", " : ". ";
     return html11`
       <hr class="divider">
       <div class="subpart-table" role="table">
         <div class="subpart-table-row subpart-table-header-row" role="row">
-          <div role="columnheader" style="grid-column: 1">${i18nString11(UIStrings12.subpart)}</div>
-          <div role="columnheader" class="subpart-table-value" style="grid-column: 2">${i18nString11(UIStrings12.localValue)}</div>
+          <div role="columnheader" style="grid-column: 1">
+            ${i18nString11(UIStrings12.subpart)}<span class="screen-reader-only">, </span>
+          </div>
+          <div role="columnheader" class="subpart-table-value" style="grid-column: 2">
+            ${i18nString11(UIStrings12.localValue)}<span class="screen-reader-only">${localHeaderSeparator}</span>
+          </div>
           ${hasFieldData ? html11`
             <div
               role="columnheader"
               class="subpart-table-value"
               style="grid-column: 3"
-              title=${i18nString11(UIStrings12.field75thPercentile)}>${i18nString11(UIStrings12.fieldP75)}</div>
+              title=${i18nString11(UIStrings12.field75thPercentile)}>
+              ${i18nString11(UIStrings12.fieldP75)}<span class="screen-reader-only">. </span>
+            </div>
           ` : nothing8}
         </div>
-        ${subparts.map((subpart) => html11`
-          <div class="subpart-table-row" role="row" jslog=${VisualLogging6.tableRow("metric-subpart")}>
-            <div role="cell">${subpart[0]}</div>
-            <div role="cell" class="subpart-table-value">${i18n23.TimeUtilities.preciseMillisToString(subpart[1])}</div>
-            ${subpart[2] !== void 0 ? html11`
-              <div role="cell" class="subpart-table-value">${i18n23.TimeUtilities.preciseMillisToString(subpart[2])}</div>
-            ` : nothing8}
-          </div>
-        `)}
+        ${subparts.map((subpart) => {
+      const localSubpartValue = i18n23.TimeUtilities.preciseMillisToString(subpart[1]);
+      const localValueSeparator = subpart[2] !== void 0 ? ", " : ". ";
+      return html11`
+            <div class="subpart-table-row" role="row" jslog=${VisualLogging6.tableRow("metric-subpart")}>
+              <div role="cell">${subpart[0]}<span class="screen-reader-only">: </span></div>
+              <div role="cell" class="subpart-table-value">
+                ${localSubpartValue}<span class="screen-reader-only">${localValueSeparator}</span>
+              </div>
+              ${subpart[2] !== void 0 ? html11`
+                <div role="cell" class="subpart-table-value">
+                  ${i18n23.TimeUtilities.preciseMillisToString(subpart[2])}<span class="screen-reader-only">. </span>
+                </div>
+              ` : nothing8}
+            </div>
+          `;
+    })}
       </div>
     `;
   }
@@ -7224,7 +7254,14 @@ var DEFAULT_VIEW7 = (input, output, target) => {
             @click=${() => UIHelpers.openInNewTab(helpLink)}
           ></devtools-button>
         </h3>
-        <div tabindex="0" class="metric-values-section" aria-details="tooltip">
+        <!-- Include the tooltip in the accessible name; Narrator does not read aria-describedby on groups. -->
+        <div
+          tabindex="0"
+          id="metric-values"
+          class="metric-values-section"
+          role="group"
+          aria-labelledby="metric-values tooltip"
+          aria-details="tooltip">
           <div class="metric-source-block">
             <div class="metric-source-value" id="local-value">${localValueEl}</div>
             ${fieldEnabled ? html11`<div class="metric-source-label">${i18nString11(UIStrings12.localValue)}</div>` : nothing8}
@@ -7240,7 +7277,6 @@ var DEFAULT_VIEW7 = (input, output, target) => {
           id="tooltip"
           variant="rich"
           hover-delay="500"
-          aria-label=${i18nString11(UIStrings12.viewCardDetails)}
         >
           <div class="tooltip-contents">
             ${renderDetailedCompareString()}
@@ -10324,7 +10360,7 @@ var sidebarSingleInsightSet_css_default = `/*
 
 :host {
   display: block;
-  padding: 5px var(--sys-size-5);
+  padding: var(--sys-size-4) var(--sys-size-5);
 }
 
 .passed-insights-section {
@@ -11005,7 +11041,7 @@ var timelineRangeSummaryView_css_default = `/*
   .timeline-details-range-summary {
     display: grid;
     /* Make sure the 3P table is only as large as the range summary at most */
-    grid-template-rows: 1fr minmax(50px, 1fr);
+    grid-template-rows: 1fr minmax(var(--sys-size-16), 1fr);
     gap: var(--sys-size-4);
   }
 
@@ -11015,6 +11051,12 @@ var timelineRangeSummaryView_css_default = `/*
 
   .timeline-tree-view {
     border-left: none;
+
+    &:not(.is-in-ai-widget) {
+      /* Match .timeline-summary left padding in timelineSummary.css so the
+       * stacked table aligns with the "Range" line above. */
+      padding-left: var(--sys-size-8);
+    }
   }
 }
 
@@ -11062,19 +11104,24 @@ var timelineSummary_css_default = `/*
 
   .summary-range {
     font-weight: var(--ref-typeface-weight-medium);
-    height: 24.5px;
+    /* Match the adjacent third-party DataGrid header row height in
+     * thirdPartyTreeView.css. */
+    height: var(--sys-size-10);
     line-height: var(--sys-size-10);
   }
 
   .category-summary {
-    gap: var(--sys-size-4);
     display: flex;
     flex-direction: column;
   }
 
   .category-row {
-    min-height: var(--sys-size-8);
+    /* Match the adjacent third-party DataGrid row height and bottom border in
+     * thirdPartyTreeView.css so rows and text baselines align row by row. */
+    min-height: var(--sys-size-10);
     line-height: var(--sys-size-8);
+    padding-bottom: var(--sys-size-1);
+    align-content: center;
   }
 
   .category-swatch {

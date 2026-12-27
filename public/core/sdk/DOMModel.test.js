@@ -20,6 +20,51 @@ describe('DOMModel', () => {
     beforeEach(() => {
         universe = new TestUniverse();
     });
+    function setupSearch() {
+        const target = universe.createTarget({ parentTarget: universe.createTarget() });
+        const model = target.model(SDK.DOMModel.DOMModel);
+        assert.exists(model);
+        const search = sinon.stub(model.agent, 'invoke_performSearch');
+        const discard = sinon.stub(model.agent, 'invoke_discardSearchResults').resolves({ getError: () => undefined });
+        const cancel = () => SDK.DOMModel.DOMModel.cancelSearch(target.targetManager());
+        return { model, search, discard, cancel };
+    }
+    it('discards superseded results when repeating the same search', async () => {
+        const { model, search, discard, cancel } = setupSearch();
+        search.onFirstCall().resolves({ searchId: 'first', resultCount: 2, getError: () => undefined });
+        search.onSecondCall().resolves({ searchId: 'second', resultCount: 2, getError: () => undefined });
+        assert.strictEqual(await model.performSearch('needle', false), 2);
+        assert.strictEqual(await model.performSearch('needle', false), 2);
+        sinon.assert.calledOnceWithExactly(discard, { searchId: 'first' });
+        cancel();
+        sinon.assert.calledTwice(discard);
+        assert.deepEqual(discard.secondCall.args, [{ searchId: 'second' }]);
+    });
+    it('discards results arriving after cancellation without replacing the new search', async () => {
+        const { model, search, discard, cancel } = setupSearch();
+        const pending = Promise.withResolvers();
+        search.onFirstCall().returns(pending.promise);
+        search.onSecondCall().resolves({ searchId: 'new', resultCount: 2, getError: () => undefined });
+        const canceledSearch = model.performSearch('old', false);
+        cancel();
+        assert.strictEqual(await model.performSearch('new', false), 2);
+        pending.resolve({ searchId: 'old', resultCount: 1, getError: () => undefined });
+        assert.strictEqual(await canceledSearch, 0);
+        sinon.assert.calledOnceWithExactly(discard, { searchId: 'old' });
+        cancel();
+        sinon.assert.calledTwice(discard);
+        assert.deepEqual(discard.secondCall.args, [{ searchId: 'new' }]);
+    });
+    it('discards the previous results when a repeated search fails', async () => {
+        const { model, search, discard, cancel } = setupSearch();
+        search.onFirstCall().resolves({ searchId: 'first', resultCount: 2, getError: () => undefined });
+        search.onSecondCall().resolves({ searchId: '', resultCount: 0, getError: () => 'Search failed' });
+        await model.performSearch('needle', false);
+        assert.strictEqual(await model.performSearch('needle', false), 0);
+        sinon.assert.calledOnceWithExactly(discard, { searchId: 'first' });
+        cancel();
+        sinon.assert.calledOnce(discard);
+    });
     it('updates the document on an documentUpdate event if there already is a previous document', async () => {
         const parentTarget = universe.createTarget();
         const target = universe.createTarget({ parentTarget });
@@ -922,6 +967,99 @@ describe('DOMModel', () => {
                 assert.include(style.textContent, '::view-transition-group(a__b)');
                 await vtNodes[0].toggleHideElement();
                 assert.strictEqual(classes.size, 4);
+            });
+        });
+        describe('ATTRIBUTE_NODE', () => {
+            it('stores name and value on detached attribute node payloads', () => {
+                const target = universe.createTarget();
+                const model = target.model(SDK.DOMModel.DOMModel);
+                assert.exists(model);
+                const attrPayload = {
+                    nodeId: 1,
+                    backendNodeId: 2,
+                    nodeType: 2 /* NodeType.ATTRIBUTE_NODE */,
+                    nodeName: 'href',
+                    localName: 'href',
+                    nodeValue: '',
+                    name: 'href',
+                    value: 'http://chromium.org',
+                };
+                model.setChildNodes(0, [attrPayload]);
+                const attrNode = model.nodeForId(1);
+                assert.exists(attrNode);
+                assert.strictEqual(attrNode.nodeType(), 2 /* NodeType.ATTRIBUTE_NODE */);
+                assert.strictEqual(attrNode.nodeName(), 'href');
+                assert.strictEqual(attrNode.localName(), 'href');
+                assert.strictEqual(attrNode.nodeNameInCorrectCase(), 'href');
+                assert.strictEqual(attrNode.nodeValue(), '');
+                assert.strictEqual(attrNode.name, 'href');
+                assert.strictEqual(attrNode.value, 'http://chromium.org');
+                assert.isFalse(attrNode.isCustomElement());
+            });
+            it('preserves attribute prefix in nodeNameInCorrectCase and empty attribute values', () => {
+                const target = universe.createTarget();
+                const model = target.model(SDK.DOMModel.DOMModel);
+                assert.exists(model);
+                const attrNode = SDK.DOMModel.DOMNode.create(model, null, false, {
+                    nodeId: 3,
+                    backendNodeId: 4,
+                    nodeType: 2 /* NodeType.ATTRIBUTE_NODE */,
+                    nodeName: 'xlink:href',
+                    localName: 'href',
+                    nodeValue: '',
+                    name: 'xlink:href',
+                    value: '',
+                });
+                assert.strictEqual(attrNode.nodeType(), 2 /* NodeType.ATTRIBUTE_NODE */);
+                assert.strictEqual(attrNode.nodeNameInCorrectCase(), 'xlink:href');
+                assert.strictEqual(attrNode.name, 'xlink:href');
+                assert.strictEqual(attrNode.value, '');
+            });
+            it('resolves an Attr RemoteObject via pushObjectAsNodeToFrontend', async () => {
+                const target = universe.createTarget();
+                const model = target.model(SDK.DOMModel.DOMModel);
+                const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+                assert.exists(model);
+                assert.exists(runtimeModel);
+                model.setDocumentForTest({
+                    nodeId: 1,
+                    backendNodeId: 1,
+                    nodeType: 9 /* NodeType.DOCUMENT_NODE */,
+                    nodeName: '#document',
+                    localName: '',
+                    nodeValue: '',
+                    childNodeCount: 0,
+                    children: [],
+                });
+                const attrPayload = {
+                    nodeId: 5,
+                    backendNodeId: 6,
+                    nodeType: 2 /* NodeType.ATTRIBUTE_NODE */,
+                    nodeName: 'href',
+                    localName: 'href',
+                    nodeValue: '',
+                    name: 'href',
+                    value: 'http://chromium.org',
+                };
+                sinon.stub(model.agent, 'invoke_requestNode').callsFake(async () => {
+                    model.setChildNodes(0, [attrPayload]);
+                    return {
+                        nodeId: 5,
+                        getError: () => undefined,
+                    };
+                });
+                const remoteObject = runtimeModel.createRemoteObject({
+                    type: "object" /* ProtocolModule.Runtime.RemoteObjectType.Object */,
+                    subtype: "node" /* ProtocolModule.Runtime.RemoteObjectSubtype.Node */,
+                    className: 'Attr',
+                    description: 'href',
+                    objectId: 'attr-1',
+                });
+                const attrNode = await model.pushObjectAsNodeToFrontend(remoteObject);
+                assert.exists(attrNode);
+                assert.strictEqual(attrNode.nodeType(), 2 /* NodeType.ATTRIBUTE_NODE */);
+                assert.strictEqual(attrNode.name, 'href');
+                assert.strictEqual(attrNode.value, 'http://chromium.org');
             });
         });
     });

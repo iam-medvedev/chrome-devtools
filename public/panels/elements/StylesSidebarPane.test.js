@@ -781,6 +781,87 @@ describe('StylesSidebarPane', () => {
                 assert.isTrue(scrolledIntoViewWhileConnected, 'expected selectorElement.scrollIntoViewIfNeeded to be called while connected');
                 stylesSidebarPane.detach();
             });
+            async function setupScrollableStylesPane() {
+                node.frameId.returns('frame-id');
+                node.nodeType.returns(Node.ELEMENT_NODE);
+                node.nodeName.returns('DIV');
+                node.localName.returns('div');
+                node.getAttribute.callsFake(name => name === 'id' ? 'content' : undefined);
+                node.simpleSelector.callsFake(SDK.DOMModel.DOMNode.prototype.simpleSelector);
+                sinon.stub(Components.Linkifier.Linkifier.prototype, 'linkifyCSSLocation')
+                    .returns(document.createElement('div'));
+                const computedStyleModel = new ComputedStyle.ComputedStyleModel.ComputedStyleModel();
+                computedStyleModel.node = node;
+                const cssModel = computedStyleModel.cssModel();
+                const matchedRules = Array.from({ length: 10 }, (_, index) => ({
+                    rule: {
+                        styleSheetId: '1',
+                        selectorList: { selectors: [{ text: `.rule-${index}` }], text: `.rule-${index}` },
+                        origin: "regular" /* Protocol.CSS.StyleSheetOrigin.Regular */,
+                        style: {
+                            cssProperties: [
+                                { name: 'color', value: 'red' },
+                                { name: 'margin', value: `${index}px` },
+                            ],
+                            shorthandEntries: [],
+                        },
+                    },
+                    matchingSelectors: [0],
+                }));
+                const matchedStyles = await getMatchedStyles({
+                    connection,
+                    cssModel,
+                    node,
+                    inlinePayload: {
+                        styleSheetId: '0',
+                        cssProperties: [{ name: 'color', value: 'blue' }],
+                        shorthandEntries: [],
+                    },
+                    matchedPayload: matchedRules,
+                });
+                sinon.stub(cssModel, 'getMatchedStyles').resolves(matchedStyles);
+                const styleSheetHeader = sinon.createStubInstance(SDK.CSSStyleSheetHeader.CSSStyleSheetHeader);
+                styleSheetHeader.cssModel.returns(cssModel);
+                styleSheetHeader.lineNumberInSource.callsFake(line => line);
+                styleSheetHeader.columnNumberInSource.callsFake((_line, column) => column);
+                styleSheetHeader.id = '0';
+                sinon.stub(cssModel, 'requestViaInspectorStylesheet').resolves(styleSheetHeader);
+                styleSheetHeader.requestContentData.resolves(new TextUtils.ContentData.ContentData('', false, 'text/css'));
+                const stylesWrapper = new UI.Widget.VBox();
+                stylesWrapper.element.classList.add('style-panes-wrapper');
+                stylesWrapper.element.style.height = '150px';
+                stylesWrapper.element.style.overflow = 'hidden scroll';
+                const stylesSidebarPane = new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel);
+                stylesSidebarPane.show(stylesWrapper.element);
+                renderElementIntoDOM(stylesWrapper);
+                stylesSidebarPane.forceUpdate();
+                await new Promise(resolve => {
+                    stylesSidebarPane.addEventListener("InitialUpdateCompleted" /* Elements.StylesSidebarPane.Events.INITIAL_UPDATE_COMPLETED */, () => resolve(), { once: true });
+                });
+                return { stylesWrapper, stylesSidebarPane, styleSheetHeader };
+            }
+            it('scrolls to top below the sticky toolbar when creating a new rule while scrolled down', async () => {
+                const { stylesWrapper, stylesSidebarPane } = await setupScrollableStylesPane();
+                stylesWrapper.element.scrollTop = 200;
+                assert.isAbove(stylesWrapper.element.scrollTop, 0);
+                await stylesSidebarPane.createNewRuleInViaInspectorStyleSheet();
+                await stylesSidebarPane.updateComplete;
+                assert.strictEqual(stylesWrapper.element.scrollTop, 0);
+                const toolbarContainer = stylesSidebarPane.contentElement.querySelector('.styles-sidebar-pane-toolbar-container');
+                assert.exists(toolbarContainer);
+                const toolbarRect = toolbarContainer.getBoundingClientRect();
+                assert.isAtLeast(stylesSidebarPane.allSections()[0].element.getBoundingClientRect().top, toolbarRect.bottom - 1);
+                assert.isAtLeast(stylesSidebarPane.allSections()[1].element.getBoundingClientRect().top, toolbarRect.bottom - 1);
+                stylesWrapper.detach();
+            });
+            it('keeps scroll offset when adding a blank section after a later rule', async () => {
+                const { stylesWrapper, stylesSidebarPane, styleSheetHeader } = await setupScrollableStylesPane();
+                stylesWrapper.element.scrollTop = stylesWrapper.element.scrollHeight;
+                stylesSidebarPane.addBlankSection(stylesSidebarPane.allSections()[3], styleSheetHeader, TextUtils.TextRange.TextRange.createFromLocation(0, 0));
+                await stylesSidebarPane.updateComplete;
+                assert.isAbove(stylesWrapper.element.scrollTop, 0);
+                stylesWrapper.detach();
+            });
         });
         describe('rebuildSectionsForMatchedStyleRulesForTest', () => {
             it('should add @position-try section', async () => {
@@ -1699,6 +1780,123 @@ describe('StylesSidebarPane', () => {
                 // so it should be collapsed.
                 assert.isTrue(inheritedSection.element.classList.contains('collapsed'), 'Inherited section with all overloaded properties should be collapsed');
             });
+            async function setupOverloadedSections() {
+                enableCollapse();
+                const stylesSidebarPane = new Elements.StylesSidebarPane.StylesSidebarPane(new ComputedStyle.ComputedStyleModel.ComputedStyleModel());
+                const node = sinon.createStubInstance(SDK.DOMModel.DOMNode);
+                node.id = 1;
+                sinon.stub(stylesSidebarPane, 'node').returns(node);
+                const styleSheetId = '0';
+                const firstRange = { startLine: 0, startColumn: 0, endLine: 0, endColumn: 15 };
+                const secondRange = { startLine: 1, startColumn: 0, endLine: 1, endColumn: 15 };
+                const matchedStyles = await getMatchedStyles({
+                    connection,
+                    cssModel: stylesSidebarPane.cssModel(),
+                    node,
+                    matchedPayload: [
+                        ruleMatch('div', [{ name: 'color', value: 'blue', range: firstRange }], { styleSheetId, range: firstRange }),
+                        ruleMatch('#id', [{ name: 'color', value: 'red', range: secondRange }], { styleSheetId, range: secondRange }),
+                    ],
+                });
+                const sectionBlocks = await stylesSidebarPane.rebuildSectionsForMatchedStyleRulesForTest(matchedStyles, new Map(), new Map(), null);
+                stylesSidebarPane.sectionBlocks = sectionBlocks;
+                const [activeSection, overloadedSection] = sectionBlocks[0].sections;
+                return { stylesSidebarPane, matchedStyles, activeSection, overloadedSection, styleSheetId, secondRange };
+            }
+            it('expands a collapsed section when an overriding property is disabled', async () => {
+                const { stylesSidebarPane, matchedStyles, activeSection, overloadedSection, styleSheetId, secondRange } = await setupOverloadedSections();
+                assert.isTrue(overloadedSection.isCollapsed());
+                activeSection.style().rebase(new SDK.CSSModel.Edit(styleSheetId, TextUtils.TextRange.TextRange.fromObject(secondRange), '', {
+                    cssProperties: [{ name: 'color', value: 'red', disabled: true, range: secondRange }],
+                    shorthandEntries: [],
+                    styleSheetId,
+                    range: secondRange,
+                }));
+                matchedStyles.resetActiveProperties();
+                stylesSidebarPane.refreshUpdate(activeSection);
+                assert.isFalse(activeSection.isCollapsed());
+                assert.isFalse(overloadedSection.isCollapsed());
+                assert.isFalse(overloadedSection.element.classList.contains('collapsible'));
+            });
+            it('re-collapses an expanded section when an overriding property is re-enabled', async () => {
+                const { stylesSidebarPane, matchedStyles, activeSection, overloadedSection, styleSheetId, secondRange } = await setupOverloadedSections();
+                activeSection.style().rebase(new SDK.CSSModel.Edit(styleSheetId, TextUtils.TextRange.TextRange.fromObject(secondRange), '', {
+                    cssProperties: [{ name: 'color', value: 'red', disabled: true, range: secondRange }],
+                    shorthandEntries: [],
+                    styleSheetId,
+                    range: secondRange,
+                }));
+                matchedStyles.resetActiveProperties();
+                stylesSidebarPane.refreshUpdate(activeSection);
+                assert.isFalse(overloadedSection.isCollapsed());
+                activeSection.style().rebase(new SDK.CSSModel.Edit(styleSheetId, TextUtils.TextRange.TextRange.fromObject(secondRange), '', {
+                    cssProperties: [{ name: 'color', value: 'red', disabled: false, range: secondRange }],
+                    shorthandEntries: [],
+                    styleSheetId,
+                    range: secondRange,
+                }));
+                matchedStyles.resetActiveProperties();
+                stylesSidebarPane.refreshUpdate(activeSection);
+                assert.isTrue(overloadedSection.isCollapsed());
+                assert.isTrue(overloadedSection.element.classList.contains('collapsible'));
+            });
+            it('expands a collapsed section when an overriding property is removed', async () => {
+                const { stylesSidebarPane, matchedStyles, activeSection, overloadedSection, styleSheetId, secondRange } = await setupOverloadedSections();
+                assert.isTrue(overloadedSection.isCollapsed());
+                activeSection.style().rebase(new SDK.CSSModel.Edit(styleSheetId, TextUtils.TextRange.TextRange.fromObject(secondRange), '', { cssProperties: [], shorthandEntries: [], styleSheetId, range: secondRange }));
+                matchedStyles.resetActiveProperties();
+                stylesSidebarPane.refreshUpdate(activeSection);
+                assert.isFalse(overloadedSection.isCollapsed());
+                assert.isTrue(activeSection.isCollapsed());
+            });
+            it('preserves manual expansion while a section remains overloaded', async () => {
+                const { stylesSidebarPane, activeSection, overloadedSection } = await setupOverloadedSections();
+                const collapseIcon = overloadedSection.element.querySelector('devtools-icon.section-collapse-icon');
+                assert.isNotNull(collapseIcon);
+                collapseIcon.click();
+                assert.isFalse(overloadedSection.isCollapsed());
+                assert.isTrue(overloadedSection.element.classList.contains('collapsible'));
+                stylesSidebarPane.refreshUpdate(activeSection);
+                assert.isFalse(overloadedSection.isCollapsed());
+                assert.isTrue(overloadedSection.element.classList.contains('collapsible'));
+            });
+            it('clears collapsible state when a manually expanded section becomes active', async () => {
+                const { stylesSidebarPane, matchedStyles, activeSection, overloadedSection, styleSheetId, secondRange } = await setupOverloadedSections();
+                const collapseIcon = overloadedSection.element.querySelector('devtools-icon.section-collapse-icon');
+                assert.isNotNull(collapseIcon);
+                collapseIcon.click();
+                assert.isFalse(overloadedSection.isCollapsed());
+                assert.isTrue(overloadedSection.element.classList.contains('collapsible'));
+                activeSection.style().rebase(new SDK.CSSModel.Edit(styleSheetId, TextUtils.TextRange.TextRange.fromObject(secondRange), '', {
+                    cssProperties: [{ name: 'color', value: 'red', disabled: true, range: secondRange }],
+                    shorthandEntries: [],
+                    styleSheetId,
+                    range: secondRange,
+                }));
+                matchedStyles.resetActiveProperties();
+                stylesSidebarPane.refreshUpdate(activeSection);
+                assert.isFalse(overloadedSection.isCollapsed());
+                assert.isFalse(overloadedSection.element.classList.contains('collapsible'));
+            });
+            it('expands a manually re-collapsed section when an overriding property is disabled', async () => {
+                const { stylesSidebarPane, matchedStyles, activeSection, overloadedSection, styleSheetId, secondRange } = await setupOverloadedSections();
+                const collapseIcon = overloadedSection.element.querySelector('devtools-icon.section-collapse-icon');
+                assert.isNotNull(collapseIcon);
+                collapseIcon.click();
+                assert.isFalse(overloadedSection.isCollapsed());
+                collapseIcon.click();
+                assert.isTrue(overloadedSection.isCollapsed());
+                activeSection.style().rebase(new SDK.CSSModel.Edit(styleSheetId, TextUtils.TextRange.TextRange.fromObject(secondRange), '', {
+                    cssProperties: [{ name: 'color', value: 'red', disabled: true, range: secondRange }],
+                    shorthandEntries: [],
+                    styleSheetId,
+                    range: secondRange,
+                }));
+                matchedStyles.resetActiveProperties();
+                stylesSidebarPane.refreshUpdate(activeSection);
+                assert.isFalse(overloadedSection.isCollapsed());
+                assert.isFalse(overloadedSection.element.classList.contains('collapsible'));
+            });
         });
         describe('overloaded properties', () => {
             it('correctly identifies overloaded properties', async () => {
@@ -2613,52 +2811,34 @@ describe('StylesSidebarPane', () => {
             });
             sinon.stub(section, 'activeAiSuggestion').get(() => activeAiSuggestion);
             section.commitActiveAiSuggestion.resolves();
-            mockTreeItem = {
-                property: {
-                    name: 'color',
-                },
-                node() {
-                    return {
-                        isSVGNode() {
-                            return false;
-                        },
-                        domModel() {
-                            return {
-                                cssModel() {
-                                    return {
-                                        getComputedStyle() {
-                                            return new Map();
-                                        },
-                                    };
-                                },
-                            };
-                        },
-                    };
-                },
-                matchedStyles() {
-                    return {
-                        availableCSSVariables() {
-                            return ['--rgb-color', '--wide-gamut-color'];
-                        },
-                        computeCSSVariable(_, completion) {
-                            return { value: CSS_VARIABLES_FOR_TEST[completion], declaration: null };
-                        },
-                    };
-                },
-                section() {
-                    return section;
-                },
-                showGhostTextInValue(_text) { },
-                stylesContainer() {
-                    const pane = sinon.createStubInstance(Elements.StylesSidebarPane.StylesSidebarPane);
-                    const cssModel = sinon.createStubInstance(SDK.CSSModel.CSSModel);
-                    pane.cssModel.returns(cssModel);
-                    aiCodeCompletionProvider =
-                        sinon.createStubInstance(Elements.StylesAiCodeCompletionProvider.StylesAiCodeCompletionProvider);
-                    pane.aiCodeCompletionProvider = aiCodeCompletionProvider;
-                    return pane;
-                },
-            };
+            const pane = sinon.createStubInstance(Elements.StylesSidebarPane.StylesSidebarPane);
+            const cssModel = sinon.createStubInstance(SDK.CSSModel.CSSModel);
+            cssModel.getComputedStyle.resolves(new Map());
+            const domModel = sinon.createStubInstance(SDK.DOMModel.DOMModel);
+            domModel.cssModel.returns(cssModel);
+            const node = sinon.createStubInstance(SDK.DOMModel.DOMNode);
+            node.isSVGNode.returns(false);
+            node.domModel.returns(domModel);
+            pane.node.returns(node);
+            pane.cssModel.returns(cssModel);
+            aiCodeCompletionProvider =
+                sinon.createStubInstance(Elements.StylesAiCodeCompletionProvider.StylesAiCodeCompletionProvider);
+            pane.aiCodeCompletionProvider = aiCodeCompletionProvider;
+            const property = sinon.createStubInstance(SDK.CSSProperty.CSSProperty);
+            property.name = 'color';
+            property.value = '';
+            const declaration = new SDK.CSSMatchedStyles.CSSValueSource(property);
+            const matchedStyles = sinon.createStubInstance(SDK.CSSMatchedStyles.CSSMatchedStyles);
+            matchedStyles.availableCSSVariables.returns(['--rgb-color', '--wide-gamut-color']);
+            matchedStyles.computeCSSVariable.callsFake((_style, completion) => {
+                const value = CSS_VARIABLES_FOR_TEST[completion];
+                return value !== undefined ? { value, declaration } : null;
+            });
+            mockTreeItem = sinon.createStubInstance(Elements.StylePropertyTreeElement.StylePropertyTreeElement);
+            mockTreeItem.property = property;
+            mockTreeItem.matchedStyles.returns(matchedStyles);
+            mockTreeItem.section.returns(section);
+            mockTreeItem.stylesContainer.returns(pane);
         });
         describe('value autocompletion', () => {
             setupLocaleHooks();

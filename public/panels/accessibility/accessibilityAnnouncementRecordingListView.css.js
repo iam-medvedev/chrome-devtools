@@ -15,7 +15,7 @@ export default `/*
   flex-direction: column;
   flex: auto;
   height: 100%;
-  min-height: 150px;
+  min-height: var(--sys-size-22);
   overflow: hidden;
 }
 
@@ -26,7 +26,7 @@ export default `/*
     flex-direction: column;
     flex: auto;
     height: 100%;
-    min-height: 150px;
+    min-height: var(--sys-size-22);
     overflow: hidden;
   }
 
@@ -34,7 +34,7 @@ export default `/*
     font-family: inherit;
     flex: auto;
     height: 100%;
-    min-height: 150px;
+    min-height: var(--sys-size-22);
     border: none;
   }
 }

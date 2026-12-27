@@ -511,6 +511,7 @@ describe('SourcesPanel.DEFAULT_VIEW', () => {
             onDebuggerSplitChange: () => { },
             onTerminateExecution: () => { },
             onLongResume: () => { },
+            onDrop: () => { },
         }, undefined, panel.contentElement);
         await UI.Widget.Widget.flushPendingUpdatesForTesting();
         await doubleRaf();

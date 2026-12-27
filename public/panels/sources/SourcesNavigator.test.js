@@ -15,9 +15,11 @@ import * as Bindings from '../../models/bindings/bindings.js';
 import * as Breakpoints from '../../models/breakpoints/breakpoints.js';
 import * as Persistence from '../../models/persistence/persistence.js';
 import * as Workspace from '../../models/workspace/workspace.js';
-import { getAxeViolations } from '../../testing/AxeHelpers.js';
+import { assertNoAxeViolations, getAxeViolations } from '../../testing/AxeHelpers.js';
 import { assertScreenshot, raf, renderElementIntoDOM, setTestUniverseForWidgets } from '../../testing/DOMHelpers.js';
+import { setupActionRegistry, setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
+import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { dispatchEvent } from '../../testing/MockConnection.js';
 import { MockDebuggerBackend } from '../../testing/MockScopeChain.js';
 import { FRAME, getEffectivePayload, getInitializedResourceTreeModel, MAIN_FRAME_ID, } from '../../testing/ResourceTreeHelpers.js';
@@ -26,6 +28,7 @@ import { setupSettingsHooks } from '../../testing/SettingsHelpers.js';
 import { beforeEachWithTeardown } from '../../testing/TestTeardown.js';
 import { createContentProviderUISourceCodes, createFileSystemUISourceCode, } from '../../testing/UISourceCodeHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
+import * as Snippets from '../snippets/snippets.js';
 import * as Sources from './sources.js';
 const { urlString } = Platform.DevToolsPath;
 function getTreeOutline(navigatorView) {
@@ -245,6 +248,249 @@ describe('NetworkNavigatorView', () => {
         assert.deepEqual(await dumpNavigatorTree(navigatorView), [expectedTopNode([expectedMagicFrameNode('frame2')])]);
         detachMagicFrame(frame2, 3, style2);
         assert.deepEqual(await dumpNavigatorTree(navigatorView), [expectedTopNode()]);
+    });
+    it('retains shared Shadow DOM stylesheets until the last shadow host detaches', async () => {
+        sinon.stub(Bindings.NetworkProject.NetworkProjectManager, 'instance')
+            .returns(backend.universe.networkProjectManager);
+        void backend.universe.cssWorkspaceBinding;
+        void backend.universe.debuggerWorkspaceBinding;
+        const domain = '127.0.0.1:8000';
+        const securityOrigin = `http://${domain}`;
+        const inspectedPageFolder = 'devtools/resources';
+        const bindingsResourcesFolder = 'devtools/bindings/resources';
+        const inspectedPageUrl = urlString `${securityOrigin}/${inspectedPageFolder}/inspected-page.html`;
+        const rawStyleSourceUrl = urlString `sourcemap-style.css`;
+        const styleSourceMapUrl = urlString `${securityOrigin}/${bindingsResourcesFolder}/sourcemap-style.css.map`;
+        const styleSourceMap = {
+            version: 3,
+            file: 'sourcemap-style.css',
+            sourceRoot: '',
+            sources: ['sourcemap-sass.scss'],
+            names: [],
+            mappings: 'AAAA',
+        };
+        const inlineStyleContent = `div {
+    color: blue;
+}
+/*# sourceURL=${rawStyleSourceUrl} */
+/*# sourceMappingURL=${styleSourceMapUrl} */
+`;
+        const rawScriptSourceUrl = urlString `sourcemap-script.js`;
+        const scriptSourceMapUrl = urlString `${securityOrigin}/${bindingsResourcesFolder}/sourcemap-script.js.map`;
+        const scriptSourceMap = {
+            version: 3,
+            file: 'sourcemap-script.js',
+            sourceRoot: '',
+            sources: ['sourcemap-typescript.ts'],
+            names: [],
+            mappings: 'AAAA',
+        };
+        const inlineScriptContent = `window.foo = console.log.bind(console, 'foo');
+//# sourceURL=${rawScriptSourceUrl}
+//# sourceMappingURL=${scriptSourceMapUrl}`;
+        const { pageResourceLoader } = backend.universe;
+        const loadResource = pageResourceLoader.loadResource.bind(pageResourceLoader);
+        sinon.stub(pageResourceLoader, 'loadResource').callsFake(async (url, initiator) => {
+            if (url === styleSourceMapUrl) {
+                return { content: JSON.stringify(styleSourceMap) };
+            }
+            return await loadResource(url, initiator);
+        });
+        backend.cdpConnection.setSuccessHandler('Page.getResourceTree', () => ({
+            frameTree: {
+                frame: getEffectivePayload(MAIN_FRAME_ID, FRAME, {
+                    loaderId: 'main-loader',
+                    url: inspectedPageUrl,
+                    secureContextType: "SecureLocalhost" /* Protocol.Page.SecureContextType.SecureLocalhost */,
+                }),
+                resources: [],
+            },
+        }));
+        const target = backend.createTarget();
+        await getInitializedResourceTreeModel(target);
+        backend.cdpConnection.dispatchEvent('Runtime.executionContextCreated', {
+            context: {
+                id: 1,
+                origin: securityOrigin,
+                name: '',
+                uniqueId: 'ctx-main',
+                auxData: { isDefault: true, type: 'default', frameId: MAIN_FRAME_ID },
+            },
+        }, target.sessionId);
+        const cssModel = target.model(SDK.CSSModel.CSSModel);
+        assert.exists(cssModel);
+        const cssSourceMapManager = cssModel.sourceMapManager();
+        const debuggerModel = target.model(SDK.DebuggerModel.DebuggerModel);
+        assert.exists(debuggerModel);
+        const navigatorView = await createNetworkNavigatorView();
+        assert.deepEqual(await dumpNavigatorTree(navigatorView), [
+            {
+                title: 'top',
+                children: [
+                    {
+                        title: domain,
+                        children: [
+                            {
+                                title: inspectedPageFolder,
+                                children: [{ title: 'inspected-page.html' }],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ]);
+        function waitForCssSourceMapEvent(eventType, styleSheetId) {
+            return new Promise(resolve => {
+                const listener = cssSourceMapManager.addEventListener(eventType, event => {
+                    if (event.data.client.id === styleSheetId) {
+                        Common.EventTarget.removeEventListeners([listener]);
+                        resolve();
+                    }
+                });
+            });
+        }
+        function findTreeElementByTitle(element, title) {
+            if (getTreeElementTitle(element) === title) {
+                return element;
+            }
+            for (const child of element.children()) {
+                const match = findTreeElementByTitle(child, title);
+                if (match) {
+                    return match;
+                }
+            }
+            return undefined;
+        }
+        async function attachShadowDomResources(styleSheetId) {
+            const cssSourceMapAttached = waitForCssSourceMapEvent(SDK.SourceMapManager.Events.SourceMapAttached, styleSheetId);
+            backend.cdpConnection.dispatchEvent('CSS.styleSheetAdded', {
+                header: {
+                    styleSheetId,
+                    frameId: MAIN_FRAME_ID,
+                    sourceURL: rawStyleSourceUrl,
+                    origin: "regular" /* Protocol.CSS.StyleSheetOrigin.Regular */,
+                    title: '',
+                    disabled: false,
+                    isInline: true,
+                    isMutable: false,
+                    isConstructed: false,
+                    loadingFailed: false,
+                    startLine: 0,
+                    startColumn: 0,
+                    endLine: 4,
+                    endColumn: 0,
+                    length: inlineStyleContent.length,
+                    hasSourceURL: true,
+                    sourceMapURL: styleSourceMapUrl,
+                },
+            }, target.sessionId);
+            await Promise.all([
+                cssSourceMapAttached,
+                backend.addScript(target, {
+                    url: rawScriptSourceUrl,
+                    content: inlineScriptContent,
+                    hasSourceURL: true,
+                    embedderName: inspectedPageUrl,
+                    executionContextId: 1,
+                }, {
+                    url: scriptSourceMapUrl,
+                    content: scriptSourceMap,
+                }),
+            ]);
+            await backend.universe.cssWorkspaceBinding.pendingLiveLocationChangesPromise();
+        }
+        async function detachShadowDomResources(styleSheetId) {
+            const cssSourceMapDetached = waitForCssSourceMapEvent(SDK.SourceMapManager.Events.SourceMapDetached, styleSheetId);
+            backend.cdpConnection.dispatchEvent('CSS.styleSheetRemoved', { styleSheetId }, target.sessionId);
+            await cssSourceMapDetached;
+            await backend.universe.cssWorkspaceBinding.pendingLiveLocationChangesPromise();
+        }
+        const expectedShadowAttachedTree = [
+            {
+                title: 'top',
+                children: [
+                    {
+                        title: domain,
+                        children: [
+                            {
+                                title: 'devtools',
+                                children: [
+                                    {
+                                        title: 'bindings/resources',
+                                        children: [
+                                            { title: 'sourcemap-typescript.ts' },
+                                            { title: 'sourcemap-sass.scss' },
+                                        ],
+                                    },
+                                    {
+                                        title: 'resources',
+                                        children: [
+                                            { title: 'inspected-page.html' },
+                                            { title: 'sourcemap-script.js' },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        title: '(no domain)',
+                        children: [{ title: 'sourcemap-style.css' }],
+                    },
+                ],
+            },
+        ];
+        const style1 = 'shadow1-style';
+        const style2 = 'shadow2-style';
+        await attachShadowDomResources(style1);
+        assert.deepEqual(await dumpNavigatorTree(navigatorView), expectedShadowAttachedTree);
+        const rootElement = getTreeOutline(navigatorView).rootElement();
+        const tsNode = findTreeElementByTitle(rootElement, 'sourcemap-typescript.ts');
+        assert.exists(tsNode);
+        assert.strictEqual(getTreeElementTooltip(tsNode), 'sourcemap-typescript.ts (from source map)');
+        const scssNode = findTreeElementByTitle(rootElement, 'sourcemap-sass.scss');
+        assert.exists(scssNode);
+        assert.strictEqual(getTreeElementTooltip(scssNode), 'sourcemap-sass.scss (from source map)');
+        const styleNode = findTreeElementByTitle(rootElement, 'sourcemap-style.css');
+        assert.exists(styleNode);
+        assert.strictEqual(getTreeElementTooltip(styleNode), 'sourcemap-style.css');
+        await attachShadowDomResources(style2);
+        assert.deepEqual(await dumpNavigatorTree(navigatorView), expectedShadowAttachedTree);
+        await detachShadowDomResources(style1);
+        assert.deepEqual(await dumpNavigatorTree(navigatorView), expectedShadowAttachedTree);
+        await detachShadowDomResources(style2);
+        assert.deepEqual(await dumpNavigatorTree(navigatorView), [
+            {
+                title: 'top',
+                children: [
+                    {
+                        title: domain,
+                        children: [
+                            {
+                                title: 'devtools',
+                                children: [
+                                    {
+                                        title: 'bindings/resources',
+                                        children: [{ title: 'sourcemap-typescript.ts' }],
+                                    },
+                                    {
+                                        title: 'resources',
+                                        children: [
+                                            { title: 'inspected-page.html' },
+                                            { title: 'sourcemap-script.js' },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ]);
+        await Promise.all([
+            cssSourceMapManager.waitForSourceMapsProcessedForTest(),
+            debuggerModel.sourceMapManager().waitForSourceMapsProcessedForTest(),
+        ]);
     });
     describe('reveals main target', () => {
         let tabTarget;
@@ -1263,6 +1509,271 @@ describe('SnippetsNavigatorView', () => {
     it('renders the empty state with toolbar and placeholder', async () => {
         await createSnippetsNavigatorView();
         await assertScreenshot('sources/snippets-navigator-empty.png');
+    });
+});
+describe('SnippetsNavigatorView accessibility', () => {
+    setupLocaleHooks();
+    setupRuntimeHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupActionRegistry();
+    beforeEach(() => {
+        setTestUniverseForWidgets(env.universe);
+        assert.exists(env.universe.persistence);
+        assert.exists(env.universe.fileSystemWorkspaceBinding);
+        env.universe.isolatedFileSystemManager.addPlatformFileSystem(urlString `snippet://`, new Snippets.ScriptSnippetFileSystem.SnippetFileSystem());
+    });
+    it('has no accessibility violations when displaying snippets', async () => {
+        const snippetsProject = Snippets.ScriptSnippetFileSystem.findSnippetsProject();
+        const snippet1 = await snippetsProject.createFile('s1', null, '');
+        const snippet2 = await snippetsProject.createFile('s2', null, '');
+        assert.exists(snippet1);
+        assert.exists(snippet2);
+        // Non-snippet projects must be filtered out by SnippetsNavigatorView.acceptProject().
+        const { project: networkProject } = createContentProviderUISourceCodes({
+            items: [{ url: urlString `http://example.com/script.js`, mimeType: 'application/javascript' }],
+            projectType: Workspace.Workspace.projectTypes.Network,
+            universe: env.universe,
+        });
+        const snippetsNavigatorView = new Sources.SourcesNavigator.SnippetsNavigatorView();
+        renderElementIntoDOM(snippetsNavigatorView, { includeCommonStyles: true, width: 800, height: 600 });
+        await snippetsNavigatorView.updateComplete;
+        const navigatorView = snippetsNavigatorView.children().find(child => child instanceof Sources.NavigatorView.NavigatorView);
+        assert.exists(navigatorView);
+        await navigatorView.updateComplete;
+        await UI.Widget.Widget.allUpdatesComplete;
+        navigatorView.contentElement.querySelector('devtools-tree')
+            ?.flushPendingUpdatesForTesting();
+        await raf();
+        assert.isTrue(snippetsNavigatorView.isShowing());
+        assert.isAbove(snippetsNavigatorView.element.getBoundingClientRect().width, 0);
+        assert.isAbove(snippetsNavigatorView.element.getBoundingClientRect().height, 0);
+        const rootElement = getTreeOutline(navigatorView).rootElement();
+        assert.deepEqual(rootElement.children().map(child => getTreeElementTitle(child)), ['Script snippet #1', 'Script snippet #2']);
+        assert.isTrue(rootElement.children().every(child => !child.isExpandable()));
+        assert.deepEqual(await getAxeViolations(snippetsNavigatorView.contentElement), []);
+        snippetsNavigatorView.detach();
+        networkProject.removeProject();
+    });
+});
+describe('OverridesNavigatorView accessibility', () => {
+    setupLocaleHooks();
+    setupRuntimeHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupActionRegistry();
+    beforeEach(() => {
+        setTestUniverseForWidgets(env.universe);
+        assert.exists(env.universe.persistence);
+        assert.exists(env.universe.fileSystemWorkspaceBinding);
+        assert.exists(env.universe.networkPersistenceManager);
+    });
+    it('has no accessibility violations when displaying an overrides folder', async () => {
+        const projectChanged = env.universe.networkPersistenceManager.once("ProjectChanged" /* Persistence.NetworkPersistenceManager.Events.PROJECT_CHANGED */);
+        env.universe.isolatedFileSystemManager.addPlatformFileSystem(urlString `file:///tmp`, new Persistence.PlatformFileSystem.PlatformFileSystem(urlString `file:///tmp`, Persistence.PlatformFileSystem.PlatformFileSystemType.OVERRIDES, false));
+        const overridesProject = await projectChanged;
+        assert.exists(overridesProject);
+        // Non-overrides projects must be filtered out by OverridesNavigatorView.acceptProject().
+        const { project: networkProject } = createContentProviderUISourceCodes({
+            items: [{ url: urlString `http://example.com/script.js`, mimeType: 'application/javascript' }],
+            projectType: Workspace.Workspace.projectTypes.Network,
+            universe: env.universe,
+        });
+        const overridesNavigatorView = Sources.SourcesNavigator.OverridesNavigatorView.instance({ forceNew: true });
+        try {
+            renderElementIntoDOM(overridesNavigatorView, { includeCommonStyles: true, width: 800, height: 600 });
+            await overridesNavigatorView.updateComplete;
+            const navigatorView = overridesNavigatorView.children().find(child => child instanceof Sources.NavigatorView.NavigatorView);
+            assert.exists(navigatorView);
+            await navigatorView.updateComplete;
+            await UI.Widget.Widget.allUpdatesComplete;
+            const tree = navigatorView.contentElement.querySelector('devtools-tree');
+            assert.exists(tree);
+            tree.flushPendingUpdatesForTesting();
+            await raf();
+            assert.isTrue(overridesNavigatorView.isShowing());
+            assert.isAbove(overridesNavigatorView.element.getBoundingClientRect().width, 0);
+            assert.isAbove(overridesNavigatorView.element.getBoundingClientRect().height, 0);
+            assert.isAbove(tree.getBoundingClientRect().width, 0);
+            assert.isAbove(tree.getBoundingClientRect().height, 0);
+            const toolbar = overridesNavigatorView.contentElement.querySelector('.navigator-toolbar');
+            assert.exists(toolbar);
+            const checkbox = toolbar.querySelector('devtools-checkbox');
+            assert.exists(checkbox);
+            assert.strictEqual(checkbox.textContent?.trim(), 'Local overrides');
+            assert.isFalse(checkbox.checked);
+            const clearButton = toolbar.querySelector('devtools-button');
+            assert.exists(clearButton);
+            assert.strictEqual(clearButton.getAttribute('aria-label'), 'Clear configuration');
+            const rootChildren = getTreeOutline(navigatorView).rootElement().children();
+            assert.lengthOf(rootChildren, 1);
+            const overridesNode = rootChildren[0];
+            assert.strictEqual(getTreeElementTitle(overridesNode), 'tmp');
+            assert.strictEqual(overridesNode.listItemElement.getAttribute('role'), 'treeitem');
+            assert.strictEqual(overridesNode.listItemElement.getAttribute('aria-label'), 'tmp, fs');
+            assert.isTrue(overridesNode.listItemElement.classList.contains('navigator-fs-tree-item'));
+            assert.isFalse(overridesNode.listItemElement.classList.contains('has-mapped-files'));
+            assert.isTrue(overridesNode.selected);
+            overridesNode.expand();
+            await navigatorView.updateComplete;
+            tree.flushPendingUpdatesForTesting();
+            await raf();
+            assert.strictEqual(overridesNode.childCount(), 0);
+            await assertNoAxeViolations(overridesNavigatorView.contentElement);
+        }
+        finally {
+            overridesNavigatorView.detach(true);
+            networkProject.removeProject();
+            env.universe.workspace.removeProject(overridesProject);
+        }
+    });
+});
+describe('NetworkNavigatorView accessibility', () => {
+    setupLocaleHooks();
+    setupRuntimeHooks();
+    const env = setupGlobalTestUniverseHooks();
+    setupActionRegistry();
+    beforeEach(() => {
+        setTestUniverseForWidgets(env.universe);
+        assert.exists(env.universe.networkProjectManager);
+        assert.exists(env.universe.cssWorkspaceBinding);
+        assert.exists(env.universe.debuggerWorkspaceBinding);
+        assert.exists(env.universe.persistence);
+    });
+    async function expandTree(navigatorView, tree) {
+        function findUnexpanded(element) {
+            if (element.isExpandable() && !element.expanded) {
+                return element;
+            }
+            for (const child of element.children()) {
+                const found = findUnexpanded(child);
+                if (found) {
+                    return found;
+                }
+            }
+            return null;
+        }
+        while (true) {
+            const next = findUnexpanded(getTreeOutline(navigatorView).rootElement());
+            if (!next) {
+                break;
+            }
+            next.expand();
+            await navigatorView.updateComplete;
+            tree.flushPendingUpdatesForTesting();
+            await raf();
+        }
+    }
+    it('has no accessibility violations when displaying network frames, scripts, and stylesheets', async () => {
+        const domain = '127.0.0.1:8000';
+        const securityOrigin = `http://${domain}`;
+        const folder = 'devtools/resources';
+        const inspectedPageUrl = urlString `${securityOrigin}/${folder}/inspected-page.html`;
+        const scriptUrl = urlString `${securityOrigin}/${folder}/script.js`;
+        const styleUrl = urlString `${securityOrigin}/${folder}/styles.css`;
+        const connection = new MockCDPConnection();
+        connection.setSuccessHandler('Page.getResourceTree', () => ({
+            frameTree: {
+                frame: getEffectivePayload(MAIN_FRAME_ID, FRAME, {
+                    loaderId: 'main-loader',
+                    url: inspectedPageUrl,
+                    secureContextType: "SecureLocalhost" /* Protocol.Page.SecureContextType.SecureLocalhost */,
+                }),
+                resources: [],
+            },
+        }));
+        connection.setSuccessHandler('Debugger.enable', () => ({ debuggerId: 'DEBUGGER_ID' }));
+        connection.setSuccessHandler('Storage.getStorageKey', () => ({ storageKey: 'test-key' }));
+        connection.setSuccessHandler('CSS.enable', () => ({}));
+        const target = env.universe.createTarget({ connection });
+        await getInitializedResourceTreeModel(target);
+        connection.dispatchEvent('Runtime.executionContextCreated', {
+            context: {
+                id: 1,
+                origin: securityOrigin,
+                name: '',
+                uniqueId: 'ctx-main',
+                auxData: { isDefault: true, type: 'default', frameId: MAIN_FRAME_ID },
+            },
+        }, target.sessionId);
+        connection.dispatchEvent('Debugger.scriptParsed', {
+            scriptId: '1',
+            url: scriptUrl,
+            startLine: 0,
+            startColumn: 0,
+            endLine: 0,
+            endColumn: 0,
+            executionContextId: 1,
+            hash: '',
+            buildId: '',
+        }, target.sessionId);
+        connection.dispatchEvent('CSS.styleSheetAdded', {
+            header: {
+                styleSheetId: 'style1',
+                frameId: MAIN_FRAME_ID,
+                sourceURL: styleUrl,
+                origin: "regular" /* Protocol.CSS.StyleSheetOrigin.Regular */,
+                title: '',
+                disabled: false,
+                isInline: false,
+                isMutable: false,
+                isConstructed: false,
+                loadingFailed: false,
+                startLine: 0,
+                startColumn: 0,
+                endLine: 0,
+                endColumn: 0,
+                length: 0,
+            },
+        }, target.sessionId);
+        const networkNavigatorView = Sources.SourcesNavigator.NetworkNavigatorView.instance({ forceNew: true });
+        try {
+            renderElementIntoDOM(networkNavigatorView, { includeCommonStyles: true, width: 800, height: 600 });
+            await networkNavigatorView.updateComplete;
+            const navigatorView = networkNavigatorView.children().find(child => child instanceof Sources.NavigatorView.NavigatorView);
+            assert.exists(navigatorView);
+            await navigatorView.updateComplete;
+            await UI.Widget.Widget.allUpdatesComplete;
+            const tree = navigatorView.contentElement.querySelector('devtools-tree');
+            assert.exists(tree);
+            tree.flushPendingUpdatesForTesting();
+            await raf();
+            await expandTree(navigatorView, tree);
+            assert.isTrue(networkNavigatorView.isShowing());
+            assert.isAbove(networkNavigatorView.element.getBoundingClientRect().width, 0);
+            assert.isAbove(networkNavigatorView.element.getBoundingClientRect().height, 0);
+            assert.isAbove(tree.getBoundingClientRect().width, 0);
+            assert.isAbove(tree.getBoundingClientRect().height, 0);
+            const rootChildren = getTreeOutline(navigatorView).rootElement().children();
+            assert.lengthOf(rootChildren, 1);
+            const topNode = rootChildren[0];
+            assert.strictEqual(getTreeElementTitle(topNode), 'top');
+            assert.exists(topNode.listItemElement.closest('[role="tree"]'));
+            assert.strictEqual(topNode.listItemElement.getAttribute('role'), 'treeitem');
+            assert.strictEqual(topNode.listItemElement.getAttribute('aria-label'), 'top, frame');
+            assert.isTrue(topNode.expanded);
+            assert.lengthOf(topNode.children(), 1);
+            const domainNode = topNode.children()[0];
+            assert.strictEqual(getTreeElementTitle(domainNode), domain);
+            assert.strictEqual(domainNode.listItemElement.getAttribute('role'), 'treeitem');
+            assert.strictEqual(domainNode.listItemElement.getAttribute('aria-label'), `${domain}, domain`);
+            assert.isTrue(domainNode.expanded);
+            assert.lengthOf(domainNode.children(), 1);
+            const folderNode = domainNode.children()[0];
+            assert.strictEqual(getTreeElementTitle(folderNode), folder);
+            assert.strictEqual(folderNode.listItemElement.getAttribute('role'), 'treeitem');
+            assert.strictEqual(folderNode.listItemElement.getAttribute('aria-label'), `${folder}, nw-folder`);
+            assert.isTrue(folderNode.expanded);
+            const fileNodes = folderNode.children();
+            assert.deepEqual(fileNodes.map(node => getTreeElementTitle(node)), ['inspected-page.html', 'script.js', 'styles.css']);
+            assert.deepEqual(fileNodes.map(node => node.listItemElement.getAttribute('aria-label')), ['inspected-page.html, file', 'script.js, file', 'styles.css, file']);
+            for (const fileNode of fileNodes) {
+                assert.strictEqual(fileNode.listItemElement.getAttribute('role'), 'treeitem');
+                assert.isAbove(fileNode.listItemElement.getBoundingClientRect().height, 0);
+            }
+            await assertNoAxeViolations(networkNavigatorView.contentElement);
+        }
+        finally {
+            networkNavigatorView.detach(true);
+        }
     });
 });
 //# sourceMappingURL=SourcesNavigator.test.js.map

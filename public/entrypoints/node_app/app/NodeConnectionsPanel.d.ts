@@ -22,7 +22,10 @@ export interface ViewInput {
     onDelete: (index: number) => void;
     validator: (value: string) => Common.UIString.LocalizedString | null;
 }
-export type View = (input: ViewInput, output: undefined, target: HTMLElement) => void;
+export interface ViewOutput {
+    focusEditingPrompt?: () => void;
+}
+export type View = (input: ViewInput, output: ViewOutput, target: HTMLElement) => void;
 export declare const DEFAULT_VIEW: View;
 export declare class NodeConnectionsView extends UI.Widget.VBox {
     #private;

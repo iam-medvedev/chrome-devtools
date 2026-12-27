@@ -9,6 +9,10 @@ import * as Workspace from '../workspace/workspace.js';
  */
 export declare function waitUntil<T, Events, K extends keyof Events>(eventTarget: Common.EventTarget.EventTarget<Events>, eventType: K, getValue: (eventData?: Events[K]) => T | null, pendingListeners?: Set<Common.EventTarget.EventDescriptor>): Promise<T>;
 /**
+ * Resolves with the Network `UISourceCode` matching `url` once present in `workspace`.
+ */
+export declare function waitForNetworkUISourceCode(workspace: Workspace.Workspace.WorkspaceImpl, url: Platform.DevToolsPath.UrlString, pendingListeners?: Set<Common.EventTarget.EventDescriptor>): Promise<Workspace.UISourceCode.UISourceCode>;
+/**
  * Filters out DevTools `:sourcemap` service stubs and Puppeteer evaluation helpers
  * when snapshotting tracked workspace `UISourceCode`s.
  */
@@ -51,6 +55,7 @@ export declare class MultiFrameBindingsHarness {
     snapshotNetworkURLs(): Platform.DevToolsPath.UrlString[];
     snapshotDebuggerURLs(): Platform.DevToolsPath.UrlString[];
     clearRemovedUrls(): void;
+    waitUntil<T, Events, K extends keyof Events>(eventTarget: Common.EventTarget.EventTarget<Events>, eventType: K, getValue: (eventData?: Events[K]) => T | null): Promise<T>;
     waitForSourceMapBindings(expectedCount: number): Promise<void>;
     attachFrame(frameName: string, expectedCount: number): Promise<AttachedSourceMapFrame>;
     detachFrame(handle: AttachedSourceMapFrame): Promise<void>;

@@ -1,6 +1,5 @@
 export declare const enum FormatterActions {
     FORMAT = "format",
-    PARSE_CSS = "parseCSS",
     JAVASCRIPT_SUBSTITUTE = "javaScriptSubstitute",
     JAVASCRIPT_SCOPE_TREE = "javaScriptScopeTree"
 }
@@ -51,42 +50,15 @@ export interface ScopeVariableMapping {
     generatedNames: string[];
 }
 export interface ScopeTreeNode {
-    variables: Array<{
-        name: string;
-        kind: DefinitionKind;
-        offsets: number[];
+    readonly variables: ReadonlyArray<{
+        readonly name: string;
+        readonly kind: DefinitionKind;
+        readonly offsets: readonly number[];
     }>;
-    start: number;
-    end: number;
-    nameMappingLocations?: number[];
-    name?: string;
-    kind: ScopeKind;
-    children: ScopeTreeNode[];
+    readonly start: number;
+    readonly end: number;
+    readonly nameMappingLocations?: readonly number[];
+    readonly name?: string;
+    readonly kind: ScopeKind;
+    readonly children: readonly ScopeTreeNode[];
 }
-export interface TextRange {
-    startLine: number;
-    startColumn: number;
-    endLine: number;
-    endColumn: number;
-}
-export interface CSSProperty {
-    name: string;
-    nameRange: TextRange;
-    value: string;
-    valueRange: TextRange;
-    range: TextRange;
-    disabled?: boolean;
-}
-export interface CSSStyleRule {
-    selectorText: string;
-    styleRange: TextRange;
-    lineNumber: number;
-    columnNumber: number;
-    properties: CSSProperty[];
-}
-export interface CSSAtRule {
-    atRule: string;
-    lineNumber: number;
-    columnNumber: number;
-}
-export type CSSRule = CSSStyleRule | CSSAtRule;

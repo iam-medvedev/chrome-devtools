@@ -7,7 +7,7 @@ import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
 import * as Badges from '../../models/badges/badges.js';
-import { renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
+import { assertScreenshot, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
 import { expectCalled } from '../../testing/ExpectStubCall.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
@@ -141,6 +141,15 @@ describe('GdpSignUpDialog', () => {
             void view.input.onCancelClick();
             sinon.assert.calledOnce(hideSpy);
             sinon.assert.calledOnce(onCancelSpy);
+        });
+    });
+    describe('screenshots', () => {
+        it('renders the sign-up dialog', async () => {
+            const dialog = new UI.Dialog.Dialog('gdp-sign-up-dialog');
+            const widget = new PanelCommon.GdpSignUpDialog({ dialog });
+            renderElementIntoDOM(widget, { includeCommonStyles: true, width: 760 });
+            await widget.updateComplete;
+            await assertScreenshot('panels/common/gdp-sign-up-dialog.png');
         });
     });
 });

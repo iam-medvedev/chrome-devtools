@@ -85,7 +85,7 @@ var aiCodeCompletionDisclaimer_css_default = `/*
     display: flex;
 
     .ai-code-completion-disclaimer {
-        gap: 5px;
+        gap: var(--sys-size-3);
         display: flex;
         flex-shrink: 0;
 
@@ -119,8 +119,6 @@ var aiCodeCompletionDisclaimer_css_default = `/*
                 .tooltip-text {
                     color: var(--sys-color-on-surface-subtle);
                     padding: 0 var(--sys-size-5);
-                    align-items: flex-start;
-                    gap: 10px;
                 }
 
                 .link {
@@ -434,13 +432,13 @@ var aiCodeCompletionTeaser_css_default = `/*
     .ai-code-completion-teaser {
         padding-left: var(--sys-size-3);
         line-height: var(--sys-size-7);
-        pointer-events: all;
         align-items: center;
         font-style: italic;
 
         .ai-code-completion-teaser-dismiss {
             text-decoration: underline;
             cursor: pointer;
+            pointer-events: all;
 
             &:focus-visible {
                 border-radius: var(--sys-shape-corner-extra-small);
@@ -936,8 +934,6 @@ var aiCodeGenerationTeaser_css_default = `/*
                 .tooltip-text {
                     color: var(--sys-color-on-surface-subtle);
                     padding: 0 var(--sys-size-5);
-                    align-items: flex-start;
-                    gap: 10px;
                 }
 
                 .link {
@@ -4566,6 +4562,9 @@ var TextEditor = class extends HTMLElement {
     }
   }
   disconnectedCallback() {
+    this.dispose();
+  }
+  dispose() {
     if (this.#activeEditor) {
       this.#activeEditor.dispatch({ effects: clearHighlightedLine.of(null) });
       this.#pendingState = this.#activeEditor.state;

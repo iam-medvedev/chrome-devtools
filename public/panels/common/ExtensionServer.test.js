@@ -3941,4 +3941,102 @@ describe('extension network redirects', () => {
         }
     });
 });
+describe('inspectedWindow.eval execution context across navigation', () => {
+    const context = setupDevtoolsExtensionHooks();
+    const initialUrl = urlString `http://devtools.a.test:8000/devtools/resources/empty.html`;
+    const errorMessage = 'uniqueContextId not found';
+    const expectedProtocolError = {
+        code: 'E_PROTOCOLERROR',
+        description: 'Inspector protocol error: %s',
+        details: [errorMessage],
+        isError: true,
+    };
+    expectConsoleLogs({
+        error: [
+            `Request Runtime.evaluate failed. ${JSON.stringify({ code: -32602, message: errorMessage })}`,
+            errorMessage,
+            `Extension server error: Inspector protocol error: ${errorMessage}`,
+        ],
+    });
+    it('returns E_PROTOCOLERROR instead of evaluating in the new context when navigation invalidates uniqueContextId', async () => {
+        const backend = getBackend(context);
+        const target = backend.createTarget({ type: SDK.Target.Type.FRAME });
+        const frame = getMainFrame(target, { url: initialUrl });
+        target.setInspectedURL(initialUrl);
+        const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+        assert.exists(runtimeModel);
+        backend.cdpConnection.dispatchEvent('Runtime.executionContextCreated', {
+            context: {
+                id: 1,
+                origin: 'http://devtools.a.test:8000',
+                name: '',
+                uniqueId: 'initial-context-a',
+                auxData: { frameId: frame.id, isDefault: true },
+            },
+        }, target.sessionId);
+        let resolveEvaluateStarted = () => { };
+        const evaluateStarted = new Promise(resolve => {
+            resolveEvaluateStarted = resolve;
+        });
+        let resolveEvaluateFinished = () => { };
+        const evaluateFinished = new Promise(resolve => {
+            resolveEvaluateFinished = resolve;
+        });
+        const evaluatedCalls = [];
+        backend.cdpConnection.setHandler('Runtime.evaluate', params => {
+            evaluatedCalls.push({
+                expression: params.expression,
+                uniqueContextId: params.uniqueContextId,
+                contextId: params.contextId,
+                returnByValue: params.returnByValue,
+                includeCommandLineAPI: params.includeCommandLineAPI,
+            });
+            resolveEvaluateStarted();
+            return evaluateFinished;
+        });
+        const errorSpy = sinon.spy(console, 'error');
+        const evalPromise = new Promise(resolve => {
+            context.chrome.devtools.inspectedWindow.eval('location.href', (value, isException) => resolve({ value, isException }));
+        });
+        await evaluateStarted;
+        // Replace the execution context across origins while Runtime.evaluate is in flight, reusing numeric id 1.
+        const destroyedUniqueIds = [];
+        const onContextDestroyed = (event) => {
+            destroyedUniqueIds.push(event.data.uniqueId);
+        };
+        runtimeModel.addEventListener(SDK.RuntimeModel.Events.ExecutionContextDestroyed, onContextDestroyed);
+        backend.cdpConnection.dispatchEvent('Runtime.executionContextsCleared', undefined, target.sessionId);
+        runtimeModel.removeEventListener(SDK.RuntimeModel.Events.ExecutionContextDestroyed, onContextDestroyed);
+        assert.deepEqual(destroyedUniqueIds, ['initial-context-a']);
+        assert.isEmpty(runtimeModel.executionContexts());
+        backend.cdpConnection.dispatchEvent('Runtime.executionContextCreated', {
+            context: {
+                id: 1,
+                origin: 'http://devtools.b.test:8000',
+                name: '',
+                uniqueId: 'navigated-context-b',
+                auxData: { frameId: frame.id, isDefault: true },
+            },
+        }, target.sessionId);
+        assert.deepEqual(runtimeModel.executionContexts().map(ctx => ctx.uniqueId), ['navigated-context-b']);
+        resolveEvaluateFinished({ error: { code: -32602, message: errorMessage } });
+        const result = await evalPromise;
+        assert.deepEqual(evaluatedCalls, [{
+                expression: 'location.href',
+                uniqueContextId: 'initial-context-a',
+                contextId: undefined,
+                returnByValue: true,
+                includeCommandLineAPI: true,
+            }]);
+        assert.deepEqual(result, {
+            value: undefined,
+            isException: expectedProtocolError,
+        });
+        assert.deepEqual(errorSpy.args, [
+            [`Request Runtime.evaluate failed. ${JSON.stringify({ code: -32602, message: errorMessage })}`],
+            [errorMessage],
+            [`Extension server error: Inspector protocol error: ${errorMessage}`],
+        ]);
+    });
+});
 //# sourceMappingURL=ExtensionServer.test.js.map

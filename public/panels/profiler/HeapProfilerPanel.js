@@ -12,16 +12,20 @@ const UIStrings = {
 };
 const str_ = i18n.i18n.registerUIStrings('panels/profiler/HeapProfilerPanel.ts', UIStrings);
 const i18nString = i18n.i18n.getLocalizedString.bind(undefined, str_);
-let heapProfilerPanelInstance;
+let heapProfilerPanelInstance = null;
 export class HeapProfilerPanel extends ProfilesPanel {
     constructor() {
         super('heap-profiler', 'profiler.heap-toggle-recording');
     }
-    static instance() {
-        if (!heapProfilerPanelInstance) {
+    static instance(opts = { forceNew: null }) {
+        const { forceNew } = opts;
+        if (!heapProfilerPanelInstance || forceNew) {
             heapProfilerPanelInstance = new HeapProfilerPanel();
         }
         return heapProfilerPanelInstance;
+    }
+    static removeInstance() {
+        heapProfilerPanelInstance = null;
     }
     appendApplicableItems(_event, contextMenu, object) {
         if (this.isHidden()) {

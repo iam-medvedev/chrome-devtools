@@ -20,6 +20,7 @@ import { getMatchedStylesWithBlankRule, getMatchedStylesWithStylesheet } from '.
 import * as Components from '../../ui/legacy/components/utils/utils.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import { nothing, render } from '../../ui/lit/lit.js';
+import * as SettingsUI from '../../ui/settings/settings.js';
 import * as ElementsComponents from './components/components.js';
 import * as Elements from './elements.js';
 describe('StylesPropertySection', () => {
@@ -1534,6 +1535,7 @@ describe('StylesPropertySection', () => {
         sinon.stub(domModel, 'nodeForId').returns(node);
         computedStyleModel.node = node;
         const stylesSidebarPane = new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel);
+        renderElementIntoDOM(stylesSidebarPane);
         let ruleAdded = false;
         connection.setSuccessHandler('CSS.getComputedStyleForNode', () => ({ computedStyle: [], extraFields: { isAppearanceBase: false } }));
         connection.setSuccessHandler('CSS.getBackgroundColors', () => ({}));
@@ -1606,6 +1608,7 @@ describe('StylesPropertySection', () => {
         sinon.stub(domModel, 'nodeForId').returns(node);
         computedStyleModel.node = node;
         const stylesSidebarPane = new Elements.StylesSidebarPane.StylesSidebarPane(computedStyleModel);
+        renderElementIntoDOM(stylesSidebarPane);
         connection.setSuccessHandler('CSS.getComputedStyleForNode', () => ({ computedStyle: [], extraFields: { isAppearanceBase: false } }));
         connection.setSuccessHandler('CSS.getBackgroundColors', () => ({}));
         connection.setSuccessHandler('CSS.getMatchedStylesForNode', () => ({ matchedCSSRules: [baseRule] }));
@@ -2292,6 +2295,32 @@ describe('StylesPropertySection', () => {
             assert.isTrue(view.lastCall.args[0].collapsed);
             view.lastCall.args[0].onToggleCollapsed();
             assert.isFalse(section.isCollapsed());
+            assert.isFalse(view.lastCall.args[0].collapsed);
+        });
+        it('avoids redundant renders when updating collapsed state', async () => {
+            const collapseSetting = Common.Settings.Settings.instance().resolve(SettingsUI.ElementsSettings.collapseNonContributingCSSRulesSettingDescriptor);
+            collapseSetting.set(true);
+            const view = sinon.fake();
+            const { section, stylesSidebarPane } = await createSection({ view });
+            view.resetHistory();
+            section.updateCollapsedState();
+            sinon.assert.notCalled(view);
+            // Avoid the selector-matching render to isolate collapsed-state updates.
+            stylesSidebarPane.isEditingStyle = true;
+            view.resetHistory();
+            section.update(false);
+            sinon.assert.calledOnce(view);
+            view.resetHistory();
+            section.setInactive(true);
+            sinon.assert.calledOnce(view);
+            assert.isTrue(view.lastCall.args[0].inactive);
+            assert.isTrue(view.lastCall.args[0].collapsible);
+            assert.isTrue(view.lastCall.args[0].collapsed);
+            collapseSetting.set(false);
+            view.resetHistory();
+            section.updateCollapsedState();
+            sinon.assert.calledOnce(view);
+            assert.isTrue(view.lastCall.args[0].collapsible);
             assert.isFalse(view.lastCall.args[0].collapsed);
         });
         it('hides the section when its block is collapsed', async () => {

@@ -315,6 +315,27 @@ describe('ProfilesPanel', () => {
                 heapSnapshotType.reset();
             }
         });
+        it('disables and ignores save-to-file for detached elements profiles', () => {
+            const { panel } = createPanel();
+            const saveAction = UI.ActionRegistry.ActionRegistry.instance().getAction('profiler.save-to-file');
+            const actionDelegate = new Profiler.ProfilesPanel.ActionDelegate();
+            const detachedProfile = new Profiler.HeapDetachedElementsView.DetachedElementsProfileHeader(null, ProfilesPanel.registry.detachedElementProfileType, []);
+            const detachedSave = sinon.stub(detachedProfile, 'saveToFile');
+            const heapProfile = createHeapSnapshotProfile('Snapshot 1');
+            const heapSave = sinon.stub(heapProfile, 'saveToFile');
+            panel.addProfileHeader(detachedProfile);
+            panel.showProfile(detachedProfile);
+            assert.isFalse(saveAction.enabled());
+            assert.isFalse(actionDelegate.handleAction(UI.Context.Context.instance(), 'profiler.save-to-file'));
+            sinon.assert.notCalled(detachedSave);
+            panel.addProfileHeader(heapProfile);
+            panel.showProfile(heapProfile);
+            assert.isTrue(saveAction.enabled());
+            assert.isTrue(actionDelegate.handleAction(UI.Context.Context.instance(), 'profiler.save-to-file'));
+            sinon.assert.calledOnce(heapSave);
+            panel.showProfile(detachedProfile);
+            assert.isFalse(saveAction.enabled());
+        });
     });
     it('renders the launcher view and selects the launcher item with the default view', async () => {
         const panel = new ProfilesPanel('heap-profiler', RECORD_ACTION_ID);
@@ -533,6 +554,36 @@ describe('ProfilesPanel', () => {
             await panel.updateComplete;
             assert.strictEqual(panel.visibleView, panel.launcherView);
             assert.strictEqual(panel.typeIdToSidebarSection[profileType.id].profileGroups.size, 0);
+        }
+        finally {
+            panel.detach();
+        }
+    });
+    it('computes the small waiting spinner clip-path from size tokens', async () => {
+        const panel = new ProfilesPanel('heap-profiler', RECORD_ACTION_ID);
+        const first = createHeapSnapshotProfile('Snapshot');
+        const second = createHeapSnapshotProfile('Snapshot');
+        panel.addProfileHeader(first);
+        panel.addProfileHeader(second);
+        second.updateStatus('Loading\u2026', true);
+        panel.showProfile(second);
+        renderElementIntoDOM(panel, { includeCommonStyles: true });
+        try {
+            await panel.updateComplete;
+            const tree = panel.element.querySelector('devtools-tree');
+            assert.instanceOf(tree, UI.TreeOutline.TreeViewElement);
+            tree.flushPendingUpdatesForTesting();
+            await UI.Widget.Widget.allUpdatesComplete;
+            const selectedItem = tree.getInternalTreeOutlineForTest().selectedTreeElement?.listItemElement;
+            assert.exists(selectedItem);
+            assert.isTrue(selectedItem.classList.contains('small'));
+            assert.isTrue(selectedItem.classList.contains('wait'));
+            const spinner = selectedItem.querySelector('.spinner');
+            assert.exists(spinner);
+            const beforeStyle = window.getComputedStyle(spinner, '::before');
+            assert.strictEqual(beforeStyle.width, '14px');
+            assert.strictEqual(beforeStyle.borderTopWidth, '2px');
+            assert.strictEqual(beforeStyle.clipPath, 'inset(0px calc(100% - 9px) calc(100% - 9px) 0px)');
         }
         finally {
             panel.detach();

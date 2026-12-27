@@ -56,7 +56,12 @@ export class NodeChildTargetManager extends SDK.SDKModel.SDKModel {
         this.#targetAgent = parentTarget.targetAgent();
         parentTarget.registerTargetDispatcher(this);
         void this.#targetAgent.invoke_setDiscoverTargets({ discover: true });
-        Host.InspectorFrontendHost.InspectorFrontendHostInstance.events.addEventListener(Host.InspectorFrontendHostAPI.Events.DevicesDiscoveryConfigChanged, this.#devicesDiscoveryConfigChanged, this);
+        this.registerDisposable(Host.InspectorFrontendHost.InspectorFrontendHostInstance.events.addEventListener(Host.InspectorFrontendHostAPI.Events.DevicesDiscoveryConfigChanged, this.#devicesDiscoveryConfigChanged, this));
+        this.registerDeferred(() => {
+            for (const sessionId of this.#childTargets.keys()) {
+                this.detachedFromTarget({ sessionId });
+            }
+        });
         Host.InspectorFrontendHost.InspectorFrontendHostInstance.setDevicesUpdatesEnabled(false);
         Host.InspectorFrontendHost.InspectorFrontendHostInstance.setDevicesUpdatesEnabled(true);
     }
@@ -70,12 +75,6 @@ export class NodeChildTargetManager extends SDK.SDKModel.SDKModel {
             }
         }
         void this.#targetAgent.invoke_setRemoteLocations({ locations });
-    }
-    dispose() {
-        Host.InspectorFrontendHost.InspectorFrontendHostInstance.events.removeEventListener(Host.InspectorFrontendHostAPI.Events.DevicesDiscoveryConfigChanged, this.#devicesDiscoveryConfigChanged, this);
-        for (const sessionId of this.#childTargets.keys()) {
-            this.detachedFromTarget({ sessionId });
-        }
     }
     targetCreated({ targetInfo }) {
         if (targetInfo.type === 'node' && !targetInfo.attached) {

@@ -340,7 +340,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
-    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
+    GenericIssueErrorType2["AdScriptMainFrameNavigationWithoutUserGesture"] = "AdScriptMainFrameNavigationWithoutUserGesture";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -350,6 +350,7 @@ var Audits;
     GenericIssueErrorType2["FormModelContextRequiredParameterMissingName"] = "FormModelContextRequiredParameterMissingName";
     GenericIssueErrorType2["FormModelContextParameterMissingName"] = "FormModelContextParameterMissingName";
     GenericIssueErrorType2["GeolocationPromptWithoutUserGesture"] = "GeolocationPromptWithoutUserGesture";
+    GenericIssueErrorType2["InterestForOnPopoverInvoker"] = "InterestForOnPopoverInvoker";
   })(GenericIssueErrorType = Audits2.GenericIssueErrorType || (Audits2.GenericIssueErrorType = {}));
   let ClientHintIssueReason;
   ((ClientHintIssueReason2) => {
@@ -546,6 +547,11 @@ var Audits;
     WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
     WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let HapticsIssueReason;
+  ((HapticsIssueReason2) => {
+    HapticsIssueReason2["PermissionsPolicyBlocked"] = "PermissionsPolicyBlocked";
+    HapticsIssueReason2["UserActivationRequired"] = "UserActivationRequired";
+  })(HapticsIssueReason = Audits2.HapticsIssueReason || (Audits2.HapticsIssueReason = {}));
   let WebMCPToolRejectionReason;
   ((WebMCPToolRejectionReason2) => {
     WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
@@ -578,6 +584,8 @@ var Audits;
     BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
     BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
     BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+    BuiltInAIIssueReason2["DisabledByUserSetting"] = "DisabledByUserSetting";
+    BuiltInAIIssueReason2["ModelNotAvailable"] = "ModelNotAvailable";
   })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
@@ -614,6 +622,7 @@ var Audits;
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
     InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
+    InspectorIssueCode2["HapticsIssue"] = "HapticsIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -1759,6 +1768,7 @@ var Page;
     PermissionsPolicyFeature2["MediaPlaybackWhileNotVisible"] = "media-playback-while-not-visible";
     PermissionsPolicyFeature2["Microphone"] = "microphone";
     PermissionsPolicyFeature2["Midi"] = "midi";
+    PermissionsPolicyFeature2["Monetization"] = "monetization";
     PermissionsPolicyFeature2["OnDeviceSpeechRecognition"] = "on-device-speech-recognition";
     PermissionsPolicyFeature2["OtpCredentials"] = "otp-credentials";
     PermissionsPolicyFeature2["Payment"] = "payment";
@@ -2792,7 +2802,7 @@ import * as i18n40 from "../../core/i18n/i18n.js";
 import * as Platform12 from "../../core/platform/platform.js";
 import * as Root5 from "../../core/root/root.js";
 import * as SDK18 from "../../core/sdk/sdk.js";
-import * as ComputedStyle3 from "../../models/computed_style/computed_style.js";
+import * as ComputedStyle5 from "../../models/computed_style/computed_style.js";
 import * as ElementsModel from "../../models/elements/elements.js";
 import * as PanelCommon from "../common/common.js";
 import * as UI25 from "../../ui/legacy/legacy.js";
@@ -3246,6 +3256,7 @@ import * as TextUtils5 from "../../core/text_utils/text_utils.js";
 import * as AiCodeCompletion3 from "../../models/ai_code_completion/ai_code_completion.js";
 import * as Bindings3 from "../../models/bindings/bindings.js";
 import * as ChangeTracker from "../../models/change_tracker/change_tracker.js";
+import * as ComputedStyle2 from "../../models/computed_style/computed_style.js";
 import * as CodeMirror from "../../third_party/codemirror.next/codemirror.next.js";
 import * as TextEditor2 from "../../ui/components/text_editor/text_editor.js";
 import * as InlineEditor2 from "../../ui/legacy/components/inline_editor/inline_editor.js";
@@ -3267,15 +3278,54 @@ import * as ComputedStyle from "../../models/computed_style/computed_style.js";
 import * as UI4 from "../../ui/legacy/legacy.js";
 var ElementsSidebarPane = class extends UI4.Widget.VBox {
   computedStyleModelInternal;
-  constructor(computedStyleModel, options) {
-    super(options);
+  #wasHidden = false;
+  #lastKnownNode = null;
+  constructor(computedStyleModel, options, element) {
+    super(element, options);
     this.computedStyleModelInternal = computedStyleModel;
-    this.computedStyleModelInternal.addEventListener(
-      ComputedStyle.ComputedStyleModel.Events.CSS_MODEL_CHANGED,
-      this.onCSSModelChanged,
+    this.#lastKnownNode = computedStyleModel.node;
+  }
+  set sharedModel(model) {
+    if (model === this.computedStyleModelInternal) {
+      return;
+    }
+    if (this.isShowing()) {
+      this.#detachModelListeners(this.computedStyleModelInternal);
+    }
+    this.computedStyleModelInternal = model;
+    this.#lastKnownNode = model.node;
+    if (this.isShowing()) {
+      this.#attachModelListeners(model);
+    }
+    this.requestUpdate();
+  }
+  wasShown() {
+    super.wasShown();
+    this.#attachModelListeners(this.computedStyleModelInternal);
+    const nodeChanged = this.#lastKnownNode !== this.computedStyleModelInternal.node;
+    this.#lastKnownNode = this.computedStyleModelInternal.node;
+    if (this.#wasHidden || nodeChanged) {
+      this.#wasHidden = false;
+      this.requestUpdate();
+    }
+  }
+  willHide() {
+    super.willHide();
+    this.#wasHidden = true;
+    this.#lastKnownNode = this.computedStyleModelInternal.node;
+    this.#detachModelListeners(this.computedStyleModelInternal);
+  }
+  #attachModelListeners(model) {
+    model.addEventListener(ComputedStyle.ComputedStyleModel.Events.CSS_MODEL_CHANGED, this.onCSSModelChanged, this);
+    model.addEventListener(
+      ComputedStyle.ComputedStyleModel.Events.COMPUTED_STYLE_CHANGED,
+      this.onComputedStyleChanged,
       this
     );
-    this.computedStyleModelInternal.addEventListener(
+  }
+  #detachModelListeners(model) {
+    model.removeEventListener(ComputedStyle.ComputedStyleModel.Events.CSS_MODEL_CHANGED, this.onCSSModelChanged, this);
+    model.removeEventListener(
       ComputedStyle.ComputedStyleModel.Events.COMPUTED_STYLE_CHANGED,
       this.onComputedStyleChanged,
       this
@@ -4130,7 +4180,7 @@ var cssAngleSwatch_css_default = `/*
     height: 55%;
     width: var(--sys-size-2);
     background-color: var(--sys-color-tonal-container);
-    border-radius: 5px;
+    border-radius: var(--sys-shape-corner-full);
   }
 }
 
@@ -6104,12 +6154,15 @@ var CSSWideKeywordRenderer = class extends CSSWideKeywordRendererBase {
       onLinkActivate: () => resolvedProperty && this.#stylesContainer.jumpToDeclaration(resolvedProperty),
       jslogContext: "css-wide-keyword-link"
     });
-    if (SDK4.CSSMetadata.cssMetadata().isColorAwareProperty(resolvedProperty.name) || SDK4.CSSMetadata.cssMetadata().isCustomProperty(resolvedProperty.name)) {
-      const color = Common3.Color.parse(context.matchedResult.getComputedText(match.node));
-      if (color) {
-        const colorSwatch = new ColorRenderer(this.#stylesContainer, this.#propertyData).renderColorSwatch(color, match, context);
-        return this.#propertyData?.editable() ? html12`<devtools-widget ${widget3(EditableContent)}>${colorSwatch}${swatch}</devtools-widget>` : html12`${colorSwatch}${swatch}`;
-      }
+    if (SDK4.CSSMetadata.cssMetadata().isColorAwareProperty(resolvedProperty.name)) {
+      return renderResolvedColorSwatch(
+        context.matchedResult.getComputedText(match.node),
+        this.#stylesContainer,
+        this.#propertyData,
+        match,
+        context,
+        swatch
+      );
     }
     return swatch;
   }
@@ -6211,12 +6264,17 @@ var VariableRenderer = class extends VariableRendererBase {
       value: variableValue ?? void 0,
       details: this.#stylesContainer.getRegisteredPropertyDetails(this.#matchedStyles, match.name)
     })}</devtools-tooltip>` : nothing3}`;
-    const color = computedValue && Common3.Color.parse(computedValue);
-    if (!color) {
-      return varSwatch;
-    }
-    colorSwatch = new ColorRenderer(this.#stylesContainer, this.#propertyData).renderColorSwatch(color, match, context);
-    return this.#propertyData?.editable() ? html12`<devtools-widget ${widget3(EditableContent)}>${colorSwatch}${varSwatch}</devtools-widget>` : html12`${colorSwatch}${varSwatch}`;
+    return renderResolvedColorSwatch(
+      computedValue,
+      this.#stylesContainer,
+      this.#propertyData,
+      match,
+      context,
+      varSwatch,
+      (swatch) => {
+        colorSwatch = swatch;
+      }
+    );
   }
 };
 var VariableNameRendererBase = rendererBase(SDK4.CSSPropertyParserMatchers.VariableNameMatch);
@@ -6349,12 +6407,17 @@ var AttributeRenderer = class extends AttributeRendererBase {
           variant=rich
           jslogContext=elements.css-var
         >${JSON.stringify(rawValue)}</devtools-tooltip>` : nothing3}${match.type ? html12` <span class=${typeClass}>${match.type}</span>` : nothing3}${renderedFallback ? html12`, <span class=${fallbackClass}>${renderedFallback}</span>` : nothing3})</span>`;
-    const color = computedValue && Common3.Color.parse(computedValue);
-    if (!color) {
-      return varSwatch;
-    }
-    colorSwatch = new ColorRenderer(this.#stylesContainer, this.#propertyData).renderColorSwatch(color, match, context);
-    return this.#propertyData?.editable() ? html12`<devtools-widget ${widget3(EditableContent)}>${colorSwatch}${varSwatch}</devtools-widget>` : html12`${colorSwatch}${varSwatch}`;
+    return renderResolvedColorSwatch(
+      computedValue,
+      this.#stylesContainer,
+      this.#propertyData,
+      match,
+      context,
+      varSwatch,
+      (swatch) => {
+        colorSwatch = swatch;
+      }
+    );
   }
   #handleAttributeActivate(node, attribute) {
     if (!node) {
@@ -6396,6 +6459,39 @@ var RelativeColorChannelRenderer = class extends RelativeColorChannelRendererBas
         jslogContext=elements.relative-color-channel>${value5.toFixed(3)}</devtools-tooltip>`;
   }
 };
+var DYNAMIC_COLOR_FUNCTION_REGEX = /^(?:rgba?|hsla?|hwba?|lab|lch|oklab|oklch|color|color-mix|light-dark|contrast-color|if|--[^\s(]+)\(/i;
+function renderResolvedColorSwatch(computedValue, stylesContainer, propertyData, match, context, content, onColorSwatch) {
+  if (!computedValue) {
+    return content;
+  }
+  const color = Common3.Color.parse(computedValue);
+  if (color) {
+    const colorSwatch2 = new ColorRenderer(stylesContainer, propertyData).renderColorSwatch(color, match, context);
+    onColorSwatch?.(colorSwatch2);
+    return propertyData?.editable() ? html12`<devtools-widget ${widget3(EditableContent)}>${colorSwatch2}${content}</devtools-widget>` : html12`${colorSwatch2}${content}`;
+  }
+  const propertyName = context.matchedResult.ast.propertyName ?? propertyData?.property.name;
+  const nodeId = stylesContainer.node()?.id;
+  if (!propertyName || nodeId === void 0 || !SDK4.CSSMetadata.cssMetadata().isColorAwareProperty(propertyName) || !DYNAMIC_COLOR_FUNCTION_REGEX.test(computedValue.trimStart())) {
+    return content;
+  }
+  const resolvedSwatch = async () => {
+    const targetPropertyName = context.tracing?.propertyName ?? propertyName;
+    const resolvedValue = SDK4.CSSMetadata.cssMetadata().isCustomProperty(targetPropertyName) ? (await stylesContainer.cssModel()?.resolveValues(void 0, nodeId, computedValue))?.[0] : (await resolveValues(stylesContainer, propertyName, match, context, computedValue))?.[0];
+    if (context.signal?.aborted || !resolvedValue) {
+      return nothing3;
+    }
+    const resolvedColor = Common3.Color.parse(resolvedValue);
+    if (!resolvedColor) {
+      return nothing3;
+    }
+    const colorSwatch2 = new ColorRenderer(stylesContainer, propertyData).renderColorSwatch(resolvedColor, match, context);
+    onColorSwatch?.(colorSwatch2);
+    return colorSwatch2;
+  };
+  const colorSwatch = until(resolvedSwatch(), nothing3);
+  return propertyData?.editable() ? html12`<devtools-widget ${widget3(EditableContent)}>${colorSwatch}${content}</devtools-widget>` : html12`${colorSwatch}${content}`;
+}
 function colorToText(color) {
   return typeof color === "string" ? color : color.getAuthoredText() ?? color.asString();
 }
@@ -7782,9 +7878,13 @@ function getTooltipId(tooltipIdFactoryOrPropertyData, key2, property, shorthandN
     return void 0;
   }
   const propertyNameForCounting = shorthandName ?? property.name;
-  const ownIndex = property.ownerStyle.allProperties().indexOf(property);
-  const propertyCount = property.ownerStyle.allProperties().reduce(
-    (value5, other, index) => index < ownIndex && (other.name === property.name || other.name === propertyNameForCounting) ? value5 + 1 : value5,
+  const allProperties = property.ownerStyle.allProperties();
+  const indexInStyle = allProperties.indexOf(property);
+  if (indexInStyle === -1) {
+    return tooltipIdFactoryOrPropertyData.keyed(key2, "stale", property.index);
+  }
+  const propertyCount = allProperties.reduce(
+    (value5, other, index) => index < indexInStyle && (other.name === property.name || other.name === propertyNameForCounting) ? value5 + 1 : value5,
     0
   );
   return tooltipIdFactoryOrPropertyData.keyed(key2, propertyCount);
@@ -8282,7 +8382,9 @@ var StylePropertyTreeElement = class _StylePropertyTreeElement extends UI10.Tree
     if (this.childCount()) {
       return;
     }
-    const longhandTooltipIdFactory = this.#styleTooltipIdFactory.subfactory("longhand", this.style.allProperties().indexOf(this.property));
+    const indexInStyle = this.style.allProperties().indexOf(this.property);
+    const ownIndex = indexInStyle !== -1 ? indexInStyle : this.property.index;
+    const longhandTooltipIdFactory = this.#styleTooltipIdFactory.subfactory("longhand", ownIndex);
     for (const property of longhandProperties) {
       const name = property.name;
       let inherited = false;
@@ -8722,8 +8824,7 @@ var StylePropertyTreeElement = class _StylePropertyTreeElement extends UI10.Tree
       propertyNamePattern = "^" + this.property.name + "$";
     }
     const regex = new RegExp(propertyNamePattern, "i");
-    await computedStyleWidget.filterComputedStyles(regex);
-    computedStyleWidget.filterText = this.property.name;
+    await computedStyleWidget.filterComputedStyles(regex, this.property.name);
   }
   copyCssDeclarationAsJs() {
     const cssDeclarationValue = getCssDeclarationAsJavascriptProperty(this.property);
@@ -10121,6 +10222,7 @@ var StylePropertiesSection = class _StylePropertiesSection {
   #activeAiSuggestion;
   #isInactive = false;
   #manuallyCollapsed = false;
+  #isAutoCollapsible = false;
   #lastInheritedNode = null;
   #selectorEditor = null;
   #view;
@@ -10174,7 +10276,7 @@ var StylePropertiesSection = class _StylePropertiesSection {
     this.updateRuleOrigin();
     this.markSelectorMatches();
     this.onpopulate();
-    this.updateCollapsedState();
+    this.#updateCollapsedStateWithoutRender();
     this.#isConstructing = false;
     this.#render();
   }
@@ -10315,7 +10417,7 @@ var StylePropertiesSection = class _StylePropertiesSection {
     this.#isInactive = inactive;
     this.markSelectorMatches();
     if (wasInactive !== inactive) {
-      this.updateCollapsedState();
+      this.#updateCollapsedStateWithoutRender();
     }
     this.#render();
   }
@@ -10330,7 +10432,6 @@ var StylePropertiesSection = class _StylePropertiesSection {
     this.computedStyleExtraFields = computedStyleExtraFields;
     this.#lastInheritedNode = matchedStyles.isInherited(style) ? matchedStyles.nodeForStyle(style) : null;
     this.update(true);
-    this.updateCollapsedState();
   }
   inheritedNode() {
     return this.#lastInheritedNode;
@@ -11092,6 +11193,7 @@ var StylePropertiesSection = class _StylePropertiesSection {
         );
       }
     }
+    this.#updateCollapsedStateWithoutRender();
     this.#render();
   }
   showAllItems(event) {
@@ -11205,13 +11307,26 @@ var StylePropertiesSection = class _StylePropertiesSection {
     const allOverloaded = properties.every((p) => this.matchedStyles.propertyState(p) === SDK5.CSSMatchedStyles.PropertyState.OVERLOADED);
     return allOverloaded;
   }
-  updateCollapsedState() {
+  #updateCollapsedStateWithoutRender() {
+    const shouldCollapse = this.#shouldCollapse();
+    if (this.#isAutoCollapsible && !shouldCollapse) {
+      this.#manuallyCollapsed = false;
+    }
+    this.#isAutoCollapsible = shouldCollapse;
     if (this.#manuallyCollapsed) {
+      this.#isCollapsible = shouldCollapse || this.#isInactive || this.#isCollapsed;
       return;
     }
-    const shouldCollapse = this.#shouldCollapse();
     this.#isCollapsible = shouldCollapse || this.#isInactive;
-    this.#setCollapsed(shouldCollapse);
+    this.#isCollapsed = shouldCollapse;
+  }
+  updateCollapsedState() {
+    const wasCollapsible = this.#isCollapsible;
+    const wasCollapsed = this.#isCollapsed;
+    this.#updateCollapsedStateWithoutRender();
+    if (wasCollapsible !== this.#isCollapsible || wasCollapsed !== this.#isCollapsed) {
+      this.#render();
+    }
   }
   #setCollapsed(collapsed) {
     this.#isCollapsed = collapsed;
@@ -12993,9 +13108,9 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
   #requestedCascadeGeneration = 0;
   #completedCascadeGeneration = 0;
   #pendingViewUpdate = false;
+  #toolbarItems = [];
   #hasRenderedOnce = false;
   #removedSectionElements = null;
-  #toolbarItems = [];
   #onSectionBlockExpandedChanged = () => this.#requestViewUpdate();
   sectionByElement = /* @__PURE__ */ new WeakMap();
   #swatchPopoverHelper = new InlineEditor2.SwatchPopoverHelper.SwatchPopoverHelper();
@@ -13041,10 +13156,16 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
   #elementsForSyncViewportCheck = [];
   #updateId = 0;
   #changeTracker;
-  constructor(computedStyleModel, changeTracker, view = DEFAULT_VIEW8) {
-    super(computedStyleModel, { delegatesFocus: true, useShadowDom: "pure" });
+  onInitialUpdateCompleted;
+  onStylesUpdateCompleted;
+  constructor(elementOrModel, changeTrackerOrView, view = DEFAULT_VIEW8) {
+    const element = elementOrModel instanceof HTMLElement ? elementOrModel : void 0;
+    const computedStyleModel = elementOrModel instanceof ComputedStyle2.ComputedStyleModel.ComputedStyleModel ? elementOrModel : new ComputedStyle2.ComputedStyleModel.ComputedStyleModel();
+    const changeTracker = typeof changeTrackerOrView === "function" ? void 0 : changeTrackerOrView;
+    const resolvedView = typeof changeTrackerOrView === "function" ? changeTrackerOrView : view;
+    super(computedStyleModel, { delegatesFocus: true, useShadowDom: "pure" }, element);
     this.#changeTracker = changeTracker;
-    this.#view = view;
+    this.#view = resolvedView;
     this.setMinimumSize(96, 26);
     Common6.Settings.Settings.instance().resolve(SDK6.SDKSettings.textEditorIndentSettingDescriptor).addChangeListener(this.requestUpdate, this);
     Common6.Settings.Settings.instance().resolve(SettingsUI3.ElementsSettings.collapseNonContributingCSSRulesSettingDescriptor).addChangeListener(this.updateCollapsedSectionsSetting, this);
@@ -13507,6 +13628,7 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
       postRebuildSections();
       if (isInitialUpdate) {
         this.dispatchEventToListeners("InitialUpdateCompleted" /* INITIAL_UPDATE_COMPLETED */);
+        this.onInitialUpdateCompleted?.();
       }
       this.#updateId += 1;
       const currentUpdateId = this.#updateId;
@@ -13514,6 +13636,7 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
         if (this.#updateId === currentUpdateId) {
           this.nodeStylesUpdatedForTest(this.node(), true);
           this.dispatchEventToListeners("StylesUpdateCompleted" /* STYLES_UPDATE_COMPLETED */, { hasMatchedStyles: this.hasMatchedStyles });
+          this.onStylesUpdateCompleted?.(this.hasMatchedStyles);
         }
       });
     };
@@ -13861,6 +13984,7 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
       this.swatchPopoverHelper().reposition();
       UI13.UIUserMetrics.UIUserMetrics.instance().panelLoaded("elements", "DevTools.Launch.Elements");
       this.dispatchEventToListeners("StylesUpdateCompleted" /* STYLES_UPDATE_COMPLETED */, { hasMatchedStyles: false });
+      this.onStylesUpdateCompleted?.(false);
     };
   }
   nodeStylesUpdatedForTest(_node, _rebuild) {
@@ -14209,8 +14333,15 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
     this.#requestViewUpdate();
     if (inserted) {
       blankSection.startEditingSelector();
+      const insertedAtTop = insertAfterSection === this.sectionBlocks[0]?.sections[0];
       void this.updateComplete.then(() => {
         if (blankSection.element.isConnected) {
+          if (insertedAtTop) {
+            const scroller = this.element.enclosingNodeOrSelfWithClass("style-panes-wrapper");
+            if (scroller) {
+              scroller.scrollTop = 0;
+            }
+          }
           const editable = blankSection.element.querySelector("[contenteditable]");
           if (editable) {
             editable.scrollIntoViewIfNeeded(false);
@@ -14258,8 +14389,12 @@ var StylesSidebarPane = class _StylesSidebarPane extends StylesSidebarPaneBase {
   }
   wasShown() {
     UI13.Context.Context.instance().setFlavor(_StylesSidebarPane, this);
+    const wasRendered = this.#hasRenderedOnce;
+    if (wasRendered) {
+      this.resetCache();
+    }
     super.wasShown();
-    if (!this.#hasRenderedOnce) {
+    if (!wasRendered) {
       this.#requestViewUpdate();
     }
     if (this.#aiCodeCompletionEnabled && !this.#aiCodeCompletionSummaryToolbar) {
@@ -14662,7 +14797,7 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
   cssCompletions;
   selectedNodeComputedStyles;
   parentNodeComputedStyles;
-  treeElement;
+  #propertyData;
   isEditingName;
   cssVariables;
   aiCodeCompletionProvider;
@@ -14670,30 +14805,30 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
   #debouncedTriggerAiCodeCompletion = Common6.Debouncer.debounce(() => {
     void this.triggerAiCodeCompletion();
   }, TextEditor2.AiCodeCompletionProvider.AIDA_REQUEST_DEBOUNCE_TIMEOUT_MS);
-  constructor(treeElement, isEditingName, completions = []) {
+  constructor(propertyData, isEditingName, completions = []) {
     super();
     this.initialize(this.buildPropertyCompletions.bind(this), UI13.UIUtils.StyleValueDelimiters);
     const cssMetadata = SDK6.CSSMetadata.cssMetadata();
-    this.isColorAware = SDK6.CSSMetadata.cssMetadata().isColorAwareProperty(treeElement.property.name);
+    this.isColorAware = SDK6.CSSMetadata.cssMetadata().isColorAwareProperty(propertyData.property.name);
     this.cssCompletions = [];
-    const node = treeElement.node();
+    const node = propertyData.stylesContainer().node();
     if (isEditingName) {
       this.cssCompletions = cssMetadata.allProperties();
       if (node && !node.isSVGNode()) {
         this.cssCompletions = this.cssCompletions.filter((property) => !cssMetadata.isSVGProperty(property));
       }
     } else {
-      this.cssCompletions = [...completions, ...cssMetadata.getPropertyValues(treeElement.property.name)];
-      if (node && cssMetadata.isFontFamilyProperty(treeElement.property.name)) {
+      this.cssCompletions = [...completions, ...cssMetadata.getPropertyValues(propertyData.property.name)];
+      if (node && cssMetadata.isFontFamilyProperty(propertyData.property.name)) {
         const fontFamilies = node.domModel().cssModel().fontFaces().map((font) => quoteFamilyName(font.getFontFamily()));
         this.cssCompletions.unshift(...fontFamilies);
       }
     }
     this.selectedNodeComputedStyles = null;
     this.parentNodeComputedStyles = null;
-    this.treeElement = treeElement;
+    this.#propertyData = propertyData;
     this.isEditingName = isEditingName;
-    this.cssVariables = treeElement.matchedStyles().availableCSSVariables(treeElement.property.ownerStyle);
+    this.cssVariables = propertyData.matchedStyles().availableCSSVariables(propertyData.property.ownerStyle);
     if (this.cssVariables.length < 1e3) {
       this.cssVariables.sort(Platform6.StringUtilities.naturalOrderComparator);
     } else {
@@ -14701,24 +14836,20 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
     }
     if (!isEditingName) {
       this.disableDefaultSuggestionForEmptyInput();
-      if (treeElement?.valueElement) {
-        const cssValueText = treeElement.valueElement.textContent;
+      const cssValueText = propertyData.property.value;
+      if (cssValueText) {
         const cmdOrCtrl = Host4.Platform.isMac() ? "Cmd" : "Ctrl";
         const optionOrAlt = Host4.Platform.isMac() ? "Option" : "Alt";
-        if (cssValueText !== null) {
-          if (cssValueText.match(/#[\da-f]{3,6}$/i)) {
-            this.setTitle(
-              i18nString8(UIStrings8.incrementdecrementWithMousewheelOne, { PH1: cmdOrCtrl, PH2: optionOrAlt })
-            );
-          } else if (cssValueText.match(/\d+/)) {
-            this.setTitle(
-              i18nString8(UIStrings8.incrementdecrementWithMousewheelHundred, { PH1: cmdOrCtrl, PH2: optionOrAlt })
-            );
-          }
+        if (cssValueText.match(/#[\da-f]{3,6}$/i)) {
+          this.setTitle(i18nString8(UIStrings8.incrementdecrementWithMousewheelOne, { PH1: cmdOrCtrl, PH2: optionOrAlt }));
+        } else if (cssValueText.match(/\d+/)) {
+          this.setTitle(
+            i18nString8(UIStrings8.incrementdecrementWithMousewheelHundred, { PH1: cmdOrCtrl, PH2: optionOrAlt })
+          );
         }
       }
     }
-    const stylesContainer = this.treeElement.stylesContainer();
+    const stylesContainer = this.#propertyData.stylesContainer();
     if (stylesContainer instanceof StylesSidebarPane) {
       this.aiCodeCompletionProvider = stylesContainer.aiCodeCompletionProvider;
       if (this.aiCodeCompletionProvider) {
@@ -14734,7 +14865,7 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
       case "ArrowDown":
       case "PageUp":
       case "PageDown":
-        if (this.aiCodeCompletionProvider && this.treeElement.section().activeAiSuggestion) {
+        if (this.aiCodeCompletionProvider && this.#propertyData.section().activeAiSuggestion) {
           this.setAiAutoCompletion(null);
         }
         if (!this.isSuggestBoxVisible() && this.handleNameOrValueUpDown(keyboardEvent)) {
@@ -14800,7 +14931,7 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
     super.detach();
   }
   #handleEscape(keyboardEvent) {
-    if (!this.aiCodeCompletionProvider || !this.treeElement.section().activeAiSuggestion) {
+    if (!this.aiCodeCompletionProvider || !this.#propertyData.section().activeAiSuggestion) {
       return false;
     }
     keyboardEvent.preventDefault();
@@ -14814,22 +14945,17 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
   }
   handleNameOrValueUpDown(event) {
     function finishHandler(_originalValue, _replacementString) {
-      if (this.treeElement.nameElement && this.treeElement.valueElement) {
-        void this.treeElement.applyStyleText(
-          this.treeElement.nameElement.textContent + ": " + this.treeElement.valueElement.textContent,
-          false
-        );
-      }
+      void this.#propertyData.applyStyleText(`${this.#propertyData.property.name}: ${this.text()}`, false);
     }
     function customNumberHandler(prefix, number, suffix) {
-      if (number !== 0 && !suffix.length && SDK6.CSSMetadata.cssMetadata().isLengthProperty(this.treeElement.property.name) && !this.treeElement.property.value.toLowerCase().startsWith("calc(")) {
+      if (number !== 0 && !suffix.length && SDK6.CSSMetadata.cssMetadata().isLengthProperty(this.#propertyData.property.name) && !this.#propertyData.property.value.toLowerCase().startsWith("calc(")) {
         suffix = "px";
       }
       return prefix + number + suffix;
     }
-    if (!this.isEditingName && this.treeElement.valueElement && UI13.UIUtils.handleElementValueModifications(
+    if (!this.isEditingName && UI13.UIUtils.handleElementValueModifications(
       event,
-      this.treeElement.valueElement,
+      this.element(),
       finishHandler.bind(this),
       this.isValueSuggestion.bind(this),
       customNumberHandler.bind(this)
@@ -14888,7 +15014,7 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
         });
       }
     }
-    const node = this.treeElement.node();
+    const node = this.#propertyData.stylesContainer().node();
     if (this.isEditingName && node) {
       const nameValuePresets = SDK6.CSSMetadata.cssMetadata().nameValuePresets(node.isSVGNode());
       nameValuePresets.forEach((preset) => filterCompletions.call(
@@ -14927,7 +15053,7 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
         result.text += ")";
         continue;
       }
-      const valuePreset = SDK6.CSSMetadata.cssMetadata().getValuePreset(this.treeElement.name, result.text);
+      const valuePreset = SDK6.CSSMetadata.cssMetadata().getValuePreset(this.#propertyData.property.name, result.text);
       if (!this.isEditingName && valuePreset) {
         result.title = result.text;
         result.text = valuePreset.text;
@@ -14947,7 +15073,7 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
     for (const result of results) {
       await ensureComputedStyles();
       const iconInfo = ElementsComponents4.CSSPropertyIconResolver.findIcon(
-        this.isEditingName ? result.text : `${this.treeElement.property.name}: ${result.text}`,
+        this.isEditingName ? result.text : `${this.#propertyData.property.name}: ${result.text}`,
         this.selectedNodeComputedStyles,
         this.parentNodeComputedStyles
       );
@@ -14976,7 +15102,7 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
         isCSSVariableColor: false
       };
       if (variable) {
-        const computedValue = this.treeElement.matchedStyles().computeCSSVariable(this.treeElement.property.ownerStyle, completion);
+        const computedValue = this.#propertyData.matchedStyles().computeCSSVariable(this.#propertyData.property.ownerStyle, completion);
         if (computedValue) {
           const color = Common6.Color.parse(computedValue.value);
           if (color) {
@@ -15001,7 +15127,7 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
     }
   }
   #updateAiCodeSuggestion() {
-    const activeAiSuggestion = this.treeElement.section().activeAiSuggestion;
+    const activeAiSuggestion = this.#propertyData.section().activeAiSuggestion;
     if (!activeAiSuggestion) {
       return;
     }
@@ -15037,7 +15163,7 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
     if (range.endOffset < userInput.length) {
       return;
     }
-    const cssModel = this.treeElement.stylesContainer().cssModel();
+    const cssModel = this.#propertyData.stylesContainer().cssModel();
     if (!cssModel) {
       return;
     }
@@ -15045,13 +15171,13 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
       userInput,
       range.endOffset,
       this.isEditingName,
-      this.treeElement.property,
+      this.#propertyData.property,
       cssModel
     );
   }
   setAiAutoCompletion(args) {
     if (!args) {
-      this.treeElement.section().activeAiSuggestion = void 0;
+      this.#propertyData.section().activeAiSuggestion = void 0;
       this.activeAiSuggestionInfo = void 0;
       this.applySuggestion(null);
       return;
@@ -15061,17 +15187,17 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
     }
     const properties = this.#getAiSuggestedProperties(args.text);
     if (properties.length === 0) {
-      this.treeElement.section().activeAiSuggestion = void 0;
+      this.#propertyData.section().activeAiSuggestion = void 0;
       this.activeAiSuggestionInfo = void 0;
       return;
     }
     const styleText = properties.map((p) => `${p.name}: ${p.value};`).join(" ");
-    this.treeElement.section().activeAiSuggestion = {
+    this.#propertyData.section().activeAiSuggestion = {
       text: styleText,
       properties,
       cursorPosition: args.from,
       clearCachedRequest: args.clearCachedRequest,
-      cssProperty: this.treeElement.property
+      cssProperty: this.#propertyData.property
     };
     this.activeAiSuggestionInfo = { citations: args.citations, rpcGlobalId: args.rpcGlobalId, sampleId: args.sampleId };
     const latency = performance.now() - args.startTime;
@@ -15134,7 +15260,7 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
     if (this.isSuggestBoxVisible() || this.currentSuggestion()) {
       this.acceptAutoComplete();
       const textAfterAccept = this.text();
-      if (!this.treeElement.section().activeAiSuggestion?.properties.length) {
+      if (!this.#propertyData.section().activeAiSuggestion?.properties.length) {
         this.setAiAutoCompletion(null);
         return false;
       }
@@ -15149,15 +15275,15 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
       }
       return true;
     }
-    if (!this.treeElement.section().activeAiSuggestion) {
+    if (!this.#propertyData.section().activeAiSuggestion) {
       return false;
     }
     void this.commitAiSuggestion();
     return true;
   }
   async commitAiSuggestion() {
-    const suggestionText = this.treeElement.section().activeAiSuggestion?.text;
-    await this.treeElement.section().commitActiveAiSuggestion();
+    const suggestionText = this.#propertyData.section().activeAiSuggestion?.text;
+    await this.#propertyData.section().commitActiveAiSuggestion();
     if (this.activeAiSuggestionInfo) {
       this.aiCodeCompletionProvider?.onSuggestionAccepted(
         this.activeAiSuggestionInfo.citations,
@@ -15171,7 +15297,7 @@ var CSSPropertyPrompt = class extends UI13.TextPrompt.TextPrompt {
     this.setAiAutoCompletion(null);
   }
   #getAiSuggestionForCurrentPrompt() {
-    const suggestionForCurrentElement = this.treeElement.section().activeAiSuggestion?.properties[0];
+    const suggestionForCurrentElement = this.#propertyData.section().activeAiSuggestion?.properties[0];
     if (!suggestionForCurrentElement) {
       return;
     }
@@ -17070,6 +17196,7 @@ var ComputedStyleWidget = class extends UI16.Widget.VBox {
    */
   #filterText = "";
   #filterIsRegex = false;
+  #onFilterTextChanged;
   #allowUserControl = true;
   constructor(element, view = DEFAULT_VIEW10) {
     super(element, { useShadowDom: true });
@@ -17128,26 +17255,42 @@ var ComputedStyleWidget = class extends UI16.Widget.VBox {
     this.onResize();
   }
   get filterText() {
-    if (this.#filterIsRegex) {
-      return new RegExp(this.#filterText);
-    }
     return this.#filterText;
   }
   get filterIsRegex() {
     return this.#filterIsRegex;
   }
   set filterText(newFilter) {
-    const nextFilterText = typeof newFilter === "string" ? newFilter : newFilter.source;
-    const nextFilterIsRegex = typeof newFilter !== "string";
-    if (this.#filterText === nextFilterText && this.#filterIsRegex === nextFilterIsRegex) {
+    if (typeof newFilter === "string") {
+      if (this.#filterText === newFilter) {
+        return;
+      }
+      this.#filterText = newFilter;
+      this.#filterRegex = this.#buildFilterRegex(this.#filterText);
+    } else {
+      if (this.#filterText === newFilter.source && this.#filterIsRegex) {
+        return;
+      }
+      this.#filterText = newFilter.source;
+      this.#filterIsRegex = true;
+      this.#filterRegex = newFilter;
+    }
+    this.#collapsedCategoryIds.clear();
+    this.#filterDirty = true;
+    this.requestUpdate();
+  }
+  set filterIsRegex(isRegex) {
+    if (this.#filterIsRegex === isRegex) {
       return;
     }
-    this.#filterText = nextFilterText;
-    this.#filterIsRegex = nextFilterIsRegex;
+    this.#filterIsRegex = isRegex;
     this.#filterRegex = this.#buildFilterRegex(this.#filterText);
     this.#collapsedCategoryIds.clear();
     this.#filterDirty = true;
     this.requestUpdate();
+  }
+  set onFilterTextChanged(callback) {
+    this.#onFilterTextChanged = callback;
   }
   get allowUserControl() {
     return this.#allowUserControl;
@@ -17474,10 +17617,15 @@ var ComputedStyleWidget = class extends UI16.Widget.VBox {
       return;
     }
     this.#filterIsRegex = isRegex;
+    this.#onFilterTextChanged?.(this.#filterText, this.#filterIsRegex);
     await this.filterComputedStyles(this.#buildFilterRegex(this.#filterText));
   }
   async #onFilterChanged(filterText) {
+    if (this.#filterText === filterText) {
+      return;
+    }
     this.#filterText = filterText;
+    this.#onFilterTextChanged?.(this.#filterText, this.#filterIsRegex);
     await this.filterComputedStyles(this.#buildFilterRegex(filterText));
     if (filterText) {
       UI16.ARIAUtils.LiveAnnouncer.alert(
@@ -17485,7 +17633,15 @@ var ComputedStyleWidget = class extends UI16.Widget.VBox {
       );
     }
   }
-  async filterComputedStyles(regex) {
+  async filterComputedStyles(regex, filterText) {
+    if (filterText !== void 0) {
+      const changed = this.#filterText !== filterText || this.#filterIsRegex;
+      this.#filterText = filterText;
+      this.#filterIsRegex = false;
+      if (changed) {
+        this.#onFilterTextChanged?.(this.#filterText, this.#filterIsRegex);
+      }
+    }
     this.#filterRegex = regex;
     this.#collapsedCategoryIds.clear();
     this.#filterDirty = true;
@@ -18309,7 +18465,10 @@ var ElementStatePaneWidget_exports = {};
 __export(ElementStatePaneWidget_exports, {
   ButtonProvider: () => ButtonProvider3,
   DEFAULT_VIEW: () => DEFAULT_VIEW11,
-  ElementStatePaneWidget: () => ElementStatePaneWidget
+  ElementStatePaneWidget: () => ElementStatePaneWidget,
+  HOVER_TOGGLE_DEFAULT_VIEW: () => HOVER_TOGGLE_DEFAULT_VIEW,
+  HoverToggleButtonProvider: () => HoverToggleButtonProvider,
+  HoverToggleWidget: () => HoverToggleWidget
 });
 import * as Common10 from "../../core/common/common.js";
 import * as i18n26 from "../../core/i18n/i18n.js";
@@ -18390,6 +18549,10 @@ var UIStrings13 = {
    * opens a tool that toggles the various states of the selected element on/off.
    */
   toggleElementState: "Toggle element state",
+  /**
+   * @description Tooltip text and accessible label for the toolbar button in the Styles tab of the Elements panel that directly toggles the forced `:hover` CSS pseudo-class on the selected element.
+   */
+  toggleHoverState: "Toggle `:hover` state",
   /**
    * @description The name of a checkbox setting in the force element state section of the Styles tab in the Elements panel. This setting
    * emulates/pretends that the webpage is focused.
@@ -18723,6 +18886,98 @@ var ButtonProvider3 = class _ButtonProvider {
   }
   item() {
     return this.#button;
+  }
+};
+var HOVER_TOGGLE_DEFAULT_VIEW = (input, _output, target) => {
+  render13(html19`
+    <devtools-button
+      .variant=${input.toggled ? Buttons2.Button.Variant.TONAL : Buttons2.Button.Variant.OUTLINED}
+      .size=${Buttons2.Button.Size.SMALL}
+      .reducedFocusRing=${true}
+      .toggled=${input.toggled}
+      .toggleOnClick=${false}
+      .disabled=${!input.enabled}
+      .title=${i18nString13(UIStrings13.toggleHoverState)}
+      .accessibleLabel=${i18nString13(UIStrings13.toggleHoverState)}
+      jslog=${VisualLogging12.toggle("toggle-hover-state").track({ click: true })}
+      @click=${input.onToggle}>${i18n26.i18n.lockedString(":hover")}</devtools-button>
+  `, target, { container: { classes: ["flex-none"] } });
+};
+var HoverToggleWidget = class extends UI18.Widget.Widget {
+  #view;
+  #cssModel = null;
+  constructor(element, view = HOVER_TOGGLE_DEFAULT_VIEW) {
+    super(element);
+    this.#view = view;
+  }
+  wasShown() {
+    super.wasShown();
+    UI18.Context.Context.instance().addFlavorChangeListener(SDK12.DOMModel.DOMNode, this.requestUpdate, this);
+    this.requestUpdate();
+  }
+  willHide() {
+    super.willHide();
+    UI18.Context.Context.instance().removeFlavorChangeListener(SDK12.DOMModel.DOMNode, this.requestUpdate, this);
+    this.#updateModel(null);
+  }
+  #selectedElementNode() {
+    const node = UI18.Context.Context.instance().flavor(SDK12.DOMModel.DOMNode);
+    return node ? node.enclosingElementOrSelf() : null;
+  }
+  #updateModel(cssModel) {
+    if (this.#cssModel === cssModel) {
+      return;
+    }
+    if (this.#cssModel) {
+      this.#cssModel.removeEventListener(SDK12.CSSModel.Events.PseudoStateForced, this.requestUpdate, this);
+    }
+    this.#cssModel = cssModel;
+    if (this.#cssModel) {
+      this.#cssModel.addEventListener(SDK12.CSSModel.Events.PseudoStateForced, this.requestUpdate, this);
+    }
+  }
+  #onToggle() {
+    const node = this.#selectedElementNode();
+    if (!node || node.pseudoType()) {
+      return;
+    }
+    const cssModel = node.domModel().cssModel();
+    const isHoverForced = Boolean(cssModel.pseudoState(node)?.includes("hover"));
+    cssModel.forcePseudoState(node, "hover", !isHoverForced);
+  }
+  performUpdate() {
+    const node = this.#selectedElementNode();
+    this.#updateModel(node ? node.domModel().cssModel() : null);
+    const enabled = Boolean(node && !node.pseudoType());
+    const toggled = Boolean(enabled && node?.domModel().cssModel().pseudoState(node)?.includes("hover"));
+    this.#view(
+      {
+        enabled,
+        toggled,
+        onToggle: this.#onToggle.bind(this)
+      },
+      void 0,
+      this.contentElement
+    );
+  }
+};
+var hoverToggleButtonProviderInstance;
+var HoverToggleButtonProvider = class _HoverToggleButtonProvider {
+  #toolbarItem;
+  constructor() {
+    const widgetElement = document.createElement("devtools-widget");
+    new HoverToggleWidget(widgetElement);
+    this.#toolbarItem = new UI18.Toolbar.ToolbarItem(widgetElement);
+  }
+  static instance(opts = { forceNew: null }) {
+    const { forceNew } = opts;
+    if (!hoverToggleButtonProviderInstance || forceNew) {
+      hoverToggleButtonProviderInstance = new _HoverToggleButtonProvider();
+    }
+    return hoverToggleButtonProviderInstance;
+  }
+  item() {
+    return this.#toolbarItem;
   }
 };
 
@@ -19971,6 +20226,16 @@ var DOMTreeElementWidget = class _DOMTreeElementWidget extends UI19.Widget.Widge
     }
     return this.#node.firstChild;
   }
+  #startEditingInlinedTextNode() {
+    if (!this.#inlinedTextNode()) {
+      return false;
+    }
+    const textNodeElement = this.contentElement.querySelector(".webkit-html-text-node");
+    if (!textNodeElement) {
+      return false;
+    }
+    return this.startEditingTextNode(textNodeElement);
+  }
   /**
    * Subscribes to issue updates for the node and for the inlined text node.
    * Removes the subscriptions for nodes that this widget no longer renders.
@@ -20738,7 +21003,9 @@ var DOMTreeElementWidget = class _DOMTreeElementWidget extends UI19.Widget.Widge
         }
         if (moveDirection === "backward") {
           if (i === 0) {
-            this.startEditingTagName();
+            if (!this.startEditingTagName()) {
+              this.#startEditingInlinedTextNode();
+            }
           } else {
             this.triggerEditAttribute(attributes[i - 1].name);
           }
@@ -20753,14 +21020,18 @@ var DOMTreeElementWidget = class _DOMTreeElementWidget extends UI19.Widget.Widge
         if (newText === " ") {
           if (attributes.length > 0) {
             this.triggerEditAttribute(attributes[attributes.length - 1].name);
+          } else if (!this.startEditingTagName()) {
+            this.#startEditingInlinedTextNode();
           }
         } else if (attributes.length > 1) {
           this.triggerEditAttribute(attributes[attributes.length - 2].name);
+        } else if (!this.startEditingTagName()) {
+          this.#startEditingInlinedTextNode();
         }
       } else if (moveDirection === "forward") {
         if (!Platform9.StringUtilities.isWhitespace(newText)) {
           this.addNewAttribute();
-        } else {
+        } else if (!this.#startEditingInlinedTextNode()) {
           this.startEditingTagName();
         }
       }
@@ -20768,15 +21039,22 @@ var DOMTreeElementWidget = class _DOMTreeElementWidget extends UI19.Widget.Widge
     if (attributeName !== null && (attributeName.trim() || newText.trim()) && oldText !== newText) {
       const edit = { attributeName, oldText, newText };
       const changeTracker = this.changeTracker;
+      const editedNode = this.node;
       this.node.setAttribute(attributeName, newText, (error) => {
         if (!error) {
           Elements4.DOMChanges.trackAttributeEdit(
             changeTracker,
-            this.node,
-            buildChangeSelector(changeTracker, this.node),
+            editedNode,
+            buildChangeSelector(changeTracker, editedNode),
             edit
           );
           Badges3.UserBadges.instance().recordAction(Badges3.BadgeAction.DOM_ELEMENT_OR_ATTRIBUTE_EDITED);
+        }
+        if (!this.#isBound || this.node !== editedNode || this.editing) {
+          return;
+        }
+        if (!error) {
+          this.updateTitle();
         }
         moveToNextAttributeIfNeeded(error);
       });
@@ -20790,6 +21068,12 @@ var DOMTreeElementWidget = class _DOMTreeElementWidget extends UI19.Widget.Widge
     const moveToNextAttributeIfNeeded = () => {
       if (this.node.nodeType() === Node.PROCESSING_INSTRUCTION_NODE) {
         this.startEditingProcessingInstructionValue();
+        return;
+      }
+      if (moveDirection === "backward") {
+        if (!this.#startEditingInlinedTextNode()) {
+          this.addNewAttribute();
+        }
         return;
       }
       if (moveDirection !== "forward") {
@@ -20836,12 +21120,39 @@ var DOMTreeElementWidget = class _DOMTreeElementWidget extends UI19.Widget.Widge
       }
     });
   }
-  textNodeEditingCommitted(textNode, _element, newText) {
+  textNodeEditingCommitted(textNode, _element, newText, _oldText, _context, moveDirection) {
     this.editing = null;
     const oldValue = textNode.nodeValue() ?? "";
     const changeTracker = this.changeTracker;
+    const editedNode = this.node;
+    const finishEditing = () => {
+      if (!this.#isBound || this.node !== editedNode || this.editing) {
+        return;
+      }
+      this.#clearDOMNextUpdate = true;
+      this.updateTitle();
+      if (!moveDirection || this.node.nodeType() !== Node.ELEMENT_NODE) {
+        return;
+      }
+      if (moveDirection === "backward") {
+        this.addNewAttribute();
+      } else if (moveDirection === "forward") {
+        if (!this.startEditingTagName()) {
+          const attributes = this.node.attributes();
+          if (attributes.length > 0) {
+            this.triggerEditAttribute(attributes[0].name);
+          } else {
+            this.addNewAttribute();
+          }
+        }
+      }
+    };
+    if (oldValue === newText) {
+      finishEditing();
+      return;
+    }
     textNode.setNodeValue(newText, (error) => {
-      if (!error && oldValue !== newText) {
+      if (!error) {
         Elements4.DOMChanges.trackTextNodeEdit(
           changeTracker,
           textNode,
@@ -20850,8 +21161,7 @@ var DOMTreeElementWidget = class _DOMTreeElementWidget extends UI19.Widget.Widge
           newText
         );
       }
-      this.#clearDOMNextUpdate = true;
-      this.updateTitle();
+      finishEditing();
     });
   }
   editingCancelled(_element, _tagName) {
@@ -24163,7 +24473,11 @@ var DOMTreeWidget = class extends UI21.Widget.Widget {
         }
         this.#nodeToEdit = { node: newNode, isProcessingInstruction: true };
       } else if (moveDirection !== "forward") {
-        this.#nodeToEdit = { node: newNode, isNewAttribute: true };
+        if (!nodeHasVisibleChildren(newNode, this) && DOMTreeElementWidget.canShowInlineText(newNode) && DOMTreeElementWidget.canEditTextNode(newNode)) {
+          this.#nodeToEdit = { node: newNode, isTextNode: true };
+        } else {
+          this.#nodeToEdit = { node: newNode, isNewAttribute: true };
+        }
       } else {
         const attributes = newNode.attributes();
         if (attributes.length > 0) {
@@ -25322,6 +25636,7 @@ __export(MetricsSidebarPane_exports, {
 import * as Common15 from "../../core/common/common.js";
 import * as Platform11 from "../../core/platform/platform.js";
 import * as SDK17 from "../../core/sdk/sdk.js";
+import * as ComputedStyle3 from "../../models/computed_style/computed_style.js";
 import * as UI23 from "../../ui/legacy/legacy.js";
 import { Directives as Directives9, html as html24, nothing as nothing11, render as render17 } from "../../ui/lit/lit.js";
 import * as VisualLogging16 from "../../ui/visual_logging/visual_logging.js";
@@ -25612,8 +25927,10 @@ var MetricsSidebarPane = class extends ElementsSidebarPane {
   #boxModelInternal = null;
   #isEditingMetrics = false;
   #view;
-  constructor(computedStyleModel, view = DEFAULT_VIEW15) {
-    super(computedStyleModel, { useShadowDom: "pure" });
+  constructor(elementOrModel, view = DEFAULT_VIEW15) {
+    const element = elementOrModel instanceof HTMLElement ? elementOrModel : void 0;
+    const computedStyleModel = elementOrModel instanceof ComputedStyle3.ComputedStyleModel.ComputedStyleModel ? elementOrModel : new ComputedStyle3.ComputedStyleModel.ComputedStyleModel();
+    super(computedStyleModel, { useShadowDom: "pure" }, element);
     this.originalPropertyData = null;
     this.previousPropertyDataCandidate = null;
     this.#inlineStyle = null;
@@ -25621,6 +25938,10 @@ var MetricsSidebarPane = class extends ElementsSidebarPane {
     this.#computedStyle = null;
     this.#boxModelInternal = null;
     this.#view = view;
+  }
+  wasShown() {
+    super.wasShown();
+    this.requestUpdate();
   }
   async performUpdate() {
     if (this.#isEditingMetrics) {
@@ -25941,7 +26262,7 @@ __export(PlatformFontsWidget_exports, {
   PlatformFontsWidget: () => PlatformFontsWidget
 });
 import * as i18n38 from "../../core/i18n/i18n.js";
-import * as ComputedStyle2 from "../../models/computed_style/computed_style.js";
+import * as ComputedStyle4 from "../../models/computed_style/computed_style.js";
 import * as UI24 from "../../ui/legacy/legacy.js";
 import { html as html25, render as render18 } from "../../ui/lit/lit.js";
 
@@ -26064,22 +26385,38 @@ var PlatformFontsWidget = class extends UI24.Widget.VBox {
     return this.#sharedModel;
   }
   set sharedModel(model) {
-    if (model !== this.sharedModel) {
-      this.sharedModel?.removeEventListener(
-        ComputedStyle2.ComputedStyleModel.Events.CSS_MODEL_CHANGED,
-        this.requestUpdate,
-        this
-      );
-      this.sharedModel?.removeEventListener(
-        ComputedStyle2.ComputedStyleModel.Events.COMPUTED_STYLE_CHANGED,
-        this.requestUpdate,
-        this
-      );
-      model.addEventListener(ComputedStyle2.ComputedStyleModel.Events.CSS_MODEL_CHANGED, this.requestUpdate, this);
-      model.addEventListener(ComputedStyle2.ComputedStyleModel.Events.COMPUTED_STYLE_CHANGED, this.requestUpdate, this);
+    if (model === this.#sharedModel) {
+      return;
+    }
+    if (this.isShowing() && this.#sharedModel) {
+      this.#detachModelListeners(this.#sharedModel);
     }
     this.#sharedModel = model;
-    void this.requestUpdate();
+    if (this.isShowing()) {
+      this.#attachModelListeners(model);
+    }
+    this.requestUpdate();
+  }
+  wasShown() {
+    super.wasShown();
+    if (this.#sharedModel) {
+      this.#attachModelListeners(this.#sharedModel);
+    }
+    this.requestUpdate();
+  }
+  willHide() {
+    super.willHide();
+    if (this.#sharedModel) {
+      this.#detachModelListeners(this.#sharedModel);
+    }
+  }
+  #attachModelListeners(model) {
+    model.addEventListener(ComputedStyle4.ComputedStyleModel.Events.CSS_MODEL_CHANGED, this.requestUpdate, this);
+    model.addEventListener(ComputedStyle4.ComputedStyleModel.Events.COMPUTED_STYLE_CHANGED, this.requestUpdate, this);
+  }
+  #detachModelListeners(model) {
+    model.removeEventListener(ComputedStyle4.ComputedStyleModel.Events.CSS_MODEL_CHANGED, this.requestUpdate, this);
+    model.removeEventListener(ComputedStyle4.ComputedStyleModel.Events.COMPUTED_STYLE_CHANGED, this.requestUpdate, this);
   }
   async performUpdate() {
     const cssModel = this.#sharedModel?.cssModel();
@@ -26203,6 +26540,7 @@ var ElementsPanel = class _ElementsPanel extends UI25.Panel.Panel {
   selectedNodeOnReset;
   hasNonDefaultSelectedNode;
   #restorationGeneration = 0;
+  #searchGeneration = 0;
   searchConfig;
   omitDefaultSelection;
   notFirstInspectElement;
@@ -26269,7 +26607,7 @@ var ElementsPanel = class _ElementsPanel extends UI25.Panel.Panel {
       this.crumbNodeSelected(event);
     });
     this.breadcrumbs.show(crumbsContainer);
-    this.#computedStyleModel = new ComputedStyle3.ComputedStyleModel.ComputedStyleModel(
+    this.#computedStyleModel = new ComputedStyle5.ComputedStyleModel.ComputedStyleModel(
       UI25.Context.Context.instance().flavor(SDK18.DOMModel.DOMNode)
     );
     UI25.Context.Context.instance().addFlavorChangeListener(SDK18.DOMModel.DOMNode, (event) => {
@@ -26284,12 +26622,12 @@ var ElementsPanel = class _ElementsPanel extends UI25.Panel.Panel {
     this.stylesWidget = new StylesSidebarPane(this.#computedStyleModel);
     this.#computedStyleWidget = new ComputedStyleWidget();
     this.#computedStyleModel.addEventListener(
-      ComputedStyle3.ComputedStyleModel.Events.COMPUTED_STYLE_CHANGED,
+      ComputedStyle5.ComputedStyleModel.Events.COMPUTED_STYLE_CHANGED,
       this.#updateComputedStyles,
       this
     );
     this.#computedStyleModel.addEventListener(
-      ComputedStyle3.ComputedStyleModel.Events.CSS_MODEL_CHANGED,
+      ComputedStyle5.ComputedStyleModel.Events.CSS_MODEL_CHANGED,
       this.#updateComputedStyles,
       this
     );
@@ -26644,6 +26982,7 @@ ${node.simpleSelector()} {}`, false);
     this.#domTreeWidget.selectDOMNodeWithoutReveal(selectedNode);
   }
   onSearchCanceled() {
+    this.#searchGeneration++;
     this.searchConfig = void 0;
     this.hideSearchHighlights();
     this.#searchableView.updateSearchMatchesCount(0);
@@ -26665,8 +27004,12 @@ ${node.simpleSelector()} {}`, false);
     this.searchConfig = searchConfig;
     const showUAShadowDOM = this.#settings.resolve(SettingsUI7.ElementsSettings.showUAShadowDOMSettingDescriptor).get();
     const domModels = this.#targetManager.models(SDK18.DOMModel.DOMModel, { scoped: true });
+    const searchGeneration = this.#searchGeneration;
     const promises = domModels.map((domModel) => domModel.performSearch(whitespaceTrimmedQuery, showUAShadowDOM));
     void Promise.all(promises).then((resultCounts) => {
+      if (searchGeneration !== this.#searchGeneration) {
+        return;
+      }
       this.searchResults = [];
       for (let i = 0; i < resultCounts.length; ++i) {
         const resultCount = resultCounts[i];
@@ -27322,33 +27665,47 @@ var PseudoStateMarkerDecorator = class _PseudoStateMarkerDecorator {
 
 // ../../front_end/panels/elements/InspectElementModeController.ts
 var ALT_MODIFIER = 1;
-var inspectElementModeController;
+var CTRL_MODIFIER = 2;
+var META_MODIFIER = 4;
+var SHIFT_MODIFIER = 8;
 var InspectElementModeController = class _InspectElementModeController {
   #toggleSearchAction;
   #mode;
   #showDetailedInspectTooltipSetting;
+  #overlayLoggable;
+  #disposables = new DisposableStack();
   constructor() {
     this.#toggleSearchAction = UI26.ActionRegistry.ActionRegistry.instance().getAction("elements.toggle-element-search");
     this.#mode = Overlay.InspectMode.None;
-    SDK19.TargetManager.TargetManager.instance().addEventListener(
+    this.#disposables.use(SDK19.TargetManager.TargetManager.instance().addEventListener(
       SDK19.TargetManager.Events.SUSPEND_STATE_CHANGED,
       this.#suspendStateChanged,
       this
-    );
-    SDK19.TargetManager.TargetManager.instance().addModelListener(
+    ));
+    this.#disposables.use(SDK19.TargetManager.TargetManager.instance().addModelListener(
       SDK19.OverlayModel.OverlayModel,
       SDK19.OverlayModel.Events.EXITED_INSPECT_MODE,
       this.#onExitedInspectMode,
       this,
       { scoped: true }
+    ));
+    const inspectNodeHandler = this.#inspectNode.bind(this);
+    SDK19.OverlayModel.OverlayModel.setInspectNodeHandler(inspectNodeHandler);
+    this.#disposables.defer(() => {
+      if (SDK19.OverlayModel.OverlayModel.inspectNodeHandler === inspectNodeHandler) {
+        SDK19.OverlayModel.OverlayModel.setInspectNodeHandler(null);
+      }
+    });
+    this.#disposables.use(
+      SDK19.TargetManager.TargetManager.instance().observeModels(SDK19.OverlayModel.OverlayModel, this, { scoped: true })
     );
-    SDK19.OverlayModel.OverlayModel.setInspectNodeHandler(this.#inspectNode.bind(this));
-    SDK19.TargetManager.TargetManager.instance().observeModels(SDK19.OverlayModel.OverlayModel, this, { scoped: true });
     this.#showDetailedInspectTooltipSetting = Common17.Settings.Settings.instance().resolve(
       SettingsUI8.ElementsSettings.showDetailedInspectTooltipSettingDescriptor
     );
-    this.#showDetailedInspectTooltipSetting.addChangeListener(this.#showDetailedInspectTooltipChanged.bind(this));
-    document.addEventListener("keydown", (event) => {
+    this.#disposables.use(
+      this.#showDetailedInspectTooltipSetting.addChangeListener(this.#showDetailedInspectTooltipChanged, this)
+    );
+    const onKeyDown = (event) => {
       if (event.keyCode !== UI26.KeyboardShortcut.Keys.Esc.code) {
         return;
       }
@@ -27358,13 +27715,22 @@ var InspectElementModeController = class _InspectElementModeController {
       this.#setMode(Overlay.InspectMode.None);
       event.consume(true);
       void VisualLogging18.logKeyDown(null, event, "cancel-inspect-mode");
-    }, true);
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    this.#disposables.defer(() => document.removeEventListener("keydown", onKeyDown, true));
+  }
+  [Symbol.dispose]() {
+    this.#disposables.dispose();
   }
   static instance({ forceNew } = { forceNew: false }) {
-    if (!inspectElementModeController || forceNew) {
-      inspectElementModeController = new _InspectElementModeController();
+    const context = Root6.DevToolsContext.globalInstance();
+    if (!context.has(_InspectElementModeController) || forceNew) {
+      if (context.has(_InspectElementModeController)) {
+        context.get(_InspectElementModeController)[Symbol.dispose]();
+      }
+      context.set(_InspectElementModeController, new _InspectElementModeController());
     }
-    return inspectElementModeController;
+    return context.get(_InspectElementModeController);
   }
   modelAdded(overlayModel) {
     if (this.#mode === Overlay.InspectMode.None) {
@@ -27376,6 +27742,9 @@ var InspectElementModeController = class _InspectElementModeController {
   }
   #isInInspectElementMode() {
     return this.#mode !== Overlay.InspectMode.None;
+  }
+  #isInspectElementOverlayMode(mode) {
+    return mode === Overlay.InspectMode.SearchForNode || mode === Overlay.InspectMode.SearchForUAShadowDOM;
   }
   toggleInspectMode() {
     let mode;
@@ -27391,6 +27760,14 @@ var InspectElementModeController = class _InspectElementModeController {
   }
   #onExitedInspectMode(event) {
     const { reason, modifiers = 0 } = event.data;
+    if (reason === SDK19.OverlayModel.InspectModeExitReason.NODE_INSPECTED && this.#overlayLoggable) {
+      VisualLogging18.logClick(this.#overlayLoggable, new MouseEvent("click", {
+        altKey: (modifiers & ALT_MODIFIER) !== 0,
+        ctrlKey: (modifiers & CTRL_MODIFIER) !== 0,
+        metaKey: (modifiers & META_MODIFIER) !== 0,
+        shiftKey: (modifiers & SHIFT_MODIFIER) !== 0
+      }));
+    }
     if (reason === SDK19.OverlayModel.InspectModeExitReason.NODE_INSPECTED && (modifiers & ALT_MODIFIER) !== 0 && !UI26.Context.Context.instance().flavor(Common17.ReturnToPanel.ReturnToPanelFlavor)) {
       return;
     }
@@ -27401,6 +27778,19 @@ var InspectElementModeController = class _InspectElementModeController {
       return;
     }
     this.#mode = mode;
+    const isInspectOverlay = this.#isInspectElementOverlayMode(mode);
+    if (isInspectOverlay && !this.#overlayLoggable) {
+      this.#overlayLoggable = {};
+      VisualLogging18.registerLoggable(
+        this.#overlayLoggable,
+        `${VisualLogging18.canvas("inspect-overlay")}`,
+        null,
+        new DOMRect(0, 0, 1, 1)
+      );
+    } else if (!isInspectOverlay && this.#overlayLoggable) {
+      VisualLogging18.logResize(this.#overlayLoggable, new DOMRect(0, 0, 0, 0));
+      this.#overlayLoggable = void 0;
+    }
     for (const overlayModel of SDK19.TargetManager.TargetManager.instance().models(
       SDK19.OverlayModel.OverlayModel,
       { scoped: true }
@@ -27414,6 +27804,10 @@ var InspectElementModeController = class _InspectElementModeController {
       return;
     }
     this.#mode = Overlay.InspectMode.None;
+    if (this.#overlayLoggable) {
+      VisualLogging18.logResize(this.#overlayLoggable, new DOMRect(0, 0, 0, 0));
+      this.#overlayLoggable = void 0;
+    }
     this.#toggleSearchAction.setToggled(false);
   }
   #inspectNode(node) {
@@ -27438,7 +27832,7 @@ var ToggleSearchActionDelegate = class {
     if (Root6.Runtime.Runtime.queryParam("isSharedWorker")) {
       return false;
     }
-    inspectElementModeController = InspectElementModeController.instance();
+    const inspectElementModeController = InspectElementModeController.instance();
     if (!inspectElementModeController) {
       return false;
     }
@@ -28337,7 +28731,7 @@ __export(StandaloneStylesContainer_exports, {
   StandaloneStylesContainer: () => StandaloneStylesContainer
 });
 import * as Common21 from "../../core/common/common.js";
-import * as ComputedStyle4 from "../../models/computed_style/computed_style.js";
+import * as ComputedStyle6 from "../../models/computed_style/computed_style.js";
 import * as InlineEditor4 from "../../ui/legacy/components/inline_editor/inline_editor.js";
 import * as Components7 from "../../ui/legacy/components/utils/utils.js";
 import * as UI30 from "../../ui/legacy/legacy.js";
@@ -28376,7 +28770,7 @@ var StandaloneStylesContainer = class extends StandaloneStylesContainerBase {
   userOperation = false;
   #sections = [];
   #swatchPopoverHelper = new InlineEditor4.SwatchPopoverHelper.SwatchPopoverHelper();
-  #computedStyleModelInternal = new ComputedStyle4.ComputedStyleModel.ComputedStyleModel();
+  #computedStyleModelInternal = new ComputedStyle6.ComputedStyleModel.ComputedStyleModel();
   #view;
   #filter = null;
   #rebuildThrottler = new Common21.Throttler.Throttler(200);
@@ -28397,7 +28791,7 @@ var StandaloneStylesContainer = class extends StandaloneStylesContainerBase {
   wasShown() {
     super.wasShown();
     this.#computedStyleModelInternal.addEventListener(
-      ComputedStyle4.ComputedStyleModel.Events.CSS_MODEL_CHANGED,
+      ComputedStyle6.ComputedStyleModel.Events.CSS_MODEL_CHANGED,
       this.#onCSSModelChanged,
       this
     );
@@ -28408,7 +28802,7 @@ var StandaloneStylesContainer = class extends StandaloneStylesContainerBase {
   willHide() {
     super.willHide();
     this.#computedStyleModelInternal.removeEventListener(
-      ComputedStyle4.ComputedStyleModel.Events.CSS_MODEL_CHANGED,
+      ComputedStyle6.ComputedStyleModel.Events.CSS_MODEL_CHANGED,
       this.#onCSSModelChanged,
       this
     );

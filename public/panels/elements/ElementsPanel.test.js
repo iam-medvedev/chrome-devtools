@@ -8,6 +8,7 @@ import * as Common from '../../core/common/common.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as ComputedStyle from '../../models/computed_style/computed_style.js';
+import { getAxeViolations } from '../../testing/AxeHelpers.js';
 import { assertScreenshot, doubleRaf, raf, renderElementIntoDOM, setTestUniverseForWidgets, } from '../../testing/DOMHelpers.js';
 import { createTarget, updateHostConfig } from '../../testing/EnvironmentHelpers.js';
 import { expectCall, expectCalled } from '../../testing/ExpectStubCall.js';
@@ -16,6 +17,7 @@ import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { MockCDPConnection } from '../../testing/MockCDPConnection.js';
 import { dispatchEvent } from '../../testing/MockConnection.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
+import { createCSSStyle, mockGetEnvironmentVariables, ruleMatch } from '../../testing/StyleHelpers.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import * as SettingsUI from '../../ui/settings/settings.js';
 import * as Elements from './elements.js';
@@ -203,6 +205,48 @@ describe('ElementsPanel', () => {
         sinon.assert.called(inScopeSearch);
         sinon.assert.notCalled(outOfScopeSearch);
         anotherTarget.dispose('test');
+    });
+    for (const query of ['div', 'span']) {
+        it(`keeps the match count when a canceled div search finishes after searching for ${query}`, async () => {
+            SDK.TargetManager.TargetManager.instance().setScopeTarget(target);
+            const domModel = target.model(SDK.DOMModel.DOMModel);
+            assert.exists(domModel);
+            const pending = Promise.withResolvers();
+            const search = sinon.stub(domModel, 'performSearch');
+            search.onFirstCall().returns(pending.promise);
+            search.onSecondCall().resolves(2);
+            const panel = Elements.ElementsPanel.ElementsPanel.instance({ forceNew: true });
+            panel.performSearch(new UI.SearchableView.SearchConfig('div', false, false, false), false);
+            if (query === 'div') {
+                panel.onSearchCanceled();
+            }
+            panel.performSearch(new UI.SearchableView.SearchConfig(query, false, false, false), false);
+            await raf();
+            assert.strictEqual(panel.searchableView().searchProvider?.currentSearchMatches, 2);
+            pending.resolve(0);
+            await raf();
+            assert.strictEqual(panel.searchableView().searchProvider?.currentSearchMatches, 2);
+        });
+    }
+    it('advances twice when two next-match searches overlap', async () => {
+        SDK.TargetManager.TargetManager.instance().setScopeTarget(target);
+        const domModel = target.model(SDK.DOMModel.DOMModel);
+        assert.exists(domModel);
+        const first = Promise.withResolvers();
+        const second = Promise.withResolvers();
+        const search = sinon.stub(domModel, 'performSearch').resolves(3);
+        search.onSecondCall().returns(first.promise);
+        search.onThirdCall().returns(second.promise);
+        const result = sinon.stub(domModel, 'searchResult').resolves(null);
+        const panel = Elements.ElementsPanel.ElementsPanel.instance({ forceNew: true });
+        panel.performSearch(new UI.SearchableView.SearchConfig('div', false, false, false), true);
+        await raf();
+        panel.jumpToNextSearchResult();
+        panel.jumpToNextSearchResult();
+        first.resolve(3);
+        second.resolve(3);
+        await raf();
+        assert.deepEqual(result.args, [[0], [1], [2]]);
     });
     it('hides DOM node highlight on search canceled and when navigating search results', async () => {
         SDK.TargetManager.TargetManager.instance().setScopeTarget(target);
@@ -820,6 +864,76 @@ describe('ElementsPanel', () => {
         assert.strictEqual(selectStub.lastCall.args[0].id, uaInnerDiv.id);
         panel.detach();
     });
+    it('inspects author shadow elements and keeps the host inspected when selecting a UA shadow root', async () => {
+        const inspectedNodeStub = sinon.stub();
+        connection.setSuccessHandler('DOM.setInspectedNode', params => {
+            inspectedNodeStub(params);
+            return {};
+        });
+        connection.setHandler('DOM.getDocument', null);
+        connection.setSuccessHandler('DOM.getDocument', () => createDocumentResponse([
+            makeElementNode(8, 'DIV', {
+                attributes: ['id', 'host'],
+                shadowRoots: [makeElementNode(10, '#document-fragment', {
+                        parentId: 8,
+                        nodeType: Node.DOCUMENT_FRAGMENT_NODE,
+                        shadowRootType: "open" /* Protocol.DOM.ShadowRootType.Open */,
+                        children: [makeElementNode(12, 'DIV', {
+                                parentId: 10,
+                                attributes: ['id', 'shadow'],
+                                children: [makeElementNode(14, 'INPUT', {
+                                        parentId: 12,
+                                        attributes: ['id', 'user-agent-host', 'type', 'range'],
+                                        shadowRoots: [makeElementNode(16, '#document-fragment', {
+                                                parentId: 14,
+                                                nodeType: Node.DOCUMENT_FRAGMENT_NODE,
+                                                shadowRootType: "user-agent" /* Protocol.DOM.ShadowRootType.UserAgent */,
+                                                children: [makeElementNode(18, 'DIV', { parentId: 16 })],
+                                            })],
+                                    })],
+                            })],
+                    })],
+            }),
+        ]));
+        SDK.TargetManager.TargetManager.instance().setScopeTarget(target);
+        const model = target.model(SDK.DOMModel.DOMModel);
+        const panel = new Elements.ElementsPanel.ElementsPanel(SDK.TargetManager.TargetManager.instance(), universe.settings);
+        panel.markAsRoot();
+        renderElementIntoDOM(panel);
+        try {
+            await model.requestDocument();
+            await UI.Widget.Widget.allUpdatesComplete;
+            const authorShadowDiv = model.nodeForId(12);
+            const uaHostInput = model.nodeForId(14);
+            const uaShadowRoot = uaHostInput.shadowRoots()[0];
+            assert.exists(authorShadowDiv);
+            assert.exists(uaHostInput);
+            assert.exists(uaShadowRoot);
+            const showUASetting = universe.settings.resolve(SettingsUI.ElementsSettings.showUAShadowDOMSettingDescriptor);
+            showUASetting.set(true);
+            inspectedNodeStub.resetHistory();
+            let setInspectedNodeCalled = expectCall(inspectedNodeStub);
+            await panel.revealAndSelectNode(authorShadowDiv, { showPanel: false, highlightInOverlay: false });
+            await setInspectedNodeCalled;
+            assert.strictEqual(panel.selectedDOMNode(), authorShadowDiv);
+            sinon.assert.calledOnceWithExactly(inspectedNodeStub, { nodeId: authorShadowDiv.id });
+            inspectedNodeStub.resetHistory();
+            setInspectedNodeCalled = expectCall(inspectedNodeStub);
+            await panel.revealAndSelectNode(uaHostInput, { showPanel: false, highlightInOverlay: false });
+            await setInspectedNodeCalled;
+            assert.strictEqual(panel.selectedDOMNode(), uaHostInput);
+            sinon.assert.calledOnceWithExactly(inspectedNodeStub, { nodeId: uaHostInput.id });
+            // Selecting the UA shadow root keeps $0 bound to its host because UA shadow roots are not inspectable.
+            inspectedNodeStub.resetHistory();
+            await panel.revealAndSelectNode(uaShadowRoot, { showPanel: false, highlightInOverlay: false });
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.strictEqual(panel.selectedDOMNode(), uaShadowRoot);
+            sinon.assert.notCalled(inspectedNodeStub);
+        }
+        finally {
+            panel.detach();
+        }
+    });
     it('does not accumulate STYLES_UPDATE_COMPLETED listeners when switching sidebar tabs', () => {
         const panel = new Elements.ElementsPanel.ElementsPanel(SDK.TargetManager.TargetManager.instance(), universe.settings);
         panel.markAsRoot();
@@ -1103,6 +1217,152 @@ describe('ElementsPanel', () => {
                 assert.strictEqual(containerSpan.parentNode, containerParent);
                 assert.strictEqual(childSpan.parentNode, containerSpan);
                 await assertRevealRejectedAsDetached(panel, childSpan, targetDiv);
+            });
+        });
+    });
+    describe('accessibility', () => {
+        async function withRenderedElementsPanel(fn) {
+            const styleSheetId = '0';
+            connection.setHandler('DOM.getDocument', null);
+            connection.setSuccessHandler('DOM.getDocument', () => createDocumentResponse([
+                makeElementNode(8, 'DIV', {
+                    attributes: ['id', 'app', 'class', 'container', 'style', 'color: red'],
+                    children: [
+                        makeElementNode(9, 'SPAN', { parentId: 8, attributes: ['class', 'label'] }),
+                    ],
+                }),
+            ]));
+            connection.setSuccessHandler('DOM.setInspectedNode', () => ({}));
+            mockGetEnvironmentVariables(connection);
+            connection.setSuccessHandler('CSS.getMatchedStylesForNode', () => ({
+                inlineStyle: createCSSStyle([{ name: 'color', value: 'red', range: { startLine: 0, startColumn: 0, endLine: 0, endColumn: 10 } }], { startLine: 0, startColumn: 0, endLine: 0, endColumn: 10 }, styleSheetId),
+                matchedCSSRules: [
+                    ruleMatch('div.container', [
+                        {
+                            name: 'display',
+                            value: 'block',
+                            range: { startLine: 0, startColumn: 16, endLine: 0, endColumn: 30 },
+                        },
+                    ], {
+                        styleSheetId,
+                        range: { startLine: 0, startColumn: 0, endLine: 0, endColumn: 30 },
+                    }),
+                ],
+            }));
+            connection.setSuccessHandler('CSS.getComputedStyleForNode', () => ({
+                computedStyle: [
+                    { name: 'color', value: 'rgb(255, 0, 0)' },
+                    { name: 'display', value: 'block' },
+                    { name: 'width', value: '800px' },
+                ],
+                extraFields: { isAppearanceBase: false },
+            }));
+            connection.setSuccessHandler('CSS.getInlineStylesForNode', () => ({}));
+            connection.setSuccessHandler('CSS.getBackgroundColors', () => ({}));
+            connection.setSuccessHandler('CSS.getPlatformFontsForNode', () => ({ fonts: [] }));
+            connection.setSuccessHandler('CSS.trackComputedStyleUpdatesForNode', () => ({}));
+            connection.setSuccessHandler('Overlay.hideHighlight', () => ({}));
+            SDK.TargetManager.TargetManager.instance().setScopeTarget(target);
+            const cssModel = target.model(SDK.CSSModel.CSSModel);
+            assert.exists(cssModel);
+            cssModel.styleSheetAdded({
+                styleSheetId,
+                frameId: '',
+                sourceURL: 'https://example.com/styles.css',
+                origin: "regular" /* Protocol.CSS.StyleSheetOrigin.Regular */,
+                title: '',
+                disabled: false,
+                isInline: false,
+                isMutable: false,
+                isConstructed: false,
+                startLine: 0,
+                startColumn: 0,
+                length: 30,
+                endLine: 0,
+                endColumn: 30,
+            });
+            const domModel = target.model(SDK.DOMModel.DOMModel);
+            assert.exists(domModel);
+            const panel = new Elements.ElementsPanel.ElementsPanel(SDK.TargetManager.TargetManager.instance(), universe.settings);
+            panel.markAsRoot();
+            renderElementIntoDOM(panel, { includeCommonStyles: true, width: 800, height: 600 });
+            assert.instanceOf(panel.element.parentElement, HTMLElement);
+            panel.element.parentElement.style.position = 'relative';
+            panel.doResize();
+            try {
+                await domModel.requestDocument();
+                const divNode = domModel.nodeForId(8);
+                assert.exists(divNode);
+                const stylesUpdated = panel.stylesWidget.once("StylesUpdateCompleted" /* Elements.StylesSidebarPane.Events.STYLES_UPDATE_COMPLETED */);
+                panel.selectDOMNode(divNode, false);
+                await stylesUpdated;
+                await UI.Widget.Widget.allUpdatesComplete;
+                await doubleRaf();
+                await fn(panel);
+            }
+            finally {
+                domModel.overlayModel().highlightInOverlay({ clear: true });
+                UI.Context.Context.instance().setFlavor(SDK.DOMModel.DOMNode, null);
+                UI.Context.Context.instance().setFlavor(Elements.StylesSidebarPane.StylesSidebarPane, null);
+                panel.detach(true);
+                await UI.Widget.Widget.allUpdatesComplete;
+            }
+        }
+        it('has no axe-core violations in the DOM tree', async () => {
+            await withRenderedElementsPanel(async (panel) => {
+                const elementsContent = panel.element.querySelector('#elements-content');
+                assert.exists(elementsContent);
+                const rect = elementsContent.getBoundingClientRect();
+                assert.isAbove(rect.width, 0);
+                assert.isAbove(rect.height, 0);
+                const domTree = panel.getDOMTreeWidgetForTesting();
+                const tree = domTree.contentElement.querySelector('devtools-tree');
+                assert.exists(tree);
+                assert.isAbove(tree.getInternalTreeOutlineForTest().contentElement.querySelectorAll('li[role="treeitem"]').length, 0);
+                assert.isEmpty(await getAxeViolations(elementsContent));
+            });
+        });
+        it('has no axe-core violations in the DOM breadcrumbs', async () => {
+            await withRenderedElementsPanel(async (panel) => {
+                const elementsCrumbs = panel.element.querySelector('#elements-crumbs');
+                assert.exists(elementsCrumbs);
+                const rect = elementsCrumbs.getBoundingClientRect();
+                assert.isAbove(rect.width, 0);
+                assert.isAbove(rect.height, 0);
+                assert.exists(elementsCrumbs.querySelector('nav.crumbs'));
+                assert.isAbove(elementsCrumbs.querySelectorAll('li.crumb').length, 0);
+                assert.isEmpty(await getAxeViolations(elementsCrumbs));
+            });
+        });
+        it('has no axe-core violations in the Styles pane', async () => {
+            await withRenderedElementsPanel(async (panel) => {
+                const stylesElement = panel.stylesWidget.element;
+                const rect = stylesElement.getBoundingClientRect();
+                assert.isAbove(rect.width, 0);
+                assert.isAbove(rect.height, 0);
+                assert.deepEqual(panel.stylesWidget.allSections().map(section => section.headerText()), [
+                    'element.style',
+                    'div.container',
+                ]);
+                assert.isEmpty(await getAxeViolations(stylesElement));
+            });
+        });
+        it('has no axe-core violations in the Computed Styles pane', async () => {
+            await withRenderedElementsPanel(async (panel) => {
+                panel.selectAndShowSidebarTab("computed" /* Elements.ElementsPanel.SidebarPaneTabId.COMPUTED */);
+                const computedWidget = panel.getComputedStyleWidget();
+                computedWidget.requestUpdate();
+                await computedWidget.updateComplete;
+                await UI.Widget.Widget.allUpdatesComplete;
+                await doubleRaf();
+                const rect = computedWidget.element.getBoundingClientRect();
+                assert.isAbove(rect.width, 0);
+                assert.isAbove(rect.height, 0);
+                const tree = computedWidget.contentElement.querySelector('devtools-tree');
+                assert.exists(tree);
+                assert.isFalse(tree.hidden);
+                assert.isNull(computedWidget.contentElement.querySelector('.gray-info-message'));
+                assert.isEmpty(await getAxeViolations(computedWidget.element));
             });
         });
     });

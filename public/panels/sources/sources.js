@@ -38,7 +38,7 @@ label {
 input[type="text"].add-source-map {
   box-shadow: 0 0 0 var(--sys-size-1) var(--box-shadow-outline-color);
   font-size: inherit;
-  margin: 0 var(--sys-size-5) 0 5px;
+  margin: 0 var(--sys-size-5) 0 var(--sys-size-4);
 }
 
 /*# sourceURL=${import.meta.resolve("./dialog.css")} */`;
@@ -2632,7 +2632,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
-    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
+    GenericIssueErrorType2["AdScriptMainFrameNavigationWithoutUserGesture"] = "AdScriptMainFrameNavigationWithoutUserGesture";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -2642,6 +2642,7 @@ var Audits;
     GenericIssueErrorType2["FormModelContextRequiredParameterMissingName"] = "FormModelContextRequiredParameterMissingName";
     GenericIssueErrorType2["FormModelContextParameterMissingName"] = "FormModelContextParameterMissingName";
     GenericIssueErrorType2["GeolocationPromptWithoutUserGesture"] = "GeolocationPromptWithoutUserGesture";
+    GenericIssueErrorType2["InterestForOnPopoverInvoker"] = "InterestForOnPopoverInvoker";
   })(GenericIssueErrorType = Audits2.GenericIssueErrorType || (Audits2.GenericIssueErrorType = {}));
   let ClientHintIssueReason;
   ((ClientHintIssueReason2) => {
@@ -2838,6 +2839,11 @@ var Audits;
     WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
     WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let HapticsIssueReason;
+  ((HapticsIssueReason2) => {
+    HapticsIssueReason2["PermissionsPolicyBlocked"] = "PermissionsPolicyBlocked";
+    HapticsIssueReason2["UserActivationRequired"] = "UserActivationRequired";
+  })(HapticsIssueReason = Audits2.HapticsIssueReason || (Audits2.HapticsIssueReason = {}));
   let WebMCPToolRejectionReason;
   ((WebMCPToolRejectionReason2) => {
     WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
@@ -2870,6 +2876,8 @@ var Audits;
     BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
     BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
     BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+    BuiltInAIIssueReason2["DisabledByUserSetting"] = "DisabledByUserSetting";
+    BuiltInAIIssueReason2["ModelNotAvailable"] = "ModelNotAvailable";
   })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
@@ -2906,6 +2914,7 @@ var Audits;
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
     InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
+    InspectorIssueCode2["HapticsIssue"] = "HapticsIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -4051,6 +4060,7 @@ var Page;
     PermissionsPolicyFeature2["MediaPlaybackWhileNotVisible"] = "media-playback-while-not-visible";
     PermissionsPolicyFeature2["Microphone"] = "microphone";
     PermissionsPolicyFeature2["Midi"] = "midi";
+    PermissionsPolicyFeature2["Monetization"] = "monetization";
     PermissionsPolicyFeature2["OnDeviceSpeechRecognition"] = "on-device-speech-recognition";
     PermissionsPolicyFeature2["OtpCredentials"] = "otp-credentials";
     PermissionsPolicyFeature2["Payment"] = "payment";
@@ -6609,6 +6619,7 @@ function renderNode(node, input) {
     "has-mapped-files": node.hasMappedFiles,
     selected: isSelected
   };
+  const jslogContext = node instanceof NavigatorUISourceCodeTreeNode ? node.uiSourceCode().contentType().name() : contextForNodeType(node.type);
   return html6`
     <li role="treeitem"
         data-title=${node.title}
@@ -6617,7 +6628,7 @@ function renderNode(node, input) {
         ?open=${isExpanded}
         ?selected=${isSelected}
         aria-label=${nodeAriaLabel(node)}
-        jslog=${VisualLogging5.treeItem(node instanceof NavigatorUISourceCodeTreeNode ? node.uiSourceCode().contentType().name() : contextForNodeType(node.type)).track({ click: true })}
+        jslog=${VisualLogging5.treeItem(jslogContext).track({ click: true, resize: true })}
         draggable=${node instanceof NavigatorUISourceCodeTreeNode ? "true" : "false"}
         @expand=${on((e) => input.onExpand(node, e.detail.expanded))}
         @select=${on((e) => input.onSelect(node, Boolean(e.detail?.selectedByUser)))}
@@ -13025,14 +13036,23 @@ var uiSourceCodeFramePopover_css_default = `/*
  */
 
 @scope to (devtools-widget > *) {
-  .text-editor-row-message {
-    display: flex;
+  .text-editor-messages-description-container {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: var(--sys-size-3);
     align-items: center;
-    gap: 4px;
   }
 
+  .text-editor-row-message {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+
+  .text-editor-row-message-icon,
   .text-editor-row-message-repeat-count {
-    flex-shrink: 0;
+    justify-self: center;
   }
 }
 
@@ -13416,7 +13436,7 @@ var UISourceCodeFrame = class _UISourceCodeFrame extends UISourceCodeFrameBase {
     this.#errorPopoverHelper.dispose();
     this.disposePlugins();
     this.unloadUISourceCode();
-    this.textEditor.editor.destroy();
+    this.textEditor.dispose();
     this.detach();
     Common13.Settings.Settings.instance().resolve(Persistence6.NetworkPersistenceManager.persistenceNetworkOverridesEnabledSettingDescriptor).removeChangeListener(this.onNetworkPersistenceChanged, this);
     this.disposeView();
@@ -13736,11 +13756,7 @@ function renderMessage(message, count) {
     const data = getIconDataForMessage(message);
     iconOrCounter = html14`<devtools-icon
       name=${data.iconName}
-      style=${styleMap({
-      height: data.height,
-      width: data.width
-    })}
-      class="text-editor-row-message-icon extra-small"
+      class="text-editor-row-message-icon large"
       @click=${() => (message.clickHandler() || Math.min)()}></devtools-icon>`;
   } else {
     iconOrCounter = html14`<dt-small-bubble
@@ -15777,67 +15793,72 @@ function setSidebarOpenInSplitSetting(settingName, isVertical, open) {
 var DEFAULT_VIEW9 = (input, _output, target) => {
   render14(html18`
     <style>${sourcesPanel_css_default}</style>
-    <devtools-split-view
-        class="widget split-widget ${input.isVertical ? "" : "sources-split-view-vertical"}"
-        direction=${input.isVertical ? "column" : "row"}
-        sidebar-position="second"
-        name="sources-panel-split-view-state"
-        sidebar-initial-size="225"
-        show=${!input.isTraceApp && input.isDebuggerSidebarOpen ? "both" : "main"}
-        @change=${input.onDebuggerSplitChange}>
+    <devtools-drop-target
+        .transferTypes=${[UI17.DropTarget.Type.Folder]}
+        message=${i18nString17(UIStrings18.dropWorkspaceFolderHere)}
+        @droptargetdrop=${(e) => input.onDrop(e.detail)}>
       <devtools-split-view
-          slot="main"
-          direction="column"
-          sidebar-position="first"
-          name="sources-panel-navigator-split-view-state"
+          class="widget split-widget ${input.isVertical ? "" : "sources-split-view-vertical"}"
+          direction=${input.isVertical ? "column" : "row"}
+          sidebar-position="second"
+          name="sources-panel-split-view-state"
           sidebar-initial-size="225"
-          show=${input.isNavigatorSidebarOpen ? "both" : "main"}
-          @change=${input.onNavigatorSplitChange}>
-        <devtools-widget
-            slot="sidebar"
-            class="navigator-tabbed-pane-container"
-            ${widget7(UI17.Widget.WrapperWidget, {
+          show=${!input.isTraceApp && input.isDebuggerSidebarOpen ? "both" : "main"}
+          @change=${input.onDebuggerSplitChange}>
+        <devtools-split-view
+            slot="main"
+            direction="column"
+            sidebar-position="first"
+            name="sources-panel-navigator-split-view-state"
+            sidebar-initial-size="225"
+            show=${input.isNavigatorSidebarOpen ? "both" : "main"}
+            @change=${input.onNavigatorSplitChange}>
+          <devtools-widget
+              slot="sidebar"
+              class="navigator-tabbed-pane-container"
+              ${widget7(UI17.Widget.WrapperWidget, {
     widget: input.isNavigatorSidebarOpen ? input.navigatorTabbedPane : null
   })}>
-        </devtools-widget>
-        <devtools-widget
-            slot="main"
-            ${widget7(UI17.Widget.WrapperWidget, { widget: input.sourcesView })}>
-        </devtools-widget>
-      </devtools-split-view>
-      ${!input.isTraceApp && input.sidebarPaneStackWidget ? input.isVertical ? html18`
-        <div
-            slot="sidebar"
-            class="vbox flex-auto"
-            ${widget7(UI17.Widget.VBox, {
-    minimumSize: new Geometry2.Size(minToolbarWidth, 25)
-  })}>
-          ${renderDebugPaneContent(input)}
-        </div>
-      ` : html18`
-        <devtools-split-view
-            slot="sidebar"
-            direction="column"
-            sidebar-position="second"
-            name="sources-panel-debugger-sidebar-split-view-state"
-            sidebar-initial-size="0.5">
-          <div
+          </devtools-widget>
+          <devtools-widget
               slot="main"
+              ${widget7(UI17.Widget.WrapperWidget, { widget: input.sourcesView })}>
+          </devtools-widget>
+        </devtools-split-view>
+        ${!input.isTraceApp && input.sidebarPaneStackWidget ? input.isVertical ? html18`
+          <div
+              slot="sidebar"
               class="vbox flex-auto"
               ${widget7(UI17.Widget.VBox, {
     minimumSize: new Geometry2.Size(minToolbarWidth, 25)
   })}>
             ${renderDebugPaneContent(input)}
           </div>
-          ${input.debuggerSidebarTabbedPane ? html18`
-            <devtools-widget
-                slot="sidebar"
-                ${widget7(UI17.Widget.WrapperWidget, { widget: input.debuggerSidebarTabbedPane })}>
-            </devtools-widget>
-          ` : nothing11}
-        </devtools-split-view>
-      ` : nothing11}
-    </devtools-split-view>
+        ` : html18`
+          <devtools-split-view
+              slot="sidebar"
+              direction="column"
+              sidebar-position="second"
+              name="sources-panel-debugger-sidebar-split-view-state"
+              sidebar-initial-size="0.5">
+            <div
+                slot="main"
+                class="vbox flex-auto"
+                ${widget7(UI17.Widget.VBox, {
+    minimumSize: new Geometry2.Size(minToolbarWidth, 25)
+  })}>
+              ${renderDebugPaneContent(input)}
+            </div>
+            ${input.debuggerSidebarTabbedPane ? html18`
+              <devtools-widget
+                  slot="sidebar"
+                  ${widget7(UI17.Widget.WrapperWidget, { widget: input.debuggerSidebarTabbedPane })}>
+              </devtools-widget>
+            ` : nothing11}
+          </devtools-split-view>
+        ` : nothing11}
+      </devtools-split-view>
+    </devtools-drop-target>
   `, target);
 };
 function renderDebugPaneContent(input) {
@@ -15911,12 +15932,6 @@ var SourcesPanel = class _SourcesPanel extends UI17.Panel.Panel {
   constructor(view = DEFAULT_VIEW9) {
     super("sources");
     this.#view = view;
-    new UI17.DropTarget.DropTarget(
-      this.element,
-      [UI17.DropTarget.Type.Folder],
-      i18nString17(UIStrings18.dropWorkspaceFolderHere),
-      this.#handleDrop.bind(this)
-    );
     this.workspace = Workspace23.Workspace.WorkspaceImpl.instance();
     this.#togglePauseAction = UI17.ActionRegistry.ActionRegistry.instance().getAction("debugger.toggle-pause");
     this.#stepOverAction = UI17.ActionRegistry.ActionRegistry.instance().getAction("debugger.step-over");
@@ -16048,7 +16063,8 @@ var SourcesPanel = class _SourcesPanel extends UI17.Panel.Panel {
           this.#setDebuggerSidebarOpen(event.detail === UI17.SplitWidget.ShowMode.BOTH);
         },
         onTerminateExecution: this.#terminateExecution.bind(this),
-        onLongResume: this.#longResume.bind(this)
+        onLongResume: this.#longResume.bind(this),
+        onDrop: this.#handleDrop.bind(this)
       },
       void 0,
       this.contentElement

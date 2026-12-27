@@ -187,11 +187,16 @@ describe('ChartViewport presenter', () => {
         view.input.onScrollbarLayout({ scrollTop: 120, left: 590 });
         assert.strictEqual(viewport.scrollOffset(), 120);
     });
-    it('applies the scroll position again when shown', () => {
+    it('applies the scroll position again when shown', async () => {
         const { view, viewport } = createViewport();
         view.input.onScroll(70);
+        await viewport.updateComplete;
+        // Showing also resizes, which renders synchronously. Stub the resize so
+        // that only the update that wasShown() requests renders the view.
+        sinon.stub(viewport, 'onResize');
         const callCountBeforeShow = view.callCount;
         renderElementIntoDOM(viewport);
+        await viewport.updateComplete;
         assert.isAbove(view.callCount, callCountBeforeShow);
         assert.strictEqual(view.input.scrollTop, 70);
         viewport.detach();
@@ -383,6 +388,13 @@ describe('ChartViewport view', () => {
         // A hidden scrollbar has no layout box and must not overwrite scrollTop with 0.
         DEFAULT_VIEW(createInput({ contentHeight: 1000, verticalScrollVisible: false, scrollTop: 250, onScrollbarLayout }), undefined, target);
         sinon.assert.calledTwice(onScrollbarLayout);
+    });
+    it('does not report the scrollbar layout while the view is not displayed', () => {
+        const { target } = renderView(createInput({ contentHeight: 1000 }));
+        target.style.display = 'none';
+        const onScrollbarLayout = sinon.stub();
+        DEFAULT_VIEW(createInput({ contentHeight: 1000, scrollTop: 250, onScrollbarLayout }), undefined, target);
+        sinon.assert.notCalled(onScrollbarLayout);
     });
     it('passes the scroll position to the presenter', () => {
         const input = createInput();

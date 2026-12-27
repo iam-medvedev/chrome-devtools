@@ -1,8 +1,6 @@
 import '../../ui/components/icon_button/icon_button.js';
-import * as Common from '../../core/common/common.js';
 import * as UI from '../../ui/legacy/legacy.js';
 interface ViewInput {
-    compact?: boolean;
     errors: number;
     warnings: number;
     issues: number;
@@ -15,8 +13,6 @@ export declare class WarningErrorCounterWidget extends UI.Widget.Widget {
     updatingForTest?: boolean;
     static instanceForTest: WarningErrorCounterWidget | null;
     constructor(element: HTMLElement, setVisibility: (visible: boolean) => void, view?: View);
-    onSetCompactLayout(event: Common.EventTarget.EventTargetEvent<boolean>): void;
-    setCompactLayout(enable: boolean): void;
     private updatedForTest;
     get titlesForTesting(): string | null;
     performUpdate(): Promise<void>;

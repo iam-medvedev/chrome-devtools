@@ -424,6 +424,7 @@ describe('TimelineFlameChartView', function () {
         });
         flameChartView.addOverlay(overlay);
         await raf();
+        await UI.Widget.Widget.allUpdatesComplete;
         const overlayElement = flameChartView.overlays().elementForOverlay(overlay);
         assert.isOk(overlayElement);
         const labelAnnotationClickedStub = sinon.stub();
@@ -472,14 +473,13 @@ describe('TimelineFlameChartView', function () {
         });
         flameChartView.addOverlay(overlay);
         await raf();
+        await UI.Widget.Widget.allUpdatesComplete;
         const overlayElement = flameChartView.overlays().elementForOverlay(overlay);
         assert.isOk(overlayElement);
-        const component = overlayElement.querySelector('devtools-entry-label-overlay');
-        assert.isOk(component?.shadowRoot);
-        const inputField = component.shadowRoot.querySelector('.input-field');
+        const inputField = overlayElement.querySelector('.input-field');
         assert.isOk(inputField);
-        assert.strictEqual(component.shadowRoot.activeElement, inputField);
-        const aiButton = component.shadowRoot.querySelector('.ai-label-button');
+        assert.strictEqual(document.activeElement, inputField);
+        const aiButton = overlayElement.querySelector('.ai-label-button');
         assert.isOk(aiButton);
         dispatchClickEvent(aiButton);
         await UI.Widget.Widget.allUpdatesComplete;
@@ -491,8 +491,9 @@ describe('TimelineFlameChartView', function () {
         dispatchClickEvent(cancelButton);
         await UI.Widget.Widget.allUpdatesComplete;
         await raf();
+        await UI.Widget.Widget.allUpdatesComplete;
         assert.isFalse(flameChartView.element.hasAttribute('inert'));
-        assert.strictEqual(component.shadowRoot.activeElement, inputField);
+        assert.strictEqual(document.activeElement, inputField);
     });
     it('forwards main entry hover events', () => {
         const flameChartView = createFlameChartView();

@@ -3,8 +3,7 @@ import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import type * as Protocol from '../../generated/protocol.js';
 import * as UI from '../../ui/legacy/legacy.js';
-import { type DataDisplayDelegate, type ProfileHeader, ProfileType } from './ProfileHeader.js';
-import { WritableProfileHeader } from './WritableProfileHeader.js';
+import { type DataDisplayDelegate, ProfileHeader, ProfileType } from './ProfileHeader.js';
 export interface ParsedElement {
     elementInfo: Protocol.DOM.DetachedElementInfo;
     node: SDK.DOMModel.DOMNode;
@@ -51,7 +50,7 @@ export declare namespace DetachedElementsProfileType {
         [Events.DETACHED_ELEMENTS_OBTAINED]: Protocol.DOM.DetachedElementInfo[] | null;
     }
 }
-export declare class DetachedElementsProfileHeader extends WritableProfileHeader {
+export declare class DetachedElementsProfileHeader extends ProfileHeader {
     #private;
     readonly detachedElements: Protocol.DOM.DetachedElementInfo[] | null;
     constructor(heapProfilerModel: SDK.HeapProfilerModel.HeapProfilerModel | null, type: DetachedElementsProfileType, detachedElements: Protocol.DOM.DetachedElementInfo[] | null, title?: string);

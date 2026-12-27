@@ -30,6 +30,14 @@ export function waitUntil(eventTarget, eventType, getValue, pendingListeners) {
     return promise;
 }
 /**
+ * Resolves with the Network `UISourceCode` matching `url` once present in `workspace`.
+ */
+export function waitForNetworkUISourceCode(workspace, url, pendingListeners) {
+    return waitUntil(workspace, Workspace.Workspace.Events.UISourceCodeAdded, () => workspace.uiSourceCodesForProjectType(Workspace.Workspace.projectTypes.Network)
+        .find(code => code.url() === url) ??
+        null, pendingListeners);
+}
+/**
  * Filters out DevTools `:sourcemap` service stubs and Puppeteer evaluation helpers
  * when snapshotting tracked workspace `UISourceCode`s.
  */
@@ -122,17 +130,17 @@ export class MultiFrameBindingsHarness {
         this.removedUISourceCodeUrls.length = 0;
         this.removedProjectUrls.length = 0;
     }
-    #waitUntil(eventTarget, eventType, getValue) {
+    waitUntil(eventTarget, eventType, getValue) {
         return waitUntil(eventTarget, eventType, getValue, this.#pendingWaitListeners);
     }
     async waitForSourceMapBindings(expectedCount) {
-        const cssSourceMapsPromise = this.#waitUntil(this.cssModel.sourceMapManager(), SDK.SourceMapManager.Events.SourceMapAttached, () => {
+        const cssSourceMapsPromise = this.waitUntil(this.cssModel.sourceMapManager(), SDK.SourceMapManager.Events.SourceMapAttached, () => {
             const headers = this.cssModel.headersForSourceURL(this.cssUrl)
                 .filter(header => this.cssModel.sourceMapManager().sourceMapForClient(header)?.url() ===
                 this.cssMapUrl);
             return headers.length === expectedCount ? headers : null;
         });
-        const scriptSourceMapsPromise = this.#waitUntil(this.debuggerModel.sourceMapManager(), SDK.SourceMapManager.Events.SourceMapAttached, () => {
+        const scriptSourceMapsPromise = this.waitUntil(this.debuggerModel.sourceMapManager(), SDK.SourceMapManager.Events.SourceMapAttached, () => {
             const minScripts = this.debuggerModel.scripts().filter(script => script.sourceURL === this.minJsUrl &&
                 this.debuggerModel.sourceMapManager().sourceMapForClient(script)?.url() === this.minJsMapUrl);
             const clashScripts = this.debuggerModel.scripts().filter(script => script.sourceURL === this.clashJsUrl &&
@@ -250,12 +258,12 @@ export class MultiFrameBindingsHarness {
         };
     }
     async detachFrame(handle) {
-        const frameDetachedPromise = this.#waitUntil(this.resourceTreeModel, SDK.ResourceTreeModel.Events.FrameDetached, event => (event?.frame === handle.frame ? event.frame : null));
-        const styleSheetRemovedPromise = this.#waitUntil(this.cssModel, SDK.CSSModel.Events.StyleSheetRemoved, () => (!this.cssModel.headersForSourceURL(this.cssUrl).some(header => header.frameId === handle.frame.id) ? true :
+        const frameDetachedPromise = this.waitUntil(this.resourceTreeModel, SDK.ResourceTreeModel.Events.FrameDetached, event => (event?.frame === handle.frame ? event.frame : null));
+        const styleSheetRemovedPromise = this.waitUntil(this.cssModel, SDK.CSSModel.Events.StyleSheetRemoved, () => (!this.cssModel.headersForSourceURL(this.cssUrl).some(header => header.frameId === handle.frame.id) ? true :
             null));
-        const scriptProjectRemovedPromise = this.#waitUntil(this.universe.workspace, Workspace.Workspace.Events.ProjectRemoved, event => (event?.id() === handle.scriptProject.id() ? event : null));
+        const scriptProjectRemovedPromise = this.waitUntil(this.universe.workspace, Workspace.Workspace.Events.ProjectRemoved, event => (event?.id() === handle.scriptProject.id() ? event : null));
         const remainingScripts = new Set([handle.minScript, handle.clashScript]);
-        const scriptSourceMapsDetachedPromise = this.#waitUntil(this.debuggerModel.sourceMapManager(), SDK.SourceMapManager.Events.SourceMapDetached, event => {
+        const scriptSourceMapsDetachedPromise = this.waitUntil(this.debuggerModel.sourceMapManager(), SDK.SourceMapManager.Events.SourceMapDetached, event => {
             if (event) {
                 remainingScripts.delete(event.client);
             }

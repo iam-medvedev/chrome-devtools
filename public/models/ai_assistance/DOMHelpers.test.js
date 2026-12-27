@@ -101,13 +101,55 @@ describe('DOMHelpers', () => {
             }));
             assert.deepEqual(result.elements, [el]);
         });
-        it('marks repeated CSSStyleDeclaration references as cycles', () => {
+        it('replaces repeated CSSStyleDeclaration references with the placeholder', () => {
             const style = getComputedStyle(document.body);
             assert.deepEqual(AiAssistance.DOMHelpers.stringifyObjectOnThePage.call({ first: style, second: style }), {
                 json: JSON.stringify({
                     first: AiAssistance.DOMHelpers.CSS_STYLE_DECLARATION_PLACEHOLDER,
-                    second: '(cycle)',
+                    second: AiAssistance.DOMHelpers.CSS_STYLE_DECLARATION_PLACEHOLDER,
                 }),
+                elements: [],
+            });
+        });
+        function createSvgRect(x, y, width, height) {
+            const rect = document.createElementNS('http://www.w3.org/2000/svg', 'svg').createSVGRect();
+            rect.x = x;
+            rect.y = y;
+            rect.width = width;
+            rect.height = height;
+            return rect;
+        }
+        it('serializes top-level SVGRect as a plain object', () => {
+            const rect = createSvgRect(10, 20, 30, 40);
+            assert.deepEqual(AiAssistance.DOMHelpers.stringifyObjectOnThePage.call(rect), {
+                json: '{"x":10,"y":20,"width":30,"height":40}',
+                elements: [],
+            });
+        });
+        it('serializes nested SVGRect alongside collected elements', () => {
+            const el = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            const rect = createSvgRect(5, 15, 25, 35);
+            const result = AiAssistance.DOMHelpers.stringifyObjectOnThePage.call({ bbox: rect, el }, { maxElements: 50, uidPlaceholderPrefix: '__uid_' });
+            assert.strictEqual(result.json, '{"bbox":{"x":5,"y":15,"width":25,"height":35},"el":"__uid_0__<rect></rect>"}');
+            assert.deepEqual(result.elements, [el]);
+        });
+        it('serializes repeated SVGRect references as plain objects', () => {
+            const rect = createSvgRect(1, 2, 3, 4);
+            assert.deepEqual(AiAssistance.DOMHelpers.stringifyObjectOnThePage.call({ first: rect, second: rect }), {
+                json: '{"first":{"x":1,"y":2,"width":3,"height":4},"second":{"x":1,"y":2,"width":3,"height":4}}',
+                elements: [],
+            });
+        });
+        it('breaks cycles on objects inheriting from SVGRect.prototype with non-numeric fields', () => {
+            const spoofed = Object.create(SVGRect.prototype);
+            Object.defineProperties(spoofed, {
+                x: { value: spoofed, enumerable: true },
+                y: { value: 0, enumerable: true },
+                width: { value: 0, enumerable: true },
+                height: { value: 0, enumerable: true },
+            });
+            assert.deepEqual(AiAssistance.DOMHelpers.stringifyObjectOnThePage.call(spoofed), {
+                json: '{"x":"(cycle)","y":0,"width":0,"height":0}',
                 elements: [],
             });
         });
@@ -137,12 +179,24 @@ describe('DOMHelpers', () => {
             assert.strictEqual(result.json, '{"first":"__uid_0__<div id=\\"hero\\" class=\\"banner\\">...</div>","second":"__uid_1__<span></span>"}');
             assert.deepEqual(result.elements, [el1, el2]);
         });
-        it('deduplicates repeated element references as cycles while collecting handles', () => {
+        it('reuses the formatted tag and placeholder for repeated element references', () => {
             const el1 = document.createElement('div');
+            el1.id = 'hero';
             const el2 = document.createElement('span');
             const result = AiAssistance.DOMHelpers.stringifyObjectOnThePage.call({ first: el1, list: [el2, el1] }, { maxElements: 50, uidPlaceholderPrefix: '__uid_' });
-            assert.strictEqual(result.json, '{"first":"__uid_0__<div></div>","list":["__uid_1__<span></span>","(cycle)"]}');
+            assert.strictEqual(result.json, JSON.stringify({
+                first: '__uid_0__<div id="hero"></div>',
+                list: ['__uid_1__<span></span>', '__uid_0__<div id="hero"></div>'],
+            }));
             assert.deepEqual(result.elements, [el1, el2]);
+        });
+        it('reuses formatted tags for repeated element references without options', () => {
+            const el = document.createElement('div');
+            el.id = 'card';
+            assert.deepEqual(AiAssistance.DOMHelpers.stringifyObjectOnThePage.call([el, el]), {
+                json: '["<div id=\\"card\\"></div>","<div id=\\"card\\"></div>"]',
+                elements: [],
+            });
         });
         it('stops collecting elements and emitting placeholders once maxElements is reached', () => {
             const el1 = document.createElement('div');
@@ -151,6 +205,13 @@ describe('DOMHelpers', () => {
             const result = AiAssistance.DOMHelpers.stringifyObjectOnThePage.call([el1, el2, el3], { maxElements: 2, uidPlaceholderPrefix: '__uid_' });
             assert.strictEqual(result.json, '["__uid_0__<div></div>","__uid_1__<span></span>","<p></p>"]');
             assert.deepEqual(result.elements, [el1, el2]);
+        });
+        it('reuses cached placeholders and unprefixed tags across the maxElements cap', () => {
+            const el1 = document.createElement('div');
+            const el2 = document.createElement('span');
+            const result = AiAssistance.DOMHelpers.stringifyObjectOnThePage.call([el1, el2, el1, el2], { maxElements: 1, uidPlaceholderPrefix: '__uid_' });
+            assert.strictEqual(result.json, '["__uid_0__<div></div>","<span></span>","__uid_0__<div></div>","<span></span>"]');
+            assert.deepEqual(result.elements, [el1]);
         });
         it('snapshots a live HTMLCollection with options before subsequent DOM mutations', () => {
             const container = document.createElement('div');

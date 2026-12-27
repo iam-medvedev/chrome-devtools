@@ -7,6 +7,7 @@ import * as Platform from '../../core/platform/platform.js';
 import * as PerfUI from '../../ui/legacy/components/perf_ui/perf_ui.js';
 import * as UI from '../../ui/legacy/legacy.js';
 import { Directives, html, render } from '../../ui/lit/lit.js';
+import profilesPanelStyles from './profilesPanel.css.js';
 let colorGeneratorInstance = null;
 export class ProfileFlameChartDataProvider {
     #colorGenerator;
@@ -102,6 +103,7 @@ export class ProfileFlameChartDataProvider {
 // clang-format off
 export const DEFAULT_VIEW = (input, _output, target) => {
     render(html `
+    <style>${profilesPanelStyles}</style>
     <devtools-widget class="cpu-profile-flame-chart-overview-pane">${input.overviewPane.element}</devtools-widget>
     <devtools-widget class="vbox flex-auto">${input.mainPane.element}</devtools-widget>
   `, target, { container: { attributes: { id: 'cpu-flame-chart' } } });
@@ -271,6 +273,7 @@ export class OverviewCalculator {
 // clang-format off
 export const DEFAULT_OVERVIEW_PANE_VIEW = (input, output, target) => {
     render(html `
+    <style>${profilesPanelStyles}</style>
     <div class="cpu-profile-flame-chart-overview-container" ${Directives.ref(el => {
         output.container = el;
     })}>

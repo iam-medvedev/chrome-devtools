@@ -227,8 +227,8 @@ describe('CodeHighlighter', () => {
 `, 'application/wasm'));
     it('can highlight JSON', testHighlight(`
 {
-  [string "one"]: [number 2],
-  [string "two"]: [atom true]
+  [property "one"]: [number 2],
+  [property "two"]: [atom true]
 }`, 'application/json'));
     it('can highlight Markdown', testHighlight(`
 [heading&meta #][heading  Head]
@@ -271,8 +271,8 @@ Paragraph with [emphasis&meta *][emphasis emphasized][emphasis&meta *] text.
 `, 'text/x-scala'));
     it('can highlight Web app manifests', testHighlight(`
 {
-  [string "name"]: [string "Test"],
-  [string "start_url"]: [string "."]
+  [property "name"]: [string "Test"],
+  [property "start_url"]: [string "."]
 }
   `, 'application/manifest+json'));
     // clang_format on

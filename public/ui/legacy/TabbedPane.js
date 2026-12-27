@@ -62,7 +62,6 @@ const TabbedPaneBase = Common.ObjectWrapper.eventMixin(VBox);
 export class TabbedPane extends TabbedPaneBase {
     #headerElement;
     headerContentsElement;
-    tabSlider;
     tabsElement;
     #contentElement;
     #tabs;
@@ -78,7 +77,6 @@ export class TabbedPane extends TabbedPaneBase {
     closeableTabs;
     delegate;
     currentTab;
-    sliderEnabled;
     placeholderElement;
     focusedPlaceholderElement;
     placeholderContainerElement;
@@ -87,7 +85,28 @@ export class TabbedPane extends TabbedPaneBase {
     #leftToolbar;
     #rightToolbar;
     #trailingSlot;
-    #headerResizeObserver = new ResizeObserver(() => this.requestUpdate());
+    #compactToolbar = false;
+    #appliedCompactToolbar = false;
+    #lastHeaderContentsWidth;
+    #headerResizeObserver = new ResizeObserver(entries => {
+        const entry = entries[entries.length - 1];
+        const width = entry?.borderBoxSize?.[0]?.inlineSize ?? entry?.contentRect.width;
+        const height = entry?.borderBoxSize?.[0]?.blockSize ?? entry?.contentRect.height;
+        if (width !== undefined && (width > 0 || (height !== undefined && height > 0)) && !this.verticalTabLayout) {
+            const compactThreshold = (this.measuredDropDownButtonWidth || 26) + 10;
+            if (!this.#compactToolbar && width < compactThreshold) {
+                this.#compactToolbar = true;
+            }
+            else if (this.#compactToolbar && width > compactThreshold + 200) {
+                this.#compactToolbar = false;
+            }
+        }
+        if (width !== undefined && width === this.#lastHeaderContentsWidth &&
+            this.#compactToolbar === this.#appliedCompactToolbar) {
+            return;
+        }
+        this.requestUpdate();
+    });
     #lastDispatchedHiddenTabIds = '';
     #overflowPriorityTabIds = [];
     #scrollSelectedTabIntoView = false;
@@ -108,22 +127,13 @@ export class TabbedPane extends TabbedPaneBase {
         leftSlot.name = 'left';
         leftSlot.classList.add('tabbed-pane-left-toolbar');
         this.#headerElement.appendChild(leftSlot);
-        leftSlot.addEventListener('slotchange', () => {
-            this.#leftToolbar = leftSlot.assignedElements()[0];
-            this.requestUpdate();
-        });
         this.headerContentsElement = this.#headerElement.createChild('div', 'tabbed-pane-header-contents');
         const rightSlot = document.createElement('slot');
         rightSlot.name = 'right';
         rightSlot.classList.add('tabbed-pane-right-toolbar');
         this.#headerElement.appendChild(rightSlot);
-        rightSlot.addEventListener('slotchange', () => {
-            this.#rightToolbar = rightSlot.assignedElements()[0];
-            this.requestUpdate();
-        });
-        this.tabSlider = document.createElement('div');
-        this.tabSlider.classList.add('tabbed-pane-tab-slider');
         this.tabsElement = this.headerContentsElement.createChild('div', 'tabbed-pane-header-tabs');
+        this.headerContentsElement.createChild('div', 'tabbed-pane-tab-slider');
         // Declarative slot for a trailing affordance (e.g. a plus button).
         // When something is assigned to this slot, the legacy overflow
         // chevron is suppressed and the slotted element's width is reserved
@@ -147,7 +157,6 @@ export class TabbedPane extends TabbedPaneBase {
         this.triggerDropDownTimeout = null;
         this.dropDownButton = this.createDropDownButton();
         this.currentDevicePixelRatio = window.devicePixelRatio;
-        this.makeTabSlider();
     }
     setAccessibleName(name) {
         ARIAUtils.setLabel(this.tabsElement, name);
@@ -183,7 +192,6 @@ export class TabbedPane extends TabbedPaneBase {
     }
     makeVerticalTabLayout() {
         this.verticalTabLayout = true;
-        this.setTabSlider(false);
         this.contentElement.classList.add('vertical-tab-layout');
         this.invalidateConstraints();
     }
@@ -382,7 +390,6 @@ export class TabbedPane extends TabbedPaneBase {
             return;
         }
         this.insertBefore(tab, index - 1);
-        this.updateTabSlider();
     }
     moveTabForward(id, index) {
         const tab = this.tabsById.get(id);
@@ -390,7 +397,6 @@ export class TabbedPane extends TabbedPaneBase {
             return;
         }
         this.insertBefore(tab, index + 2);
-        this.updateTabSlider();
     }
     lastOpenedTabIds(tabsCount) {
         function tabToTabId(tab) {
@@ -529,20 +535,16 @@ export class TabbedPane extends TabbedPaneBase {
     willHide() {
         super.willHide();
         this.#headerResizeObserver.disconnect();
+        this.#compactToolbar = false;
+        if (this.#appliedCompactToolbar) {
+            this.#appliedCompactToolbar = false;
+            this.#headerElement.style.removeProperty('--tabbed-pane-compact-toolbar');
+        }
+        this.#lastHeaderContentsWidth = undefined;
         this.#zoomManager.removeEventListener("ZoomChanged" /* ZoomManagerEvents.ZOOM_CHANGED */, this.zoomChanged, this);
     }
     wasHidden() {
         this.dispatchEventToListeners(Events.PaneVisibilityChanged, { isVisible: false });
-    }
-    makeTabSlider() {
-        if (this.verticalTabLayout) {
-            return;
-        }
-        this.setTabSlider(true);
-    }
-    setTabSlider(enable) {
-        this.sliderEnabled = enable;
-        this.tabSlider.classList.toggle('enabled', enable);
     }
     calculateConstraints() {
         let constraints = super.calculateConstraints();
@@ -579,6 +581,18 @@ export class TabbedPane extends TabbedPaneBase {
         if (this.isHidden()) {
             return;
         }
+        // Apply compact toolbar state here (in rAF) rather than synchronously inside
+        // #headerResizeObserver, which would resize headerContentsElement mid-delivery
+        // and trigger "ResizeObserver loop completed with undelivered notifications".
+        if (this.#compactToolbar !== this.#appliedCompactToolbar) {
+            this.#appliedCompactToolbar = this.#compactToolbar;
+            if (this.#compactToolbar) {
+                this.#headerElement.style.setProperty('--tabbed-pane-compact-toolbar', '1');
+            }
+            else {
+                this.#headerElement.style.removeProperty('--tabbed-pane-compact-toolbar');
+            }
+        }
         if (!this.#tabs.length) {
             this.#contentElement.classList.add('has-no-tabs');
             if (this.placeholderElement && !this.placeholderContainerElement) {
@@ -602,12 +616,16 @@ export class TabbedPane extends TabbedPaneBase {
                 delete this.placeholderContainerElement;
             }
         }
-        this.measureDropDownButton();
-        this.adjustToolbarWidth();
-        this.updateWidths();
-        this.updateTabsDropDown();
+        // Read container widths before any measurement/DOM writes to avoid forced reflows.
+        const totalWidth = this.totalWidth();
+        const slottedTrailing = this.#trailingSlot.assignedElements()[0];
+        const slottedTrailingWidth = slottedTrailing ? slottedTrailing.getBoundingClientRect().width : undefined;
+        const measuredWidths = this.measureDropDownAndTabWidths();
+        this.#lastHeaderContentsWidth = totalWidth;
+        this.updateWidths(measuredWidths, totalWidth);
+        const reservedWidth = slottedTrailingWidth ?? (this.measuredDropDownButtonWidth || 0);
+        this.updateTabsDropDown(totalWidth, reservedWidth);
         this.#scrollSelectedTabIntoViewIfNeeded();
-        this.updateTabSlider();
     }
     #scrollSelectedTabIntoViewIfNeeded() {
         if (!this.#scrollSelectedTabIntoView) {
@@ -634,23 +652,6 @@ export class TabbedPane extends TabbedPaneBase {
         }
         else if (tabRect.bottom + paddingBottom > containerRect.bottom) {
             container.scrollTop += (tabRect.bottom + paddingBottom) - containerRect.bottom;
-        }
-    }
-    adjustToolbarWidth() {
-        if (!this.#rightToolbar || !this.measuredDropDownButtonWidth) {
-            return;
-        }
-        const leftToolbarWidth = this.#leftToolbar?.getBoundingClientRect().width ?? 0;
-        const rightToolbarWidth = this.#rightToolbar.getBoundingClientRect().width;
-        const totalWidth = this.#headerElement.getBoundingClientRect().width;
-        if (!this.#rightToolbar.hasCompactLayout() &&
-            totalWidth - rightToolbarWidth - leftToolbarWidth < this.measuredDropDownButtonWidth + 10) {
-            this.#rightToolbar.setCompactLayout(true);
-        }
-        else if (this.#rightToolbar.hasCompactLayout() &&
-            // Estimate the right toolbar size in non-compact mode as 2 times its compact size.
-            totalWidth - 2 * rightToolbarWidth - leftToolbarWidth > this.measuredDropDownButtonWidth + 10) {
-            this.#rightToolbar.setCompactLayout(false);
         }
     }
     hideTabElement(tab) {
@@ -729,19 +730,11 @@ export class TabbedPane extends TabbedPaneBase {
         }
         return numTabsShown;
     }
-    updateTabsDropDown() {
-        // Reserve width for the trailing affordance so it never gets clipped
-        // or pushed past the right edge. When a `trailing-button` slot is
-        // populated (e.g. with a plus button), reserve that element's width
-        // and never use the legacy chevron. Otherwise, fall back to the
-        // legacy chevron behavior: reserve its measured width only when at
-        // least one tab is overflowed.
-        const slottedTrailing = this.#trailingSlot.assignedElements()[0];
-        const reservedWidth = slottedTrailing ? slottedTrailing.getBoundingClientRect().width : (this.measuredDropDownButtonWidth || 0);
-        const tabsToShowIndexes = this.tabsToShowIndexes(this.#tabs, this.tabsHistory, this.totalWidth(), reservedWidth);
+    updateTabsDropDown(totalWidth, reservedWidth) {
+        const tabsToShowIndexes = this.tabsToShowIndexes(this.#tabs, this.tabsHistory, totalWidth, reservedWidth);
         if (this.lastSelectedOverflowTab && this.numberOfTabsShown() !== tabsToShowIndexes.length) {
             delete this.lastSelectedOverflowTab;
-            this.updateTabsDropDown();
+            this.updateTabsDropDown(totalWidth, reservedWidth);
             return;
         }
         for (let i = 0; i < this.#tabs.length; ++i) {
@@ -765,14 +758,14 @@ export class TabbedPane extends TabbedPaneBase {
                 tab.slotsAttached();
             }
         }
-        this.maybeShowDropDown(tabsToShowIndexes.length !== this.#tabs.length);
+        this.maybeShowDropDown(tabsToShowIndexes.length !== this.#tabs.length, totalWidth);
         this.#dispatchOverflowTabsChangedIfNeeded();
     }
-    maybeShowDropDown(hasMoreTabs) {
+    maybeShowDropDown(hasMoreTabs, totalWidth) {
         // The legacy chevron is suppressed when a trailing-button slot is
         // populated; the slotted element takes its place.
         const shouldShow = this.#trailingSlot.assignedElements().length === 0 && hasMoreTabs &&
-            this.totalWidth() >= (this.measuredDropDownButtonWidth || 0);
+            totalWidth >= (this.measuredDropDownButtonWidth || 0);
         if (shouldShow && !this.dropDownButton.parentElement) {
             this.headerContentsElement.appendChild(this.dropDownButton);
         }
@@ -870,55 +863,53 @@ export class TabbedPane extends TabbedPaneBase {
         this.dispatchEventToListeners(Events.TabOrderChanged, eventData);
         this.requestUpdate();
     }
-    measureDropDownButton() {
-        if (this.measuredDropDownButtonWidth) {
-            return;
+    measureDropDownAndTabWidths() {
+        const needsDropDownMeasure = !this.measuredDropDownButtonWidth;
+        const tabsToMeasure = this.#tabs.filter(tab => typeof tab.measuredWidth !== 'number');
+        if (needsDropDownMeasure || tabsToMeasure.length) {
+            if (needsDropDownMeasure) {
+                this.dropDownButton.classList.add('measuring');
+                this.headerContentsElement.appendChild(this.dropDownButton);
+            }
+            const measuringTabElements = new Map();
+            if (tabsToMeasure.length) {
+                this.tabsElement.style.setProperty('width', '2000px');
+                for (const tab of tabsToMeasure) {
+                    const measuringTabElement = tab.createTabElement(/* measure */ true);
+                    measuringTabElements.set(measuringTabElement, tab);
+                    this.tabsElement.appendChild(measuringTabElement);
+                }
+            }
+            // Perform all measurements in a single layout pass.
+            if (needsDropDownMeasure) {
+                const width = this.dropDownButton.getBoundingClientRect().width;
+                if (width > 0) {
+                    this.measuredDropDownButtonWidth = width;
+                }
+            }
+            for (const [measuringTabElement, tab] of measuringTabElements) {
+                const width = measuringTabElement.getBoundingClientRect().width;
+                tab.measuredWidth = Math.ceil(width) || undefined; // Don't cache 0
+            }
+            if (needsDropDownMeasure) {
+                this.headerContentsElement.removeChild(this.dropDownButton);
+                this.dropDownButton.classList.remove('measuring');
+            }
+            if (measuringTabElements.size) {
+                for (const measuringTabElement of measuringTabElements.keys()) {
+                    measuringTabElement.remove();
+                }
+                this.tabsElement.style.removeProperty('width');
+            }
         }
-        this.dropDownButton.classList.add('measuring');
-        this.headerContentsElement.appendChild(this.dropDownButton);
-        const width = this.dropDownButton.getBoundingClientRect().width;
-        if (width > 0) {
-            this.measuredDropDownButtonWidth = width;
-        }
-        this.headerContentsElement.removeChild(this.dropDownButton);
-        this.dropDownButton.classList.remove('measuring');
+        return this.#tabs.map(tab => tab.measuredWidth || 0);
     }
-    updateWidths() {
-        const measuredWidths = this.measureWidths();
-        const maxWidth = this.shrinkableTabs ? this.calculateMaxWidth(measuredWidths.slice(), this.totalWidth()) : Number.MAX_VALUE;
+    updateWidths(measuredWidths, totalWidth) {
+        const maxWidth = this.shrinkableTabs ? this.calculateMaxWidth(measuredWidths.slice(), totalWidth) : Number.MAX_VALUE;
         let i = 0;
         for (const tab of this.#tabs) {
             tab.setWidth(this.verticalTabLayout ? -1 : Math.min(maxWidth, measuredWidths[i++]));
         }
-    }
-    measureWidths() {
-        // Add all elements to measure into this.tabsElement
-        this.tabsElement.style.setProperty('width', '2000px');
-        const measuringTabElements = new Map();
-        for (const tab of this.#tabs) {
-            if (typeof tab.measuredWidth === 'number') {
-                continue;
-            }
-            const measuringTabElement = tab.createTabElement(/* measure */ true);
-            measuringTabElements.set(measuringTabElement, tab);
-            this.tabsElement.appendChild(measuringTabElement);
-        }
-        // Perform measurement
-        for (const [measuringTabElement, tab] of measuringTabElements) {
-            const width = measuringTabElement.getBoundingClientRect().width;
-            tab.measuredWidth = Math.ceil(width) || undefined; // Don't cache 0
-        }
-        // Nuke elements from the UI
-        for (const measuringTabElement of measuringTabElements.keys()) {
-            measuringTabElement.remove();
-        }
-        // Combine the results.
-        const measuredWidths = [];
-        for (const tab of this.#tabs) {
-            measuredWidths.push(tab.measuredWidth || 0);
-        }
-        this.tabsElement.style.removeProperty('width');
-        return measuredWidths;
     }
     calculateMaxWidth(measuredWidths, totalWidth) {
         if (!measuredWidths.length) {
@@ -1016,35 +1007,14 @@ export class TabbedPane extends TabbedPaneBase {
         }
         this.hideTab(this.currentTab);
         delete this.currentTab;
+        this.headerContentsElement.classList.remove('has-selected-tab');
     }
     showTab(tab) {
         tab.tabElement.tabIndex = 0;
         tab.tabElement.classList.add('selected');
         ARIAUtils.setSelected(tab.tabElement, true);
+        this.headerContentsElement.classList.add('has-selected-tab');
         tab.view.show(this.element);
-        this.updateTabSlider();
-    }
-    updateTabSlider() {
-        if (!this.sliderEnabled) {
-            return;
-        }
-        if (!this.currentTab) {
-            this.tabSlider.style.width = '0';
-            return;
-        }
-        let left = 0;
-        for (let i = 0; i < this.#tabs.length && this.currentTab !== this.#tabs[i]; i++) {
-            if (this.#tabs[i].shown) {
-                left += this.#tabs[i].measuredWidth || 0;
-            }
-        }
-        const sliderWidth = this.currentTab.shown ? this.currentTab.measuredWidth : this.dropDownButton.offsetWidth;
-        const scaleFactor = window.devicePixelRatio >= 1.5 ? ' scaleY(0.75)' : '';
-        this.tabSlider.style.transform = 'translateX(' + left + 'px)' + scaleFactor;
-        this.tabSlider.style.width = sliderWidth + 'px';
-        if (this.tabSlider.parentElement !== this.headerContentsElement) {
-            this.headerContentsElement.appendChild(this.tabSlider);
-        }
     }
     hideTab(tab) {
         tab.tabElement.removeAttribute('tabIndex');
@@ -1647,7 +1617,6 @@ export class TabbedPaneTab {
         if (this.#tabElement) {
             this.#tabElement.classList.add('dragging');
         }
-        this.tabbedPane.tabSlider.remove();
         return true;
     }
     tabDragging(event) {
@@ -1692,7 +1661,6 @@ export class TabbedPaneTab {
         tabElement.classList.remove('dragging');
         tabElement.style.removeProperty('left');
         delete this.dragStartX;
-        this.tabbedPane.updateTabSlider();
     }
 }
 const tabIcons = new WeakMap();

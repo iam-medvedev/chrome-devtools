@@ -216,7 +216,8 @@ declare namespace ProtocolProxyApi {
     invoke_enable(): Promise<Protocol.ProtocolResponseWithError>;
 
     /**
-     * Fetches the accessibility node and partial accessibility tree for this DOM node, if it exists.
+     * Fetches the accessibility node and partial accessibility tree for either the AXNode or
+     * DOM node, if it exists.
      */
     invoke_getPartialAXTree(params: Protocol.Accessibility.GetPartialAXTreeRequest): Promise<Protocol.Accessibility.GetPartialAXTreeResponse>;
 
@@ -948,6 +949,15 @@ declare namespace ProtocolProxyApi {
      * might return multiple quads for inline nodes.
      */
     invoke_getContentQuads(params: Protocol.DOM.GetContentQuadsRequest): Promise<Protocol.DOM.GetContentQuadsResponse>;
+
+    /**
+     * Returns quads that describe the visible part of an element, along with the
+     * visible fraction of the element. Visibility is computed as for an
+     * IntersectionObserver with the implicit root, so it accounts for overflow
+     * clips of ancestors, clip-path, iframes and the viewport, but not for other
+     * elements covering the element. Works for elements only, not for other nodes.
+     */
+    invoke_getVisibleContentQuads(params: Protocol.DOM.GetVisibleContentQuadsRequest): Promise<Protocol.DOM.GetVisibleContentQuadsResponse>;
 
     /**
      * Returns the root DOM node (and optionally the subtree) to the caller.

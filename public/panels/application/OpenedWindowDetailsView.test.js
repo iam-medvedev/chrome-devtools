@@ -6,7 +6,7 @@ import { describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as Common from '../../core/common/common.js';
 import * as SDK from '../../core/sdk/sdk.js';
-import { getCleanTextContentFromElements, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
+import { assertScreenshot, getCleanTextContentFromElements, renderElementIntoDOM, } from '../../testing/DOMHelpers.js';
 import { createTarget } from '../../testing/EnvironmentHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
@@ -115,6 +115,19 @@ describe('OpenedWindowDetailsView', () => {
         const values = getCleanTextContentFromElements(container, 'devtools-report-value');
         assert.deepEqual(values, ['https://example.com/popup.html', '<#document>', 'No']);
     });
+    it('renders opened window details view', async () => {
+        const domNode = sinon.createStubInstance(SDK.DOMModel.DOMNode);
+        domNode.nodeName.returns('IFRAME');
+        const openerFrame = sinon.createStubInstance(SDK.ResourceTreeModel.ResourceTreeFrame);
+        openerFrame.getOwnerDOMNodeOrDocument.resolves(domNode);
+        sinon.stub(SDK.FrameManager.FrameManager.instance(), 'getFrame')
+            .withArgs(targetInfo.openerFrameId)
+            .returns(openerFrame);
+        const widget = new Application.OpenedWindowDetailsView.OpenedWindowDetailsView(targetInfo, false);
+        renderElementIntoDOM(widget, { includeCommonStyles: true, width: 530, height: 300 });
+        await widget.updateComplete;
+        await assertScreenshot('application/opened_window_details_view.png');
+    });
 });
 describe('WorkerDetailsView', () => {
     setupLocaleHooks();
@@ -175,6 +188,36 @@ describe('WorkerDetailsView', () => {
             'Service Worker',
             'RequireCorpreport-onlyreporting tohttps://example.com/rep',
         ]);
+    });
+    it('renders worker details view', async () => {
+        const target = createTarget({ id: 'worker-id' });
+        const networkManager = target.model(SDK.NetworkManager.NetworkManager);
+        assert.exists(networkManager);
+        sinon.stub(networkManager, 'getSecurityIsolationStatus').resolves({
+            coep: {
+                value: "None" /* Protocol.Network.CrossOriginEmbedderPolicyValue.None */,
+                reportOnlyValue: "RequireCorp" /* Protocol.Network.CrossOriginEmbedderPolicyValue.RequireCorp */,
+                reportingEndpoint: '',
+                reportOnlyReportingEndpoint: 'https://example.com/rep',
+            },
+            coop: {
+                value: "UnsafeNone" /* Protocol.Network.CrossOriginOpenerPolicyValue.UnsafeNone */,
+                reportOnlyValue: "UnsafeNone" /* Protocol.Network.CrossOriginOpenerPolicyValue.UnsafeNone */,
+            },
+            csp: [],
+        });
+        const targetInfo = {
+            targetId: target.id(),
+            type: 'worker',
+            title: '',
+            url: 'https://example.com/worker.js',
+            attached: true,
+            canAccessOpener: false,
+        };
+        const widget = new Application.OpenedWindowDetailsView.WorkerDetailsView(targetInfo);
+        renderElementIntoDOM(widget, { includeCommonStyles: true, width: 530, height: 400 });
+        await widget.updateComplete;
+        await assertScreenshot('application/worker_details_view.png');
     });
 });
 //# sourceMappingURL=OpenedWindowDetailsView.test.js.map

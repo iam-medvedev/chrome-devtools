@@ -5,11 +5,10 @@ import { assert } from 'chai';
 import { beforeEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
-import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
+import * as Platform from '../platform/platform.js';
 import * as Host from './host.js';
 describe('GcaClient', () => {
     setupLocaleHooks();
-    setupRuntimeHooks();
     let gcaClient;
     beforeEach(() => {
         gcaClient = new Host.GcaClient.GcaClient();
@@ -29,11 +28,17 @@ describe('GcaClient', () => {
         }, 1);
         return capturedRequest?.headers;
     }
-    it('omits headers when disable_user_content_logging is false', async () => {
-        assert.isUndefined(await getConversationRequestHeaders(false));
+    it('includes Chrome version without opt-out directive when disable_user_content_logging is false', async () => {
+        sinon.stub(Platform.HostRuntime.HOST_RUNTIME, 'getUserAgent').returns('Mozilla/5.0 Chrome/162.0.0.0 Safari/537.36');
+        assert.deepEqual(await getConversationRequestHeaders(false), { 'User-Agent': 'Chrome/162.0.0.0 (aidev_client)' });
     });
-    it('sets User-Agent header with datacollection_opt_in=false when disable_user_content_logging is true', async () => {
-        assert.deepEqual(await getConversationRequestHeaders(true), { 'User-Agent': 'Chrome (aidev_client; datacollection_opt_in=false)' });
+    it('includes Chrome version and opt-out directive when disable_user_content_logging is true', async () => {
+        sinon.stub(Platform.HostRuntime.HOST_RUNTIME, 'getUserAgent').returns('Mozilla/5.0 Chrome/162.0.0.0 Safari/537.36');
+        assert.deepEqual(await getConversationRequestHeaders(true), { 'User-Agent': 'Chrome/162.0.0.0 (aidev_client; datacollection_opt_in=false)' });
+    });
+    it('omits Chrome version from User-Agent header when version is unavailable', async () => {
+        sinon.stub(Platform.HostRuntime.HOST_RUNTIME, 'getUserAgent').returns('');
+        assert.deepEqual(await getConversationRequestHeaders(false), { 'User-Agent': 'Chrome (aidev_client)' });
     });
     it('throws for completeCode when request fails', async () => {
         sinon.stub(Host.InspectorFrontendHost.InspectorFrontendHostInstance, 'dispatchHttpRequest')

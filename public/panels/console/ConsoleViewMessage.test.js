@@ -8,7 +8,7 @@ import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
-import * as AiAssistanceModel from '../../models/ai_assistance/ai_assistance.js';
+import * as AiUtilsModel from '../../models/ai-utils/ai-utils.js';
 import * as IssuesManager from '../../models/issues_manager/issues_manager.js';
 import * as Logs from '../../models/logs/logs.js';
 import * as Workspace from '../../models/workspace/workspace.js';
@@ -154,41 +154,41 @@ describe('ConsoleViewMessage', () => {
             assert.exists(section.objectTree);
             assert.isFalse(section.objectTree.readOnly);
         });
-        function createDOMNodeMessage() {
+        function createDOMNodeMessage(level = "info" /* Protocol.Log.LogEntryLevel.Info */, nodePayload = {
+            nodeId: 1,
+            backendNodeId: 1,
+            nodeType: Node.ELEMENT_NODE,
+            nodeName: 'DIV',
+            localName: 'div',
+            nodeValue: '',
+            attributes: ['id', 'logged'],
+            childNodeCount: 1,
+            children: [{
+                    nodeId: 2,
+                    parentId: 1,
+                    backendNodeId: 2,
+                    nodeType: Node.ELEMENT_NODE,
+                    nodeName: 'SPAN',
+                    localName: 'span',
+                    nodeValue: '',
+                    childNodeCount: 0,
+                }],
+        }, className = 'HTMLDivElement', description = 'div#logged') {
             const target = createTarget();
             const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
             const domModel = target.model(SDK.DOMModel.DOMModel);
             assert.exists(runtimeModel);
             assert.exists(domModel);
-            const node = SDK.DOMModel.DOMNode.create(domModel, null, false, {
-                nodeId: 1,
-                backendNodeId: 1,
-                nodeType: Node.ELEMENT_NODE,
-                nodeName: 'DIV',
-                localName: 'div',
-                nodeValue: '',
-                attributes: ['id', 'logged'],
-                childNodeCount: 1,
-                children: [{
-                        nodeId: 2,
-                        parentId: 1,
-                        backendNodeId: 2,
-                        nodeType: Node.ELEMENT_NODE,
-                        nodeName: 'SPAN',
-                        localName: 'span',
-                        nodeValue: '',
-                        childNodeCount: 0,
-                    }],
-            });
+            const node = SDK.DOMModel.DOMNode.create(domModel, null, false, nodePayload);
             const pushObjectAsNodeToFrontend = sinon.stub(domModel, 'pushObjectAsNodeToFrontend').resolves(node);
             const remoteObject = runtimeModel.createRemoteObject({
                 type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
                 subtype: "node" /* Protocol.Runtime.RemoteObjectSubtype.Node */,
-                className: 'HTMLDivElement',
-                description: 'div#logged',
+                className,
+                description,
                 objectId: '1',
             });
-            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, '', { parameters: [remoteObject] });
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(runtimeModel, Common.Console.FrontendMessageSource.ConsoleAPI, level, '', { parameters: [remoteObject] });
             const onResize = sinon.stub();
             const message = new Console.ConsoleViewMessage.ConsoleViewMessage(rawMessage, sinon.createStubInstance(Components.Linkifier.Linkifier), sinon.createStubInstance(Logs.RequestResolver.RequestResolver), sinon.createStubInstance(IssuesManager.IssueResolver.IssueResolver), onResize);
             return { node, message, onResize, pushObjectAsNodeToFrontend };
@@ -226,6 +226,32 @@ describe('ConsoleViewMessage', () => {
             await UI.Widget.Widget.allUpdatesComplete;
             sinon.assert.called(onResize);
             assert.include(tree.shadowRoot.textContent, 'span');
+        });
+        it('renders ATTRIBUTE_NODE parameters as attribute markup', async () => {
+            const { node, message } = createDOMNodeMessage("info" /* Protocol.Log.LogEntryLevel.Info */, {
+                nodeId: 1,
+                backendNodeId: 1,
+                nodeType: Node.ATTRIBUTE_NODE,
+                nodeName: 'href',
+                localName: 'href',
+                nodeValue: '',
+                name: 'href',
+                value: 'http://chromium.org',
+            }, 'Attr', 'href');
+            const messageElement = message.toMessageElement();
+            renderElementIntoDOM(messageElement);
+            await UI.Widget.Widget.allUpdatesComplete;
+            await raf();
+            const tree = messageElement.querySelector('devtools-tree');
+            assert.exists(tree?.shadowRoot);
+            const widgetElement = tree.shadowRoot.querySelector('devtools-widget');
+            assert.exists(widgetElement);
+            const treeWidget = UI.Widget.Widget.get(widgetElement);
+            assert.instanceOf(treeWidget, Elements.DOMTreeElementWidget.DOMTreeElementWidget);
+            assert.strictEqual(treeWidget.node, node);
+            const attrEl = tree.shadowRoot.querySelector('.webkit-html-attribute');
+            assert.exists(attrEl);
+            assert.strictEqual(attrEl.textContent?.replace(/\u200B/g, ''), 'href="http://chromium.org"');
         });
         it('renders DOM node parameters that resolved while the message was detached once attached', async () => {
             // The Console viewport builds message elements before attaching them,
@@ -311,7 +337,36 @@ describe('ConsoleViewMessage', () => {
             const section = messageElement.querySelector('.console-view-object-properties-section');
             assert.exists(section);
             // The object is rendered in place of the DOM tree, inside the node parameter.
-            assert.isTrue(section.closest('.console-node-param')?.classList.contains('object-value-node'));
+            const nodeParam = section.closest('.console-node-param');
+            assert.isTrue(nodeParam?.classList.contains('object-value-node'));
+            // ConsoleNodeParam must not inject duplicate per-node <style> elements into Light DOM.
+            assert.isNull(nodeParam?.querySelector('style'));
+            // Verify scoped consoleViewStyles from the parent reach the fallback object section inside ConsoleNodeParam.
+            renderElementIntoDOM(messageElement, { includeCommonStyles: true, extraStyles: [consoleViewStyles] });
+            assert.strictEqual(getComputedStyle(section).display, 'inline-block');
+        });
+        it('uses error text color on ConsoleNodeParam fallback section inside console.error', async () => {
+            const { message, pushObjectAsNodeToFrontend } = createDOMNodeMessage("error" /* Protocol.Log.LogEntryLevel.Error */);
+            pushObjectAsNodeToFrontend.resolves(null);
+            const messageElement = message.toMessageElement();
+            await pushObjectAsNodeToFrontend.firstCall.returnValue;
+            await UI.Widget.Widget.allUpdatesComplete;
+            const wrapper = document.createElement('div');
+            wrapper.className = 'console-message-wrapper console-error-level';
+            wrapper.style.setProperty('--override-error-text-color', 'rgb(180, 10, 20)');
+            wrapper.style.setProperty('--sys-color-token-variable', 'rgb(10, 90, 200)');
+            const objectValueStyleEl = document.createElement('style');
+            objectValueStyleEl.textContent =
+                '@scope to (devtools-widget > *) { .object-value-node { color: var(--sys-color-token-variable); } }';
+            wrapper.append(objectValueStyleEl, messageElement);
+            renderElementIntoDOM(wrapper, { includeCommonStyles: true, extraStyles: [consoleViewStyles] });
+            const nodeParam = messageElement.querySelector('.console-node-param');
+            const section = messageElement.querySelector('.console-view-object-properties-section');
+            assert.exists(nodeParam);
+            assert.exists(section);
+            assert.isNull(nodeParam.querySelector('style'));
+            assert.strictEqual(getComputedStyle(nodeParam).color, 'rgb(10, 90, 200)');
+            assert.strictEqual(getComputedStyle(section).color, 'rgb(180, 10, 20)');
         });
         it('holds stack trace preview listeners only while the message is visible', () => {
             const target = createTarget();
@@ -665,7 +720,7 @@ describe('ConsoleViewMessage', () => {
             renderElementIntoDOM(messageElement);
             const showTeaserStub = sinon.stub(Console.ConsoleInsightTeaser.ConsoleInsightTeaser.prototype, 'show');
             const generateTeaserStub = sinon.stub(Console.ConsoleInsightTeaser.ConsoleInsightTeaser.prototype, 'maybeGenerateTeaser');
-            const builtInAi = AiAssistanceModel.BuiltInAi.BuiltInAi.instance();
+            const builtInAi = AiUtilsModel.BuiltInAi.BuiltInAi.instance();
             sinon.stub(builtInAi, 'isEventuallyAvailable').returns(true);
             messageElement.dispatchEvent(new MouseEvent('mouseenter'));
             sinon.assert.calledOnce(showTeaserStub);
@@ -685,7 +740,7 @@ describe('ConsoleViewMessage', () => {
             const messageElement = message.toMessageElement();
             parentWidget.contentElement.appendChild(messageElement);
             message.wasShown();
-            const builtInAi = AiAssistanceModel.BuiltInAi.BuiltInAi.instance();
+            const builtInAi = AiUtilsModel.BuiltInAi.BuiltInAi.instance();
             sinon.stub(builtInAi, 'isEventuallyAvailable').returns(true);
             sinon.stub(Console.ConsoleInsightTeaser.ConsoleInsightTeaser.prototype, 'maybeGenerateTeaser');
             sinon.stub(Console.ConsoleInsightTeaser.ConsoleInsightTeaser.prototype, 'abortTeaserGeneration').returns({
@@ -3274,11 +3329,68 @@ describe('ConsoleViewMessage', () => {
             assert.include(deepText, 'Alice');
             const hostWidgetEl = contentElement.querySelector('devtools-widget');
             assert.exists(hostWidgetEl);
-            const dataGridWidgetEl = hostWidgetEl.shadowRoot?.querySelector('devtools-widget');
-            const dataGridWidget = dataGridWidgetEl?.getWidget();
+            const dataGridWidgetEl = hostWidgetEl.shadowRoot?.querySelector('.widget');
+            assert.exists(dataGridWidgetEl);
+            const dataGridWidget = UI.Widget.Widget.get(dataGridWidgetEl);
             assert.exists(dataGridWidget);
             assert.isFalse(dataGridWidget.defaultFocused);
             assert.isNull(dataGridWidget.getDefaultFocusedElement());
+            // Verify scoped consoleViewStyles and objectValueStyles reach DataGrid cells.
+            renderElementIntoDOM(contentElement, { includeCommonStyles: true });
+            const nowrapSpan = hostWidgetEl.shadowRoot?.querySelector('.console-message-nowrap-below');
+            assert.exists(nowrapSpan);
+            const stringSpan = nowrapSpan.querySelector('.object-value-string');
+            assert.exists(stringSpan);
+            assert.strictEqual(getComputedStyle(stringSpan).unicodeBidi, 'isolate');
+            assert.strictEqual(getComputedStyle(stringSpan).whiteSpace, 'nowrap');
+        });
+        it('keeps getter accessor multiline string results nowrap inside table cells', async () => {
+            const target = createTarget();
+            const model = target.model(SDK.RuntimeModel.RuntimeModel);
+            assert.exists(model);
+            const tableRemoteObj = model.createRemoteObject({
+                type: "object" /* Protocol.Runtime.RemoteObjectType.Object */,
+                subtype: "array" /* Protocol.Runtime.RemoteObjectSubtype.Array */,
+                objectId: 'table-accessor-id',
+                description: 'Array(1)',
+                preview: {
+                    type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                    subtype: "array" /* Protocol.Runtime.ObjectPreviewSubtype.Array */,
+                    description: 'Array(1)',
+                    overflow: false,
+                    properties: [{
+                            name: '0',
+                            type: "object" /* Protocol.Runtime.PropertyPreviewType.Object */,
+                            value: 'Object',
+                            valuePreview: {
+                                type: "object" /* Protocol.Runtime.ObjectPreviewType.Object */,
+                                overflow: false,
+                                properties: [{ name: 'bio', type: "accessor" /* Protocol.Runtime.PropertyPreviewType.Accessor */ }],
+                            },
+                        }],
+                },
+            });
+            sinon.stub(tableRemoteObj, 'callFunction').resolves({
+                object: SDK.RemoteObject.RemoteObject.fromLocalObject('line1\nline2'),
+                wasThrown: false,
+            });
+            const rawMessage = new SDK.ConsoleModel.ConsoleMessage(model, Common.Console.FrontendMessageSource.ConsoleAPI, "info" /* Protocol.Log.LogEntryLevel.Info */, 'table', {
+                type: "table" /* Protocol.Runtime.ConsoleAPICalledEventType.Table */,
+                parameters: [tableRemoteObj],
+            });
+            const tableView = new Console.ConsoleViewMessage.ConsoleTableMessageView(rawMessage, sinon.createStubInstance(Components.Linkifier.Linkifier), sinon.createStubInstance(Logs.RequestResolver.RequestResolver), sinon.createStubInstance(IssuesManager.IssueResolver.IssueResolver), () => { });
+            const contentElement = tableView.contentElement();
+            renderElementIntoDOM(contentElement, { includeCommonStyles: true });
+            const hostWidgetEl = contentElement.querySelector('devtools-widget');
+            assert.exists(hostWidgetEl?.shadowRoot);
+            const invokeButton = hostWidgetEl.shadowRoot.querySelector('.object-value-calculate-value-button');
+            assert.exists(invokeButton);
+            invokeButton.click();
+            await UI.Widget.Widget.allUpdatesComplete;
+            await raf();
+            const stringSpan = hostWidgetEl.shadowRoot.querySelector('.object-value-string');
+            assert.exists(stringSpan);
+            assert.strictEqual(getComputedStyle(stringSpan).whiteSpace, 'nowrap');
         });
         it('sorts sparse numeric columns as strings rather than treating missing cells as zero', () => {
             const tableView = createTableMessageView([

@@ -392,7 +392,7 @@ export class UISourceCodeFrame extends UISourceCodeFrameBase {
         this.#errorPopoverHelper.dispose();
         this.disposePlugins();
         this.unloadUISourceCode();
-        this.textEditor.editor.destroy();
+        this.textEditor.dispose();
         this.detach();
         Common.Settings.Settings.instance()
             .resolve(Persistence.NetworkPersistenceManager.persistenceNetworkOverridesEnabledSettingDescriptor)
@@ -723,11 +723,7 @@ function renderMessage(message, count) {
         const data = getIconDataForMessage(message);
         iconOrCounter = html `<devtools-icon
       name=${data.iconName}
-      style=${styleMap({
-            height: data.height,
-            width: data.width,
-        })}
-      class="text-editor-row-message-icon extra-small"
+      class="text-editor-row-message-icon large"
       @click=${() => (message.clickHandler() || Math.min)()}></devtools-icon>`;
     }
     else {

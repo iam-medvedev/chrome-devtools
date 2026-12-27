@@ -175,7 +175,7 @@ var NodeConnectionsPanel = class extends UI.Panel.Panel {
     this.requestUpdate();
   }
 };
-var DEFAULT_VIEW = (input, _output, target) => {
+var DEFAULT_VIEW = (input, output, target) => {
   const documentationLink = html`
     <devtools-link href="https://nodejs.org/learn/getting-started/debugging"
                    jslogcontext="node-js-debugging">
@@ -205,6 +205,7 @@ var DEFAULT_VIEW = (input, _output, target) => {
                   class="network-discovery-value network-discovery-address"
                   placeholder=${i18nString(UIStrings.networkAddressEgLocalhost)}
                   value=${address}
+                  render-as-block
                   ?editing=${editing}
                   .validator=${input.validator}
                   @click=${(e) => {
@@ -237,12 +238,16 @@ var DEFAULT_VIEW = (input, _output, target) => {
       </devtools-button>
     </div>
   `, target);
+  output.focusEditingPrompt = () => {
+    target.querySelector("devtools-prompt[editing]")?.focus();
+  };
 };
 var NodeConnectionsView = class _NodeConnectionsView extends UI.Widget.VBox {
   #callback;
   #networkDiscoveryConfig = [];
   #editingIndex = null;
   #view;
+  #viewOutput = {};
   constructor(element, view = DEFAULT_VIEW) {
     super(element);
     this.#view = view;
@@ -274,7 +279,7 @@ var NodeConnectionsView = class _NodeConnectionsView extends UI.Widget.VBox {
         onDelete: this.#deleteItem.bind(this),
         validator: _NodeConnectionsView.validateAddress
       },
-      void 0,
+      this.#viewOutput,
       this.element
     );
   }
@@ -282,10 +287,13 @@ var NodeConnectionsView = class _NodeConnectionsView extends UI.Widget.VBox {
     this.#callback?.call(null, [...this.#networkDiscoveryConfig]);
   }
   #addNetworkTargetButtonClicked() {
-    this.#editingIndex = this.#networkDiscoveryConfig.length;
-    this.requestUpdate();
+    this.#beginEdit(this.#networkDiscoveryConfig.length);
   }
   #beginEdit(index) {
+    if (this.#editingIndex === index) {
+      this.#viewOutput.focusEditingPrompt?.();
+      return;
+    }
     this.#editingIndex = index;
     this.requestUpdate();
   }
@@ -389,11 +397,16 @@ var NodeChildTargetManager = class extends SDK.SDKModel.SDKModel {
     this.#targetAgent = parentTarget.targetAgent();
     parentTarget.registerTargetDispatcher(this);
     void this.#targetAgent.invoke_setDiscoverTargets({ discover: true });
-    Host2.InspectorFrontendHost.InspectorFrontendHostInstance.events.addEventListener(
+    this.registerDisposable(Host2.InspectorFrontendHost.InspectorFrontendHostInstance.events.addEventListener(
       Host2.InspectorFrontendHostAPI.Events.DevicesDiscoveryConfigChanged,
       this.#devicesDiscoveryConfigChanged,
       this
-    );
+    ));
+    this.registerDeferred(() => {
+      for (const sessionId of this.#childTargets.keys()) {
+        this.detachedFromTarget({ sessionId });
+      }
+    });
     Host2.InspectorFrontendHost.InspectorFrontendHostInstance.setDevicesUpdatesEnabled(false);
     Host2.InspectorFrontendHost.InspectorFrontendHostInstance.setDevicesUpdatesEnabled(true);
   }
@@ -407,16 +420,6 @@ var NodeChildTargetManager = class extends SDK.SDKModel.SDKModel {
       }
     }
     void this.#targetAgent.invoke_setRemoteLocations({ locations });
-  }
-  dispose() {
-    Host2.InspectorFrontendHost.InspectorFrontendHostInstance.events.removeEventListener(
-      Host2.InspectorFrontendHostAPI.Events.DevicesDiscoveryConfigChanged,
-      this.#devicesDiscoveryConfigChanged,
-      this
-    );
-    for (const sessionId of this.#childTargets.keys()) {
-      this.detachedFromTarget({ sessionId });
-    }
   }
   targetCreated({ targetInfo }) {
     if (targetInfo.type === "node" && !targetInfo.attached) {

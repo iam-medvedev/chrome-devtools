@@ -1076,10 +1076,11 @@ describe('AccessibilityAnnouncementRecordingView', () => {
             await raf();
             const mainPane = targetEl.querySelector('.announcements-main-pane');
             assert.exists(mainPane);
-            assert.isAtLeast(mainPane.clientHeight, 150);
+            const initialHeight = mainPane.clientHeight;
+            assert.isAtLeast(initialHeight, 144);
             const dataGrid = widgetEl.shadowRoot?.querySelector('devtools-data-grid');
             assert.exists(dataGrid);
-            assert.isAtLeast(dataGrid.clientHeight, 150);
+            assert.isAtLeast(dataGrid.clientHeight, 144);
             const visibleRows = dataGrid.shadowRoot?.querySelectorAll('table.data tbody tr.data-grid-data-grid-node.revealed');
             assert.exists(visibleRows);
             assert.lengthOf(visibleRows, 2);
@@ -1089,17 +1090,17 @@ describe('AccessibilityAnnouncementRecordingView', () => {
             resizer.dispatchEvent(new PointerEvent('pointerdown', { button: 0, buttons: 1, clientY: 100, pointerId: 1, bubbles: true }));
             resizer.dispatchEvent(new PointerEvent('pointermove', { buttons: 1, clientY: 180, pointerId: 1, bubbles: true }));
             resizer.dispatchEvent(new PointerEvent('pointerup', { clientY: 180, pointerId: 1, bubbles: true }));
-            assert.strictEqual(mainPane.clientHeight, 230);
-            // Drag grabber far upward and verify it clamps at 150px minimum
+            assert.strictEqual(mainPane.clientHeight, initialHeight + 80);
+            // Drag grabber far upward and verify it clamps at 144px minimum (--sys-size-22)
             resizer.dispatchEvent(new PointerEvent('pointerdown', { button: 0, buttons: 1, clientY: 180, pointerId: 1, bubbles: true }));
             resizer.dispatchEvent(new PointerEvent('pointermove', { buttons: 1, clientY: 20, pointerId: 1, bubbles: true }));
             resizer.dispatchEvent(new PointerEvent('pointerup', { clientY: 20, pointerId: 1, bubbles: true }));
-            assert.strictEqual(mainPane.clientHeight, 150);
+            assert.strictEqual(mainPane.clientHeight, 144);
             // Resize via keyboard ArrowDown / ArrowUp
             resizer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-            assert.strictEqual(mainPane.clientHeight, 160);
+            assert.strictEqual(mainPane.clientHeight, 154);
             resizer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-            assert.strictEqual(mainPane.clientHeight, 150);
+            assert.strictEqual(mainPane.clientHeight, 144);
         });
     });
     describe('Injected Interception Script Execution', () => {

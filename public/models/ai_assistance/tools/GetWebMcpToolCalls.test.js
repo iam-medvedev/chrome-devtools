@@ -116,18 +116,21 @@ describe('GetWebMcpToolCallsTool', () => {
         assert.deepEqual(response.result, {
             calls: [
                 {
+                    invocationId: 'inv-4',
                     toolId: 'tool-2',
                     toolName: 'submit',
                     status: 'InProgress',
                     input: '{"step":1}',
                 },
                 {
+                    invocationId: 'inv-3',
                     toolId: 'tool-1',
                     toolName: 'search',
                     status: "Canceled" /* Protocol.WebMCP.InvocationStatus.Canceled */,
                     input: '{"query":"abort"}',
                 },
                 {
+                    invocationId: 'inv-2',
                     toolId: 'tool-1',
                     toolName: 'search',
                     status: "Error" /* Protocol.WebMCP.InvocationStatus.Error */,
@@ -135,6 +138,7 @@ describe('GetWebMcpToolCallsTool', () => {
                     errorText: 'Request failed',
                 },
                 {
+                    invocationId: 'inv-1',
                     toolId: 'tool-1',
                     toolName: 'search',
                     status: "Completed" /* Protocol.WebMCP.InvocationStatus.Completed */,
@@ -149,6 +153,7 @@ describe('GetWebMcpToolCallsTool', () => {
         { label: 'toolId', args: { toolId: 'tool-2' }, expectedInputs: ['second'] },
         { label: 'status', args: { status: "Error" /* Protocol.WebMCP.InvocationStatus.Error */ }, expectedInputs: ['second'] },
         { label: 'InProgress status', args: { status: 'InProgress' }, expectedInputs: ['third'] },
+        { label: 'invocationId', args: { invocationId: 'inv-2' }, expectedInputs: ['second'] },
     ];
     for (const { label, args, expectedInputs } of filterCases) {
         it(`filters calls by ${label}`, async () => {
@@ -305,6 +310,66 @@ describe('GetWebMcpToolCallsTool', () => {
     it('returns an error when no active primary page target is available', async () => {
         const response = await tool.handler({}, createContext(null));
         assertIsError(response, 'Error: Cannot inspect WebMCP tools because no active page target was found.');
+    });
+    it('rejects if originLock becomes blocked while enabling WebMCP models', async () => {
+        registerFrameTool(primaryTarget, { toolId: 'tool-1' });
+        const model = primaryTarget.model(WebMCP.WebMCPModel.WebMCPModel);
+        assert.isNotNull(model);
+        let originLock = {
+            status: 'ESTABLISHED_ORIGIN',
+            origin: SDK.SecurityOrigin.SecurityOrigin.create('https://example.com'),
+        };
+        const context = { getTarget: () => primaryTarget, getOriginLock: () => originLock };
+        sinon.stub(model, 'enable').callsFake(async () => {
+            await Promise.resolve();
+            originLock = { status: 'BLOCKED_BY_NAVIGATION' };
+        });
+        const response = await tool.handler({}, context);
+        assertIsError(response, 'Cross-origin access blocked due to navigation.');
+    });
+    it('rejects if the primary page target is disposed while enabling WebMCP models', async () => {
+        registerFrameTool(primaryTarget, { toolId: 'tool-1' });
+        const model = primaryTarget.model(WebMCP.WebMCPModel.WebMCPModel);
+        assert.isNotNull(model);
+        sinon.stub(model, 'enable').callsFake(async () => {
+            await Promise.resolve();
+            primaryTarget.dispose('navigation');
+        });
+        const response = await tool.handler({}, createContext(primaryTarget));
+        assertIsError(response, 'Error: Cannot inspect WebMCP tools because no active page target was found.');
+    });
+    it('rejects if the primary page target swaps while enabling WebMCP models', async () => {
+        registerFrameTool(primaryTarget, { toolId: 'tool-1' });
+        const replacementTarget = universe.createTarget({ url: 'https://example.com/next' });
+        const model = primaryTarget.model(WebMCP.WebMCPModel.WebMCPModel);
+        assert.isNotNull(model);
+        let activeTarget = primaryTarget;
+        const originLock = {
+            status: 'ESTABLISHED_ORIGIN',
+            origin: SDK.SecurityOrigin.SecurityOrigin.create('https://example.com'),
+        };
+        sinon.stub(model, 'enable').callsFake(async () => {
+            await Promise.resolve();
+            activeTarget = replacementTarget;
+        });
+        const response = await tool.handler({}, { getTarget: () => activeTarget, getOriginLock: () => originLock });
+        assertIsError(response, 'Error: Active page target changed while inspecting WebMCP tools.');
+    });
+    it('omits a subframe model disposed while enabling WebMCP models', async () => {
+        registerFrameTool(primaryTarget, { toolId: 'tool-main' });
+        recordCall(primaryTarget, { toolId: 'tool-main', status: "Completed" /* Protocol.WebMCP.InvocationStatus.Completed */ });
+        const subframeTarget = universe.createTarget({ parentTarget: primaryTarget, url: 'https://example.com/sub' });
+        registerFrameTool(subframeTarget, { frameId: 'frame-sub', url: 'https://example.com/sub', toolId: 'tool-sub' });
+        recordCall(subframeTarget, { frameId: 'frame-sub', toolId: 'tool-sub', status: "Completed" /* Protocol.WebMCP.InvocationStatus.Completed */ });
+        const subModel = subframeTarget.model(WebMCP.WebMCPModel.WebMCPModel);
+        assert.isNotNull(subModel);
+        sinon.stub(subModel, 'enable').callsFake(async () => {
+            await Promise.resolve();
+            subframeTarget.dispose('subframe closed');
+        });
+        const response = await tool.handler({}, createContext(primaryTarget));
+        assertIsResult(response);
+        assert.deepEqual(response.result.calls.map(c => c.toolId), ['tool-main']);
     });
     it('formats display info', () => {
         assert.deepEqual(tool.displayInfoFromArgs({ toolId: 'tool-1', status: "Error" /* Protocol.WebMCP.InvocationStatus.Error */ }), {

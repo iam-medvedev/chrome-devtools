@@ -356,6 +356,62 @@ describe('DOMTreeWidget', () => {
                 }
             }
         });
+        it('renders screenshot of multi-issue tooltip popover', async () => {
+            const domModel = target.model(SDK.DOMModel.DOMModel);
+            sinon.stub(domModel, 'requestDocument').resolves(null);
+            const { domTree } = setupDOMTreeWidget(target, { includeCommonStyles: true, width: 800, height: 100 });
+            const previousGlassPaneContainer = UI.GlassPane.GlassPane.container(document);
+            let clock;
+            try {
+                const rootNode = createTestDOMTree(domModel, {
+                    nodeId: 1,
+                    nodeName: 'INPUT',
+                    attributes: ['type', 'text', 'id', 'email'],
+                });
+                domTree.rootDOMNode = rootNode;
+                domTree.performUpdate();
+                await waitForTreeUpdates();
+                const widget = findElementsTreeWidget(domTree, rootNode);
+                assert.exists(widget);
+                const autocompleteIssue = new IssuesManager.GenericIssue.GenericIssue({
+                    errorType: "FormInputAssignedAutocompleteValueToIdOrNameAttributeError" /* Protocol.Audits.GenericIssueErrorType.FormInputAssignedAutocompleteValueToIdOrNameAttributeError */,
+                    frameId: '1',
+                    violatingNodeAttribute: 'id',
+                }, null);
+                const duplicateIdIssue = new IssuesManager.GenericIssue.GenericIssue({
+                    errorType: "FormDuplicateIdForInputError" /* Protocol.Audits.GenericIssueErrorType.FormDuplicateIdForInputError */,
+                    frameId: '1',
+                    violatingNodeAttribute: 'id',
+                }, null);
+                sinon.stub(widget, 'issues').get(() => [autocompleteIssue, duplicateIdIssue]);
+                widget.performUpdate();
+                const violatingAttr = widget.contentElement.querySelector('.webkit-html-attribute-name.violating-element');
+                assert.exists(violatingAttr);
+                UI.GlassPane.GlassPane.setContainer(domTree.element);
+                clock = sinon.useFakeTimers();
+                const createPopoverSpy = sinon.spy(UI.PopoverHelper.PopoverHelper, 'createPopover');
+                violatingAttr.dispatchEvent(new MouseEvent('mousemove', {
+                    bubbles: true,
+                    cancelable: true,
+                    composed: true,
+                }));
+                await clock.tickAsync(300);
+                clock.restore();
+                clock = undefined;
+                sinon.assert.calledOnce(createPopoverSpy);
+                const popover = createPopoverSpy.firstCall.returnValue;
+                const items = popover.contentElement.querySelectorAll('.squiggles-content-item');
+                assert.lengthOf(items, 2);
+                await assertScreenshot('elements/dom_tree_widget_issue_tooltip_popover.png');
+            }
+            finally {
+                clock?.restore();
+                domTree.detach();
+                if (previousGlassPaneContainer) {
+                    UI.GlassPane.GlassPane.setContainer(previousGlassPaneContainer);
+                }
+            }
+        });
         it('hides popovers when selectDOMNode, hideImagePreview, and detach are called', () => {
             const domTree = new Elements.DOMTreeWidget.DOMTreeWidget();
             domTree.markAsRoot();
@@ -2122,6 +2178,51 @@ describe('DOMTreeWidget', () => {
                 assert.isTrue(spanWidget.isEditing);
                 spanWidget.editing?.cancel();
                 assert.isFalse(spanWidget.isEditing);
+            }
+            finally {
+                domTree.detach();
+            }
+        });
+        it('starts editing inlined text node on selectNodeAfterEdit with backward moveDirection', async () => {
+            const domModel = target.model(SDK.DOMModel.DOMModel);
+            sinon.stub(domModel, 'requestDocument').resolves(null);
+            const { domTree } = setupDOMTreeWidget(target);
+            try {
+                const rootNode = createTestDOMTree(domModel, {
+                    nodeId: 1,
+                    nodeName: 'DIV',
+                    children: [
+                        {
+                            nodeId: 2,
+                            nodeName: 'H1',
+                            children: [{ nodeId: 3, nodeType: Node.TEXT_NODE, nodeName: '#text', nodeValue: 'Hello' }],
+                        },
+                        { nodeId: 4, nodeName: 'SPAN' },
+                    ],
+                });
+                const h1Node = rootNode.children()[0];
+                const spanNode = rootNode.children()[1];
+                domTree.rootDOMNode = rootNode;
+                domTree.setNodeExpanded(rootNode, true);
+                domTree.performUpdate();
+                await waitForTreeUpdates();
+                // Backward moveDirection on element with inlined text starts editing the text node.
+                domTree.selectNodeAfterEdit(false, null, h1Node, 'backward');
+                await waitForTreeUpdates();
+                const tree = domTree.contentElement.querySelector('devtools-tree');
+                assert.exists(tree);
+                const rootChildren = tree.getInternalTreeOutlineForTest().rootElement().children()[0].children();
+                const h1Widget = UI.Widget.Widget.get(rootChildren[0].listItemElement.querySelector('devtools-widget'));
+                assert.isTrue(h1Widget.isEditing);
+                assert.isTrue(h1Widget.contentElement.querySelector('.editing')?.classList.contains('webkit-html-text-node'));
+                h1Widget.editing?.cancel();
+                // Backward moveDirection on element without inlined text starts adding a new attribute.
+                domTree.selectNodeAfterEdit(false, null, spanNode, 'backward');
+                await waitForTreeUpdates();
+                const spanWidget = UI.Widget.Widget.get(rootChildren[1].listItemElement.querySelector('devtools-widget'));
+                assert.isTrue(spanWidget.isEditing);
+                assert.isTrue(spanWidget.contentElement.querySelector('.editing')?.classList.contains('webkit-html-attribute'));
+                spanWidget.editing?.cancel();
             }
             finally {
                 domTree.detach();

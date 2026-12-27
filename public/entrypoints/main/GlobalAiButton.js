@@ -160,7 +160,7 @@ export class GlobalAiButtonToolbarProvider {
     constructor(settings = Common.Settings.Settings.instance(), inspectorView = UI.InspectorView.InspectorView.instance(), viewManager = UI.ViewManager.ViewManager.instance()) {
         this.#widgetElement = document.createElement('devtools-widget');
         new GlobalAiButton(this.#widgetElement, undefined, settings, inspectorView, viewManager);
-        this.#toolbarItem = new UI.Toolbar.ToolbarItemWithCompactLayout(this.#widgetElement);
+        this.#toolbarItem = new UI.Toolbar.ToolbarItem(this.#widgetElement);
         this.#toolbarItem.setVisible(false);
     }
     item() {

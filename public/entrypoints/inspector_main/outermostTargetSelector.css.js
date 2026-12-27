@@ -33,8 +33,9 @@ export default `/*
     }
 
     &:focus-visible {
-      outline: 2px solid var(--sys-color-state-focus-ring);
-      outline-offset: -2px;
+      outline: var(--sys-size-2) solid var(--sys-color-state-focus-ring);
+      /* Inset focus outline by its --sys-size-2 width */
+      outline-offset: calc(-1 * var(--sys-size-2));
       border-radius: var(--sys-shape-corner-extra-small);
     }
 
@@ -66,7 +67,8 @@ export default `/*
     white-space: nowrap;
     display: flex;
     flex-direction: column;
-    height: 36px;
+    /* Two body4 lines (.title + .subtitle) from menuItem.css + top and bottom --sys-size-2 padding */
+    height: calc(2 * var(--sys-typescale-body4-line-height) + 2 * var(--sys-size-2));
     justify-content: center;
     overflow-y: auto;
   }
@@ -80,7 +82,7 @@ export default `/*
 
   .outermost-target-selector-item .subtitle {
     color: var(--sys-color-token-subtle);
-    margin-right: 3px;
+    margin-right: var(--sys-size-3);
     overflow: hidden;
     padding-left: var(--sys-size-5);
     text-overflow: ellipsis;

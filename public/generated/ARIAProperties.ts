@@ -818,9 +818,6 @@ export const config: AriaConfig = {
    "name": "alert",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -831,29 +828,19 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "alert",
-    "dialog"
-   ]
+   "nameRequired": true
   },
   {
    "name": "application",
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "structure"
-   ]
+   "nameRequired": true
   },
   {
    "name": "article",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "document"
    ]
   },
   {
@@ -864,18 +851,12 @@ export const config: AriaConfig = {
    "name": "banner",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
    "name": "blockquote",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -890,18 +871,12 @@ export const config: AriaConfig = {
     "contents",
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "command"
-   ]
+   "nameRequired": true
   },
   {
    "name": "caption",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -910,10 +885,7 @@ export const config: AriaConfig = {
     "contents",
     "author"
    ],
-   "scope": "row",
-   "superclasses": [
-    "section"
-   ]
+   "scope": "row"
   },
   {
    "implicitValues": {
@@ -930,18 +902,12 @@ export const config: AriaConfig = {
    "nameRequired": true,
    "requiredAttributes": [
     "aria-checked"
-   ],
-   "superclasses": [
-    "input"
    ]
   },
   {
    "name": "code",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -956,11 +922,6 @@ export const config: AriaConfig = {
    "nameRequired": true,
    "scope": [
     "row"
-   ],
-   "superclasses": [
-    "gridcell",
-    "sectionhead",
-    "widget"
    ]
   },
   {
@@ -985,18 +946,12 @@ export const config: AriaConfig = {
    "requiredAttributes": [
     "aria-controls",
     "aria-expanded"
-   ],
-   "superclasses": [
-    "input"
    ]
   },
   {
    "name": "comment",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -1004,18 +959,12 @@ export const config: AriaConfig = {
    "name": "command",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "widget"
    ]
   },
   {
    "name": "complementary",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -1023,9 +972,6 @@ export const config: AriaConfig = {
    "name": "composite",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "widget"
    ]
   },
   {
@@ -1036,18 +982,12 @@ export const config: AriaConfig = {
    "name": "contentinfo",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
    "name": "definition",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -1057,9 +997,6 @@ export const config: AriaConfig = {
    "name": "deletion",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -1067,10 +1004,7 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "window"
-   ]
+   "nameRequired": true
   },
   {
    "deprecated": true,
@@ -1080,9 +1014,6 @@ export const config: AriaConfig = {
    "name": "directory",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "list"
    ]
   },
   {
@@ -1090,18 +1021,12 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": false,
-   "superclasses": [
-    "structure"
-   ]
+   "nameRequired": false
   },
   {
    "name": "emphasis",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -1112,30 +1037,21 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": false,
-   "superclasses": [
-    "list"
-   ]
+   "nameRequired": false
   },
   {
    "name": "figure",
    "nameFrom": [
     "author"
    ],
-   "nameRequired": false,
-   "superclasses": [
-    "section"
-   ]
+   "nameRequired": false
   },
   {
    "name": "form",
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "landmark"
-   ]
+   "nameRequired": true
   },
   {
    "internalRoles": [
@@ -1145,9 +1061,6 @@ export const config: AriaConfig = {
    "name": "generic",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -1158,11 +1071,7 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "composite",
-    "table"
-   ]
+   "nameRequired": true
   },
   {
    "internalRoles": [
@@ -1176,10 +1085,6 @@ export const config: AriaConfig = {
    "nameRequired": true,
    "scope": [
     "row"
-   ],
-   "superclasses": [
-    "cell",
-    "widget"
    ]
   },
   {
@@ -1190,9 +1095,6 @@ export const config: AriaConfig = {
    "name": "group",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -1204,10 +1106,7 @@ export const config: AriaConfig = {
     "contents",
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "sectionhead"
-   ]
+   "nameRequired": true
   },
   {
    "internalRoles": [
@@ -1216,9 +1115,6 @@ export const config: AriaConfig = {
    "name": "image",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -1231,10 +1127,7 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "section"
-   ]
+   "nameRequired": true
   },
   {
    "internalRoles": [
@@ -1243,9 +1136,6 @@ export const config: AriaConfig = {
    "name": "insertion",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -1253,9 +1143,6 @@ export const config: AriaConfig = {
    "name": "input",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "widget"
    ]
   },
   {
@@ -1264,10 +1151,7 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": false,
-   "superclasses": [
-    "section"
-   ]
+   "nameRequired": false
   },
   {
    "name": "link",
@@ -1275,10 +1159,7 @@ export const config: AriaConfig = {
     "contents",
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "command"
-   ]
+   "nameRequired": true
   },
   {
    "implicitValues": {
@@ -1293,9 +1174,6 @@ export const config: AriaConfig = {
    "name": "list",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -1312,10 +1190,7 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "select"
-   ]
+   "nameRequired": true
   },
   {
    "internalRoles": [
@@ -1328,9 +1203,6 @@ export const config: AriaConfig = {
    "scope": [
     "group",
     "list"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -1341,27 +1213,18 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "section"
-   ]
+   "nameRequired": true
   },
   {
    "name": "main",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
    "name": "mark",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -1369,10 +1232,7 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "section"
-   ]
+   "nameRequired": true
   },
   {
    "childrenPresentational": true,
@@ -1380,10 +1240,7 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "section"
-   ]
+   "nameRequired": true
   },
   {
    "implicitValues": {
@@ -1399,9 +1256,6 @@ export const config: AriaConfig = {
    "name": "menu",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "select"
    ]
   },
   {
@@ -1419,9 +1273,6 @@ export const config: AriaConfig = {
    "name": "menubar",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "menu"
    ]
   },
   {
@@ -1438,9 +1289,6 @@ export const config: AriaConfig = {
     "group",
     "menu",
     "menubar"
-   ],
-   "superclasses": [
-    "command"
    ]
   },
   {
@@ -1460,9 +1308,6 @@ export const config: AriaConfig = {
    "scope": [
     "menu",
     "menubar"
-   ],
-   "superclasses": [
-    "menuitem"
    ]
   },
   {
@@ -1483,9 +1328,6 @@ export const config: AriaConfig = {
     "menu",
     "menubar",
     "group"
-   ],
-   "superclasses": [
-    "menuitem"
    ]
   },
   {
@@ -1497,18 +1339,12 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "structure"
-   ]
+   "nameRequired": true
   },
   {
    "name": "navigation",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -1518,18 +1354,12 @@ export const config: AriaConfig = {
    "name": "none",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
    "name": "note",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -1552,18 +1382,12 @@ export const config: AriaConfig = {
    ],
    "scope": [
     "listbox"
-   ],
-   "superclasses": [
-    "input"
    ]
   },
   {
    "name": "paragraph",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -1571,10 +1395,7 @@ export const config: AriaConfig = {
    "internalRoles": [
     "kNone"
    ],
-   "name": "presentation",
-   "superclasses": [
-    "structure"
-   ]
+   "name": "presentation"
   },
   {
    "childrenPresentational": true,
@@ -1589,10 +1410,7 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "range"
-   ]
+   "nameRequired": true
   },
   {
    "childrenPresentational": true,
@@ -1610,9 +1428,6 @@ export const config: AriaConfig = {
    "nameRequired": true,
    "requiredAttributes": [
     "aria-checked"
-   ],
-   "superclasses": [
-    "input"
    ]
   },
   {
@@ -1626,19 +1441,13 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "select"
-   ]
+   "nameRequired": true
   },
   {
    "abstract": true,
    "name": "range",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -1646,10 +1455,7 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "landmark"
-   ]
+   "nameRequired": true
   },
   {
    "abstract": true,
@@ -1672,10 +1478,6 @@ export const config: AriaConfig = {
     "rowgroup",
     "table",
     "treegrid"
-   ],
-   "superclasses": [
-    "group",
-    "widget"
    ]
   },
   {
@@ -1693,9 +1495,6 @@ export const config: AriaConfig = {
     "grid",
     "table",
     "treegrid"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -1710,11 +1509,6 @@ export const config: AriaConfig = {
    "nameRequired": true,
    "scope": [
     "row"
-   ],
-   "superclasses": [
-    "cell",
-    "gridcell",
-    "sectionhead"
    ]
   },
   {
@@ -1738,18 +1532,12 @@ export const config: AriaConfig = {
     "aria-valuemax",
     "aria-valuemin",
     "aria-valuenow"
-   ],
-   "superclasses": [
-    "range"
    ]
   },
   {
    "name": "search",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -1760,17 +1548,11 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "textbox"
-   ]
+   "nameRequired": true
   },
   {
    "abstract": true,
-   "name": "section",
-   "superclasses": [
-    "structure"
-   ]
+   "name": "section"
   },
   {
    "abstract": true,
@@ -1778,9 +1560,6 @@ export const config: AriaConfig = {
    "nameFrom": [
     "contents",
     "author"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -1788,10 +1567,6 @@ export const config: AriaConfig = {
    "name": "select",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "composite",
-    "group"
    ]
   },
   {
@@ -1806,9 +1581,6 @@ export const config: AriaConfig = {
    "name": "separator",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -1827,10 +1599,6 @@ export const config: AriaConfig = {
     "aria-valuemax",
     "aria-valuemin",
     "aria-valuenow"
-   ],
-   "superclasses": [
-    "input",
-    "range"
    ]
   },
   {
@@ -1846,11 +1614,6 @@ export const config: AriaConfig = {
     "aria-valuemax",
     "aria-valuemin",
     "aria-valuenow"
-   ],
-   "superclasses": [
-    "composite",
-    "input",
-    "range"
    ]
   },
   {
@@ -1861,52 +1624,34 @@ export const config: AriaConfig = {
    "name": "status",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
    "name": "strong",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
    "abstract": true,
-   "name": "structure",
-   "superclasses": [
-    "roletype"
-   ]
+   "name": "structure"
   },
   {
    "name": "subscript",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
    "name": "suggestion",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
    "name": "superscript",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -1922,9 +1667,6 @@ export const config: AriaConfig = {
    "nameRequired": true,
    "requiredAttributes": [
     "aria-checked"
-   ],
-   "superclasses": [
-    "checkbox"
    ]
   },
   {
@@ -1939,10 +1681,6 @@ export const config: AriaConfig = {
    ],
    "scope": [
     "tablist"
-   ],
-   "superclasses": [
-    "sectionhead",
-    "widget"
    ]
   },
   {
@@ -1953,10 +1691,7 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "section"
-   ]
+   "nameRequired": true
   },
   {
    "implicitValues": {
@@ -1971,9 +1706,6 @@ export const config: AriaConfig = {
    "name": "tablist",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "composite"
    ]
   },
   {
@@ -1984,27 +1716,18 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "section"
-   ]
+   "nameRequired": true
   },
   {
    "name": "term",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
    "name": "time",
    "nameFrom": [
     "prohibited"
-   ],
-   "superclasses": [
-    "structure"
    ]
   },
   {
@@ -2015,18 +1738,12 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "input"
-   ]
+   "nameRequired": true
   },
   {
    "name": "timer",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "status"
    ]
   },
   {
@@ -2036,9 +1753,6 @@ export const config: AriaConfig = {
    "name": "toolbar",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "group"
    ]
   },
   {
@@ -2047,10 +1761,7 @@ export const config: AriaConfig = {
     "contents",
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "section"
-   ]
+   "nameRequired": true
   },
   {
    "implicitValues": {
@@ -2064,10 +1775,7 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "select"
-   ]
+   "nameRequired": true
   },
   {
    "internalRoles": [
@@ -2080,11 +1788,7 @@ export const config: AriaConfig = {
    "nameFrom": [
     "author"
    ],
-   "nameRequired": true,
-   "superclasses": [
-    "grid",
-    "tree"
-   ]
+   "nameRequired": true
   },
   {
    "internalRoles": [
@@ -2099,27 +1803,17 @@ export const config: AriaConfig = {
    "scope": [
     "group",
     "tree"
-   ],
-   "superclasses": [
-    "listitem",
-    "option"
    ]
   },
   {
    "abstract": true,
-   "name": "widget",
-   "superclasses": [
-    "roletype"
-   ]
+   "name": "widget"
   },
   {
    "abstract": true,
    "name": "window",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "roletype"
    ]
   },
   {
@@ -2129,9 +1823,6 @@ export const config: AriaConfig = {
    "name": "sectionfooter",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -2141,9 +1832,6 @@ export const config: AriaConfig = {
    "name": "sectionheader",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -2153,9 +1841,6 @@ export const config: AriaConfig = {
    "name": "doc-abstract",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -2165,9 +1850,6 @@ export const config: AriaConfig = {
    "name": "doc-acknowledgments",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2177,9 +1859,6 @@ export const config: AriaConfig = {
    "name": "doc-afterword",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2189,9 +1868,6 @@ export const config: AriaConfig = {
    "name": "doc-appendix",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2202,9 +1878,6 @@ export const config: AriaConfig = {
    "nameFrom": [
     "contents",
     "author"
-   ],
-   "superclasses": [
-    "link"
    ]
   },
   {
@@ -2214,9 +1887,6 @@ export const config: AriaConfig = {
    "name": "doc-biblioentry",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "listitem"
    ]
   },
   {
@@ -2226,9 +1896,6 @@ export const config: AriaConfig = {
    "name": "doc-bibliography",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2239,9 +1906,6 @@ export const config: AriaConfig = {
    "nameFrom": [
     "contents",
     "author"
-   ],
-   "superclasses": [
-    "link"
    ]
   },
   {
@@ -2251,9 +1915,6 @@ export const config: AriaConfig = {
    "name": "doc-chapter",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2263,9 +1924,6 @@ export const config: AriaConfig = {
    "name": "doc-colophon",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -2275,9 +1933,6 @@ export const config: AriaConfig = {
    "name": "doc-conclusion",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2287,9 +1942,6 @@ export const config: AriaConfig = {
    "name": "doc-cover",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "img"
    ]
   },
   {
@@ -2299,9 +1951,6 @@ export const config: AriaConfig = {
    "name": "doc-credit",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -2311,9 +1960,6 @@ export const config: AriaConfig = {
    "name": "doc-credits",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2323,9 +1969,6 @@ export const config: AriaConfig = {
    "name": "doc-dedication",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -2335,9 +1978,6 @@ export const config: AriaConfig = {
    "name": "doc-endnote",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "listitem"
    ]
   },
   {
@@ -2347,9 +1987,6 @@ export const config: AriaConfig = {
    "name": "doc-endnotes",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2359,9 +1996,6 @@ export const config: AriaConfig = {
    "name": "doc-epigraph",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -2371,9 +2005,6 @@ export const config: AriaConfig = {
    "name": "doc-epilogue",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2383,9 +2014,6 @@ export const config: AriaConfig = {
    "name": "doc-errata",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2395,9 +2023,6 @@ export const config: AriaConfig = {
    "name": "doc-example",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -2407,9 +2032,6 @@ export const config: AriaConfig = {
    "name": "doc-footnote",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -2419,9 +2041,6 @@ export const config: AriaConfig = {
    "name": "doc-foreword",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2431,9 +2050,6 @@ export const config: AriaConfig = {
    "name": "doc-glossary",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2444,9 +2060,6 @@ export const config: AriaConfig = {
    "nameFrom": [
     "contents",
     "author"
-   ],
-   "superclasses": [
-    "link"
    ]
   },
   {
@@ -2456,9 +2069,6 @@ export const config: AriaConfig = {
    "name": "doc-index",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "navigation"
    ]
   },
   {
@@ -2468,9 +2078,6 @@ export const config: AriaConfig = {
    "name": "doc-introduction",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2481,9 +2088,6 @@ export const config: AriaConfig = {
    "nameFrom": [
     "contents",
     "author"
-   ],
-   "superclasses": [
-    "link"
    ]
   },
   {
@@ -2493,9 +2097,6 @@ export const config: AriaConfig = {
    "name": "doc-notice",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "note"
    ]
   },
   {
@@ -2505,9 +2106,6 @@ export const config: AriaConfig = {
    "name": "doc-pagebreak",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "separator"
    ]
   },
   {
@@ -2517,9 +2115,6 @@ export const config: AriaConfig = {
    "name": "doc-pagefooter",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "contentinfo"
    ]
   },
   {
@@ -2529,9 +2124,6 @@ export const config: AriaConfig = {
    "name": "doc-pageheader",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "banner"
    ]
   },
   {
@@ -2541,9 +2133,6 @@ export const config: AriaConfig = {
    "name": "doc-pagelist",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "navigation"
    ]
   },
   {
@@ -2553,9 +2142,6 @@ export const config: AriaConfig = {
    "name": "doc-part",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2565,9 +2151,6 @@ export const config: AriaConfig = {
    "name": "doc-preface",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2577,9 +2160,6 @@ export const config: AriaConfig = {
    "name": "doc-prologue",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "landmark"
    ]
   },
   {
@@ -2589,9 +2169,6 @@ export const config: AriaConfig = {
    "name": "doc-pullquote",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -2601,9 +2178,6 @@ export const config: AriaConfig = {
    "name": "doc-qna",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "section"
    ]
   },
   {
@@ -2614,9 +2188,6 @@ export const config: AriaConfig = {
    "nameFrom": [
     "contents",
     "author"
-   ],
-   "superclasses": [
-    "sectionhead"
    ]
   },
   {
@@ -2626,9 +2197,6 @@ export const config: AriaConfig = {
    "name": "doc-tip",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "note"
    ]
   },
   {
@@ -2638,9 +2206,6 @@ export const config: AriaConfig = {
    "name": "doc-toc",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "navigation"
    ]
   },
   {
@@ -2650,9 +2215,6 @@ export const config: AriaConfig = {
    "name": "graphics-document",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "document"
    ]
   },
   {
@@ -2663,9 +2225,6 @@ export const config: AriaConfig = {
    "nameFrom": [
     "contents",
     "author"
-   ],
-   "superclasses": [
-    "group"
    ]
   },
   {
@@ -2675,9 +2234,6 @@ export const config: AriaConfig = {
    "name": "graphics-symbol",
    "nameFrom": [
     "author"
-   ],
-   "superclasses": [
-    "img"
    ]
   }
  ]

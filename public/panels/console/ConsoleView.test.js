@@ -507,6 +507,19 @@ describe('ConsoleView', () => {
         const contextMenu = getContextMenuForElement(messagesElement);
         assert.notExists(findMenuItemWithLabel(contextMenu.clipboardSection(), 'Copy message'));
     });
+    it('includes Clear Console and Network in the context menu when registered', () => {
+        registerNoopActions(['main.clear-console-and-network']);
+        const action = UI.ActionRegistry.ActionRegistry.instance().getAction('main.clear-console-and-network');
+        const executeStub = sinon.stub(action, 'execute').resolves(true);
+        const messagesElement = consoleView.element.querySelector('#console-messages');
+        assert.exists(messagesElement);
+        const contextMenu = getContextMenuForElement(messagesElement);
+        const item = contextMenu.defaultSection().items.find(candidate => candidate.buildDescriptor().jslogContext ===
+            'main.clear-console-and-network');
+        assert.exists(item);
+        contextMenu.invokeHandler(item.id());
+        sinon.assert.calledOnce(executeStub);
+    });
     it('creates console history', () => {
         const target = createTarget();
         const id = 1;
@@ -1106,15 +1119,15 @@ describe('ConsoleView', () => {
             assert.isTrue(section.objectTree.expanded);
             const propertyElements = rootTreeElement.childrenListElement.querySelectorAll('li[data-object-property-name-for-test]');
             assert.lengthOf(propertyElements, 100);
-            const firstChild = rootTreeElement.firstChild();
-            assert.exists(firstChild);
-            assert.strictEqual(firstChild.listItemElement.getAttribute('data-object-property-name-for-test'), '0');
-            assert.include(firstChild.titleElement.textContent, '0: 0');
+            const firstProperty = rootTreeElement.children().find(child => child.listItemElement.hasAttribute('data-object-property-name-for-test'));
+            assert.exists(firstProperty);
+            assert.strictEqual(firstProperty.listItemElement.getAttribute('data-object-property-name-for-test'), '0');
+            assert.include(firstProperty.titleElement.textContent, '0: 0');
             const messagesElement = consoleView.element.querySelector('#console-messages');
             assert.exists(messagesElement);
             assert.isAbove(messagesElement.clientHeight, 0);
             assert.isAbove(messagesElement.scrollHeight, messagesElement.clientHeight);
-            const propertyWidgetElement = firstChild.listItemElement.querySelector('devtools-widget');
+            const propertyWidgetElement = firstProperty.listItemElement.querySelector('devtools-widget');
             assert.exists(propertyWidgetElement);
             const propertyWidget = UI.Widget.Widget.get(propertyWidgetElement);
             assert.instanceOf(propertyWidget, ObjectUI.ObjectPropertiesSection.ObjectPropertyWidget);
@@ -1619,6 +1632,7 @@ describe('ConsoleView', () => {
     it('cancels in-progress chunked search when updateMessageList runs', async () => {
         const { clock, matchesEl } = await setupChunkedSearchTest(['Message #0', 'Message #1', 'Message #2', 'Message #3'], 'Message');
         assert.strictEqual(matchesEl.textContent, '1 of 2');
+        const searchFinished = sinon.stub(consoleView, 'searchFinishedForTests');
         // Trigger updateMessageList() while chunk 2 is still queued.
         const groupSimilarSetting = Common.Settings.Settings.instance().resolve(Settings.ConsoleSettings.consoleGroupSimilarSettingDescriptor);
         groupSimilarSetting.set(!groupSimilarSetting.get());
@@ -1626,6 +1640,8 @@ describe('ConsoleView', () => {
         // The previously scheduled chunk must not run and push duplicate matches.
         clock.tick(200);
         assert.strictEqual(matchesEl.textContent, '1 of 4');
+        // The search still reports completion.
+        sinon.assert.calledOnce(searchFinished);
         const firstMessage = consoleView.itemElement(0);
         assert.isTrue(firstMessage.searchHighlightNode(0).classList.contains('current-search-result'));
         consoleView.jumpToNextSearchResult();

@@ -17,8 +17,8 @@ export default `/**
   }
 
   .overview-sidebar-panel-item {
-    height: 30px;
-    padding-left: 30px;
+    height: var(--sys-size-12);
+    padding-left: var(--sys-size-12);
     display: flex;
     align-items: center;
     color: var(--sys-color-on-surface);

@@ -4,6 +4,7 @@
 import { assert } from 'chai';
 import { describe, it } from '../../../test/api/mocha-interface.js';
 import * as Bindings from '../../models/bindings/bindings.js';
+import * as Common from '../common/common.js';
 import * as SDK from './sdk.js';
 const FOO_SCRIPT = '\n'.repeat(11) + [
     '      function throwError()',
@@ -352,6 +353,359 @@ describe('ConsoleModel API Test', () => {
             await assertReportedException(ctx, msg, expected);
         }
         assert.strictEqual(ctx.consoleModel.errors(), 4);
+    });
+});
+const XHR_LOGGING_SCRIPT = [
+    'function makeXHR(method, url) {',
+    '  const xhr = new XMLHttpRequest();',
+    '  xhr.open(method, url, false);',
+    '  try {',
+    '    xhr.send(null);',
+    '  } catch {',
+    '  }',
+    '}',
+    'function makeSimpleXHRWithPayload(method, url) {',
+    '  makeXHR(method, url);',
+    '}',
+    'function makeSimpleXHR(method, url) {',
+    '  makeSimpleXHRWithPayload(method, url);',
+    '}',
+    'function requestHelper(method, url) {',
+    '  console.log(\'sending a %s request to %s\', method, url);',
+    '  makeSimpleXHR(method, url);',
+    '}',
+    '//# sourceURL=xhr-logging.js',
+].join('\n');
+async function setupXhrLoggingContext(targetManager, settings) {
+    const target = targetManager.primaryPageTarget();
+    assert.exists(target);
+    const consoleModel = target.model(SDK.ConsoleModel.ConsoleModel);
+    assert.exists(consoleModel);
+    const networkManager = target.model(SDK.NetworkManager.NetworkManager);
+    assert.exists(networkManager);
+    const runtimeModel = target.model(SDK.RuntimeModel.RuntimeModel);
+    assert.exists(runtimeModel);
+    const executionContext = runtimeModel.defaultExecutionContext();
+    assert.exists(executionContext);
+    const setupResult = await executionContext.evaluate({
+        expression: XHR_LOGGING_SCRIPT,
+        objectGroup: 'setup',
+        includeCommandLineAPI: false,
+        silent: true,
+        returnByValue: false,
+        generatePreview: false,
+    }, 
+    /* userGesture */ false, 
+    /* awaitPromise */ false);
+    assert.notProperty(setupResult, 'error');
+    if ('error' in setupResult) {
+        assert.fail(setupResult.error);
+    }
+    assert.isUndefined(setupResult.exceptionDetails);
+    const monitoringXHREnabled = settings.resolve(SDK.SDKSettings.monitoringXHREnabledSettingDescriptor);
+    return {
+        target,
+        consoleModel,
+        networkManager,
+        runtimeModel,
+        executionContext,
+        monitoringXHREnabled,
+    };
+}
+async function runSyncXhrAndCollectMessages(ctx, targetManager, method, url, expectedCount, expectedErrors) {
+    const messages = [];
+    const messagesDone = Promise.withResolvers();
+    const requestFinished = Promise.withResolvers();
+    const onMessageAdded = (event) => {
+        messages.push(event.data);
+        if (messages.length >= expectedCount) {
+            messagesDone.resolve();
+        }
+    };
+    const onRequestFinished = (event) => {
+        if (event.data.url() === url) {
+            requestFinished.resolve();
+        }
+    };
+    ctx.consoleModel.addEventListener(SDK.ConsoleModel.Events.MessageAdded, onMessageAdded);
+    ctx.networkManager.addEventListener(SDK.NetworkManager.Events.RequestFinished, onRequestFinished);
+    try {
+        const evalResult = await ctx.executionContext.evaluate({
+            expression: `requestHelper(${JSON.stringify(method)}, ${JSON.stringify(url)})`,
+            objectGroup: 'xhr-test',
+            includeCommandLineAPI: false,
+            silent: true,
+            returnByValue: false,
+            generatePreview: false,
+        }, 
+        /* userGesture */ false, 
+        /* awaitPromise */ false);
+        assert.notProperty(evalResult, 'error');
+        if ('error' in evalResult) {
+            assert.fail(evalResult.error);
+        }
+        assert.isUndefined(evalResult.exceptionDetails);
+        await Promise.all([messagesDone.promise, requestFinished.promise]);
+        // Flush any queued Runtime/Log CDP events already emitted by Blink before asserting total count.
+        await ctx.target.runtimeAgent().invoke_evaluate({ expression: 'undefined' });
+    }
+    finally {
+        ctx.consoleModel.removeEventListener(SDK.ConsoleModel.Events.MessageAdded, onMessageAdded);
+        ctx.networkManager.removeEventListener(SDK.NetworkManager.Events.RequestFinished, onRequestFinished);
+    }
+    assert.lengthOf(messages, expectedCount);
+    assert.lengthOf(ctx.consoleModel.messages(), expectedCount);
+    assert.strictEqual(ctx.consoleModel.errors(), expectedErrors);
+    const sorted = [...messages].sort((a, b) => a.messageText.localeCompare(b.messageText));
+    SDK.ConsoleModel.ConsoleModel.requestClearMessages(targetManager);
+    assert.isEmpty(ctx.consoleModel.messages());
+    assert.strictEqual(ctx.consoleModel.errors(), 0);
+    return sorted;
+}
+function assertSendingConsoleMessage(ctx, msg, method, url) {
+    assert.strictEqual(msg.source, Common.Console.FrontendMessageSource.ConsoleAPI);
+    assert.strictEqual(msg.level, "info" /* Protocol.Log.LogEntryLevel.Info */);
+    assert.strictEqual(msg.messageText, 'sending a %s request to %s');
+    assert.isOk(msg.parameters);
+    assert.lengthOf(msg.parameters, 3);
+    assert.deepEqual(msg.parameters.map(param => toRemoteObject(ctx.runtimeModel, param).value), ['sending a %s request to %s', method, url]);
+    assert.strictEqual(msg.url, 'xhr-logging.js');
+    assert.deepEqual(msg.stackTrace?.callFrames.slice(0, 1).map(frame => frame.functionName), ['requestHelper']);
+}
+function assertXhrRequestStack(msg) {
+    assert.deepEqual(msg.stackTrace?.callFrames.slice(0, 4).map(frame => ({ functionName: frame.functionName, url: frame.url })), [
+        { functionName: 'makeXHR', url: 'xhr-logging.js' },
+        { functionName: 'makeSimpleXHRWithPayload', url: 'xhr-logging.js' },
+        { functionName: 'makeSimpleXHR', url: 'xhr-logging.js' },
+        { functionName: 'requestHelper', url: 'xhr-logging.js' },
+    ]);
+}
+function assertXhrStatusMessage(msg, status, method, url) {
+    assert.strictEqual(msg.source, "network" /* Protocol.Log.LogEntrySource.Network */);
+    assert.strictEqual(msg.level, "info" /* Protocol.Log.LogEntryLevel.Info */);
+    assert.strictEqual(msg.messageText, `XHR ${status} loading: ${method} "${url}"`);
+    assertXhrRequestStack(msg);
+}
+function assertMissingXhrMessages(ctx, messages, missingUrl, xhrLoggingEnabled) {
+    assert.strictEqual(messages[0].source, "network" /* Protocol.Log.LogEntrySource.Network */);
+    assert.strictEqual(messages[0].level, "error" /* Protocol.Log.LogEntryLevel.Error */);
+    assert.strictEqual(messages[0].messageText, 'Failed to load resource: the server responded with a status of 404 (Not Found)');
+    assert.strictEqual(messages[0].url, 'xhr-logging.js');
+    const missingRequestId = messages[0].getAffectedResources()?.requestId;
+    assert.isOk(missingRequestId);
+    assert.strictEqual(ctx.networkManager.dispatcher.requestForId(missingRequestId)?.url(), missingUrl);
+    assertXhrRequestStack(messages[0]);
+    assertSendingConsoleMessage(ctx, messages[1], 'GET', missingUrl);
+    if (xhrLoggingEnabled) {
+        assertXhrStatusMessage(messages[2], 'failed', 'GET', missingUrl);
+    }
+}
+function assertCorsXhrMessages(ctx, messages, corsUrl, origin, xhrLoggingEnabled) {
+    assert.strictEqual(messages[0].source, "javascript" /* Protocol.Log.LogEntrySource.Javascript */);
+    assert.strictEqual(messages[0].level, "error" /* Protocol.Log.LogEntryLevel.Error */);
+    assert.strictEqual(messages[0].messageText, `Access to XMLHttpRequest at '${corsUrl}' from origin '${origin}' has been blocked by CORS policy: ` +
+        'No \'Access-Control-Allow-Origin\' header is present on the requested resource.');
+    assertXhrRequestStack(messages[0]);
+    assert.strictEqual(messages[1].source, "network" /* Protocol.Log.LogEntrySource.Network */);
+    assert.strictEqual(messages[1].level, "error" /* Protocol.Log.LogEntryLevel.Error */);
+    assert.strictEqual(messages[1].messageText, 'Failed to load resource: net::ERR_FAILED');
+    assert.strictEqual(messages[1].url, 'xhr-logging.js');
+    const corsRequestId = messages[1].getAffectedResources()?.requestId;
+    assert.isOk(corsRequestId);
+    assert.strictEqual(ctx.networkManager.dispatcher.requestForId(corsRequestId)?.url(), corsUrl);
+    assertXhrRequestStack(messages[1]);
+    assertSendingConsoleMessage(ctx, messages[2], 'GET', corsUrl);
+    if (xhrLoggingEnabled) {
+        assertXhrStatusMessage(messages[3], 'failed', 'GET', corsUrl);
+    }
+}
+describe('ConsoleModel XHR logging API Test', () => {
+    it('logs XHR completion and failure when monitoring-xhr-enabled is enabled', async ({ inspectedPage, universe }) => {
+        const ctx = await setupXhrLoggingContext(universe.targetManager, universe.settings);
+        assert.isFalse(ctx.monitoringXHREnabled.get());
+        ctx.monitoringXHREnabled.set(true);
+        const existsUrl = `${inspectedPage.getResourcesPath()}/console/xhr-exists.html`;
+        const missingUrl = `${inspectedPage.getResourcesPath()}/console/xhr-does-not-exist.html`;
+        const postUrl = `${inspectedPage.getResourcesPath()}/console/post-target.rawresponse`;
+        const corsUrl = `${inspectedPage.getOopifResourcesPath()}/console/xhr-exists.html`;
+        const existsMessages = await runSyncXhrAndCollectMessages(ctx, universe.targetManager, 'GET', existsUrl, 2, 0);
+        assertSendingConsoleMessage(ctx, existsMessages[0], 'GET', existsUrl);
+        assertXhrStatusMessage(existsMessages[1], 'finished', 'GET', existsUrl);
+        const missingMessages = await runSyncXhrAndCollectMessages(ctx, universe.targetManager, 'GET', missingUrl, 3, 1);
+        assertMissingXhrMessages(ctx, missingMessages, missingUrl, true);
+        const postMessages = await runSyncXhrAndCollectMessages(ctx, universe.targetManager, 'POST', postUrl, 2, 0);
+        assertSendingConsoleMessage(ctx, postMessages[0], 'POST', postUrl);
+        assertXhrStatusMessage(postMessages[1], 'finished', 'POST', postUrl);
+        const corsMessages = await runSyncXhrAndCollectMessages(ctx, universe.targetManager, 'GET', corsUrl, 4, 2);
+        assertCorsXhrMessages(ctx, corsMessages, corsUrl, inspectedPage.domain(), true);
+    });
+    it('does not log XHR completion or failure when monitoring-xhr-enabled is disabled', async ({ inspectedPage, universe }) => {
+        const ctx = await setupXhrLoggingContext(universe.targetManager, universe.settings);
+        assert.isFalse(ctx.monitoringXHREnabled.get());
+        ctx.monitoringXHREnabled.set(true);
+        ctx.monitoringXHREnabled.set(false);
+        const existsUrl = `${inspectedPage.getResourcesPath()}/console/xhr-exists.html`;
+        const missingUrl = `${inspectedPage.getResourcesPath()}/console/xhr-does-not-exist.html`;
+        const postUrl = `${inspectedPage.getResourcesPath()}/console/post-target.rawresponse`;
+        const corsUrl = `${inspectedPage.getOopifResourcesPath()}/console/xhr-exists.html`;
+        const existsMessages = await runSyncXhrAndCollectMessages(ctx, universe.targetManager, 'GET', existsUrl, 1, 0);
+        assertSendingConsoleMessage(ctx, existsMessages[0], 'GET', existsUrl);
+        const missingMessages = await runSyncXhrAndCollectMessages(ctx, universe.targetManager, 'GET', missingUrl, 2, 1);
+        assertMissingXhrMessages(ctx, missingMessages, missingUrl, false);
+        const postMessages = await runSyncXhrAndCollectMessages(ctx, universe.targetManager, 'POST', postUrl, 1, 0);
+        assertSendingConsoleMessage(ctx, postMessages[0], 'POST', postUrl);
+        const corsMessages = await runSyncXhrAndCollectMessages(ctx, universe.targetManager, 'GET', corsUrl, 3, 2);
+        assertCorsXhrMessages(ctx, corsMessages, corsUrl, inspectedPage.domain(), false);
+    });
+});
+describe('ConsoleModel Command Line API Test', () => {
+    it('evaluates Command Line API helpers, $0, and queryObjects without leaking globals', async ({ inspectedPage, universe }) => {
+        const primaryTarget = universe.targetManager.primaryPageTarget();
+        assert.isNotNull(primaryTarget);
+        const consoleModel = primaryTarget.model(SDK.ConsoleModel.ConsoleModel);
+        assert.isNotNull(consoleModel);
+        const runtimeModel = primaryTarget.model(SDK.RuntimeModel.RuntimeModel);
+        assert.isNotNull(runtimeModel);
+        const domModel = primaryTarget.model(SDK.DOMModel.DOMModel);
+        assert.isNotNull(domModel);
+        const executionContext = runtimeModel.defaultExecutionContext();
+        assert.isNotNull(executionContext);
+        await inspectedPage.evaluate(() => {
+            document.body.innerHTML = `<p id='foo'>Tests that command line api works.</p><p id='bar'></p>`;
+        });
+        const setupResult = await executionContext.evaluate({
+            expression: 'function Foo() {}\nfoo = new Foo();',
+            objectGroup: 'setup',
+            includeCommandLineAPI: false,
+            silent: true,
+            returnByValue: false,
+            generatePreview: false,
+        }, false, false);
+        assert.notProperty(setupResult, 'error');
+        if ('error' in setupResult) {
+            assert.fail(setupResult.error);
+        }
+        try {
+            assert.isUndefined(setupResult.exceptionDetails);
+        }
+        finally {
+            setupResult.object.release();
+        }
+        const documentNode = await domModel.requestDocument();
+        assert.isNotNull(documentNode);
+        await documentNode.getSubtree(5, true);
+        const fooNodeId = await domModel.querySelector(documentNode.id, '#foo');
+        assert.isNotNull(fooNodeId);
+        const fooNode = domModel.nodeForId(fooNodeId);
+        assert.isNotNull(fooNode);
+        await fooNode.setAsInspectedNode();
+        const consoleAssertions = [
+            { expression: 'String($0)', expectedType: 'string', expectedValue: '[object HTMLParagraphElement]' },
+            { expression: '$3', expectedType: 'undefined' },
+            { expression: 'String(keys([3,4]))', expectedType: 'string', expectedValue: '0,1' },
+            { expression: 'String(values([3,4]))', expectedType: 'string', expectedValue: '3,4' },
+            { expression: `String($('#foo'))`, expectedType: 'string', expectedValue: '[object HTMLParagraphElement]' },
+            {
+                expression: `String($('#foo', document.body))`,
+                expectedType: 'string',
+                expectedValue: '[object HTMLParagraphElement]',
+            },
+            {
+                expression: `String($('#foo', 'non-node'))`,
+                expectedType: 'string',
+                expectedValue: '[object HTMLParagraphElement]',
+            },
+            { expression: `String($('#foo', $('#bar')))`, expectedType: 'string', expectedValue: 'null' },
+            {
+                expression: `String($$('p'))`,
+                expectedType: 'string',
+                expectedValue: '[object HTMLParagraphElement],[object HTMLParagraphElement]',
+            },
+            {
+                expression: `String($$('p', document.body))`,
+                expectedType: 'string',
+                expectedValue: '[object HTMLParagraphElement],[object HTMLParagraphElement]',
+            },
+            { expression: `String($('foo'))`, expectedType: 'string', expectedValue: 'null' },
+            {
+                expression: `console.assert(keys(window).indexOf('__commandLineAPI') === -1)`,
+                expectedType: 'undefined',
+            },
+        ];
+        for (const { expression, expectedType, expectedValue } of consoleAssertions) {
+            const commandMessage = consoleModel.addCommandMessage(executionContext, expression);
+            const evaluatedPromise = consoleModel.once(SDK.ConsoleModel.Events.CommandEvaluated);
+            await consoleModel.evaluateCommandInConsole(executionContext, commandMessage, expression, true);
+            const { result, commandMessage: evaluatedCommandMessage, exceptionDetails } = await evaluatedPromise;
+            assert.strictEqual(evaluatedCommandMessage, commandMessage);
+            assert.isUndefined(exceptionDetails);
+            assert.strictEqual(result.type, expectedType);
+            if (expectedValue !== undefined) {
+                assert.strictEqual(result.value, expectedValue);
+            }
+        }
+        let onMessageAdded;
+        const queryObjectMessagePromise = new Promise(resolve => {
+            onMessageAdded = (event) => {
+                const msg = event.data;
+                if (msg.type === SDK.ConsoleModel.FrontendMessageType.QueryObjectResult) {
+                    resolve(msg);
+                }
+            };
+            consoleModel.addEventListener(SDK.ConsoleModel.Events.MessageAdded, onMessageAdded);
+        });
+        const queryExpr = 'queryObjects(Foo)';
+        const queryCommand = consoleModel.addCommandMessage(executionContext, queryExpr);
+        const queryEvaluatedPromise = consoleModel.once(SDK.ConsoleModel.Events.CommandEvaluated);
+        let queryObjectMessage;
+        try {
+            await consoleModel.evaluateCommandInConsole(executionContext, queryCommand, queryExpr, true);
+            const queryEvaluated = await queryEvaluatedPromise;
+            assert.strictEqual(queryEvaluated.commandMessage, queryCommand);
+            assert.isUndefined(queryEvaluated.exceptionDetails);
+            assert.strictEqual(queryEvaluated.result.type, 'undefined');
+            queryObjectMessage = await queryObjectMessagePromise;
+        }
+        finally {
+            if (onMessageAdded) {
+                consoleModel.removeEventListener(SDK.ConsoleModel.Events.MessageAdded, onMessageAdded);
+            }
+        }
+        assert.strictEqual(queryObjectMessage.source, Common.Console.FrontendMessageSource.ConsoleAPI);
+        assert.strictEqual(queryObjectMessage.level, "info" /* Protocol.Log.LogEntryLevel.Info */);
+        assert.strictEqual(queryObjectMessage.type, SDK.ConsoleModel.FrontendMessageType.QueryObjectResult);
+        assert.include(consoleModel.messages(), queryObjectMessage);
+        assert.isOk(queryObjectMessage.parameters);
+        assert.lengthOf(queryObjectMessage.parameters, 1);
+        const queryResultArray = toRemoteObject(runtimeModel, queryObjectMessage.parameters[0]);
+        try {
+            assert.strictEqual(queryResultArray.type, 'object');
+            assert.strictEqual(queryResultArray.subtype, 'array');
+            assert.strictEqual(queryResultArray.className, 'Array');
+            assert.strictEqual(queryResultArray.description, 'Array(1)');
+            const queriedConstructors = await queryResultArray.callFunctionJSON(function () {
+                return this.map(instance => instance.constructor.name);
+            }, undefined);
+            assert.deepEqual(queriedConstructors, ['Foo']);
+        }
+        finally {
+            queryResultArray.release();
+        }
+        assert.strictEqual(consoleModel.errors(), 0);
+        const leakedBindingsResult = await executionContext.evaluate({
+            expression: `['__commandLineAPI', '__scopeChainForEval'].filter(name => name in window)`,
+            objectGroup: 'console',
+            includeCommandLineAPI: false,
+            silent: false,
+            returnByValue: true,
+            generatePreview: false,
+        }, false, false);
+        assert.notProperty(leakedBindingsResult, 'error');
+        if ('error' in leakedBindingsResult) {
+            assert.fail(leakedBindingsResult.error);
+        }
+        assert.isUndefined(leakedBindingsResult.exceptionDetails);
+        assert.deepEqual(leakedBindingsResult.object.value, []);
     });
 });
 //# sourceMappingURL=ConsoleModel.test.api.js.map

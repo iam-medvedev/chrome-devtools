@@ -82,7 +82,7 @@ export class NodeConnectionsPanel extends UI.Panel.Panel {
         this.requestUpdate();
     }
 }
-export const DEFAULT_VIEW = (input, _output, target) => {
+export const DEFAULT_VIEW = (input, output, target) => {
     // clang-format off
     const documentationLink = html `
     <devtools-link href="https://nodejs.org/learn/getting-started/debugging"
@@ -115,6 +115,7 @@ export const DEFAULT_VIEW = (input, _output, target) => {
                   class="network-discovery-value network-discovery-address"
                   placeholder=${i18nString(UIStrings.networkAddressEgLocalhost)}
                   value=${address}
+                  render-as-block
                   ?editing=${editing}
                   .validator=${input.validator}
                   @click=${(e) => {
@@ -148,12 +149,16 @@ export const DEFAULT_VIEW = (input, _output, target) => {
     </div>
   `, target);
     // clang-format on
+    output.focusEditingPrompt = () => {
+        target.querySelector('devtools-prompt[editing]')?.focus();
+    };
 };
 export class NodeConnectionsView extends UI.Widget.VBox {
     #callback;
     #networkDiscoveryConfig = [];
     #editingIndex = null;
     #view;
+    #viewOutput = {};
     constructor(element, view = DEFAULT_VIEW) {
         super(element);
         this.#view = view;
@@ -183,16 +188,19 @@ export class NodeConnectionsView extends UI.Widget.VBox {
             onCancelEdit: this.#cancelEdit.bind(this),
             onDelete: this.#deleteItem.bind(this),
             validator: NodeConnectionsView.validateAddress,
-        }, undefined, this.element);
+        }, this.#viewOutput, this.element);
     }
     #update() {
         this.#callback?.call(null, [...this.#networkDiscoveryConfig]);
     }
     #addNetworkTargetButtonClicked() {
-        this.#editingIndex = this.#networkDiscoveryConfig.length;
-        this.requestUpdate();
+        this.#beginEdit(this.#networkDiscoveryConfig.length);
     }
     #beginEdit(index) {
+        if (this.#editingIndex === index) {
+            this.#viewOutput.focusEditingPrompt?.();
+            return;
+        }
         this.#editingIndex = index;
         this.requestUpdate();
     }

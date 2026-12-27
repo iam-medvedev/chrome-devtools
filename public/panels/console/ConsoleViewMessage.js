@@ -39,7 +39,7 @@ import * as i18n from '../../core/i18n/i18n.js';
 import * as Platform from '../../core/platform/platform.js';
 import * as SDK from '../../core/sdk/sdk.js';
 import * as TextUtils from '../../core/text_utils/text_utils.js';
-import * as AiAssistanceModel from '../../models/ai_assistance/ai_assistance.js';
+import * as AiUtilsModel from '../../models/ai-utils/ai-utils.js';
 import * as Bindings from '../../models/bindings/bindings.js';
 import * as Logs from '../../models/logs/logs.js';
 import * as Workspace from '../../models/workspace/workspace.js';
@@ -484,6 +484,11 @@ export class ConsoleNodeParam extends UI.Widget.Widget {
         this.#unresolvable = !node;
         this.requestUpdate();
         await this.updateComplete;
+        // The DOM tree is a child widget, which renders the node in its own update.
+        await UI.Widget.Widget.allUpdatesComplete;
+        if (remoteObject !== this.#remoteObject) {
+            return;
+        }
         // The node arrives asynchronously, after the message was measured.
         if (this.#domTree) {
             this.onDimensionChange(this.#domTree.element);
@@ -809,8 +814,10 @@ function renderHoverButton(hoverButton) {
 }
 function renderConsoleRowWrapper(input) {
     const marker = (closed) => html `<div class=${closed ? 'nesting-level-marker group-closed' : 'nesting-level-marker'}></div>`;
-    const expandGroupIcon = input.expandGroupIconName ?
-        html `<devtools-icon name=${input.expandGroupIconName} class="expand-group-icon"></devtools-icon>` :
+    const expandGroupIcon = input.expandGroupIconName ? html `<devtools-icon
+        name=${input.expandGroupIconName}
+        class="expand-group-icon"
+        slot=${ifDefined(input.repeatCount > 1 ? 'icon' : undefined)}></devtools-icon>` :
         nothing;
     // clang-format off
     const repeatCount = input.repeatCount > 1 ? html `<dt-small-bubble
@@ -970,9 +977,10 @@ const TABLE_HOST_VIEW = (input, _output, shadowTarget) => {
     render(html `
     <style>${consoleViewStyles}</style>
     <style>${objectValueStyles}</style>
-    <devtools-widget
+    <div
+      class="vbox flex-auto"
       ${widget(DataGrid.DataGrid.DataGridWidget, { dataGrid: input.dataGrid, defaultFocused: false })}
-      ${widgetRef(DataGrid.DataGrid.DataGridWidget, ensureWidgetCreated)}></devtools-widget>`, shadowTarget);
+      ${widgetRef(DataGrid.DataGrid.DataGridWidget, ensureWidgetCreated)}></div>`, shadowTarget);
     // clang-format on
 };
 class ConsoleTableHostWidget extends UI.Widget.Widget {
@@ -1657,7 +1665,7 @@ export class ConsoleViewMessage {
             i18nString(UIStrings.thisValueWillNotBeCollectedUntil) :
             i18nString(UIStrings.thisValueWasEvaluatedUponFirst);
         const sectionTitle = ({ filterChanged, includeNullOrUndefinedValues, }) => {
-            return html `<style>@scope to (devtools-widget > *) { ${consoleViewStyles} }</style>${renderTitleSpan('', false, filterChanged, includeNullOrUndefinedValues)}<span
+            return html `<style>${consoleViewStyles}</style>${renderTitleSpan('', false, filterChanged, includeNullOrUndefinedValues)}<span
           class="object-state-note info-note" title=${noteTitle}></span>`;
         };
         // clang-format off
@@ -1670,6 +1678,7 @@ export class ConsoleViewMessage {
             linkifier: this.linkifier,
             onTreeResized: this.#onTreeResized,
             autoExpandSingleChildChain: true,
+            enableInlineFilter: true,
         })}
       ${widgetRef(ObjectUI.ObjectPropertiesSection.ObjectPropertiesSectionWidget, ensureWidgetCreated)}></devtools-widget></span>`;
         // clang-format on
@@ -1743,7 +1752,7 @@ export class ConsoleViewMessage {
     }
     formatParameterAsNode(remoteObject, extraClasses = '') {
         // clang-format off
-        return html `<devtools-widget class=${`console-node-param ${extraClasses}`}
+        return html `<span class=${`console-node-param ${extraClasses}`}
       ${widget(ConsoleNodeParam, {
             remoteObject,
             visible: this.isVisibleInternal,
@@ -1751,7 +1760,7 @@ export class ConsoleViewMessage {
             onDimensionChange: this.#onNodeParamResized,
             onNodeResolved: this.#onNodeParamResolved,
         })}
-      ${widgetRef(ConsoleNodeParam, ensureWidgetCreated)}></devtools-widget>`;
+      ${widgetRef(ConsoleNodeParam, ensureWidgetCreated)}></span>`;
         // clang-format on
     }
     #renderNodeParamFallback = (object) => this.formatParameterAsObject(object, false);
@@ -1788,7 +1797,7 @@ export class ConsoleViewMessage {
     }
     formatAsAccessorProperty(object, propertyPath, onUpdate) {
         // clang-format off
-        return html `<devtools-widget
+        return html `<span
       ${widget(ConsoleAccessorParam, {
             object,
             propertyPath,
@@ -1799,7 +1808,7 @@ export class ConsoleViewMessage {
             if (onUpdate) {
                 widget.performUpdate();
             }
-        })}></devtools-widget>`;
+        })}></span>`;
         // clang-format on
     }
     #renderAccessorResult = (result) => {
@@ -2090,7 +2099,7 @@ export class ConsoleViewMessage {
         if (!Common.Settings.Settings.instance()
             .resolve(Settings.ConsoleSettings.consoleInsightTeasersEnabledSettingDescriptor)
             .get() ||
-            !AiAssistanceModel.BuiltInAi.BuiltInAi.instance().isEventuallyAvailable()) {
+            !AiUtilsModel.BuiltInAi.BuiltInAi.instance().isEventuallyAvailable()) {
             return false;
         }
         const devtoolsLocale = i18n.DevToolsLocale.DevToolsLocale.instance();

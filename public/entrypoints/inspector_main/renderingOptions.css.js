@@ -14,7 +14,7 @@ export default `/*
 }
 
 devtools-checkbox {
-  margin: 0 0 10px;
+  margin: 0 0 var(--sys-size-6);
   flex: none;
 }
 
@@ -25,7 +25,7 @@ devtools-checkbox {
 
 .panel-section-separator {
   height: var(--sys-size-1);
-  margin-bottom: 10px;
+  margin-bottom: var(--sys-size-6);
   background: var(--sys-color-divider);
   flex: none;
 }

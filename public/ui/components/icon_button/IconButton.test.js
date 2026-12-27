@@ -59,35 +59,6 @@ describe('IconButton', () => {
         const iconNames = icons.map(c => 'iconName' in c.iconData ? c.iconData.iconName : undefined);
         assert.deepEqual(iconNames, ['cross-circle', 'warning']);
     });
-    describe('compact mode', () => {
-        it('renders correctly with one icon', () => {
-            const { shadowRoot } = renderIconButton({ clickHandler: () => { }, groups: [defaultIcon], compact: true });
-            const icons = extractIconGroups(shadowRoot);
-            assert.lengthOf(icons, 1);
-            assert.deepEqual(icons.map(c => c.label), [null]);
-            const iconNames = icons.map(c => 'iconName' in c.iconData ? c.iconData.iconName : undefined);
-            assert.deepEqual(iconNames, ['cross-circle']);
-        });
-        it('renders correctly with two icons', () => {
-            const { shadowRoot } = renderIconButton({
-                clickHandler: () => { },
-                groups: [
-                    defaultIcon,
-                    {
-                        iconName: 'warning',
-                        iconColor: 'var(--icon-warning)',
-                        text: '12',
-                    },
-                ],
-                compact: true,
-            });
-            const icons = extractIconGroups(shadowRoot);
-            assert.lengthOf(icons, 1);
-            assert.deepEqual(icons.map(c => c.label), [null]);
-            const iconNames = icons.map(c => 'iconName' in c.iconData ? c.iconData.iconName : undefined);
-            assert.deepEqual(iconNames, ['cross-circle']);
-        });
-    });
     it('renders correctly with two icons where one text is undefined', () => {
         const { shadowRoot } = renderIconButton({
             clickHandler: () => { },
@@ -196,11 +167,6 @@ describe('IconButton', () => {
             const texts = Array.from(shadowRoot.querySelectorAll('.icon-button-title'));
             assert.deepEqual(texts.map(x => x.textContent), ['LEAD', '1']);
         });
-        it('is omitted in compact mode even if provided', async () => {
-            const { shadowRoot } = renderIconButton({ clickHandler: () => { }, groups: [defaultIcon], leadingText: 'LEAD', compact: true });
-            const texts = Array.from(shadowRoot.querySelectorAll('.icon-button-title'));
-            assert.deepEqual(texts.map(x => x.textContent), ['1']);
-        });
         it('is omitted if not provided', async () => {
             const { shadowRoot } = renderIconButton({ clickHandler: () => { }, groups: [defaultIcon] });
             const texts = Array.from(shadowRoot.querySelectorAll('.icon-button-title'));
@@ -212,11 +178,6 @@ describe('IconButton', () => {
             const { shadowRoot } = renderIconButton({ clickHandler: () => { }, groups: [defaultIcon], trailingText: 'TRAIL' });
             const texts = Array.from(shadowRoot.querySelectorAll('.icon-button-title'));
             assert.deepEqual(texts.map(x => x.textContent), ['1', 'TRAIL']);
-        });
-        it('is omitted in compact mode even if provided', async () => {
-            const { shadowRoot } = renderIconButton({ clickHandler: () => { }, groups: [defaultIcon], trailingText: 'TRAIL', compact: true });
-            const texts = Array.from(shadowRoot.querySelectorAll('.icon-button-title'));
-            assert.deepEqual(texts.map(x => x.textContent), ['1']);
         });
         it('is omitted if not provided', async () => {
             const { shadowRoot } = renderIconButton({ clickHandler: () => { }, groups: [defaultIcon] });
@@ -235,6 +196,36 @@ describe('IconButton', () => {
             const { shadowRoot } = renderIconButton({ clickHandler: () => { }, groups: [defaultIcon] });
             const accessibleName = shadowRoot.querySelector('button').getAttribute('aria-label');
             assert.isNull(accessibleName);
+        });
+    });
+    describe('tabbed-pane-right-toolbar style container query', () => {
+        it('hides titles and secondary icons when --tabbed-pane-compact-toolbar is set', () => {
+            const container = document.createElement('div');
+            container.style.containerName = 'tabbed-pane-right-toolbar';
+            const component = new IconButton.IconButton.IconButton();
+            component.data = {
+                clickHandler: () => { },
+                groups: [
+                    defaultIcon,
+                    { iconName: 'warning-filled', iconColor: 'var(--icon-warning)', text: '12' },
+                ],
+            };
+            container.appendChild(component);
+            renderElementIntoDOM(container);
+            assert.isNotNull(component.shadowRoot);
+            const icons = Array.from(component.shadowRoot.querySelectorAll('.status-icon'));
+            const titles = Array.from(component.shadowRoot.querySelectorAll('.icon-button-title'));
+            assert.lengthOf(icons, 2);
+            assert.lengthOf(titles, 2);
+            assert.notStrictEqual(getComputedStyle(icons[0]).display, 'none');
+            assert.notStrictEqual(getComputedStyle(icons[1]).display, 'none');
+            assert.notStrictEqual(getComputedStyle(titles[0]).display, 'none');
+            assert.notStrictEqual(getComputedStyle(titles[1]).display, 'none');
+            container.style.setProperty('--tabbed-pane-compact-toolbar', '1');
+            assert.notStrictEqual(getComputedStyle(icons[0]).display, 'none');
+            assert.strictEqual(getComputedStyle(icons[1]).display, 'none');
+            assert.strictEqual(getComputedStyle(titles[0]).display, 'none');
+            assert.strictEqual(getComputedStyle(titles[1]).display, 'none');
         });
     });
 });

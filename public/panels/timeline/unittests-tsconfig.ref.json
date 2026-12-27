@@ -29,6 +29,7 @@
     "../../../../../../front_end/panels/timeline/NetworkTrackAppender.test.ts",
     "../../../../../../front_end/panels/timeline/RecordingMetadata.test.ts",
     "../../../../../../front_end/panels/timeline/SaveFileFormatter.test.ts",
+    "../../../../../../front_end/panels/timeline/StatusDialog.test.ts",
     "../../../../../../front_end/panels/timeline/TargetForEvent.test.ts",
     "../../../../../../front_end/panels/timeline/ThirdPartyTreeView.test.ts",
     "../../../../../../front_end/panels/timeline/ThreadAppender.test.ts",
@@ -36,6 +37,7 @@
     "../../../../../../front_end/panels/timeline/TimelineCommentController.test.ts",
     "../../../../../../front_end/panels/timeline/TimelineController.test.ts",
     "../../../../../../front_end/panels/timeline/TimelineDetailsView.test.ts",
+    "../../../../../../front_end/panels/timeline/TimelineDetailsViewA11y.test.ts",
     "../../../../../../front_end/panels/timeline/TimelineFilters.test.ts",
     "../../../../../../front_end/panels/timeline/TimelineFlameChartDataProvider.test.ts",
     "../../../../../../front_end/panels/timeline/TimelineFlameChartNetworkDataProvider.test.ts",
@@ -48,6 +50,8 @@
     "../../../../../../front_end/panels/timeline/TimelineMiniMap.test.ts",
     "../../../../../../front_end/panels/timeline/TimelinePaintProfilerView.test.ts",
     "../../../../../../front_end/panels/timeline/TimelinePanel.test.ts",
+    "../../../../../../front_end/panels/timeline/TimelinePanelRightToolbarA11y.test.ts",
+    "../../../../../../front_end/panels/timeline/TimelinePanelToolbarA11y.test.ts",
     "../../../../../../front_end/panels/timeline/TimelineSelection.test.ts",
     "../../../../../../front_end/panels/timeline/TimelineSelectorStatsView.test.ts",
     "../../../../../../front_end/panels/timeline/TimelineTreeView.test.ts",
@@ -129,6 +133,9 @@
     },
     {
       "path": "../../ui/components/buttons/bundle-tsconfig.ref.json"
+    },
+    {
+      "path": "../../ui/components/dialogs/bundle-tsconfig.ref.json"
     },
     {
       "path": "../../ui/legacy/bundle-tsconfig.ref.json"

@@ -1181,6 +1181,69 @@ describe('StylePropertyTreeElement', () => {
             assert.exists(stylePropertyTreeElement.valueElement);
             assert.strictEqual(stylePropertyTreeElement.renderedPropertyText(), 'color: var(--blue,)');
         });
+        it('renders color swatches for custom properties resolving to relative or color-mix() colors', async () => {
+            const relativeColor = 'oklch(from oklch(0.6 0.2 250) calc(l - 0.25) c h)';
+            const colorMix = 'color-mix(in oklch, oklch(0.6 0.2 250) 15%, white)';
+            mockVariableMap['--color2'] = relativeColor;
+            mockVariableMap['--bg'] = colorMix;
+            const requests = [];
+            connection.setHandler('CSS.resolveValues', null);
+            connection.setSuccessHandler('CSS.resolveValues', (request) => {
+                requests.push(request);
+                return {
+                    results: request.values.map(v => v === relativeColor ? 'oklch(0.35 0.2 250)' :
+                        v === colorMix ? 'oklch(0.94 0.03 250)' :
+                            v),
+                };
+            });
+            const cssModel = stylesSidebarPane.cssModel();
+            assert.exists(cssModel);
+            const resolveValuesSpy = sinon.spy(cssModel, 'resolveValues');
+            const colorElement = getTreeElement('color', 'var(--color2)');
+            const borderElement = getTreeElement('border', '2px solid var(--bg)');
+            const aliasElement = getTreeElement('--alias', 'var(--color2)');
+            await updateTitle(colorElement);
+            const varSpanBefore = colorElement.valueElement?.querySelector('span');
+            assert.exists(varSpanBefore);
+            await updateTitle(borderElement);
+            await updateTitle(aliasElement);
+            await Promise.all(resolveValuesSpy.returnValues);
+            await LegacyUI.Widget.Widget.allUpdatesComplete;
+            assert.strictEqual(colorElement.valueElement?.querySelector('devtools-color-swatch')?.color?.asString(), 'oklch(0.35 0.2 250)');
+            assert.strictEqual(colorElement.valueElement?.querySelector('span'), varSpanBefore);
+            assert.strictEqual(borderElement.valueElement?.querySelector('devtools-color-swatch')?.color?.asString(), 'oklch(0.94 0.03 250)');
+            assert.strictEqual(aliasElement.valueElement?.querySelector('devtools-color-swatch')?.color?.asString(), 'oklch(0.35 0.2 250)');
+            // Custom properties resolve with propertyName: undefined so registered universal-syntax variables still evaluate.
+            assert.isUndefined(requests.at(-1)?.propertyName);
+        });
+        it('skips resolveValues for non-color properties and non-color functions', async () => {
+            mockVariableMap['--calc'] = 'calc(10px + 20px)';
+            const cssModel = stylesSidebarPane.cssModel();
+            assert.exists(cssModel);
+            const resolveValuesSpy = sinon.spy(cssModel, 'resolveValues');
+            const widthElement = getTreeElement('width', 'var(--calc)');
+            await updateTitle(widthElement);
+            const customCalcElement = getTreeElement('--other', 'var(--calc)');
+            await updateTitle(customCalcElement);
+            await LegacyUI.Widget.Widget.allUpdatesComplete;
+            sinon.assert.notCalled(resolveValuesSpy);
+            assert.notExists(widthElement.valueElement?.querySelector('devtools-color-swatch'));
+            assert.notExists(customCalcElement.valueElement?.querySelector('devtools-color-swatch'));
+        });
+        it('skips color swatches when a dynamic function resolves to a non-color value', async () => {
+            mockVariableMap['--cond'] = 'if(style(--x: 1): 10px; else: 20px)';
+            connection.setHandler('CSS.resolveValues', null);
+            connection.setSuccessHandler('CSS.resolveValues', (request) => ({ results: request.values.map(() => '10px') }));
+            const cssModel = stylesSidebarPane.cssModel();
+            assert.exists(cssModel);
+            const resolveValuesSpy = sinon.spy(cssModel, 'resolveValues');
+            const customCondElement = getTreeElement('--other', 'var(--cond)');
+            await updateTitle(customCondElement);
+            await Promise.all(resolveValuesSpy.returnValues);
+            await LegacyUI.Widget.Widget.allUpdatesComplete;
+            sinon.assert.calledOnce(resolveValuesSpy);
+            assert.notExists(customCondElement.valueElement?.querySelector('devtools-color-swatch'));
+        });
     });
     describe('VariableNameRenderer', () => {
         it('creates links for style queries in if() correctly', async () => {
@@ -1249,6 +1312,19 @@ describe('StylePropertyTreeElement', () => {
             const color = new Common.Color.Lab(1, 0, 0, null, undefined);
             innerColorSwatch.setColor(color);
             assert.strictEqual(outerColorSwatch.color?.asString(), 'blue');
+        });
+        it('renders a color swatch for attr() resolving to a relative color', async () => {
+            const relativeColor = 'oklch(from oklch(0.6 0.2 250) calc(l - 0.25) c h)';
+            connection.setHandler('CSS.resolveValues', null);
+            connection.setSuccessHandler('CSS.resolveValues', (request) => ({ results: request.values.map(v => v === relativeColor ? 'oklch(0.35 0.2 250)' : v) }));
+            const stylesCssModel = stylesSidebarPane.cssModel();
+            assert.exists(stylesCssModel);
+            const resolveValuesSpy = sinon.spy(stylesCssModel, 'resolveValues');
+            const stylePropertyTreeElement = await getAttrTreeElement('attr(data-color type(<color>))', { 'data-color': relativeColor });
+            await updateTitle(stylePropertyTreeElement);
+            await Promise.all(resolveValuesSpy.returnValues);
+            await LegacyUI.Widget.Widget.allUpdatesComplete;
+            assert.strictEqual(stylePropertyTreeElement.valueElement?.querySelector('devtools-color-swatch')?.color?.asString(), 'oklch(0.35 0.2 250)');
         });
     });
     describe('ColorRenderer', () => {
@@ -2147,6 +2223,21 @@ describe('StylePropertyTreeElement', () => {
             const colorSwatch = stylePropertyTreeElement.valueElement?.querySelector('devtools-color-swatch');
             assert.isOk(colorSwatch);
             assert.strictEqual(colorSwatch.color?.asString(), 'red');
+        });
+        it('renders a color swatch for inherited dynamic colors', async () => {
+            const relativeColor = 'oklch(from oklch(0.6 0.2 250) calc(l - 0.25) c h)';
+            connection.setHandler('CSS.resolveValues', null);
+            connection.setSuccessHandler('CSS.resolveValues', (request) => ({ results: request.values.map(v => v === relativeColor ? 'oklch(0.35 0.2 250)' : v) }));
+            const stylesCssModel = stylesSidebarPane.cssModel();
+            assert.exists(stylesCssModel);
+            const resolveValuesSpy = sinon.spy(stylesCssModel, 'resolveValues');
+            const keyword = SDK.CSSMetadata.CSSWideKeywords[0];
+            const originalDeclaration = mockResolvedKeyword('color', keyword, relativeColor);
+            const stylePropertyTreeElement = getTreeElement(originalDeclaration.name, keyword);
+            await updateTitle(stylePropertyTreeElement);
+            await Promise.all(resolveValuesSpy.returnValues);
+            await LegacyUI.Widget.Widget.allUpdatesComplete;
+            assert.strictEqual(stylePropertyTreeElement.valueElement?.querySelector('devtools-color-swatch')?.color?.asString(), 'oklch(0.35 0.2 250)');
         });
         it('does not render inside function rules', async () => {
             const stylePropertyTreeElement = await getTreeElementForFunctionRule('--func', 'initial');
@@ -3525,6 +3616,7 @@ describe('StylePropertyTreeElement', () => {
             assert.strictEqual(setStyleTextsStub.firstCall.args[0].edits[0].text, 'color: red;');
         });
         it('updates overloaded state on an overridden user-agent property when toggling an author property', async () => {
+            renderElementIntoDOM(stylesSidebarPane);
             await stylesSidebarPane.node()?.domModel().cssModel().resumeModel();
             const paneCssModel = stylesSidebarPane.cssModel();
             assert.exists(paneCssModel);
@@ -3601,7 +3693,7 @@ describe('StylePropertyTreeElement', () => {
             sinon.stub(stylesSidebarPane, 'allSections').returns([authorSection, uaSection]);
             const container = document.createElement('div');
             container.append(authorSection.element, uaSection.element);
-            renderElementIntoDOM(container);
+            renderElementIntoDOM(container, { allowMultipleChildren: true });
             const authorTreeElement = authorSection.propertiesTreeOutline.firstChild();
             const uaTreeElement = uaSection.propertiesTreeOutline.firstChild();
             assert.exists(authorTreeElement);
@@ -4223,6 +4315,63 @@ describe('StylePropertyTreeElement', () => {
             sinon.assert.calledOnce(markUndoableStateStub);
             await SDK.DOMModel.DOMModelUndoStack.instance().undo();
             sinon.assert.calledOnce(undoStub);
+        });
+        it('attaches property-name tooltips when editing a custom property referenced by duplicate declarations', async () => {
+            Common.Settings.Settings.instance()
+                .resolve(SettingsUI.ElementsSettings.showCSSPropertyDocumentationOnHoverSettingDescriptor)
+                .set(true);
+            const section = await createLiveSection('--x: red; color: blue; color: var(--x); --y: 1px; --y: var(--x);');
+            const x = treeElementAt(section, 0);
+            x.startEditingValue();
+            assert.exists(x.valueElement);
+            x.valueElement.textContent = 'green';
+            await x.kickFreeFlowStyleEditForTest();
+            await LegacyUI.Widget.Widget.allUpdatesComplete;
+            const secondColor = treeElementAt(section, 2);
+            const secondColorTooltip = secondColor.listItemElement.querySelector('devtools-tooltip');
+            assert.exists(secondColorTooltip);
+            assert.strictEqual(secondColorTooltip.anchor, secondColor.nameElement);
+            const secondY = treeElementAt(section, 4);
+            const secondYTooltip = secondY.listItemElement.querySelector('devtools-tooltip');
+            assert.exists(secondYTooltip);
+            assert.strictEqual(secondYTooltip.anchor, secondY.nameElement);
+            const allIds = Array.from(section.propertiesTreeOutline.contentElement.querySelectorAll('devtools-tooltip'), tooltip => tooltip.id);
+            assert.strictEqual(new Set(allIds).size, allIds.length);
+        });
+        it('assigns unique longhand tooltip ids when expanding duplicate shorthands during a live edit', async () => {
+            Common.Settings.Settings.instance()
+                .resolve(SettingsUI.ElementsSettings.showCSSPropertyDocumentationOnHoverSettingDescriptor)
+                .set(true);
+            connection.setHandler('CSS.getLonghandProperties', null);
+            connection.setHandler('CSS.getLonghandProperties', (request) => ({
+                result: {
+                    longhandProperties: [
+                        { name: 'margin-top', value: request.value },
+                        { name: 'margin-right', value: request.value },
+                    ],
+                },
+            }));
+            const section = await createLiveSection('--x: 1px; margin: var(--x); margin: var(--x);');
+            const x = treeElementAt(section, 0);
+            x.startEditingValue();
+            assert.exists(x.valueElement);
+            x.valueElement.textContent = '2px';
+            await x.kickFreeFlowStyleEditForTest();
+            const shorthands = [treeElementAt(section, 1), treeElementAt(section, 2)];
+            for (const shorthand of shorthands) {
+                await shorthand.onpopulate();
+                shorthand.expand();
+            }
+            await LegacyUI.Widget.Widget.allUpdatesComplete;
+            for (const shorthand of shorthands) {
+                const firstLonghand = shorthand.childAt(0);
+                assert.instanceOf(firstLonghand, Elements.StylePropertyTreeElement.StylePropertyTreeElement);
+                const tooltip = firstLonghand.listItemElement.querySelector('devtools-tooltip');
+                assert.exists(tooltip);
+                assert.strictEqual(tooltip.anchor, firstLonghand.nameElement);
+            }
+            const allIds = Array.from(section.propertiesTreeOutline.contentElement.querySelectorAll('devtools-tooltip'), tooltip => tooltip.id);
+            assert.strictEqual(new Set(allIds).size, allIds.length);
         });
         describe('Change tracking', () => {
             beforeEach(() => {

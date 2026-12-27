@@ -8,7 +8,7 @@ import * as Common from '../../core/common/common.js';
 import * as Host from '../../core/host/host.js';
 import * as i18n from '../../core/i18n/i18n.js';
 import { getAxeViolations } from '../../testing/AxeHelpers.js';
-import { renderElementIntoDOM, setTestUniverseForWidgets } from '../../testing/DOMHelpers.js';
+import { assertScreenshot, renderElementIntoDOM, setTestUniverseForWidgets } from '../../testing/DOMHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
 import { setupRuntimeHooks } from '../../testing/RuntimeHelpers.js';
 import { TestUniverse } from '../../testing/TestUniverse.js';
@@ -18,7 +18,7 @@ import * as Settings from './settings.js';
 describe('KeybindsSettingsTab', () => {
     setupLocaleHooks();
     setupRuntimeHooks();
-    function setup() {
+    function setupBaseEnvironment() {
         const universe = new TestUniverse();
         setTestUniverseForWidgets(universe);
         sinon.stub(Common.Settings.Settings, 'instance').returns(universe.settings);
@@ -45,6 +45,10 @@ describe('KeybindsSettingsTab', () => {
                 },
             ],
         });
+        return universe;
+    }
+    function setup() {
+        const universe = setupBaseEnvironment();
         const actionRegistrations = [
             {
                 category: "SETTINGS" /* UI.ActionRegistration.ActionCategory.SETTINGS */,
@@ -187,7 +191,10 @@ describe('KeybindsSettingsTab', () => {
         UI.ViewManager.ViewManager.instance({ forceNew: true, universe });
         renderElementIntoDOM(UI.InspectorView.InspectorView.instance(), { width: 800, height: 600, includeCommonStyles: true });
     }
+    let renderedTab = null;
     afterEach(() => {
+        renderedTab?.detach();
+        renderedTab = null;
         while (UI.Dialog.Dialog.hasInstance()) {
             UI.Dialog.Dialog.getInstance()?.hide();
         }
@@ -247,6 +254,79 @@ describe('KeybindsSettingsTab', () => {
         assert.lengthOf(emptyShortcuts, 2);
         const violations = await getAxeViolations(settingsPaneElement);
         assert.isEmpty(violations);
+    });
+    function setupCompactTab() {
+        setupBaseEnvironment();
+        const actionRegistrations = [
+            {
+                category: "ELEMENTS" /* UI.ActionRegistration.ActionCategory.ELEMENTS */,
+                actionId: 'elements.toggle-element-search',
+                title: () => i18n.i18n.lockedString('Select an element in the page to inspect it'),
+                bindings: [
+                    {
+                        platform: "windows,linux" /* UI.ActionRegistration.Platforms.WINDOWS_LINUX */,
+                        shortcut: 'Ctrl+Shift+C',
+                        keybindSets: ["devToolsDefault" /* UI.ActionRegistration.KeybindSet.DEVTOOLS_DEFAULT */],
+                    },
+                    {
+                        platform: "mac" /* UI.ActionRegistration.Platforms.MAC */,
+                        shortcut: 'Meta+Shift+C',
+                        keybindSets: ["devToolsDefault" /* UI.ActionRegistration.KeybindSet.DEVTOOLS_DEFAULT */],
+                    },
+                ],
+            },
+            {
+                category: "ELEMENTS" /* UI.ActionRegistration.ActionCategory.ELEMENTS */,
+                actionId: 'elements.undo',
+                title: () => i18n.i18n.lockedString('Undo'),
+                bindings: [
+                    {
+                        platform: "windows,linux" /* UI.ActionRegistration.Platforms.WINDOWS_LINUX */,
+                        shortcut: 'Ctrl+Z',
+                        keybindSets: ["devToolsDefault" /* UI.ActionRegistration.KeybindSet.DEVTOOLS_DEFAULT */],
+                    },
+                    {
+                        platform: "mac" /* UI.ActionRegistration.Platforms.MAC */,
+                        shortcut: 'Meta+Z',
+                        keybindSets: ["devToolsDefault" /* UI.ActionRegistration.KeybindSet.DEVTOOLS_DEFAULT */],
+                    },
+                ],
+            },
+        ];
+        for (const action of actionRegistrations) {
+            UI.ActionRegistration.registerActionExtension(action);
+        }
+        const actionRegistry = UI.ActionRegistry.ActionRegistry.instance({ forceNew: true });
+        const shortcutRegistry = UI.ShortcutRegistry.ShortcutRegistry.instance({ forceNew: true, actionRegistry });
+        const firstAction = actionRegistry.getAction('elements.toggle-element-search');
+        for (const shortcut of shortcutRegistry.shortcutsForAction(firstAction.id())) {
+            shortcutRegistry.removeShortcut(shortcut);
+        }
+        shortcutRegistry.registerUserShortcut(new UI.KeyboardShortcut.KeyboardShortcut([UI.KeyboardShortcut.KeyboardShortcut.makeDescriptor('K', UI.KeyboardShortcut.Modifiers.CtrlOrMeta.value | UI.KeyboardShortcut.Modifiers.Alt.value)], firstAction.id(), "UserShortcut" /* UI.KeyboardShortcut.Type.USER_SHORTCUT */));
+        const tab = new Settings.KeybindsSettingsTab.KeybindsSettingsTab();
+        renderedTab = tab;
+        renderElementIntoDOM(tab, { width: 600, height: 400, includeCommonStyles: true });
+        return { tab, actions: [firstAction, actionRegistry.getAction('elements.undo')] };
+    }
+    it('renders shortcuts list with modified indicator and footer', async () => {
+        const { tab } = setupCompactTab();
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.isTrue(tab.isShowing());
+        const activeShadowElement = tab.element.shadowRoot?.activeElement;
+        if (activeShadowElement instanceof HTMLElement) {
+            activeShadowElement.blur();
+        }
+        if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+        }
+        await assertScreenshot('settings/keybinds_settings_tab.png');
+    });
+    it('renders shortcut row in editing mode', async () => {
+        const { tab, actions } = setupCompactTab();
+        tab.startEditing(actions[1]);
+        await UI.Widget.Widget.allUpdatesComplete;
+        assert.isTrue(tab.isShowing());
+        await assertScreenshot('settings/keybinds_settings_tab_editing.png');
     });
 });
 //# sourceMappingURL=KeybindsSettingsTab.test.js.map

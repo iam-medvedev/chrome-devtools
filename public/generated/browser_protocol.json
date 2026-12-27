@@ -374,7 +374,7 @@
                 },
                 {
                     "name": "getPartialAXTree",
-                    "description": "Fetches the accessibility node and partial accessibility tree for this DOM node, if it exists.",
+                    "description": "Fetches the accessibility node and partial accessibility tree for either the AXNode or\nDOM node, if it exists.",
                     "experimental": true,
                     "parameters": [
                         {
@@ -388,6 +388,18 @@
                             "description": "Identifier of the backend node to get the partial accessibility tree for.",
                             "optional": true,
                             "$ref": "DOM.BackendNodeId"
+                        },
+                        {
+                            "name": "axNodeId",
+                            "description": "Identifier of the AXNode to get the partial accessibility tree for. Requires\n`Accessibility.enable`.",
+                            "optional": true,
+                            "$ref": "AXNodeId"
+                        },
+                        {
+                            "name": "frameId",
+                            "description": "The frame in whose document the AXNode for `axNodeId` resides.\nIf omitted, the root frame is used. Only used with `axNodeId`.",
+                            "optional": true,
+                            "$ref": "Page.FrameId"
                         },
                         {
                             "name": "objectId",
@@ -405,7 +417,7 @@
                     "returns": [
                         {
                             "name": "nodes",
-                            "description": "The `Accessibility.AXNode` for this DOM node, if it exists, plus its ancestors, siblings and\nchildren, if requested.",
+                            "description": "The `Accessibility.AXNode` for either the AXNode or DOM node, if it exists, plus its\nancestors, siblings and children, if requested.",
                             "type": "array",
                             "items": {
                                 "$ref": "AXNode"
@@ -1869,7 +1881,7 @@
                         "ResponseWasBlockedByORB",
                         "NavigationEntryMarkedSkippable",
                         "BackUINavigationWouldSkipAd",
-                        "AdScriptMainFrameNavigation",
+                        "AdScriptMainFrameNavigationWithoutUserGesture",
                         "AutofillAndManualTextPolicyControlledFeaturesInfo",
                         "AutofillPolicyControlledFeatureInfo",
                         "ManualTextPolicyControlledFeatureInfo",
@@ -1878,7 +1890,8 @@
                         "FormModelContextMissingToolDescription",
                         "FormModelContextRequiredParameterMissingName",
                         "FormModelContextParameterMissingName",
-                        "GeolocationPromptWithoutUserGesture"
+                        "GeolocationPromptWithoutUserGesture",
+                        "InterestForOnPopoverInvoker"
                     ]
                 },
                 {
@@ -2424,6 +2437,36 @@
                     ]
                 },
                 {
+                    "id": "HapticsIssueReason",
+                    "description": "Why a Web Haptics request was rejected.",
+                    "type": "string",
+                    "enum": [
+                        "PermissionsPolicyBlocked",
+                        "UserActivationRequired"
+                    ]
+                },
+                {
+                    "id": "HapticsIssueDetails",
+                    "description": "Reports why a web Haptics request was rejected.",
+                    "type": "object",
+                    "properties": [
+                        {
+                            "name": "reason",
+                            "$ref": "HapticsIssueReason"
+                        },
+                        {
+                            "name": "frame",
+                            "$ref": "AffectedFrame"
+                        },
+                        {
+                            "name": "sourceCodeLocation",
+                            "description": "Supplied for renderer-side rejections.",
+                            "optional": true,
+                            "$ref": "SourceCodeLocation"
+                        }
+                    ]
+                },
+                {
                     "id": "SelectivePermissionsInterventionIssueDetails",
                     "description": "The issue warns about blocked calls to privacy sensitive APIs via the\nSelective Permissions Intervention.",
                     "type": "object",
@@ -2547,7 +2590,9 @@
                         "InsufficientDiskSpace",
                         "LanguagePackLimitExceeded",
                         "ServiceLimitExceeded",
-                        "InitializationFailed"
+                        "InitializationFailed",
+                        "DisabledByUserSetting",
+                        "ModelNotAvailable"
                     ]
                 },
                 {
@@ -2622,7 +2667,8 @@
                         "WebInstallIssue",
                         "ViewportFitCoverMissingSafeAreaInsetTopIssue",
                         "WebMCPToolRejectionIssue",
-                        "BuiltInAIIssue"
+                        "BuiltInAIIssue",
+                        "HapticsIssue"
                     ]
                 },
                 {
@@ -2795,6 +2841,11 @@
                             "name": "builtInAIIssueDetails",
                             "optional": true,
                             "$ref": "BuiltInAIIssueDetails"
+                        },
+                        {
+                            "name": "hapticsIssueDetails",
+                            "optional": true,
+                            "$ref": "HapticsIssueDetails"
                         }
                     ]
                 },
@@ -3821,25 +3872,25 @@
                     "properties": [
                         {
                             "name": "left",
-                            "description": "The offset from the left edge of the screen to the window in pixels.",
+                            "description": "The offset from the left edge of the screen to the window in pixels.\nMust be between -10000000 and 10000000.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "top",
-                            "description": "The offset from the top edge of the screen to the window in pixels.",
+                            "description": "The offset from the top edge of the screen to the window in pixels.\nMust be between -10000000 and 10000000.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "width",
-                            "description": "The window width in pixels.",
+                            "description": "The window width in pixels. Must be between 0 and 131072, and\nwidth * height must not exceed 268435456.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "height",
-                            "description": "The window height in pixels.",
+                            "description": "The window height in pixels. Must be between 0 and 131072, and\nwidth * height must not exceed 268435456.",
                             "optional": true,
                             "type": "integer"
                         },
@@ -4343,13 +4394,13 @@
                         },
                         {
                             "name": "width",
-                            "description": "The window contents width in DIP. Assumes current width if omitted.\nMust be specified if 'height' is omitted.",
+                            "description": "The window contents width in DIP. Assumes current width if omitted.\nMust be specified if 'height' is omitted. Must be between 1 and 131072,\nand width * height must not exceed 268435456.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "height",
-                            "description": "The window contents height in DIP. Assumes current height if omitted.\nMust be specified if 'width' is omitted.",
+                            "description": "The window contents height in DIP. Assumes current height if omitted.\nMust be specified if 'width' is omitted. Must be between 1 and 131072,\nand width * height must not exceed 268435456.",
                             "optional": true,
                             "type": "integer"
                         }
@@ -8231,6 +8282,46 @@
                             "items": {
                                 "$ref": "Quad"
                             }
+                        }
+                    ]
+                },
+                {
+                    "name": "getVisibleContentQuads",
+                    "description": "Returns quads that describe the visible part of an element, along with the\nvisible fraction of the element. Visibility is computed as for an\nIntersectionObserver with the implicit root, so it accounts for overflow\nclips of ancestors, clip-path, iframes and the viewport, but not for other\nelements covering the element. Works for elements only, not for other nodes.",
+                    "experimental": true,
+                    "parameters": [
+                        {
+                            "name": "nodeId",
+                            "description": "Identifier of the node.",
+                            "optional": true,
+                            "$ref": "NodeId"
+                        },
+                        {
+                            "name": "backendNodeId",
+                            "description": "Identifier of the backend node.",
+                            "optional": true,
+                            "$ref": "BackendNodeId"
+                        },
+                        {
+                            "name": "objectId",
+                            "description": "JavaScript object id of the node wrapper.",
+                            "optional": true,
+                            "$ref": "Runtime.RemoteObjectId"
+                        }
+                    ],
+                    "returns": [
+                        {
+                            "name": "quads",
+                            "description": "Quads that describe the visible part of the element relative to\nviewport. Quads that are not visible or have no area are omitted. A\npartly visible quad that is not axis-aligned (for example, of a rotated\nelement) is replaced with its bounding box clipped to the visible area.\nEmpty for an element without a box of its own, such as one with\n`display: contents`.",
+                            "type": "array",
+                            "items": {
+                                "$ref": "Quad"
+                            }
+                        },
+                        {
+                            "name": "intersectionRatio",
+                            "description": "Visible fraction of the element's border box, from 0 to 1, as\nIntersectionObserverEntry.intersectionRatio reports it for the implicit\nroot. For an element without area, it is 1 if the element is inside the\nvisible area and 0 otherwise.",
+                            "type": "number"
                         }
                     ]
                 },
@@ -12284,33 +12375,33 @@
                     "parameters": [
                         {
                             "name": "left",
-                            "description": "Offset of the left edge of the screen in pixels.",
+                            "description": "Offset of the left edge of the screen in pixels.\nMust be between -10000000 and 10000000.",
                             "type": "integer"
                         },
                         {
                             "name": "top",
-                            "description": "Offset of the top edge of the screen in pixels.",
+                            "description": "Offset of the top edge of the screen in pixels.\nMust be between -10000000 and 10000000.",
                             "type": "integer"
                         },
                         {
                             "name": "width",
-                            "description": "The width of the screen in pixels.",
+                            "description": "The width of the screen in pixels. Must be between 1 and 16384.",
                             "type": "integer"
                         },
                         {
                             "name": "height",
-                            "description": "The height of the screen in pixels.",
+                            "description": "The height of the screen in pixels. Must be between 1 and 16384.",
                             "type": "integer"
                         },
                         {
                             "name": "workAreaInsets",
-                            "description": "Specifies the screen's work area. Default is entire screen.",
+                            "description": "Specifies the screen's work area. Default is entire screen.\nInset values must be between 0 and 16384 and leave a non-empty work area.",
                             "optional": true,
                             "$ref": "WorkAreaInsets"
                         },
                         {
                             "name": "devicePixelRatio",
-                            "description": "Specifies the screen's device pixel ratio. Default is 1.",
+                            "description": "Specifies the screen's device pixel ratio. Default is 1.\nMust be between 0.5 and 100 (integral on macOS).",
                             "optional": true,
                             "type": "number"
                         },
@@ -12358,37 +12449,37 @@
                         },
                         {
                             "name": "left",
-                            "description": "Offset of the left edge of the screen in pixels.",
+                            "description": "Offset of the left edge of the screen in pixels.\nMust be between -10000000 and 10000000.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "top",
-                            "description": "Offset of the top edge of the screen in pixels.",
+                            "description": "Offset of the top edge of the screen in pixels.\nMust be between -10000000 and 10000000.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "width",
-                            "description": "The width of the screen in pixels.",
+                            "description": "The width of the screen in pixels. Must be between 1 and 16384.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "height",
-                            "description": "The height of the screen in pixels.",
+                            "description": "The height of the screen in pixels. Must be between 1 and 16384.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "workAreaInsets",
-                            "description": "Specifies the screen's work area.",
+                            "description": "Specifies the screen's work area.\nInset values must be between 0 and 16384 and leave a non-empty work area.",
                             "optional": true,
                             "$ref": "WorkAreaInsets"
                         },
                         {
                             "name": "devicePixelRatio",
-                            "description": "Specifies the screen's device pixel ratio.",
+                            "description": "Specifies the screen's device pixel ratio.\nMust be between 0.5 and 100 (integral on macOS).",
                             "optional": true,
                             "type": "number"
                         },
@@ -17121,7 +17212,7 @@
                         },
                         {
                             "name": "expires",
-                            "description": "Cookie expiration date as the number of seconds since the UNIX epoch.\nThe value is set to -1 if the expiry date is not set.\nThe value can be null for values that cannot be represented in\nJSON (\u00b1Inf).",
+                            "description": "Cookie expiration date as the number of seconds since the UNIX epoch.\nThe value is set to -1 if the expiry date is not set.\nThe value is set to 0 for cookies with the earliest representable\nexpiration time (e.g. Max-Age <= 0).",
                             "type": "number"
                         },
                         {
@@ -22279,6 +22370,7 @@
                         "media-playback-while-not-visible",
                         "microphone",
                         "midi",
+                        "monetization",
                         "on-device-speech-recognition",
                         "otp-credentials",
                         "payment",
@@ -29381,27 +29473,27 @@
                         },
                         {
                             "name": "left",
-                            "description": "Frame left origin in DIP (requires newWindow to be true or headless shell).",
+                            "description": "Frame left origin in DIP (requires newWindow to be true or headless shell).\nMust be between -10000000 and 10000000.",
                             "experimental": true,
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "top",
-                            "description": "Frame top origin in DIP (requires newWindow to be true or headless shell).",
+                            "description": "Frame top origin in DIP (requires newWindow to be true or headless shell).\nMust be between -10000000 and 10000000.",
                             "experimental": true,
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "width",
-                            "description": "Frame width in DIP (requires newWindow to be true or headless shell).",
+                            "description": "Frame width in DIP (requires newWindow to be true or headless shell).\nMust be between 0 and 131072, and width * height must not exceed 268435456.",
                             "optional": true,
                             "type": "integer"
                         },
                         {
                             "name": "height",
-                            "description": "Frame height in DIP (requires newWindow to be true or headless shell).",
+                            "description": "Frame height in DIP (requires newWindow to be true or headless shell).\nMust be between 0 and 131072, and width * height must not exceed 268435456.",
                             "optional": true,
                             "type": "integer"
                         },
@@ -30850,6 +30942,12 @@
                             "description": "Credentials created by this authenticator will have the backup state\n(BS) flag set to this value. Defaults to false.\nhttps://w3c.github.io/webauthn/#sctn-credential-backup",
                             "optional": true,
                             "type": "boolean"
+                        },
+                        {
+                            "name": "maximumCredentialCountPerRpAndUser",
+                            "description": "Maximum number of resident credentials stored per (RP ID, user ID) pair.\nMust be at least 1. Defaults to 1.\nhttps://github.com/w3c/webauthn/pull/2475",
+                            "optional": true,
+                            "type": "integer"
                         }
                     ]
                 },

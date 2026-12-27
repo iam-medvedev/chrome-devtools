@@ -8,7 +8,7 @@ import * as Common from '../../../core/common/common.js';
 import * as AiAssistanceModels from '../../../models/ai_assistance/ai_assistance.js';
 import * as Trace from '../../../models/trace/trace.js';
 import { mockAidaClient } from '../../../testing/AiAssistanceHelpers.js';
-import { cleanTextContent, dispatchClickEvent, doubleRaf, renderElementIntoDOM } from '../../../testing/DOMHelpers.js';
+import { cleanTextContent, dispatchClickEvent, dispatchInputEvent, doubleRaf, renderElementIntoDOM, } from '../../../testing/DOMHelpers.js';
 import { updateHostConfig } from '../../../testing/EnvironmentHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../../testing/LocaleHelpers.js';
@@ -62,6 +62,17 @@ function createCharts(parsedTrace) {
         networkProvider,
         networkChart,
     };
+}
+/**
+ * Returns the `EntryLabelOverlay` widget rendered into an `ENTRY_LABEL`
+ * overlay element.
+ */
+function getEntryLabelOverlayWidget(overlayElement) {
+    const widgetElement = overlayElement.querySelector('devtools-widget');
+    assert.isOk(widgetElement);
+    const widget = UI.Widget.Widget.get(widgetElement);
+    assert.instanceOf(widget, Components.EntryLabelOverlay.EntryLabelOverlay);
+    return widget;
 }
 describe('Overlays', () => {
     setupLocaleHooks();
@@ -283,6 +294,8 @@ describe('Overlays', () => {
         async function createAnnotationsLabelElement(context, file, entryIndex, label, isEventOnMainChart = true) {
             const parsedTrace = await TraceLoader.traceEngine(context, file, { withModificationsManager: true });
             const { overlays, container, charts } = setupChartWithDimensionsAndAnnotationOverlayListeners(parsedTrace);
+            // The entry label widget is only created once its element is connected.
+            renderElementIntoDOM(container, { allowMultipleChildren: true });
             let event;
             if (isEventOnMainChart) {
                 event = charts.mainProvider.eventByIndex?.(entryIndex);
@@ -298,12 +311,12 @@ describe('Overlays', () => {
                 label: label ?? '',
             }, { loadedFromFile: false, muteAriaNotifications: false });
             await overlays.update();
+            await UI.Widget.Widget.allUpdatesComplete;
             // Ensure that the overlay was created.
             const overlayDOM = container.querySelector('.overlay-type-ENTRY_LABEL');
             assert.isOk(overlayDOM);
-            const component = overlayDOM?.querySelector('devtools-entry-label-overlay');
-            assert.isOk(component?.shadowRoot);
-            const elementsWrapper = component.shadowRoot.querySelector('.label-parts-wrapper');
+            const component = getEntryLabelOverlayWidget(overlayDOM);
+            const elementsWrapper = component.contentElement.querySelector('.label-parts-wrapper');
             assert.isOk(elementsWrapper);
             const inputField = elementsWrapper.querySelector('.input-field');
             assert.isOk(inputField);
@@ -513,6 +526,7 @@ describe('Overlays', () => {
             const { elementsWrapper, inputField } = await createAnnotationsLabelElement(this, 'web-dev.json.gz', 50);
             // Double click on the label box to make it editable and focus on it
             inputField.dispatchEvent(new FocusEvent('dblclick', { bubbles: true }));
+            await UI.Widget.Widget.allUpdatesComplete;
             const aiLabelButtonWrapper = elementsWrapper.querySelector('.ai-label-button-wrapper');
             assert.isOk(aiLabelButtonWrapper);
             const aiButton = aiLabelButtonWrapper.querySelector('.ai-label-button');
@@ -520,6 +534,7 @@ describe('Overlays', () => {
             // This dialog should not be visible unless the `generate annotation` button is clicked
             assert.isFalse(showFreDialogStub.called, 'Expected FreDialog to be not shown but it\'s shown');
             aiButton.dispatchEvent(new FocusEvent('click', { bubbles: true }));
+            await UI.Widget.Widget.allUpdatesComplete;
             // This dialog should be visible
             assert.isTrue(showFreDialogStub.called, 'Expected FreDialog to be shown but it\'s not shown');
             const customLearnMoreButtonTitle = showFreDialogStub.lastCall.args[0].learnMoreButtonText;
@@ -539,6 +554,7 @@ describe('Overlays', () => {
             const { elementsWrapper, inputField } = await createAnnotationsLabelElement(this, 'web-dev.json.gz', 50);
             // Double click on the label box to make it editable and focus on it
             inputField.dispatchEvent(new FocusEvent('dblclick', { bubbles: true }));
+            await UI.Widget.Widget.allUpdatesComplete;
             const aiLabelButtonWrapper = elementsWrapper.querySelector('.ai-label-button-wrapper');
             assert.isOk(aiLabelButtonWrapper);
             const aiButton = aiLabelButtonWrapper.querySelector('.ai-label-button');
@@ -587,7 +603,7 @@ describe('Overlays', () => {
                     enabled: true,
                 },
             });
-            const { elementsWrapper, inputField, component } = await createAnnotationsLabelElement(this, 'web-dev.json.gz', 50);
+            const { elementsWrapper, inputField, component, overlays } = await createAnnotationsLabelElement(this, 'web-dev.json.gz', 50);
             Common.Settings.Settings.instance().createSetting('ai-annotations-enabled', false).set(true);
             const generateButton = elementsWrapper.querySelector('.ai-label-button');
             assert.isOk(generateButton, 'could not find "Generate label" button');
@@ -601,12 +617,17 @@ describe('Overlays', () => {
                         }]]),
             });
             component.overridePerformanceAnnotationsForTest(performanceAnnotations);
-            // The Agent call is async, so wait for the change event on the label to ensure the UI is updated.
-            const changeEvent = new Promise(resolve => {
-                component.addEventListener(Components.EntryLabelOverlay.EntryLabelChangeEvent.eventName, () => resolve(), { once: true });
+            // The Agent call is async, so wait for the label update to ensure the UI is updated.
+            const updateEvent = new Promise(resolve => {
+                overlays.addEventListener(Overlays.Overlays.AnnotationOverlayActionEvent.eventName, event => {
+                    if (event.action === 'Update') {
+                        resolve();
+                    }
+                });
             });
             dispatchClickEvent(generateButton);
-            await changeEvent;
+            await updateEvent;
+            await UI.Widget.Widget.allUpdatesComplete;
             assert.strictEqual(inputField.innerHTML, 'This is an interesting entry');
         });
         it('"Generate label" button does not appear on tracks other than main', async function () {
@@ -758,14 +779,16 @@ describe('Overlays', () => {
             const { inputField, component } = await createAnnotationsLabelElement(this, 'web-dev.json.gz', 50, 'label');
             // Double click on the label box to make it editable and focus on it
             inputField.dispatchEvent(new FocusEvent('dblclick', { bubbles: true }));
+            await UI.Widget.Widget.allUpdatesComplete;
             // Ensure the label content is editable
             assert.isTrue(inputField.isContentEditable);
-            assert.isTrue(component.hasAttribute('data-user-editing-label'));
+            assert.isTrue(component.element.hasAttribute('data-user-editing-label'));
             // Press `Enter` to make the label not editable
             inputField.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true }));
+            await UI.Widget.Widget.allUpdatesComplete;
             // Ensure the label content is not editable
             assert.isFalse(inputField.isContentEditable);
-            assert.isFalse(component.hasAttribute('data-user-editing-label'));
+            assert.isFalse(component.element.hasAttribute('data-user-editing-label'));
         });
         it('Inputting `Enter` into time range label field when the label is empty removes the overlay', async function () {
             const parsedTrace = await TraceLoader.traceEngine(this, 'web-dev.json.gz', { withModificationsManager: true });
@@ -857,6 +880,7 @@ describe('Overlays', () => {
             const { inputField, overlays, event } = await createAnnotationsLabelElement(this, 'web-dev.json.gz', 50);
             // Double click on the label box to make it editable and focus on it
             inputField.dispatchEvent(new FocusEvent('dblclick', { bubbles: true }));
+            await UI.Widget.Widget.allUpdatesComplete;
             // Ensure that the entry has 1 overlay
             assert.lengthOf(overlays.overlaysForEntry(event), 1);
             // Change the content to not editable by changing the element blur like when clicking outside of it.
@@ -867,23 +891,10 @@ describe('Overlays', () => {
             assert.lengthOf(overlays.overlaysForEntry(event), 0);
         });
         it('Update label overlay when the label changes', async function () {
-            const parsedTrace = await TraceLoader.traceEngine(this, 'web-dev.json.gz', { withModificationsManager: true });
-            const { overlays, container, charts } = setupChartWithDimensionsAndAnnotationOverlayListeners(parsedTrace);
-            const event = charts.mainProvider.eventByIndex?.(50);
-            assert.isOk(event);
-            // Create an entry label overlay
-            Timeline.ModificationsManager.ModificationsManager.activeManager()?.createAnnotation({
-                type: 'ENTRY_LABEL',
-                entry: event,
-                label: '',
-            }, { loadedFromFile: false, muteAriaNotifications: false });
-            await overlays.update();
-            // Ensure that the overlay was created.
-            const overlayDOM = container.querySelector('.overlay-type-ENTRY_LABEL');
-            assert.isOk(overlayDOM);
-            const component = overlayDOM?.querySelector('devtools-entry-label-overlay');
-            assert.isOk(component?.shadowRoot);
-            component.dispatchEvent(new Components.EntryLabelOverlay.EntryLabelChangeEvent('new label'));
+            const { inputField, overlays, event } = await createAnnotationsLabelElement(this, 'web-dev.json.gz', 50);
+            // Type a new label into the input.
+            inputField.textContent = 'new label';
+            dispatchInputEvent(inputField);
             const updatedOverlay = overlays.overlaysForEntry(event)[0];
             assert.isOk(updatedOverlay);
             // Make sure the label was updated in the Overlay Object
@@ -1072,14 +1083,19 @@ describe('Overlays', () => {
             const { inputField } = await createAnnotationsLabelElement(this, 'web-dev.json.gz', 50);
             // The label input box should be editable after it is created and before anything else happened
             assert.isTrue(inputField.isContentEditable);
+            // Type a label, so that the label is not removed when it loses focus.
+            inputField.textContent = 'label';
+            dispatchInputEvent(inputField);
             // Make the content to editable by changing the element blur like when clicking outside of it.
             // When that happens, the content should be set to not editable.
             inputField.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-            await doubleRaf();
+            await UI.Widget.Widget.allUpdatesComplete;
             assert.isFalse(inputField.isContentEditable);
             // Double click on the label to make it editable again
             inputField.dispatchEvent(new FocusEvent('dblclick', { bubbles: true }));
+            await UI.Widget.Widget.allUpdatesComplete;
             assert.isTrue(inputField.isContentEditable);
+            assert.strictEqual(document.activeElement, inputField);
         });
         it('brings the correct label forward when multiple labels exist', async function () {
             const parsedTrace = await TraceLoader.traceEngine(this, 'web-dev.json.gz', { withModificationsManager: true });
@@ -1112,9 +1128,10 @@ describe('Overlays', () => {
             let { elementsWrapper, inputField, component } = await createAnnotationsLabelElement(this, 'web-dev.json.gz', 50, '');
             // Double click on the label box to make it editable and focus on it
             inputField.dispatchEvent(new FocusEvent('dblclick', { bubbles: true }));
+            await UI.Widget.Widget.allUpdatesComplete;
             // Ensure the label content is editable and empty
             assert.isTrue(inputField.isContentEditable);
-            assert.isTrue(component.hasAttribute('data-user-editing-label'));
+            assert.isTrue(component.element.hasAttribute('data-user-editing-label'));
             assert.isEmpty(inputField.innerText);
             // Even though the label is editable. Delete button should not be visible the th elabel is empty.
             let deleteButton = elementsWrapper.querySelector('.delete-button');
@@ -1123,13 +1140,15 @@ describe('Overlays', () => {
             ({ elementsWrapper, inputField, component } =
                 await createAnnotationsLabelElement(this, 'web-dev.json.gz', 50, 'label'));
             inputField.dispatchEvent(new FocusEvent('dblclick', { bubbles: true }));
-            assert.isTrue(component.hasAttribute('data-user-editing-label'));
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.isTrue(component.element.hasAttribute('data-user-editing-label'));
             assert.isTrue(inputField.isContentEditable);
             deleteButton = elementsWrapper.querySelector('.delete-button');
             assert.isNotNull(deleteButton);
             // Set to not editable. Delete button should not be visible.
             component.setLabelEditabilityAndRemoveEmptyLabel(false);
-            assert.isFalse(component.hasAttribute('data-user-editing-label'));
+            await UI.Widget.Widget.allUpdatesComplete;
+            assert.isFalse(component.element.hasAttribute('data-user-editing-label'));
             deleteButton = elementsWrapper.querySelector('.delete-button');
             assert.isNull(deleteButton);
         });
@@ -1420,6 +1439,609 @@ describe('Overlays', () => {
         const moved = secondContainer.querySelector('.overlay-type-TIMESTAMP_MARKER');
         assert.exists(moved);
         assert.strictEqual(moved.style.left, '250px');
+    });
+    describe('Presenter with custom view', () => {
+        function setupPresenterWithSpyView(parsedTrace) {
+            const charts = createCharts(parsedTrace);
+            const flameChartsContainer = document.createElement('div');
+            const mainFlameChartsContainer = flameChartsContainer.createChild('div');
+            const networkFlameChartsContainer = flameChartsContainer.createChild('div');
+            const container = flameChartsContainer.createChild('div');
+            const view = sinon.spy(() => { });
+            const overlays = new Overlays.Overlays.Overlays({
+                container,
+                flameChartsContainers: {
+                    main: mainFlameChartsContainer,
+                    network: networkFlameChartsContainer,
+                },
+                charts,
+                entryQueries: {
+                    ...FAKE_OVERLAY_ENTRY_QUERIES,
+                    parsedTrace() {
+                        return parsedTrace;
+                    },
+                },
+            }, view);
+            overlays.updateChartDimensions('main', {
+                widthPixels: 1000,
+                heightPixels: 500,
+                scrollOffsetPixels: 0,
+                allGroupsCollapsed: false,
+            });
+            overlays.updateChartDimensions('network', {
+                widthPixels: 1000,
+                heightPixels: 200,
+                scrollOffsetPixels: 0,
+                allGroupsCollapsed: false,
+            });
+            overlays.updateVisibleWindow(parsedTrace.data.Meta.traceBounds);
+            return { overlays, charts, view };
+        }
+        it('passes computed overlay view items to the view on update', async function () {
+            const parsedTrace = await TraceLoader.traceEngine(this, 'web-dev.json.gz', { withModificationsManager: true });
+            const { overlays, charts, view } = setupPresenterWithSpyView(parsedTrace);
+            const event = charts.mainProvider.eventByIndex?.(50);
+            assert.isOk(event);
+            overlays.add({ type: 'ENTRY_SELECTED', entry: event });
+            overlays.add({ type: 'ENTRY_OUTLINE', entry: event, outlineReason: 'ERROR' });
+            overlays.add({ type: 'COMMENT_PIN', entry: event, commentThreadId: 'thread-1' });
+            overlays.add({ type: 'TIMESTAMP_MARKER', timestamp: parsedTrace.data.Meta.traceBounds.min });
+            overlays.add({
+                type: 'CANDY_STRIPED_TIME_RANGE',
+                entry: event,
+                bounds: parsedTrace.data.Meta.traceBounds,
+            });
+            overlays.add({
+                type: 'TIME_RANGE',
+                label: 'range label',
+                showDuration: true,
+                bounds: parsedTrace.data.Meta.traceBounds,
+            });
+            overlays.add({
+                type: 'ENTRY_LABEL',
+                entry: event,
+                label: 'entry label',
+            });
+            await overlays.update();
+            sinon.assert.called(view);
+            const input = view.lastCall.args[0];
+            assert.lengthOf(input.overlays, 7);
+            const selectedItem = input.overlays.find(item => item.type === 'ENTRY_SELECTED');
+            assert.isOk(selectedItem);
+            assert.isTrue(selectedItem.isVisible);
+            assert.isNotNull(selectedItem.position);
+            const outlineItem = input.overlays.find(item => item.type === 'ENTRY_OUTLINE');
+            assert.isOk(outlineItem);
+            assert.strictEqual(outlineItem.outlineReason, 'ERROR');
+            assert.strictEqual(outlineItem.jslogContext, 'timeline.overlays.entry-outline-error');
+            const commentPinItem = input.overlays.find(item => item.type === 'COMMENT_PIN');
+            assert.isOk(commentPinItem);
+            assert.deepEqual(commentPinItem.position, outlineItem.position);
+            const markerItem = input.overlays.find(item => item.type === 'TIMESTAMP_MARKER');
+            assert.isOk(markerItem);
+            assert.strictEqual(markerItem.left, 0);
+            const candyStripeItem = input.overlays.find(item => item.type === 'CANDY_STRIPED_TIME_RANGE');
+            assert.isOk(candyStripeItem);
+            assert.isTrue(candyStripeItem.isVisible);
+            assert.strictEqual(candyStripeItem.left, 0);
+            assert.strictEqual(candyStripeItem.width, 1000);
+            const timeRangeItem = input.overlays.find(item => item.type === 'TIME_RANGE');
+            assert.isOk(timeRangeItem);
+            assert.strictEqual(timeRangeItem.label, 'range label');
+            assert.strictEqual(timeRangeItem.left, 0);
+            assert.strictEqual(timeRangeItem.width, 1000);
+            const entryLabelItem = input.overlays.find(item => item.type === 'ENTRY_LABEL');
+            assert.isOk(entryLabelItem);
+            assert.strictEqual(entryLabelItem.label, 'entry label');
+            assert.isNotNull(entryLabelItem.entryHighlight);
+        });
+        it('updates view input when bringing label forward', async function () {
+            const parsedTrace = await TraceLoader.traceEngine(this, 'web-dev.json.gz', { withModificationsManager: true });
+            const { overlays, charts, view } = setupPresenterWithSpyView(parsedTrace);
+            const event1 = charts.mainProvider.eventByIndex?.(50);
+            const event2 = charts.mainProvider.eventByIndex?.(51);
+            assert.isOk(event1);
+            assert.isOk(event2);
+            const label1 = overlays.add({ type: 'ENTRY_LABEL', entry: event1, label: 'label 1' });
+            overlays.add({ type: 'ENTRY_LABEL', entry: event2, label: 'label 2' });
+            await overlays.update();
+            overlays.bringLabelForward(label1);
+            const items = view.lastCall.args[0].overlays.filter((item) => item.type === 'ENTRY_LABEL');
+            assert.isTrue(items[0].bringForward);
+            assert.isFalse(items[1].bringForward);
+        });
+        it('updates view input when highlighting and undimming labels', async function () {
+            const parsedTrace = await TraceLoader.traceEngine(this, 'web-dev.json.gz', { withModificationsManager: true });
+            const { overlays, charts, view } = setupPresenterWithSpyView(parsedTrace);
+            const event1 = charts.mainProvider.eventByIndex?.(50);
+            const event2 = charts.mainProvider.eventByIndex?.(51);
+            assert.isOk(event1);
+            assert.isOk(event2);
+            const label1 = overlays.add({ type: 'ENTRY_LABEL', entry: event1, label: 'label 1' });
+            overlays.add({ type: 'ENTRY_LABEL', entry: event2, label: 'label 2' });
+            await overlays.update();
+            overlays.highlightOverlay(label1);
+            let items = view.lastCall.args[0].overlays.filter((item) => item.type === 'ENTRY_LABEL');
+            assert.strictEqual(items[0].zIndex, '3');
+            assert.strictEqual(items[0].opacity, '1');
+            assert.strictEqual(items[1].zIndex, '2');
+            assert.strictEqual(items[1].opacity, '0.5');
+            overlays.undimAllEntryLabels();
+            items = view.lastCall.args[0].overlays.filter((item) => item.type === 'ENTRY_LABEL');
+            assert.isNull(items[0].zIndex);
+            assert.isNull(items[0].opacity);
+            assert.isNull(items[1].zIndex);
+            assert.isNull(items[1].opacity);
+        });
+        it('updates view input when toggling overlay visibility', async function () {
+            const parsedTrace = await TraceLoader.traceEngine(this, 'web-dev.json.gz', { withModificationsManager: true });
+            const { overlays, view } = setupPresenterWithSpyView(parsedTrace);
+            await overlays.update();
+            overlays.toggleAllOverlaysDisplayed(false);
+            assert.isFalse(view.lastCall.args[0].allOverlaysDisplayed);
+        });
+        it('updates view input when removing an overlay', async function () {
+            const parsedTrace = await TraceLoader.traceEngine(this, 'web-dev.json.gz', { withModificationsManager: true });
+            const { overlays, charts, view } = setupPresenterWithSpyView(parsedTrace);
+            const event1 = charts.mainProvider.eventByIndex?.(50);
+            const event2 = charts.mainProvider.eventByIndex?.(51);
+            assert.isOk(event1);
+            assert.isOk(event2);
+            const label1 = overlays.add({ type: 'ENTRY_LABEL', entry: event1, label: 'label 1' });
+            overlays.add({ type: 'ENTRY_LABEL', entry: event2, label: 'label 2' });
+            await overlays.update();
+            overlays.remove(label1);
+            assert.lengthOf(view.lastCall.args[0].overlays, 1);
+        });
+        it('updates view input when resetting', async function () {
+            const parsedTrace = await TraceLoader.traceEngine(this, 'web-dev.json.gz', { withModificationsManager: true });
+            const { overlays, charts, view } = setupPresenterWithSpyView(parsedTrace);
+            const event1 = charts.mainProvider.eventByIndex?.(50);
+            assert.isOk(event1);
+            overlays.add({ type: 'ENTRY_LABEL', entry: event1, label: 'label 1' });
+            await overlays.update();
+            overlays.reset();
+            assert.lengthOf(view.lastCall.args[0].overlays, 0);
+        });
+    });
+    describe('view', () => {
+        function createBaseViewInput(overrides = {}) {
+            return {
+                overlays: [],
+                onConsentDialogVisibilityChange: () => { },
+                onEntryLabelRemove: () => { },
+                onEntryLabelChange: () => { },
+                onEntryLabelMouseOver: () => { },
+                onEntryLabelMouseOut: () => { },
+                onEntryLabelClick: () => { },
+                onEntriesLinkStartCreating: () => { },
+                onTimeRangeLabelChange: () => { },
+                onTimeRangeRemove: () => { },
+                onTimeRangeMouseEnter: () => { },
+                onTimeRangeMouseLeave: () => { },
+                onTimingsMarkerClick: () => { },
+                onTimingsMarkerMouseMove: () => { },
+                onTimingsMarkerMouseOut: () => { },
+                ...overrides,
+            };
+        }
+        it('renders ENTRY_SELECTED, ENTRY_OUTLINE, and COMMENT_PIN items with position and cut-off classes', () => {
+            const fakeEvent = makeInstantEvent('test-event', 50);
+            const selectedOverlay = { type: 'ENTRY_SELECTED', entry: fakeEvent };
+            const outlineOverlay = {
+                type: 'ENTRY_OUTLINE',
+                entry: fakeEvent,
+                outlineReason: 'ERROR',
+            };
+            const commentPinOverlay = {
+                type: 'COMMENT_PIN',
+                entry: fakeEvent,
+                commentThreadId: 'thread-1',
+            };
+            const position = {
+                entryHeight: 17,
+                entryWidth: 120,
+                height: 12,
+                cutOffHeight: 5,
+                cutOffTop: true,
+                cutOffBottom: false,
+                cutOffRight: true,
+                x: 40,
+                y: 80,
+            };
+            const target = document.createElement('div');
+            const output = {};
+            Overlays.Overlays.DEFAULT_VIEW(createBaseViewInput({
+                overlays: [
+                    {
+                        type: 'ENTRY_SELECTED',
+                        overlay: selectedOverlay,
+                        jslogContext: null,
+                        isVisible: true,
+                        position,
+                        chartName: 'main',
+                    },
+                    {
+                        type: 'ENTRY_OUTLINE',
+                        overlay: outlineOverlay,
+                        jslogContext: 'timeline.overlays.entry-outline-error',
+                        isVisible: true,
+                        outlineReason: 'ERROR',
+                        position,
+                        chartName: 'main',
+                    },
+                    {
+                        type: 'COMMENT_PIN',
+                        overlay: commentPinOverlay,
+                        jslogContext: 'timeline.overlays.comment-pin',
+                        isVisible: false,
+                        position,
+                        chartName: 'network',
+                    },
+                ],
+            }), output, target);
+            const selectedEl = output.elementForOverlay?.(selectedOverlay);
+            assert.isOk(selectedEl);
+            assert.isTrue(selectedEl.classList.contains('overlay-type-ENTRY_SELECTED'));
+            assert.isTrue(selectedEl.classList.contains('cut-off-top'));
+            assert.isTrue(selectedEl.classList.contains('cut-off-right'));
+            assert.strictEqual(selectedEl.style.left, '40px');
+            assert.strictEqual(selectedEl.style.top, '80px');
+            assert.strictEqual(selectedEl.style.width, '120px');
+            assert.strictEqual(selectedEl.style.height, '12px');
+            const outlineEl = output.elementForOverlay?.(outlineOverlay);
+            assert.isOk(outlineEl);
+            assert.isTrue(outlineEl.classList.contains('outline-reason-ERROR'));
+            const commentPinEl = output.elementForOverlay?.(commentPinOverlay);
+            assert.isOk(commentPinEl);
+            assert.strictEqual(commentPinEl.style.display, 'none');
+        });
+        it('updates container display style when allOverlaysDisplayed is set', () => {
+            const target = document.createElement('div');
+            const output = {};
+            Overlays.Overlays.DEFAULT_VIEW(createBaseViewInput({ allOverlaysDisplayed: false }), output, target);
+            assert.strictEqual(target.style.display, 'none');
+            Overlays.Overlays.DEFAULT_VIEW(createBaseViewInput({ allOverlaysDisplayed: true }), output, target);
+            assert.strictEqual(target.style.display, 'block');
+        });
+        it('renders BOTTOM_INFO_BAR item and attaches infobar via showInfobar', () => {
+            const infobar = new UI.Infobar.Infobar("warning" /* UI.Infobar.Type.WARNING */, 'Test infobar', []);
+            const infoBarOverlay = {
+                type: 'BOTTOM_INFO_BAR',
+                infobar,
+            };
+            const target = document.createElement('div');
+            const output = {};
+            Overlays.Overlays.DEFAULT_VIEW(createBaseViewInput({
+                overlays: [{
+                        type: 'BOTTOM_INFO_BAR',
+                        overlay: infoBarOverlay,
+                        jslogContext: null,
+                        isVisible: true,
+                        right: '12px',
+                    }],
+            }), output, target);
+            const infoBarEl = output.elementForOverlay?.(infoBarOverlay);
+            assert.isOk(infoBarEl);
+            assert.strictEqual(infoBarEl.style.right, '12px');
+            output.showInfobar?.(infobar, 30);
+            assert.isTrue(infoBarEl.contains(infobar.element));
+        });
+        it('renders TIMINGS_MARKER item with button semantics and activates click handler on click and keyboard', () => {
+            const fakeEvent = {
+                ...makeInstantEvent(Trace.Types.Events.Name.MARK_FCP, 50),
+                name: Trace.Types.Events.Name.MARK_FCP,
+                ph: Trace.Types.Events.Phase.MARK,
+                args: { frame: 'frame-id', data: { navigationId: 'nav-id' } },
+            };
+            const timingsOverlay = {
+                type: 'TIMINGS_MARKER',
+                adjustedTimestamp: Trace.Types.Timing.Micro(50),
+                entries: [fakeEvent],
+                entryToFieldResult: new Map(),
+            };
+            const onTimingsMarkerClick = sinon.spy();
+            const target = document.createElement('div');
+            const output = {};
+            Overlays.Overlays.DEFAULT_VIEW(createBaseViewInput({
+                onTimingsMarkerClick,
+                overlays: [{
+                        type: 'TIMINGS_MARKER',
+                        overlay: timingsOverlay,
+                        jslogContext: null,
+                        isVisible: true,
+                        left: 50,
+                        markerColor: 'rgb(1, 2, 3)',
+                        adjustedTimestamp: Trace.Types.Timing.Micro(50),
+                        markers: [{
+                                entry: fakeEvent,
+                                title: 'LCP',
+                                color: 'rgb(1, 2, 3)',
+                                popoverName: 'Largest Contentful Paint',
+                                fieldResult: undefined,
+                            }],
+                    }],
+            }), output, target);
+            const markerTitleEl = output.elementForOverlay?.(timingsOverlay)?.querySelector('.marker-title');
+            assert.isOk(markerTitleEl);
+            assert.strictEqual(markerTitleEl.getAttribute('role'), 'button');
+            assert.strictEqual(markerTitleEl.tabIndex, 0);
+            assert.strictEqual(markerTitleEl.textContent, 'LCP');
+            dispatchClickEvent(markerTitleEl);
+            markerTitleEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            markerTitleEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }));
+            sinon.assert.calledTwice(onTimingsMarkerClick);
+        });
+        it('renders TIMESTAMP_MARKER item with left position', () => {
+            const markerOverlay = {
+                type: 'TIMESTAMP_MARKER',
+                timestamp: Trace.Types.Timing.Micro(50),
+            };
+            const target = document.createElement('div');
+            const output = {};
+            Overlays.Overlays.DEFAULT_VIEW(createBaseViewInput({
+                overlays: [{
+                        type: 'TIMESTAMP_MARKER',
+                        overlay: markerOverlay,
+                        jslogContext: 'timeline.overlays.cursor-timestamp-marker',
+                        isVisible: true,
+                        left: 25,
+                    }],
+            }), output, target);
+            const timestampEl = output.elementForOverlay?.(markerOverlay);
+            assert.isOk(timestampEl);
+            assert.strictEqual(timestampEl.style.left, '25px');
+        });
+        it('renders CANDY_STRIPED_TIME_RANGE item with bounds and cut-off classes', () => {
+            const fakeEvent = makeInstantEvent('test-event', 50);
+            const candyOverlay = {
+                type: 'CANDY_STRIPED_TIME_RANGE',
+                entry: fakeEvent,
+                bounds: microsecondsTraceWindow(10, 90),
+            };
+            const target = document.createElement('div');
+            const output = {};
+            Overlays.Overlays.DEFAULT_VIEW(createBaseViewInput({
+                overlays: [{
+                        type: 'CANDY_STRIPED_TIME_RANGE',
+                        overlay: candyOverlay,
+                        jslogContext: 'timeline.overlays.candy-striped-time-range',
+                        isVisible: true,
+                        left: 10,
+                        top: 20,
+                        width: 80,
+                        height: 17,
+                        cutOffTop: true,
+                        cutOffBottom: false,
+                    }],
+            }), output, target);
+            const candyEl = output.elementForOverlay?.(candyOverlay);
+            assert.isOk(candyEl);
+            assert.isTrue(candyEl.classList.contains('cut-off-top'));
+            assert.strictEqual(candyEl.style.width, '80px');
+        });
+        it('forwards TIMINGS_MARKER mousemove and mouseout callbacks', () => {
+            const fakeEvent = {
+                ...makeInstantEvent(Trace.Types.Events.Name.MARK_FCP, 50),
+                name: Trace.Types.Events.Name.MARK_FCP,
+                ph: Trace.Types.Events.Phase.MARK,
+                args: { frame: 'frame-id', data: { navigationId: 'nav-id' } },
+            };
+            const timingsOverlay = {
+                type: 'TIMINGS_MARKER',
+                adjustedTimestamp: Trace.Types.Timing.Micro(50),
+                entries: [fakeEvent],
+                entryToFieldResult: new Map(),
+            };
+            const onTimingsMarkerMouseMove = sinon.spy();
+            const onTimingsMarkerMouseOut = sinon.spy();
+            const target = document.createElement('div');
+            const output = {};
+            Overlays.Overlays.DEFAULT_VIEW(createBaseViewInput({
+                onTimingsMarkerMouseMove,
+                onTimingsMarkerMouseOut,
+                overlays: [{
+                        type: 'TIMINGS_MARKER',
+                        overlay: timingsOverlay,
+                        jslogContext: null,
+                        isVisible: true,
+                        left: 50,
+                        markerColor: 'rgb(1, 2, 3)',
+                        adjustedTimestamp: Trace.Types.Timing.Micro(50),
+                        markers: [{
+                                entry: fakeEvent,
+                                title: 'LCP',
+                                color: 'rgb(1, 2, 3)',
+                                popoverName: 'Largest Contentful Paint',
+                                fieldResult: undefined,
+                            }],
+                    }],
+            }), output, target);
+            const markerTitleEl = output.elementForOverlay?.(timingsOverlay)?.querySelector('.marker-title');
+            assert.isOk(markerTitleEl);
+            markerTitleEl.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+            sinon.assert.calledOnce(onTimingsMarkerMouseMove);
+            markerTitleEl.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+            sinon.assert.calledOnce(onTimingsMarkerMouseOut);
+        });
+        it('renders TIMESPAN_BREAKDOWN item and mounts TimespanBreakdownOverlay widget', async () => {
+            const sections = [{
+                    bounds: microsecondsTraceWindow(10, 90),
+                    label: 'Section 1',
+                    showDuration: true,
+                }];
+            const breakdownOverlay = {
+                type: 'TIMESPAN_BREAKDOWN',
+                sections,
+                renderLocation: 'BELOW_EVENT',
+            };
+            const target = document.createElement('div');
+            renderElementIntoDOM(target);
+            const output = {};
+            Overlays.Overlays.DEFAULT_VIEW(createBaseViewInput({
+                overlays: [{
+                        type: 'TIMESPAN_BREAKDOWN',
+                        overlay: breakdownOverlay,
+                        jslogContext: 'timeline.overlays.timespan-breakdown',
+                        isVisible: true,
+                        positionedByEvent: true,
+                        isBelowEntry: true,
+                        canvasRect: new DOMRect(0, 0, 500, 300),
+                        sections,
+                        left: 10,
+                        width: 80,
+                        widths: [{ left: 10, width: 80 }],
+                        maxHeight: 50,
+                        top: 40,
+                    }],
+            }), output, target);
+            await UI.Widget.Widget.allUpdatesComplete;
+            const breakdownEl = output.elementForOverlay?.(breakdownOverlay);
+            assert.isOk(breakdownEl);
+            assert.isTrue(breakdownEl.classList.contains('positioned-by-event'));
+            const widgetEl = breakdownEl.querySelector('devtools-widget');
+            assert.isOk(widgetEl);
+            assert.instanceOf(UI.Widget.Widget.get(widgetEl), Components.TimespanBreakdownOverlay.TimespanBreakdownOverlay);
+        });
+        it('renders ENTRY_LABEL item with bring-forward, opacity, z-index, and event forwarding', () => {
+            const fakeEvent = makeInstantEvent('test-event', 50);
+            const labelOverlay = {
+                type: 'ENTRY_LABEL',
+                entry: fakeEvent,
+                label: 'test label',
+            };
+            const onEntryLabelMouseOver = sinon.spy();
+            const onEntryLabelMouseOut = sinon.spy();
+            const onEntryLabelClick = sinon.spy();
+            const target = document.createElement('div');
+            const output = {};
+            Overlays.Overlays.DEFAULT_VIEW(createBaseViewInput({
+                onEntryLabelMouseOver,
+                onEntryLabelMouseOut,
+                onEntryLabelClick,
+                overlays: [{
+                        type: 'ENTRY_LABEL',
+                        overlay: labelOverlay,
+                        jslogContext: 'timeline.overlays.entry-label',
+                        isVisible: true,
+                        label: 'test label',
+                        shouldDrawBelowEntry: false,
+                        callTree: null,
+                        entryHighlight: { width: 50, height: 17, cutOffTop: false, cutOffBottom: false, cutOffRight: false },
+                        top: 100,
+                        left: 200,
+                        width: 50,
+                        opacity: '0.5',
+                        zIndex: '9',
+                        bringForward: true,
+                    }],
+            }), output, target);
+            const labelEl = output.elementForOverlay?.(labelOverlay);
+            assert.isOk(labelEl);
+            assert.isTrue(labelEl.classList.contains('bring-forward'));
+            assert.strictEqual(labelEl.style.opacity, '0.5');
+            assert.strictEqual(labelEl.style.zIndex, '9');
+            labelEl.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+            sinon.assert.calledOnceWithExactly(onEntryLabelMouseOver, labelOverlay);
+            labelEl.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+            sinon.assert.calledOnce(onEntryLabelMouseOut);
+            dispatchClickEvent(labelEl);
+            sinon.assert.calledOnceWithExactly(onEntryLabelClick, labelOverlay);
+        });
+        it('renders TIME_RANGE item with overlap classes, bounds, and mouseenter/mouseleave callbacks', () => {
+            const rangeOverlay = {
+                type: 'TIME_RANGE',
+                label: 'range label',
+                showDuration: true,
+                bounds: microsecondsTraceWindow(10, 90),
+            };
+            const onTimeRangeMouseEnter = sinon.spy();
+            const onTimeRangeMouseLeave = sinon.spy();
+            const target = document.createElement('div');
+            const output = {};
+            Overlays.Overlays.DEFAULT_VIEW(createBaseViewInput({
+                onTimeRangeMouseEnter,
+                onTimeRangeMouseLeave,
+                overlays: [{
+                        type: 'TIME_RANGE',
+                        overlay: rangeOverlay,
+                        jslogContext: 'timeline.overlays.time-range',
+                        isVisible: true,
+                        label: 'range label',
+                        duration: Trace.Types.Timing.Micro(80),
+                        canvasRect: null,
+                        left: 10,
+                        width: 80,
+                        overlapClasses: ['overlap-1'],
+                    }],
+            }), output, target);
+            const rangeEl = output.elementForOverlay?.(rangeOverlay);
+            assert.isOk(rangeEl);
+            assert.isTrue(rangeEl.classList.contains('overlap-1'));
+            assert.strictEqual(rangeEl.style.left, '10px');
+            assert.strictEqual(rangeEl.style.width, '80px');
+            rangeEl.dispatchEvent(new MouseEvent('mouseenter'));
+            sinon.assert.calledOnceWithExactly(onTimeRangeMouseEnter, rangeOverlay);
+            rangeEl.dispatchEvent(new MouseEvent('mouseleave'));
+            sinon.assert.calledOnce(onTimeRangeMouseLeave);
+        });
+        function createEntriesLinkTestItem(hasValidEntries) {
+            const fakeFrom = makeInstantEvent('from-event', 10);
+            const fakeTo = makeInstantEvent('to-event', 50);
+            const linkOverlay = {
+                type: 'ENTRIES_LINK',
+                entryFrom: fakeFrom,
+                entryTo: fakeTo,
+                state: Trace.Types.File.EntriesLinkState.CREATION_NOT_STARTED,
+            };
+            return {
+                linkOverlay,
+                item: {
+                    type: 'ENTRIES_LINK',
+                    overlay: linkOverlay,
+                    jslogContext: null,
+                    isVisible: true,
+                    hasValidEntries,
+                    hasValidFromPosition: true,
+                    fromEntryCoordinateAndDimensions: { x: 10, y: 20, length: 30, height: 16 },
+                    toEntryCoordinateAndDimensions: { x: 40, y: 20 },
+                    linkState: Trace.Types.File.EntriesLinkState.CREATION_NOT_STARTED,
+                    canvasRect: null,
+                    hideArrow: false,
+                    fromEntryIsSource: true,
+                    toEntryIsSource: true,
+                    entriesVisibility: { fromEntryVisibility: true, toEntryVisibility: true },
+                },
+            };
+        }
+        it('omits ENTRIES_LINK widget when hasValidEntries is false', () => {
+            const { linkOverlay, item } = createEntriesLinkTestItem(false);
+            const target = document.createElement('div');
+            renderElementIntoDOM(target);
+            const output = {};
+            Overlays.Overlays.DEFAULT_VIEW(createBaseViewInput({ overlays: [item] }), output, target);
+            const linkEl = output.elementForOverlay?.(linkOverlay);
+            assert.isOk(linkEl);
+            assert.isNull(linkEl.querySelector('devtools-widget'));
+        });
+        it('renders ENTRIES_LINK widget when hasValidEntries is true and forwards onStartCreating', async () => {
+            const { linkOverlay, item } = createEntriesLinkTestItem(true);
+            const onEntriesLinkStartCreating = sinon.spy();
+            const target = document.createElement('div');
+            renderElementIntoDOM(target);
+            const output = {};
+            Overlays.Overlays.DEFAULT_VIEW(createBaseViewInput({ onEntriesLinkStartCreating, overlays: [item] }), output, target);
+            await UI.Widget.Widget.allUpdatesComplete;
+            const linkEl = output.elementForOverlay?.(linkOverlay);
+            assert.isOk(linkEl);
+            const icon = linkEl.querySelector('.create-link-icon');
+            assert.isOk(icon);
+            const startEventSpy = sinon.spy();
+            linkEl.addEventListener(Components.EntriesLinkOverlay.EntryLinkStartCreating.eventName, startEventSpy);
+            dispatchClickEvent(icon);
+            sinon.assert.calledOnceWithExactly(onEntriesLinkStartCreating, linkOverlay);
+            sinon.assert.calledOnce(startEventSpy);
+        });
     });
 });
 //# sourceMappingURL=OverlaysImpl.test.js.map

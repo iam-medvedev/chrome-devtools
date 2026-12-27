@@ -2,11 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 import { assert } from 'chai';
-import { describe, it } from 'mocha';
-import { renderElementIntoDOM } from '../../testing/DOMHelpers.js';
+import { afterEach, beforeEach, describe, it } from 'mocha';
+import sinon from 'sinon';
+import * as Common from '../../core/common/common.js';
+import * as Host from '../../core/host/host.js';
+import { assertScreenshot, doubleRaf, renderElementIntoDOM } from '../../testing/DOMHelpers.js';
 import { setupGlobalTestUniverseHooks } from '../../testing/GlobalUniverseHelpers.js';
 import { setupLocaleHooks } from '../../testing/LocaleHelpers.js';
-import { html } from '../../ui/lit/lit.js';
+import { getVeHash } from '../../testing/VisualLoggingHelpers.js';
+import { html, render } from '../../ui/lit/lit.js';
+import * as VisualLogging from '../visual_logging/visual_logging.js';
 import * as UI from './legacy.js';
 describe('Dialog', () => {
     setupLocaleHooks();
@@ -99,6 +104,147 @@ describe('Dialog', () => {
             const renderedElement = dialogInstance.contentElement.querySelector('#test-div');
             assert.exists(renderedElement);
             assert.strictEqual(renderedElement.textContent, 'hello world');
+        });
+    });
+    describe('VisualLogging', () => {
+        let container;
+        let keyboardLogThrottler;
+        let previousGlassPaneContainer;
+        let recordImpression;
+        let recordKeyDown;
+        beforeEach(async () => {
+            previousGlassPaneContainer = UI.GlassPane.GlassPane.container(document);
+            container = document.createElement('div');
+            container.style.width = '100%';
+            container.style.height = '100%';
+            renderElementIntoDOM(container, { width: 600, height: 500 });
+            UI.GlassPane.GlassPane.setContainer(container);
+            keyboardLogThrottler = new Common.Throttler.Throttler(1000000000);
+            await keyboardLogThrottler.schedule(async () => { });
+            recordImpression = sinon.stub(Host.InspectorFrontendHost.InspectorFrontendHostInstance, 'recordImpression');
+            recordKeyDown = sinon.stub(Host.InspectorFrontendHost.InspectorFrontendHostInstance, 'recordKeyDown');
+        });
+        afterEach(async () => {
+            while (UI.Dialog.Dialog.hasInstance()) {
+                UI.Dialog.Dialog.getInstance()?.hide();
+            }
+            UI.GlassPane.GlassPane.setContainer(previousGlassPaneContainer ?? document.body);
+            await VisualLogging.stopLogging();
+        });
+        async function showLoggedDialog(jslogContext) {
+            const dialog = new UI.Dialog.Dialog(jslogContext);
+            dialog.show(container);
+            await VisualLogging.startLogging({
+                processingThrottler: { schedule: async () => { } },
+                keyboardLogThrottler,
+            });
+            return dialog;
+        }
+        function getDialogVeId() {
+            sinon.assert.calledOnce(recordImpression);
+            const impressions = recordImpression.firstCall.firstArg.impressions;
+            const dialogImpression = impressions.find(impression => impression.type === VisualLogging.VisualElements.Dialog);
+            assert.exists(dialogImpression);
+            return dialogImpression.id;
+        }
+        function createEscapeKeyDownEvent(options = {}) {
+            return new KeyboardEvent('keydown', {
+                key: 'Escape',
+                code: 'Escape',
+                keyCode: UI.KeyboardShortcut.Keys.Esc.code,
+                bubbles: true,
+                composed: true,
+                ...options,
+            });
+        }
+        it('logs Escape keydown when dismissed from inside the dialog', async () => {
+            const dialog = await showLoggedDialog('test-dialog');
+            const dialogVeId = getDialogVeId();
+            dialog.contentElement.dispatchEvent(createEscapeKeyDownEvent());
+            assert.isFalse(dialog.isShowing());
+            assert.exists(keyboardLogThrottler.process);
+            await keyboardLogThrottler.process();
+            sinon.assert.calledOnceWithExactly(recordKeyDown, {
+                veid: dialogVeId,
+                context: await getVeHash('escape'),
+            });
+        });
+        it('logs Escape keydown when dismissed with focus outside the dialog', async () => {
+            const dialog = await showLoggedDialog('test-dialog');
+            const dialogVeId = getDialogVeId();
+            dialog.contentElement.ownerDocument.dispatchEvent(createEscapeKeyDownEvent());
+            assert.isFalse(dialog.isShowing());
+            assert.exists(keyboardLogThrottler.process);
+            await keyboardLogThrottler.process();
+            sinon.assert.calledOnceWithExactly(recordKeyDown, {
+                veid: dialogVeId,
+                context: await getVeHash('escape'),
+            });
+        });
+        it('does not log Escape keydown when modifier keys are pressed', async () => {
+            const dialog = await showLoggedDialog('test-dialog');
+            dialog.contentElement.dispatchEvent(createEscapeKeyDownEvent({ shiftKey: true }));
+            assert.isTrue(dialog.isShowing());
+            assert.isNull(keyboardLogThrottler.process);
+            sinon.assert.notCalled(recordKeyDown);
+        });
+        it('does not log Escape keydown when escapeKeyCallback handles the event', async () => {
+            const dialog = await showLoggedDialog('test-dialog');
+            dialog.setEscapeKeyCallback(event => event.consume(true));
+            dialog.contentElement.dispatchEvent(createEscapeKeyDownEvent());
+            assert.isTrue(dialog.isShowing());
+            assert.isNull(keyboardLogThrottler.process);
+            sinon.assert.notCalled(recordKeyDown);
+        });
+        it('does not log Escape keydown when closeOnEscape is disabled after show', async () => {
+            const dialog = await showLoggedDialog('test-dialog');
+            dialog.setCloseOnEscape(false);
+            dialog.contentElement.dispatchEvent(createEscapeKeyDownEvent());
+            assert.isTrue(dialog.isShowing());
+            assert.isNull(keyboardLogThrottler.process);
+            sinon.assert.notCalled(recordKeyDown);
+        });
+        it('does not log Escape keydown when jslogContext is omitted', async () => {
+            const dialog = await showLoggedDialog();
+            dialog.contentElement.dispatchEvent(createEscapeKeyDownEvent());
+            assert.isFalse(dialog.isShowing());
+            assert.isNull(keyboardLogThrottler.process);
+            sinon.assert.notCalled(recordKeyDown);
+        });
+    });
+    describe('close button screenshot', () => {
+        let container;
+        let previousGlassPaneContainer;
+        beforeEach(() => {
+            previousGlassPaneContainer = UI.GlassPane.GlassPane.container(document);
+            container = document.createElement('div');
+            container.style.width = '100%';
+            container.style.height = '100%';
+            renderElementIntoDOM(container, { includeCommonStyles: true, width: 400, height: 240 });
+            UI.GlassPane.GlassPane.setContainer(container);
+        });
+        afterEach(() => {
+            while (UI.Dialog.Dialog.hasInstance()) {
+                UI.Dialog.Dialog.getInstance()?.hide();
+            }
+            UI.GlassPane.GlassPane.setContainer(previousGlassPaneContainer ?? document.body);
+        });
+        it('renders dialog with close button', async () => {
+            const dialog = new UI.Dialog.Dialog();
+            dialog.setSizeBehavior("MeasureContent" /* UI.GlassPane.SizeBehavior.MEASURE_CONTENT */);
+            dialog.setDimmed(true);
+            const content = new UI.Widget.Widget();
+            render(html `<div style="padding: var(--sys-size-8);">Dialog content</div>`, content.contentElement);
+            content.show(dialog.contentElement);
+            dialog.addCloseButton();
+            dialog.show(container);
+            await doubleRaf();
+            const closeButton = dialog.contentElement.querySelector('.dialog-close-button');
+            assert.instanceOf(closeButton, HTMLElement);
+            const styles = getComputedStyle(closeButton);
+            assert.strictEqual(styles.top, '10px');
+            assert.strictEqual(styles.right, '10px');
+            await assertScreenshot('ui/legacy/dialog_with_close_button.png');
         });
     });
 });

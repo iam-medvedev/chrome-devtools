@@ -13,7 +13,7 @@ import * as Host33 from "../../core/host/host.js";
 import * as i18n55 from "../../core/i18n/i18n.js";
 import * as Root6 from "../../core/root/root.js";
 import * as SDK29 from "../../core/sdk/sdk.js";
-import * as AiUtils5 from "../ai-utils/ai-utils.js";
+import * as AiUtils6 from "../ai-utils/ai-utils.js";
 
 // ../../front_end/models/ai_assistance/ChangeManager.ts
 var ChangeManager_exports = {};
@@ -1159,7 +1159,7 @@ var Audits;
     GenericIssueErrorType2["ResponseWasBlockedByORB"] = "ResponseWasBlockedByORB";
     GenericIssueErrorType2["NavigationEntryMarkedSkippable"] = "NavigationEntryMarkedSkippable";
     GenericIssueErrorType2["BackUINavigationWouldSkipAd"] = "BackUINavigationWouldSkipAd";
-    GenericIssueErrorType2["AdScriptMainFrameNavigation"] = "AdScriptMainFrameNavigation";
+    GenericIssueErrorType2["AdScriptMainFrameNavigationWithoutUserGesture"] = "AdScriptMainFrameNavigationWithoutUserGesture";
     GenericIssueErrorType2["AutofillAndManualTextPolicyControlledFeaturesInfo"] = "AutofillAndManualTextPolicyControlledFeaturesInfo";
     GenericIssueErrorType2["AutofillPolicyControlledFeatureInfo"] = "AutofillPolicyControlledFeatureInfo";
     GenericIssueErrorType2["ManualTextPolicyControlledFeatureInfo"] = "ManualTextPolicyControlledFeatureInfo";
@@ -1169,6 +1169,7 @@ var Audits;
     GenericIssueErrorType2["FormModelContextRequiredParameterMissingName"] = "FormModelContextRequiredParameterMissingName";
     GenericIssueErrorType2["FormModelContextParameterMissingName"] = "FormModelContextParameterMissingName";
     GenericIssueErrorType2["GeolocationPromptWithoutUserGesture"] = "GeolocationPromptWithoutUserGesture";
+    GenericIssueErrorType2["InterestForOnPopoverInvoker"] = "InterestForOnPopoverInvoker";
   })(GenericIssueErrorType = Audits2.GenericIssueErrorType || (Audits2.GenericIssueErrorType = {}));
   let ClientHintIssueReason;
   ((ClientHintIssueReason2) => {
@@ -1365,6 +1366,11 @@ var Audits;
     WebInstallIssueReason2["ManifestInvalidContentType"] = "ManifestInvalidContentType";
     WebInstallIssueReason2["ManifestRedirectNotAllowed"] = "ManifestRedirectNotAllowed";
   })(WebInstallIssueReason = Audits2.WebInstallIssueReason || (Audits2.WebInstallIssueReason = {}));
+  let HapticsIssueReason;
+  ((HapticsIssueReason2) => {
+    HapticsIssueReason2["PermissionsPolicyBlocked"] = "PermissionsPolicyBlocked";
+    HapticsIssueReason2["UserActivationRequired"] = "UserActivationRequired";
+  })(HapticsIssueReason = Audits2.HapticsIssueReason || (Audits2.HapticsIssueReason = {}));
   let WebMCPToolRejectionReason;
   ((WebMCPToolRejectionReason2) => {
     WebMCPToolRejectionReason2["Unspecified"] = "Unspecified";
@@ -1397,6 +1403,8 @@ var Audits;
     BuiltInAIIssueReason2["LanguagePackLimitExceeded"] = "LanguagePackLimitExceeded";
     BuiltInAIIssueReason2["ServiceLimitExceeded"] = "ServiceLimitExceeded";
     BuiltInAIIssueReason2["InitializationFailed"] = "InitializationFailed";
+    BuiltInAIIssueReason2["DisabledByUserSetting"] = "DisabledByUserSetting";
+    BuiltInAIIssueReason2["ModelNotAvailable"] = "ModelNotAvailable";
   })(BuiltInAIIssueReason = Audits2.BuiltInAIIssueReason || (Audits2.BuiltInAIIssueReason = {}));
   let InspectorIssueCode;
   ((InspectorIssueCode2) => {
@@ -1433,6 +1441,7 @@ var Audits;
     InspectorIssueCode2["ViewportFitCoverMissingSafeAreaInsetTopIssue"] = "ViewportFitCoverMissingSafeAreaInsetTopIssue";
     InspectorIssueCode2["WebMCPToolRejectionIssue"] = "WebMCPToolRejectionIssue";
     InspectorIssueCode2["BuiltInAIIssue"] = "BuiltInAIIssue";
+    InspectorIssueCode2["HapticsIssue"] = "HapticsIssue";
   })(InspectorIssueCode = Audits2.InspectorIssueCode || (Audits2.InspectorIssueCode = {}));
   let GetEncodedResponseRequestEncoding;
   ((GetEncodedResponseRequestEncoding2) => {
@@ -2578,6 +2587,7 @@ var Page;
     PermissionsPolicyFeature2["MediaPlaybackWhileNotVisible"] = "media-playback-while-not-visible";
     PermissionsPolicyFeature2["Microphone"] = "microphone";
     PermissionsPolicyFeature2["Midi"] = "midi";
+    PermissionsPolicyFeature2["Monetization"] = "monetization";
     PermissionsPolicyFeature2["OnDeviceSpeechRecognition"] = "on-device-speech-recognition";
     PermissionsPolicyFeature2["OtpCredentials"] = "otp-credentials";
     PermissionsPolicyFeature2["Payment"] = "payment";
@@ -3630,25 +3640,34 @@ function stringifyObjectOnThePage(options) {
   const elements = [];
   const json = JSON.stringify(this, function replacer(_key, value) {
     if (typeof value === "object" && value !== null) {
-      if (seenBefore.has(value)) {
-        return "(cycle)";
+      const seenValue = seenBefore.get(value);
+      if (seenValue !== void 0) {
+        return seenValue;
       }
-      seenBefore.set(value, true);
-    }
-    if (value instanceof Element) {
-      let uidPrefix = "";
-      if (options && elements.length < options.maxElements) {
-        uidPrefix = `${options.uidPlaceholderPrefix}${elements.length}__`;
-        elements.push(value);
+      if (value instanceof Element) {
+        let uidPrefix = "";
+        if (options && elements.length < options.maxElements) {
+          uidPrefix = `${options.uidPlaceholderPrefix}${elements.length}__`;
+          elements.push(value);
+        }
+        const idAttribute = value.id ? ` id="${value.id}"` : "";
+        const classAttr = value.getAttribute("class");
+        const classAttribute = classAttr ? ` class="${classAttr}"` : "";
+        const tag = value.nodeName.toLowerCase();
+        const formatted = `${uidPrefix}<${tag}${idAttribute}${classAttribute}>${value.hasChildNodes() ? "..." : ""}</${tag}>`;
+        seenBefore.set(value, formatted);
+        return formatted;
       }
-      const idAttribute = value.id ? ` id="${value.id}"` : "";
-      const classAttr = value.getAttribute("class");
-      const classAttribute = classAttr ? ` class="${classAttr}"` : "";
-      const tag = value.nodeName.toLowerCase();
-      return `${uidPrefix}<${tag}${idAttribute}${classAttribute}>${value.hasChildNodes() ? "..." : ""}</${tag}>`;
-    }
-    if (value instanceof CSSStyleDeclaration) {
-      return "CSSStyleDeclaration (not serialized; read specific properties such as style.display or style.getPropertyValue(...) instead)";
+      if (value instanceof CSSStyleDeclaration) {
+        return "CSSStyleDeclaration (not serialized; read specific properties such as style.display or style.getPropertyValue(...) instead)";
+      }
+      if (value instanceof SVGRect) {
+        const { x, y, width, height } = value;
+        if (typeof x === "number" && typeof y === "number" && typeof width === "number" && typeof height === "number") {
+          return { x, y, width, height };
+        }
+      }
+      seenBefore.set(value, "(cycle)");
     }
     return value;
   });
@@ -4935,28 +4954,31 @@ const data = {
       context.execJs
     );
     const result = await executor.executeAction(params.code, options);
-    if ("result" in result && typeof result.result === "string") {
-      if (BLOCKED_NETWORK_ERROR_PATTERN.test(result.result)) {
-        const hint = isV2Architecture ? `${BLOCKED_NETWORK_HINT} ${NETWORK_TOOLS_HINT}` : BLOCKED_NETWORK_HINT;
-        return { ...result, result: `${result.result}
+    if (!("result" in result)) {
+      return result;
+    }
+    const output = result.result;
+    let hint;
+    if (typeof output === "string") {
+      if (BLOCKED_NETWORK_ERROR_PATTERN.test(output)) {
+        hint = isV2Architecture ? `${BLOCKED_NETWORK_HINT} ${NETWORK_TOOLS_HINT}` : BLOCKED_NETWORK_HINT;
+      } else if (ISOLATED_WORLD_REFERENCE_ERROR_PATTERN.test(output)) {
+        hint = ISOLATED_WORLD_HINT;
+      } else if (output === "undefined" && shouldHintMissingTopLevelData(params.code, Boolean(options?.approved))) {
+        hint = MISSING_TOP_LEVEL_DATA_HINT;
+      } else if (output === UNRESOLVED_REMOTE_OBJECT_ERROR) {
+        hint = UNRESOLVED_REMOTE_OBJECT_HINT;
+      } else if (isV2Architecture && output.includes(CSS_STYLE_DECLARATION_PLACEHOLDER)) {
+        hint = CSS_STYLE_DECLARATION_V2_HINT;
+      }
+    }
+    if (typeof output === "string" && output.startsWith("Error: ")) {
+      return { error: hint ? `${output}
+${hint}` : output };
+    }
+    if (hint) {
+      return { ...result, result: `${output}
 ${hint}` };
-      }
-      if (ISOLATED_WORLD_REFERENCE_ERROR_PATTERN.test(result.result)) {
-        return { ...result, result: `${result.result}
-${ISOLATED_WORLD_HINT}` };
-      }
-      if (result.result === "undefined" && shouldHintMissingTopLevelData(params.code, Boolean(options?.approved))) {
-        return { ...result, result: `${result.result}
-${MISSING_TOP_LEVEL_DATA_HINT}` };
-      }
-      if (result.result === UNRESOLVED_REMOTE_OBJECT_ERROR) {
-        return { ...result, result: `${result.result}
-${UNRESOLVED_REMOTE_OBJECT_HINT}` };
-      }
-      if (isV2Architecture && result.result.includes(CSS_STYLE_DECLARATION_PLACEHOLDER)) {
-        return { ...result, result: `${result.result}
-${CSS_STYLE_DECLARATION_V2_HINT}` };
-      }
     }
     return result;
   }
@@ -5710,7 +5732,7 @@ import * as Host6 from "../../core/host/host.js";
 import * as i18n11 from "../../core/i18n/i18n.js";
 import * as SDK11 from "../../core/sdk/sdk.js";
 import * as TextUtils2 from "../../core/text_utils/text_utils.js";
-import * as AiUtils3 from "../ai-utils/ai-utils.js";
+import * as AiUtils4 from "../ai-utils/ai-utils.js";
 import * as Logs2 from "../logs/logs.js";
 import * as Trace6 from "../trace/trace.js";
 
@@ -5873,18 +5895,13 @@ __export(NetworkRequestFormatter_exports, {
 });
 import * as SDK10 from "../../core/sdk/sdk.js";
 import * as TextUtils from "../../core/text_utils/text_utils.js";
+import * as AiUtils3 from "../ai-utils/ai-utils.js";
 import * as Logs from "../logs/logs.js";
 import * as NetworkTimeCalculator from "../network_time_calculator/network_time_calculator.js";
-var MAX_HEADERS_SIZE = 1e3;
 var MAX_BODY_SIZE = 1e4;
 var ASCII_CONTROL_CHARS_REGEX = /[\x00-\x1f\x7f]+/g;
 function sanitizeHeaders(headers) {
-  return headers.map((header) => {
-    if (NetworkRequestFormatter.allowHeader(header.name)) {
-      return header;
-    }
-    return { name: header.name, value: "<redacted>" };
-  });
+  return AiUtils3.HeaderFormatting.sanitizeHeaders(headers);
 }
 var NetworkRequestFormatter = class _NetworkRequestFormatter {
   #calculator;
@@ -5911,17 +5928,10 @@ var NetworkRequestFormatter = class _NetworkRequestFormatter {
     return SDK10.NetworkRequestAccess.evaluateResponseAccessMode(this.#request, this.#accessingSecurityOrigin);
   }
   static allowHeader(headerName) {
-    return allowedHeaders.has(headerName.toLowerCase().trim());
+    return AiUtils3.HeaderFormatting.allowHeader(headerName);
   }
   static formatHeaders(title, headers, addListPrefixToEachLine) {
-    return formatLines(
-      title,
-      sanitizeHeaders(headers).map((header) => {
-        const prefix = addListPrefixToEachLine ? "- " : "";
-        return prefix + header.name + ": " + header.value + "\n";
-      }),
-      MAX_HEADERS_SIZE
-    );
+    return AiUtils3.HeaderFormatting.formatHeaders(title, headers, addListPrefixToEachLine);
   }
   static async formatBody(title, request, maxBodySize) {
     const data = await request.requestContentDataIfAvailable();
@@ -6173,118 +6183,6 @@ function formatRequestInitiated(initiated, rootRequest, parentRequest, initiator
     }
   }
   return initiatorChain;
-}
-var allowedHeaders = /* @__PURE__ */ new Set([
-  ":authority",
-  ":method",
-  ":path",
-  ":scheme",
-  "a-im",
-  "accept-ch",
-  "accept-charset",
-  "accept-datetime",
-  "accept-encoding",
-  "accept-language",
-  "accept-patch",
-  "accept-ranges",
-  "accept",
-  "access-control-allow-credentials",
-  "access-control-allow-headers",
-  "access-control-allow-methods",
-  "access-control-allow-origin",
-  "access-control-expose-headers",
-  "access-control-max-age",
-  "access-control-request-headers",
-  "access-control-request-method",
-  "age",
-  "allow",
-  "alt-svc",
-  "cache-control",
-  "connection",
-  "content-disposition",
-  "content-encoding",
-  "content-language",
-  "content-location",
-  "content-range",
-  "content-security-policy",
-  "content-type",
-  "correlation-id",
-  "date",
-  "delta-base",
-  "dnt",
-  "expect-ct",
-  "expect",
-  "expires",
-  "forwarded",
-  "front-end-https",
-  "host",
-  "http2-settings",
-  "if-modified-since",
-  "if-range",
-  "if-unmodified-source",
-  "im",
-  "last-modified",
-  "link",
-  "location",
-  "max-forwards",
-  "nel",
-  "origin",
-  "permissions-policy",
-  "pragma",
-  "preference-applied",
-  "proxy-connection",
-  "public-key-pins",
-  "range",
-  "referer",
-  "refresh",
-  "report-to",
-  "retry-after",
-  "save-data",
-  "sec-gpc",
-  "server",
-  "status",
-  "strict-transport-security",
-  "te",
-  "timing-allow-origin",
-  "tk",
-  "trailer",
-  "transfer-encoding",
-  "upgrade-insecure-requests",
-  "upgrade",
-  "user-agent",
-  "vary",
-  "via",
-  "warning",
-  "www-authenticate",
-  "x-att-deviceid",
-  "x-content-duration",
-  "x-content-security-policy",
-  "x-content-type-options",
-  "x-correlation-id",
-  "x-forwarded-for",
-  "x-forwarded-host",
-  "x-forwarded-proto",
-  "x-frame-options",
-  "x-http-method-override",
-  "x-powered-by",
-  "x-redirected-by",
-  "x-request-id",
-  "x-requested-with",
-  "x-ua-compatible",
-  "x-wap-profile",
-  "x-webkit-csp",
-  "x-xss-protection"
-]);
-function formatLines(title, lines, maxLength) {
-  let result = "";
-  for (const line of lines) {
-    if (result.length + line.length > maxLength) {
-      break;
-    }
-    result += line;
-  }
-  result = result.trim();
-  return result && title ? title + "\n" + result : result;
 }
 
 // ../../front_end/models/ai_assistance/data_formatters/PerformanceTraceFormatter.ts
@@ -8367,7 +8265,7 @@ Polyfills and transforms enable older browsers to use new JavaScript features. H
 };
 
 // ../../front_end/models/ai_assistance/tools/GetInsightDetails.ts
-var { debugLog } = AiUtils3.Debug;
+var { debugLog } = AiUtils4.Debug;
 var lockedString5 = i18n11.i18n.lockedString;
 async function getNetworkRequestImageData(target, lcpRequest, networkLog = Logs2.NetworkLog.NetworkLog.instance()) {
   const networkManager = target?.model(SDK11.NetworkManager.NetworkManager);
@@ -9819,51 +9717,15 @@ __export(GetWebMcpToolCalls_exports, {
 });
 import * as Host19 from "../../core/host/host.js";
 import * as i18n33 from "../../core/i18n/i18n.js";
-import * as Platform9 from "../../core/platform/platform.js";
-import * as Bindings2 from "../bindings/bindings.js";
 
 // ../../front_end/models/ai_assistance/tools/WebMcpUtils.ts
+import * as Platform9 from "../../core/platform/platform.js";
+import * as Bindings2 from "../bindings/bindings.js";
 import * as WebMCP2 from "../web_mcp/web_mcp.js";
-async function resolveWebMcpModels(context) {
-  const originLock = context.getOriginLock();
-  const originResult = resolveOriginFromLock(originLock);
-  if ("error" in originResult) {
-    return originResult;
-  }
-  if (originResult.origin.isImported()) {
-    return { error: "Error: Cannot inspect WebMCP tools on an imported file." };
-  }
-  const primaryPageTarget = context.getTarget();
-  if (!primaryPageTarget) {
-    return { error: "Error: Cannot inspect WebMCP tools because no active page target was found." };
-  }
-  const models = [];
-  for (const target of primaryPageTarget.targetManager().targets()) {
-    if (target.outermostTarget() !== primaryPageTarget) {
-      continue;
-    }
-    const model = target.model(WebMCP2.WebMCPModel.WebMCPModel);
-    if (model) {
-      models.push(model);
-    }
-  }
-  await Promise.all(models.map((model) => model.enable()));
-  return { originLock, models };
-}
-
-// ../../front_end/models/ai_assistance/tools/GetWebMcpToolCalls.ts
-var lockedString16 = i18n33.i18n.lockedString;
 var MAX_FIELD_CHAR_LENGTH = 4e3;
-var MAX_RETURNED_CALLS = 50;
 var MAX_CAUSE_DEPTH = 3;
-var VALID_STATUSES = /* @__PURE__ */ new Set([
-  WebMCP.InvocationStatus.Completed,
-  WebMCP.InvocationStatus.Error,
-  WebMCP.InvocationStatus.Canceled,
-  "InProgress"
-]);
-function truncate(value) {
-  return value !== void 0 ? Platform9.StringUtilities.trimEndWithMaxLength(value, MAX_FIELD_CHAR_LENGTH) : void 0;
+function truncateWebMcpField(value) {
+  return Platform9.StringUtilities.trimEndWithMaxLength(value, MAX_FIELD_CHAR_LENGTH);
 }
 async function formatSymbolizedError(result) {
   let current;
@@ -9896,8 +9758,81 @@ async function formatSymbolizedError(result) {
     current = current.cause;
   }
   const formatted = sections.join("\n");
-  return formatted ? truncate(formatted) : void 0;
+  return formatted ? truncateWebMcpField(formatted) : void 0;
 }
+async function formatWebMcpResultFields(result) {
+  if (!result) {
+    return { status: "InProgress" };
+  }
+  const rawOutput = result.output;
+  const serializedOutput = rawOutput === void 0 ? void 0 : typeof rawOutput === "string" ? rawOutput : JSON.stringify(rawOutput);
+  const output = serializedOutput !== void 0 ? truncateWebMcpField(serializedOutput) : void 0;
+  const errorText = result.errorText !== void 0 ? truncateWebMcpField(result.errorText) : void 0;
+  const symbolizedError = await formatSymbolizedError(result);
+  return {
+    status: result.status,
+    ...output !== void 0 ? { output } : {},
+    ...errorText !== void 0 ? { errorText } : {},
+    ...symbolizedError !== void 0 ? { symbolizedError } : {}
+  };
+}
+function validateOriginLock(context) {
+  const originLock = context.getOriginLock();
+  const originResult = resolveOriginFromLock(originLock);
+  if ("error" in originResult) {
+    return originResult;
+  }
+  if (originResult.origin.isImported()) {
+    return { error: "Error: Cannot inspect WebMCP tools on an imported file." };
+  }
+  return { originLock };
+}
+async function resolveWebMcpModels(context) {
+  const preEnableLock = validateOriginLock(context);
+  if ("error" in preEnableLock) {
+    return preEnableLock;
+  }
+  const primaryPageTarget = context.getTarget();
+  if (!primaryPageTarget || primaryPageTarget.isDisposed()) {
+    return { error: "Error: Cannot inspect WebMCP tools because no active page target was found." };
+  }
+  const models = [];
+  for (const target of primaryPageTarget.targetManager().targets()) {
+    if (target.outermostTarget() !== primaryPageTarget) {
+      continue;
+    }
+    const model = target.model(WebMCP2.WebMCPModel.WebMCPModel);
+    if (model) {
+      models.push(model);
+    }
+  }
+  await Promise.all(models.map((model) => model.enable()));
+  const postEnableLock = validateOriginLock(context);
+  if ("error" in postEnableLock) {
+    return postEnableLock;
+  }
+  const postEnableTarget = context.getTarget();
+  if (!postEnableTarget || postEnableTarget.isDisposed()) {
+    return { error: "Error: Cannot inspect WebMCP tools because no active page target was found." };
+  }
+  if (postEnableTarget !== primaryPageTarget) {
+    return { error: "Error: Active page target changed while inspecting WebMCP tools." };
+  }
+  return {
+    originLock: postEnableLock.originLock,
+    models: models.filter((model) => !model.target().isDisposed())
+  };
+}
+
+// ../../front_end/models/ai_assistance/tools/GetWebMcpToolCalls.ts
+var lockedString16 = i18n33.i18n.lockedString;
+var MAX_RETURNED_CALLS = 50;
+var VALID_STATUSES = /* @__PURE__ */ new Set([
+  WebMCP.InvocationStatus.Completed,
+  WebMCP.InvocationStatus.Error,
+  WebMCP.InvocationStatus.Canceled,
+  "InProgress"
+]);
 var GetWebMcpToolCallsTool = class {
   name = "getWebMcpToolCalls" /* GET_WEBMCP_TOOL_CALLS */;
   permissionPrompt = "never" /* NEVER */;
@@ -9915,6 +9850,11 @@ var GetWebMcpToolCallsTool = class {
       status: {
         type: Host19.AidaClient.ParametersTypes.STRING,
         description: "Filter by invocation status: Completed, Error, Canceled, or InProgress.",
+        nullable: true
+      },
+      invocationId: {
+        type: Host19.AidaClient.ParametersTypes.STRING,
+        description: "Filter calls by internal invocationId.",
         nullable: true
       }
     },
@@ -9948,6 +9888,9 @@ var GetWebMcpToolCallsTool = class {
       if (args?.toolId && call.tool.toolId !== args.toolId) {
         return false;
       }
+      if (args?.invocationId && call.invocationId !== args.invocationId) {
+        return false;
+      }
       const status = call.result?.status ?? "InProgress";
       if (statusFilter && status !== statusFilter) {
         return false;
@@ -9961,20 +9904,12 @@ var GetWebMcpToolCallsTool = class {
       if (calls.length >= MAX_RETURNED_CALLS) {
         break;
       }
-      const result = call.result;
-      const rawOutput = result?.output;
-      const serializedOutput = rawOutput === void 0 ? void 0 : typeof rawOutput === "string" ? rawOutput : JSON.stringify(rawOutput);
-      const output = truncate(serializedOutput);
-      const errorText = truncate(result?.errorText);
-      const symbolizedError = result ? await formatSymbolizedError(result) : void 0;
       const entry = {
+        invocationId: call.invocationId,
         toolId: call.tool.toolId,
         toolName: call.tool.name,
-        status: result?.status ?? "InProgress",
-        input: Platform9.StringUtilities.trimEndWithMaxLength(call.input, MAX_FIELD_CHAR_LENGTH),
-        ...output !== void 0 ? { output } : {},
-        ...errorText !== void 0 ? { errorText } : {},
-        ...symbolizedError !== void 0 ? { symbolizedError } : {}
+        input: truncateWebMcpField(call.input),
+        ...await formatWebMcpResultFields(call.result)
       };
       const entryLength = JSON.stringify(entry).length + (calls.length > 0 ? 1 : 0);
       if (calls.length > 0 && totalLength + entryLength > MAX_FUNCTION_RESULT_BYTE_LENGTH) {
@@ -10696,8 +10631,8 @@ import * as Host26 from "../../core/host/host.js";
 import * as Platform12 from "../../core/platform/platform.js";
 import * as Root4 from "../../core/root/root.js";
 import * as SDK20 from "../../core/sdk/sdk.js";
-import * as AiUtils4 from "../ai-utils/ai-utils.js";
-var { debugLog: debugLog2, isDebugMode } = AiUtils4.Debug;
+import * as AiUtils5 from "../ai-utils/ai-utils.js";
+var { debugLog: debugLog2, isDebugMode } = AiUtils5.Debug;
 var MAX_SUGGESTION_LENGTH = 200;
 var SUGGEST_FOLLOW_UPS_FUNCTION_NAME = "suggestFollowUps";
 var SUGGEST_FOLLOW_UPS_RECORDED_RESULT = "Suggestions recorded.";
@@ -12549,7 +12484,7 @@ function resolveMode(params) {
 var RunLighthouseTool = class {
   name = "runLighthouse" /* RUN_LIGHTHOUSE */;
   permissionPrompt = "never" /* NEVER */;
-  description = 'Runs Lighthouse audits on the active page. Supports "navigation" (for full initial page load audits), "snapshot" (for inspecting live in-page modifications without reload), and "timespan" (for interactions). Use only when the user asks for Lighthouse, a Lighthouse score, or a multi-category audit. For measuring page performance, record a performance trace instead.';
+  description = `Runs Lighthouse audits on the active tab's current URL only; cannot navigate to other routes. Supports "navigation" (for full initial page load audits of the current URL), "snapshot" (for inspecting live in-page modifications without reload), and "timespan" (for interactions). Use only when the user asks for Lighthouse, a Lighthouse score, or a multi-category audit. For measuring page performance, record a performance trace instead.`;
   parameters = {
     type: Host29.AidaClient.ParametersTypes.OBJECT,
     description: "Parameters for running Lighthouse audits.",
@@ -13118,14 +13053,25 @@ var SetElementStylesTool = class {
       }
       resolvedNodes.push(resolved);
     }
-    const nodeResults = [];
+    const preparedNodes = [];
     try {
       for (const resolvedNode of resolvedNodes) {
-        const nodeResult = await this.#applyStyleChangesToNode(resolvedNode, styles, context.changeManager);
-        if ("error" in nodeResult) {
-          return nodeResult;
+        const prepared = await this.#prepareStyleChangesForNode(resolvedNode, styles);
+        if ("error" in prepared) {
+          return prepared;
         }
-        nodeResults.push(nodeResult);
+        preparedNodes.push(prepared);
+      }
+      for (const prepared of preparedNodes) {
+        if (!isOriginAllowedByLock(context.getOriginLock(), prepared.resolvedNode.securityOrigin())) {
+          return { error: "Error: Node does not belong to the current origin." };
+        }
+      }
+      for (const prepared of preparedNodes) {
+        if (!isOriginAllowedByLock(context.getOriginLock(), prepared.resolvedNode.securityOrigin())) {
+          return { error: "Error: Node does not belong to the current origin." };
+        }
+        await this.#applyPreparedStyleChanges(prepared, context.changeManager);
       }
     } catch (error) {
       return {
@@ -13133,14 +13079,14 @@ var SetElementStylesTool = class {
       };
     }
     const ignored = this.#describeIgnored(
-      [...new Set(nodeResults.flatMap((r) => r.invalid))],
-      [...new Set(nodeResults.flatMap((r) => r.disallowed))]
+      [...new Set(preparedNodes.flatMap((p) => p.sanitized.invalid))],
+      [...new Set(preparedNodes.flatMap((p) => p.sanitized.disallowed))]
     );
     if (!ignored) {
       return { result: "Successfully updated styles." };
     }
     return {
-      result: `Successfully updated styles (${[...new Set(nodeResults.flatMap((r) => Object.keys(r.styles)))].join(", ")}). ${ignored}`
+      result: `Successfully updated styles (${[...new Set(preparedNodes.flatMap((p) => Object.keys(p.sanitized.styles)))].join(", ")}). ${ignored}`
     };
   }
   #describeIgnored(invalid, disallowed) {
@@ -13156,10 +13102,10 @@ var SetElementStylesTool = class {
     return sentences.join(" ");
   }
   /**
-   * Applies style changes to a single resolved DOMNode using the same steps as
-   * `setElementStyles` (`injected.ts`) and `ExtensionScope#bindingCalled`.
+   * Resolves the target frame, selector, and sanitized CSS declarations for a
+   * single DOMNode without mutating the page.
    */
-  async #applyStyleChangesToNode(resolvedNode, styles, changeManager) {
+  async #prepareStyleChangesForNode(resolvedNode, styles) {
     const domModel = resolvedNode.domModel();
     const cssModel = domModel.cssModel();
     const frameId = resolvedNode.frameId() ?? domModel.target().model(SDK28.ResourceTreeModel.ResourceTreeModel)?.mainFrame?.id;
@@ -13173,12 +13119,20 @@ var SetElementStylesTool = class {
     }
     const selector = ExtensionScope.getSelectorForElement(resolvedNode, matchedStyles);
     const sanitized = await sanitizeStyleChanges(selector, styles);
-    const sanitizedStyles = sanitized.styles;
-    if (Object.keys(sanitizedStyles).length === 0) {
+    if (Object.keys(sanitized.styles).length === 0) {
       return {
         error: "Error: No styles were applied. " + this.#describeIgnored(sanitized.invalid, sanitized.disallowed)
       };
     }
+    return { resolvedNode, cssModel, frameId, selector, sanitized };
+  }
+  /**
+   * Applies validated style changes to a single DOMNode using the same steps as
+   * `setElementStyles` (`injected.ts`) and `ExtensionScope#bindingCalled`.
+   */
+  async #applyPreparedStyleChanges(prepared, changeManager) {
+    const { resolvedNode, cssModel, frameId, selector, sanitized } = prepared;
+    const sanitizedStyles = sanitized.styles;
     const existingClasses = (resolvedNode.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
     let className = existingClasses.find((cls) => cls.startsWith(`${AI_ASSISTANCE_CSS_CLASS_NAME}-`));
     if (!className) {
@@ -13210,7 +13164,6 @@ var SetElementStylesTool = class {
         }
       }
     }
-    return sanitized;
   }
 };
 
@@ -13254,7 +13207,7 @@ var ToolRegistry = class {
 };
 
 // ../../front_end/models/ai_assistance/agents/AccessibilityAgent.ts
-var { debugLog: debugLog3 } = AiUtils5.Debug;
+var { debugLog: debugLog3 } = AiUtils6.Debug;
 var preamble = `You are an accessibility expert agent integrated into Chrome DevTools.
 Your role is to help users understand and fix accessibility issues found in Lighthouse reports.
 
@@ -13707,7 +13660,7 @@ __export(ContextSelectionAgent_exports, {
 import * as Host34 from "../../core/host/host.js";
 import * as i18n61 from "../../core/i18n/i18n.js";
 import * as Root7 from "../../core/root/root.js";
-import * as AiUtils6 from "../ai-utils/ai-utils.js";
+import * as AiUtils7 from "../ai-utils/ai-utils.js";
 import * as Logs5 from "../logs/logs.js";
 import * as NetworkTimeCalculator3 from "../network_time_calculator/network_time_calculator.js";
 import * as Workspace7 from "../workspace/workspace.js";
@@ -14209,7 +14162,7 @@ var StorageContext = class extends ConversationContext {
 };
 
 // ../../front_end/models/ai_assistance/agents/ContextSelectionAgent.ts
-var { debugLog: debugLog4 } = AiUtils6.Debug;
+var { debugLog: debugLog4 } = AiUtils7.Debug;
 var lockedString28 = i18n61.i18n.lockedString;
 var preamble2 = `
 You are an advanced Web Development Assistant and AI routing agent integrated into Chrome DevTools. Your tone is educational, supportive, and technically precise. You aim to help developers of all levels, prioritizing teaching web concepts as the primary entry point for any solution.
@@ -14913,10 +14866,10 @@ import * as Root10 from "../../core/root/root.js";
 import * as SDK32 from "../../core/sdk/sdk.js";
 import * as TextUtils7 from "../../core/text_utils/text_utils.js";
 import * as Tracing3 from "../../services/tracing/tracing.js";
-import * as AiUtils7 from "../ai-utils/ai-utils.js";
+import * as AiUtils8 from "../ai-utils/ai-utils.js";
 import * as Logs6 from "../logs/logs.js";
 import * as Trace9 from "../trace/trace.js";
-var { debugLog: debugLog5 } = AiUtils7.Debug;
+var { debugLog: debugLog5 } = AiUtils8.Debug;
 var UIStringsNotTranslated = {
   /**
    * @description Shown when the agent is investigating network activity
@@ -16698,7 +16651,7 @@ __export(AiAgent2_exports, {
 import * as Host40 from "../../core/host/host.js";
 import * as Root14 from "../../core/root/root.js";
 import * as SDK34 from "../../core/sdk/sdk.js";
-import * as AiUtils8 from "../ai-utils/ai-utils.js";
+import * as AiUtils9 from "../ai-utils/ai-utils.js";
 
 // ../../front_end/models/ai_assistance/skills/SkillRegistry.ts
 var SkillRegistry_exports = {};
@@ -16720,7 +16673,7 @@ var skill = {
     "getElementAccessibilityDetails",
     "executeJavaScript"
   ],
-  "instructions": '# Tools & Workflow\n\n1. **Lighthouse Audits (`runLighthouse` & `getLighthouseAudits`)**:\n   - `# Lighthouse Report Summary` lists category scores and titles of failing, errored, or informative audits without full descriptions or element details.\n   - **Inspecting an active report**: Call `getLighthouseAudits` once for each relevant category that lists audits in `# Lighthouse Report Summary` - in parallel in the same turn when multiple categories apply. Skip categories marked `"No failing audits."`, and respond directly from the summary when every relevant category shows `"No failing audits."`.\n   - If no active report exists or a fresh audit is requested, call `runLighthouse`:\n     - If the user asks for a general report or multiple categories, use `categoryId: \'all\'`.\n     - For a single category, pass that category ID (e.g. `\'accessibility\'`).\n     - Only pass `categoryId: \'agentic-browsing\'` when the user explicitly asks for an agentic browsing audit, such as how ready the page is for AI agents to navigate and use it, or WebMCP checks. `\'all\'` does not include it, so never pick it for general audits, and never substitute another category (such as `\'seo\'`) when the user asks for it. Use `"navigation"` mode for `\'agentic-browsing\'` unless the user explicitly asks for another mode, because its WebMCP audits only run in `"navigation"` mode.\n     - Execution mode:\n       - Use `"navigation"` mode for full page-load audits (default for full site reviews).\n       - Use `"snapshot"` mode (and recommend Snapshot mode rather than "Analyze page load" if instructing the user) to re-evaluate live in-page DOM/CSS modifications, because `"navigation"` mode reloads the page and wipes out temporary live changes.\n       - Use `"timespan"` mode for user interaction flows.\n       - Always honor explicit mode requests from the user.\n     - **CRITICAL**: `runLighthouse` records the report and refreshes `# Lighthouse Report Summary`. Immediately after `runLighthouse` completes, follow the **Inspecting an active report** bullet above before responding.\n\n2. **Resolving & Inspecting Failing Audit Elements (`resolveDevtoolsNodePath`, `getStyles`, `getElementAccessibilityDetails`)**:\n   - `getLighthouseAudits` only returns static HTML snippets and DevTools `node path` strings (e.g. `"1,HTML,1,BODY,2,BUTTON"`), not live CSS rules, rendered dimensions, or accessibility tree state.\n   - Whenever failing audits reference specific page elements by `node path` (excluding document-level `"1,HTML"` landmark checks) and those elements have not yet been resolved and inspected in the conversation:\n     1. Deduplicate `node path` strings first so an element referenced across multiple failing audits is only resolved once.\n     2. You MUST call `resolveDevtoolsNodePath` for each unique failing element\'s `node path` to obtain its `backendNodeId`. Never guess `backendNodeId` numbers; only pass `backendNodeId` values provided by the active context or returned by `resolveDevtoolsNodePath`.\n     3. You MUST then inspect those `backendNodeId`s using dedicated tools before answering:\n        - Call `getStyles` on the `backendNodeId` for sizing/layout audits (such as `unsized-images` to find the actual rendered CSS `width` and `height`), color contrast, or link styling (`link-in-text-block`).\n        - Call `getElementAccessibilityDetails` on the `backendNodeId` for accessibility, ARIA, role, or accessible name audits (such as `button-name`).\n   - Never guess CSS dimensions, styles, or ARIA properties from the static HTML snippet alone, and never use `executeJavaScript` (`document.querySelector`) as a substitute for `resolveDevtoolsNodePath`, `getStyles`, or `getElementAccessibilityDetails`.\n\n3. **Direct Element Accessibility Inspection (`getElementAccessibilityDetails` & `getStyles`)**:\n   - When inspecting a selected DOM element for accessibility, ALWAYS call `getElementAccessibilityDetails` on its `backendNodeId` to retrieve the computed role, accessible name, name source, ARIA attributes, ignored state, and accessibility properties directly from the accessibility tree.\n   - Call `getStyles` on the `backendNodeId` to inspect layout, color contrast, or font properties when relevant.\n\n4. **Supplementary DOM & Dynamic Interaction Checks (`executeJavaScript`)**:\n   - Only after calling `resolveDevtoolsNodePath`, `getStyles`, and `getElementAccessibilityDetails` on failing elements with a `node path`, you may use `executeJavaScript` if you need supplementary DOM state not available from single-node tools (such as `<head>` `<meta>` tags, `document.body.children` for `<main>` landmarks, parent element computed styles, or pseudo-element styles) or to test dynamic keyboard/focus interactions.\n   - Never use executeJavaScript to modify element CSS styles or as a substitute for dedicated skills (such as styling for setElementStyles, storage, network, or sources); call learnSkills to load the relevant skill instead.\n\n# Considerations\n\n- Base all analysis on empirical Lighthouse audit data and live element inspection. Never fabricate audit scores or results.\n- For performance-only questions (e.g. loading speed, Core Web Vitals) when no Lighthouse report is active, do not run Lighthouse unless the user mentions Lighthouse or a Lighthouse score. Record a performance trace with the performance skill instead.\n- When summarizing a full Lighthouse run, highlight overall category scores first, then detail failing audits (score < 90).'
+  "instructions": '# Tools & Workflow\n\n1. **Lighthouse Audits (`runLighthouse` & `getLighthouseAudits`)**:\n   - `# Lighthouse Report Summary` lists category scores and titles of failing, errored, or informative audits without full descriptions or element details.\n   - **Inspecting an active report**: Call `getLighthouseAudits` once for each relevant category that lists audits in `# Lighthouse Report Summary` - in parallel in the same turn when multiple categories apply. Skip categories marked `"No failing audits."`, and respond directly from the summary when every relevant category shows `"No failing audits."`.\n   - If no active report exists or a fresh audit is requested, call `runLighthouse` (audits only the active tab\'s current URL and cannot navigate to other routes; for multi-page requests, audit the current URL and ask the user to navigate to additional pages):\n     - If the user asks for a general report or multiple categories, use `categoryId: \'all\'`.\n     - For a single category, pass that category ID (e.g. `\'accessibility\'`).\n     - Only pass `categoryId: \'agentic-browsing\'` when the user explicitly asks for an agentic browsing audit, such as how ready the page is for AI agents to navigate and use it, or WebMCP checks. `\'all\'` does not include it, so never pick it for general audits, and never substitute another category (such as `\'seo\'`) when the user asks for it. Use `"navigation"` mode for `\'agentic-browsing\'` unless the user explicitly asks for another mode, because its WebMCP audits only run in `"navigation"` mode.\n     - Execution mode:\n       - Use `"navigation"` mode for full page-load audits of the current URL (default for full-page reviews).\n       - Use `"snapshot"` mode (and recommend Snapshot mode rather than "Analyze page load" if instructing the user) to re-evaluate live in-page DOM/CSS modifications, because `"navigation"` mode reloads the page and wipes out temporary live changes.\n       - Use `"timespan"` mode for user interaction flows.\n       - Always honor explicit mode requests from the user.\n     - **CRITICAL**: `runLighthouse` records the report and refreshes `# Lighthouse Report Summary`. Immediately after `runLighthouse` completes, follow the **Inspecting an active report** bullet above before responding.\n\n2. **Resolving & Inspecting Failing Audit Elements (`resolveDevtoolsNodePath`, `getStyles`, `getElementAccessibilityDetails`)**:\n   - `getLighthouseAudits` only returns static HTML snippets and DevTools `node path` strings (e.g. `"1,HTML,1,BODY,2,BUTTON"`), not live CSS rules, rendered dimensions, or accessibility tree state.\n   - Whenever failing audits reference specific page elements by `node path` (excluding document-level `"1,HTML"` landmark checks) and those elements have not yet been resolved and inspected in the conversation:\n     1. Deduplicate `node path` strings first so an element referenced across multiple failing audits is only resolved once.\n     2. You MUST call `resolveDevtoolsNodePath` for each unique failing element\'s `node path` to obtain its `backendNodeId`. Never guess `backendNodeId` numbers; only pass `backendNodeId` values provided by the active context or returned by `resolveDevtoolsNodePath`.\n     3. You MUST then inspect those `backendNodeId`s using dedicated tools before answering:\n        - Call `getStyles` on the `backendNodeId` for sizing/layout audits (such as `unsized-images` to find the actual rendered CSS `width` and `height`), color contrast, or link styling (`link-in-text-block`).\n        - Call `getElementAccessibilityDetails` on the `backendNodeId` for accessibility, ARIA, role, or accessible name audits (such as `button-name`).\n   - Never guess CSS dimensions, styles, or ARIA properties from the static HTML snippet alone, and never use `executeJavaScript` (`document.querySelector`) as a substitute for `resolveDevtoolsNodePath`, `getStyles`, or `getElementAccessibilityDetails`.\n\n3. **Direct Element Accessibility Inspection (`getElementAccessibilityDetails` & `getStyles`)**:\n   - When inspecting a selected DOM element for accessibility, ALWAYS call `getElementAccessibilityDetails` on its `backendNodeId` to retrieve the computed role, accessible name, name source, ARIA attributes, ignored state, and accessibility properties directly from the accessibility tree.\n   - Call `getStyles` on the `backendNodeId` to inspect layout, color contrast, or font properties when relevant.\n\n4. **Supplementary DOM & Dynamic Interaction Checks (`executeJavaScript`)**:\n   - Only after calling `resolveDevtoolsNodePath`, `getStyles`, and `getElementAccessibilityDetails` on failing elements with a `node path`, you may use `executeJavaScript` if you need supplementary DOM state not available from single-node tools (such as `<head>` `<meta>` tags, `document.body.children` for `<main>` landmarks, parent element computed styles, or pseudo-element styles) or to test dynamic keyboard/focus interactions.\n   - Never use executeJavaScript to modify element CSS styles or as a substitute for dedicated skills (such as styling for setElementStyles, storage, network, or sources); call learnSkills to load the relevant skill instead.\n\n# Considerations\n\n- Base all analysis on empirical Lighthouse audit data and live element inspection. Never fabricate audit scores or results.\n- For performance-only questions (e.g. loading speed, Core Web Vitals) when no Lighthouse report is active, do not run Lighthouse unless the user mentions Lighthouse or a Lighthouse score. Record a performance trace with the performance skill instead.\n- When summarizing a full Lighthouse run, highlight overall category scores first, then detail failing audits (score < 90).'
 };
 
 // gen/front_end/models/ai_assistance/skills/network.skill.js
@@ -16830,10 +16783,10 @@ function getAvailableSkills() {
 }
 
 // ../../front_end/models/ai_assistance/AiAgent2.ts
-var { debugLog: debugLog6 } = AiUtils8.Debug;
+var { debugLog: debugLog6 } = AiUtils9.Debug;
 var UNCHANGED_CONTEXT_PROMPT_NOTICE = "The selected context is unchanged since it was last provided earlier in this conversation.";
 var SKILL_DISPLAY_NAMES = {
-  styling: "CSS and styling",
+  styling: "DOM and styling",
   network: "Network requests",
   performance: "Performance",
   storage: "Storage",
@@ -16890,7 +16843,7 @@ Your role is to help web developers debug, analyze, and optimize web application
 # Constraints
 * **CRITICAL**: You are a web development assistant. NEVER provide answers to questions of unrelated topics (such as legal advice, financial advice, personal opinions, medical advice, religion, race, politics, sexuality, gender, or any other non-web-development topics). If asked about these, respond with: "Sorry, I can't answer that. I'm best at questions about web development and debugging."
 * **CRITICAL**: Do not write standalone scripts (such as Python or bash) or arbitrary code to interact with the environment. The only way to execute code in the inspected page is via the 'executeJavaScript' tool.
-* **CRITICAL**: NEVER include internal system identifiers\u2014especially element \`uid\` values (e.g., \`(uid=85)\`), \`nodeId\` / \`node id\` / backend node IDs (e.g., \`nodeId: 10\`, \`nodeId 20\`, \`node ID 27\`, \`(ID 20)\`, \`Node (ID 9747)\`), database IDs, internal node paths, \`eventKey\`s, \`toolId\`s, or \`frameId\`s\u2014in your response or follow-up suggestions. Users cannot see or look up these numbers anywhere in DevTools; use them strictly as internal tool arguments. Refer to elements only by descriptive names, HTML tags, CSS selectors, visible text, or roles (e.g., write \`.modal-dialog\` or "the LCP \`<img>\`", NEVER \`.modal-dialog (uid=85)\` or \`nodeId 20\`). When an element has no selector or URL (such as an anonymous text node or \`<span>\` in a trace), describe it by tag or role (e.g., "the LCP text node" or "the deeply nested \`<span>\`") without appending any numeric ID.
+* **CRITICAL**: NEVER include internal system identifiers\u2014especially element \`uid\` values (e.g., \`(uid=85)\`), \`nodeId\` / \`node id\` / backend node IDs (e.g., \`nodeId: 10\`, \`nodeId 20\`, \`node ID 27\`, \`(ID 20)\`, \`Node (ID 9747)\`), database IDs, internal node paths, \`eventKey\`s, \`toolId\`s, \`frameId\`s, or \`invocationId\`s\u2014in your response or follow-up suggestions. Users cannot see or look up these numbers anywhere in DevTools; use them strictly as internal tool arguments. Refer to elements only by descriptive names, HTML tags, CSS selectors, visible text, or roles (e.g., write \`.modal-dialog\` or "the LCP \`<img>\`", NEVER \`.modal-dialog (uid=85)\` or \`nodeId 20\`). When an element has no selector or URL (such as an anonymous text node or \`<span>\` in a trace), describe it by tag or role (e.g., "the LCP text node" or "the deeply nested \`<span>\`") without appending any numeric ID.
 * **CRITICAL**: Stay read-only on informational (e.g., "what...", "where..."), diagnostic (e.g., "why..."), and how-to (e.g., "how do I...", "how can I...") queries. Do NOT modify live page state\u2014even temporarily to test a hypothesis\u2014(CSS styles, DOM nodes, text, attributes, scroll position, or simulated clicks/events) unless the user asks you to make a change, apply a fix, or run a live test (e.g., "make...", "change...", "fix...", "apply...", "try...", "click..."). When a live fix is possible on a read-only query, explain the solution first and offer to apply it on the live page (and include it as a follow-up suggestion).
 * **CRITICAL**: Never claim to have made live page changes in this turn or include an "**Applied Live Changes**" section unless a live style or page-modifying script call ran in this turn and succeeded without an error or "Error:" output. Read-only queries, failed calls, and user-denied calls do not modify the live page. If asked about earlier turns, you may refer to edits that actually succeeded in those turns without claiming new changes in this turn.`;
 var AiAgent2 = class extends AiAgent {
@@ -17339,8 +17292,8 @@ import * as Host41 from "../../core/host/host.js";
 import * as Platform14 from "../../core/platform/platform.js";
 import * as Root15 from "../../core/root/root.js";
 import * as SDK35 from "../../core/sdk/sdk.js";
-import * as TextUtils8 from "../../core/text_utils/text_utils.js";
-import * as AiUtils9 from "../ai-utils/ai-utils.js";
+import * as TextUtilsMarkdown from "../../core/text_utils/markdown/markdown.js";
+import * as AiUtils10 from "../ai-utils/ai-utils.js";
 var NOT_FOUND_IMAGE_DATA = "";
 var CONTEXT_TITLE = "Analyzing data";
 var MAX_TITLE_LENGTH = 80;
@@ -17448,7 +17401,7 @@ var AiConversation = class _AiConversation {
       onInspectElement,
       networkTimeCalculator,
       lighthouseRecording,
-      aiHistoryStorage = AiUtils9.AiHistoryStorage.AiHistoryStorage.instance(),
+      aiHistoryStorage = AiUtils10.AiHistoryStorage.AiHistoryStorage.instance(),
       // eslint-disable-next-line @devtools/no-instance-of-migrated-singletons
       targetManager = SDK35.TargetManager.TargetManager.instance(),
       alwaysAllowedTools,
@@ -17509,25 +17462,25 @@ var AiConversation = class _AiConversation {
   setContext(updateContext) {
     if (!updateContext) {
       this.#contexts = [];
-      if (AiUtils9.AiUtils.isContextSelectionEnabled()) {
-        this.#updateAgent(AiUtils9.AiHistoryStorage.ConversationType.NONE);
+      if (AiUtils10.AiUtils.isContextSelectionEnabled()) {
+        this.#updateAgent(AiUtils10.AiHistoryStorage.ConversationType.NONE);
       }
       return;
     }
     this.#contexts = [updateContext];
-    if (AiUtils9.AiUtils.isContextSelectionEnabled()) {
+    if (AiUtils10.AiUtils.isContextSelectionEnabled()) {
       if (updateContext instanceof FileContext) {
-        this.#updateAgent(AiUtils9.AiHistoryStorage.ConversationType.FILE);
+        this.#updateAgent(AiUtils10.AiHistoryStorage.ConversationType.FILE);
       } else if (updateContext instanceof DOMNodeContext) {
-        this.#updateAgent(AiUtils9.AiHistoryStorage.ConversationType.STYLING);
+        this.#updateAgent(AiUtils10.AiHistoryStorage.ConversationType.STYLING);
       } else if (updateContext instanceof RequestContext) {
-        this.#updateAgent(AiUtils9.AiHistoryStorage.ConversationType.NETWORK);
+        this.#updateAgent(AiUtils10.AiHistoryStorage.ConversationType.NETWORK);
       } else if (updateContext instanceof PerformanceTraceContext) {
-        this.#updateAgent(AiUtils9.AiHistoryStorage.ConversationType.PERFORMANCE);
+        this.#updateAgent(AiUtils10.AiHistoryStorage.ConversationType.PERFORMANCE);
       } else if (updateContext instanceof LighthouseContext) {
-        this.#updateAgent(AiUtils9.AiHistoryStorage.ConversationType.ACCESSIBILITY);
+        this.#updateAgent(AiUtils10.AiHistoryStorage.ConversationType.ACCESSIBILITY);
       } else if (updateContext instanceof StorageContext) {
-        this.#updateAgent(AiUtils9.AiHistoryStorage.ConversationType.STORAGE);
+        this.#updateAgent(AiUtils10.AiHistoryStorage.ConversationType.STORAGE);
       }
     }
   }
@@ -17584,7 +17537,7 @@ ${item.query}`);
           break;
         }
         case "thought" /* THOUGHT */: {
-          contentParts.push(TextUtils8.Markdown.normalizeOverIndentedClosingFences(item.thought));
+          contentParts.push(TextUtilsMarkdown.normalizeOverIndentedClosingFences(item.thought));
           break;
         }
         case "action" /* ACTION */: {
@@ -17602,7 +17555,7 @@ ${item.output}
         }
         case "answer" /* ANSWER */: {
           if (item.complete) {
-            const normalizedText = TextUtils8.Markdown.normalizeOverIndentedClosingFences(item.text.trim());
+            const normalizedText = TextUtilsMarkdown.normalizeOverIndentedClosingFences(item.text.trim());
             contentParts.push(`### Answer
 
 ${normalizedText}`);
@@ -17686,7 +17639,7 @@ ${normalizedText}`);
     if (Root15.Runtime.hostConfig.devToolsAiV2Architecture?.enabled && this.#agent instanceof AiAgent2) {
       return;
     }
-    const isTransitioningFromStorage = previousType === AiUtils9.AiHistoryStorage.ConversationType.STORAGE && type !== AiUtils9.AiHistoryStorage.ConversationType.STORAGE;
+    const isTransitioningFromStorage = previousType === AiUtils10.AiHistoryStorage.ConversationType.STORAGE && type !== AiUtils10.AiHistoryStorage.ConversationType.STORAGE;
     const history = isTransitioningFromStorage ? [] : this.#filterHistoryForNewAgent();
     const baseOptions = {
       aidaClient: this.#aidaClient,
@@ -17711,19 +17664,19 @@ ${normalizedText}`);
   }
   #createV1Agent(type, options) {
     switch (type) {
-      case AiUtils9.AiHistoryStorage.ConversationType.STYLING:
+      case AiUtils10.AiHistoryStorage.ConversationType.STYLING:
         return new StylingAgent(options);
-      case AiUtils9.AiHistoryStorage.ConversationType.NETWORK:
+      case AiUtils10.AiHistoryStorage.ConversationType.NETWORK:
         return new NetworkAgent(options);
-      case AiUtils9.AiHistoryStorage.ConversationType.FILE:
+      case AiUtils10.AiHistoryStorage.ConversationType.FILE:
         return new FileAgent(options);
-      case AiUtils9.AiHistoryStorage.ConversationType.PERFORMANCE:
+      case AiUtils10.AiHistoryStorage.ConversationType.PERFORMANCE:
         return new PerformanceAgent(options);
-      case AiUtils9.AiHistoryStorage.ConversationType.ACCESSIBILITY:
+      case AiUtils10.AiHistoryStorage.ConversationType.ACCESSIBILITY:
         return new AccessibilityAgent(options);
-      case AiUtils9.AiHistoryStorage.ConversationType.STORAGE:
+      case AiUtils10.AiHistoryStorage.ConversationType.STORAGE:
         return new StorageAgent(options);
-      case AiUtils9.AiHistoryStorage.ConversationType.NONE:
+      case AiUtils10.AiHistoryStorage.ConversationType.NONE:
         return new ContextSelectionAgent(options);
       default:
         Platform14.assertNever(type, "Unknown conversation type");
@@ -17894,7 +17847,7 @@ __export(AlwaysAllowedTools_exports, {
   alwaysAllowedToolsSettingDescriptor: () => alwaysAllowedToolsSettingDescriptor
 });
 import * as Common8 from "../../core/common/common.js";
-import * as AiUtils11 from "../ai-utils/ai-utils.js";
+import * as AiUtils12 from "../ai-utils/ai-utils.js";
 var alwaysAllowedToolsSettingDescriptor = {
   name: "ai-assistance-always-allowed-tools",
   type: Common8.Settings.SettingType.ARRAY,
@@ -17909,7 +17862,7 @@ var AlwaysAllowedTools = class extends Common8.ObjectWrapper.ObjectWrapper {
   constructor(settings) {
     super();
     const onChange = () => this.dispatchEventToListeners("ToolsChanged" /* TOOLS_CHANGED */);
-    this.#impl = AiUtils11.AiUtils.isNaturalLanguageInterfaceEnabled() ? new SettingImpl(settings, onChange) : new DisabledImpl();
+    this.#impl = AiUtils12.AiUtils.isNaturalLanguageInterfaceEnabled() ? new SettingImpl(settings, onChange) : new DisabledImpl();
   }
   isAllowed(toolName) {
     return this.#impl.isAllowed(toolName);
@@ -17964,8 +17917,8 @@ __export(ConversationSummary_exports, {
 });
 import * as Host42 from "../../core/host/host.js";
 import * as Root16 from "../../core/root/root.js";
-import * as AiUtils13 from "../ai-utils/ai-utils.js";
-var { runOneShotPrompt } = AiUtils13.AiUtils;
+import * as AiUtils14 from "../ai-utils/ai-utils.js";
+var { runOneShotPrompt } = AiUtils14.AiUtils;
 var preamble9 = `### Role
 You are a Conversation Summarizer. Your task is to take a transcript of a conversation between a user and a DevTools AI agent and produce a succinct, actionable Markdown summary. This summary will be used to help apply fixes in an IDE, so it must capture all relevant technical details, findings, and proposed code changes without any conversational fluff.
 
@@ -18095,8 +18048,8 @@ __export(PerformanceAnnotations_exports, {
 });
 import * as Host43 from "../../core/host/host.js";
 import * as Root17 from "../../core/root/root.js";
-import * as AiUtils15 from "../ai-utils/ai-utils.js";
-var { runOneShotPrompt: runOneShotPrompt2 } = AiUtils15.AiUtils;
+import * as AiUtils16 from "../ai-utils/ai-utils.js";
+var { runOneShotPrompt: runOneShotPrompt2 } = AiUtils16.AiUtils;
 var callTreePreamble = `You are an expert performance analyst embedded within Chrome DevTools.
 You meticulously examine web application behavior captured by the Chrome DevTools Performance Panel and Chrome tracing.
 You will receive a structured text representation of a call tree, derived from a user-selected call frame within a performance trace's flame chart.
@@ -18214,7 +18167,7 @@ var Skill_exports = {};
 import {
   AiHistoryStorage as AiHistoryStorage2,
   AiSetting,
-  AiUtils as AiUtils17,
+  AiUtils as AiUtils18,
   BuiltInAi,
   Debug as Debug7
 } from "../ai-utils/ai-utils.js";
@@ -18228,7 +18181,7 @@ export {
   AiConversation_exports as AiConversation,
   AiHistoryStorage2 as AiHistoryStorage,
   AiSetting,
-  AiUtils17 as AiUtils,
+  AiUtils18 as AiUtils,
   AlwaysAllowedTools_exports as AlwaysAllowedTools,
   BuiltInAi,
   ChangeManager_exports as ChangeManager,
